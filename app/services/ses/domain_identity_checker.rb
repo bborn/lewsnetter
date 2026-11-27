@@ -17,8 +17,6 @@ module Ses
       def ok? = !!ok
     end
 
-    DEFAULT_SENDER_LOCAL_PART = Team::SesDomain::DEFAULT_SENDER_LOCAL_PART
-
     def initialize(ses_domain:)
       @ses_domain = ses_domain
     end
