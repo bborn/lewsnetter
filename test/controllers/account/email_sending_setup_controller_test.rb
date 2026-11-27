@@ -161,6 +161,20 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     assert_match("noreply@hey.example.com", @response.body)
   end
 
+  test "show names the verified sender the test will actually use" do
+    @team.create_ses_configuration!(region: "us-east-1",
+      encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s",
+      status: "verified")
+    @team.create_ses_domain!(domain: "hey.example.com", status: "verified",
+      verified_at: 1.hour.ago)
+    @team.sender_addresses.create!(email: "marketing@hey.example.com", verified: true, ses_status: "verified")
+
+    get account_team_setup_email_sending_path(@team)
+    assert_response :success
+    assert_match("marketing@hey.example.com", @response.body)
+    assert_no_match("noreply@hey.example.com", @response.body)
+  end
+
   test "show renders the done step after a test send" do
     @team.create_ses_configuration!(region: "us-east-1",
       encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s",
