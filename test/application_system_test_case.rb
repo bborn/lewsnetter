@@ -42,6 +42,21 @@ base_port = (ENV["CAPYBARA_BASE_PORT"] ||= rand(10000..60000).to_s).to_i
 Capybara.server_port = base_port + ENV["TEST_ENV_NUMBER"].to_i
 Capybara.app_host = "http://localhost:#{Capybara.server_port}"
 
+# Capybara 3.40's Chrome reset! clears cookies with
+# Storage.clearDataForOrigin(origin: "*"), which Chrome 158 rejects as
+# "* is not a valid URL". Clear the app's own origin instead.
+unless Bundler.locked_gems.dependencies.has_key?("cuprite")
+  module ChromeResetOriginFix
+    private def execute_cdp(cmd, params = {})
+      if cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+        params = params.merge(origin: Capybara.app_host)
+      end
+      super
+    end
+  end
+  Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetOriginFix)
+end
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   def self.use_cuprite?
     Bundler.locked_gems.dependencies.has_key? "cuprite"
