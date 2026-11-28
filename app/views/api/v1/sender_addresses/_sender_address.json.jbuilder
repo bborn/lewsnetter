@@ -3,6 +3,7 @@ json.extract! sender_address,
   :team_id,
   :email,
   :name,
+  :reply_to,
   :verified,
   :ses_status,
   # 🚅 super scaffolding will insert new fields above this line.

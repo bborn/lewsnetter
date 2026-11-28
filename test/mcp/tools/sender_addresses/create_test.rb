@@ -49,6 +49,33 @@ module Mcp
           end
         end
 
+        test "creates a sender address with reply_to" do
+          with_checker_stub(on_call: ->(_sa) {}) do
+            result = Create.new.invoke(
+              arguments: {"email" => "rt@example.com", "reply_to" => "help@example.com"},
+              context: @ctx
+            )
+            assert_equal "help@example.com", result[:sender_address][:reply_to]
+            assert_equal "help@example.com", @team.sender_addresses.find_by!(email: "rt@example.com").reply_to
+          end
+        end
+
+        test "reply_to is nil when not given" do
+          with_checker_stub(on_call: ->(_sa) {}) do
+            result = Create.new.invoke(arguments: {"email" => "nort@example.com"}, context: @ctx)
+            assert_nil result[:sender_address][:reply_to]
+          end
+        end
+
+        test "rejects an invalid reply_to" do
+          with_checker_stub(on_call: ->(_sa) {}) do
+            assert_raises(ActiveRecord::RecordInvalid) do
+              Create.new.invoke(arguments: {"email" => "bad@example.com", "reply_to" => "nope"}, context: @ctx)
+            end
+            refute @team.sender_addresses.exists?(email: "bad@example.com")
+          end
+        end
+
         test "record is saved even when SES is not configured" do
           with_checker_stub(on_call: ->(_sa) { raise Ses::ClientFor::NotConfigured, "No SES config" }) do
             result = Create.new.invoke(

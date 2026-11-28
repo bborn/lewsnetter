@@ -9,7 +9,7 @@ module Mcp
         tool_name "sender_addresses_list"
         read_only
         requires_ability :read, ::SenderAddress
-        description "Lists all sender addresses (from-email identities) on the calling team. No pagination — teams rarely have more than a handful."
+        description "Lists all sender addresses (from-email identities) on the calling team, including each one's optional reply_to. No pagination — teams rarely have more than a handful."
         arguments_schema(
           type: "object",
           additionalProperties: false,

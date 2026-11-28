@@ -27,6 +27,31 @@ class SenderAddressTest < ActiveSupport::TestCase
     assert_includes sender.errors[:email], "must be a valid email address"
   end
 
+  test "reply_to is optional" do
+    assert SenderAddress.new(team: @team, email: "a@example.com").valid?
+    assert SenderAddress.new(team: @team, email: "a@example.com", reply_to: "").valid?
+  end
+
+  test "accepts a valid reply_to" do
+    sender = SenderAddress.new(team: @team, email: "a@example.com", reply_to: "help@example.com")
+    assert sender.valid?
+    assert_equal ["help@example.com"], sender.reply_to_addresses
+  end
+
+  test "rejects an invalid reply_to" do
+    ["not-an-email", "foo @example.com"].each do |bad|
+      sender = SenderAddress.new(team: @team, email: "a@example.com", reply_to: bad)
+      refute sender.valid?, "expected #{bad.inspect} to be rejected"
+      assert_includes sender.errors[:reply_to], "must be a valid email address"
+    end
+  end
+
+  test "a whitespace-only reply_to is stored as nil" do
+    sender = @team.sender_addresses.create!(email: "a@example.com", reply_to: "   ")
+    assert_nil sender.reload.reply_to
+    assert_equal [], sender.reply_to_addresses
+  end
+
   test "accepts a properly-formed email" do
     sender = SenderAddress.new(team: @team, email: "ok@example.com", name: "OK")
     assert sender.valid?, sender.errors.full_messages.inspect

@@ -228,6 +228,45 @@ class SesSenderTest < ActiveSupport::TestCase
     end
   end
 
+  def capture_send_args(subscribers)
+    captured = []
+    fake_client = Object.new
+    fake_client.define_singleton_method(:send_email) do |**args|
+      captured << args
+      Struct.new(:message_id).new("rt-#{captured.size}")
+    end
+    with_fake_ses_client(fake_client) do
+      SesSender.send_bulk(campaign: @campaign, subscribers: subscribers)
+    end
+    captured
+  end
+
+  test "campaign send sets Reply-To when the sender address has one" do
+    @sender.update!(reply_to: "support@example.com")
+    args = capture_send_args([@s1, @s2])
+    assert_equal 2, args.size
+    args.each { |a| assert_equal ["support@example.com"], a[:reply_to_addresses] }
+  end
+
+  test "campaign send omits Reply-To when the sender address has none" do
+    args = capture_send_args([@s1])
+    assert_equal 1, args.size
+    refute args.first.key?(:reply_to_addresses)
+  end
+
+  test "test send (unsaved stand-in subscriber) sets Reply-To when present" do
+    @sender.update!(reply_to: "support@example.com")
+    stand_in = Subscriber.new(team: @team, email: "me@example.com", name: "Me", subscribed: true, custom_attributes: {})
+    args = capture_send_args([stand_in])
+    assert_equal ["support@example.com"], args.first[:reply_to_addresses]
+  end
+
+  test "test send (unsaved stand-in subscriber) omits Reply-To when blank" do
+    stand_in = Subscriber.new(team: @team, email: "me@example.com", name: "Me", subscribed: true, custom_attributes: {})
+    args = capture_send_args([stand_in])
+    refute args.first.key?(:reply_to_addresses)
+  end
+
   test "plain_text_only campaign sends a text-only SES body with no HTML part" do
     @campaign.update!(plain_text_only: true, body_markdown: "Just text", body_mjml: nil, email_template: nil)
 
