@@ -2,7 +2,7 @@
 <%
   ses_domain ||= local_assigns[:ses_domain]
   ses_configuration ||= local_assigns[:ses_configuration]
-  default_sender = ses_domain && "noreply@#{ses_domain.domain}"
+  default_sender = ses_domain && (ses_domain.verified_sender&.email || "#{Team::SesDomain::DEFAULT_SENDER_LOCAL_PART}@#{ses_domain.domain}")
 %>
 <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
   <div class="px-6 pt-6 pb-4">
