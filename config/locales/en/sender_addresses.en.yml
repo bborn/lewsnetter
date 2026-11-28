@@ -38,6 +38,12 @@ en:
         heading: *name
         api_title: *name
         api_description: *name
+      reply_to:
+        _: &reply_to Reply-To
+        label: *reply_to
+        heading: *reply_to
+        api_title: *reply_to
+        api_description: Optional address that replies are sent to. When blank, replies go to the sender address.
       verified:
         _: &verified Verified
         label: *verified

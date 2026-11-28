@@ -57,6 +57,19 @@ class Account::SenderAddressesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "not_in_ses", record.ses_status
   end
 
+  test "update sets and clears reply_to from the form" do
+    install_ses_stub_returning("SUCCESS")
+    sender_address = @team.sender_addresses.create!(email: "rt@example.com")
+
+    patch account_sender_address_url(sender_address), params: {sender_address: {reply_to: "help@example.com"}}
+    assert_response :redirect
+    assert_equal "help@example.com", sender_address.reload.reply_to
+
+    patch account_sender_address_url(sender_address), params: {sender_address: {reply_to: ""}}
+    assert_response :redirect
+    assert_nil sender_address.reload.reply_to
+  end
+
   test "recheck route re-queries SES and updates the record" do
     sender_address = @team.sender_addresses.create!(
       email: "bruno@example.com", name: "Bruno", verified: false, ses_status: "pending"

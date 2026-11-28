@@ -16,16 +16,31 @@ class SenderAddress < ApplicationRecord
 
   validates :email, presence: true,
     format: {with: URI::MailTo::EMAIL_REGEXP, message: "must be a valid email address"}
+  # Optional. Blank means "no Reply-To header": replies go to the From address.
+  validates :reply_to, format: {with: URI::MailTo::EMAIL_REGEXP, message: "must be a valid email address"},
+    allow_blank: true
   # 🚅 add validations above.
+
+  before_validation :normalize_reply_to
 
   before_destroy :keep_while_in_use, prepend: true
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
 
+  # Addresses for the SES `reply_to_addresses` argument. Empty when no
+  # Reply-To is set, so callers can splat it in only when present.
+  def reply_to_addresses
+    reply_to.present? ? [reply_to] : []
+  end
+
   # 🚅 add methods above.
 
   private
+
+  def normalize_reply_to
+    self.reply_to = reply_to.to_s.strip.presence
+  end
 
   def keep_while_in_use
     if campaigns.where(status: %w[scheduled sending]).exists?

@@ -20,6 +20,12 @@ module Mcp
           assert_equal "Sender", result[:sender_address][:name]
         end
 
+        test "returns reply_to" do
+          @sa.update!(reply_to: "help@example.com")
+          result = Get.new.invoke(arguments: {"id" => @sa.id}, context: @ctx)
+          assert_equal "help@example.com", result[:sender_address][:reply_to]
+        end
+
         test "raises RecordNotFound for sender address on another team" do
           other_team = create(:team)
           other = other_team.sender_addresses.create!(email: "other@example.com")

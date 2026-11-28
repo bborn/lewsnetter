@@ -24,6 +24,13 @@ module Mcp
           assert_equal 2, ids.length
         end
 
+        test "returns reply_to for each sender address" do
+          @sa1.update!(reply_to: "help@example.com")
+          result = List.new.invoke(arguments: {}, context: @ctx)
+          assert_equal "help@example.com", result[:sender_addresses].find { |h| h[:id] == @sa1.id }[:reply_to]
+          assert_nil result[:sender_addresses].find { |h| h[:id] == @sa2.id }[:reply_to]
+        end
+
         test "does not return other team's sender addresses" do
           result = List.new.invoke(arguments: {}, context: @ctx)
           ids = result[:sender_addresses].map { |h| h[:id] }

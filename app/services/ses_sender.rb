@@ -165,6 +165,9 @@ class SesSender
               }
             }
           }
+          # Reply-To comes from the sender address; omitted when blank.
+          reply_to_addresses = campaign.sender_address&.reply_to_addresses
+          send_args[:reply_to_addresses] = reply_to_addresses if reply_to_addresses.present?
           # Attaching the configuration set is what makes SES publish bounce/
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.

@@ -204,6 +204,36 @@ class SequencesFlowTest < Api::V1::Test
     Ses::ClientFor.define_singleton_method(:call, original_client_for) if original_client_for
   end
 
+  def capture_sequence_send_args
+    captured = []
+    client = Object.new
+    client.define_singleton_method(:send_email) do |**args|
+      captured << args
+      Struct.new(:message_id).new("seq-#{captured.size}")
+    end
+    Rails.application.config.ses_client = nil
+    original_client_for = Ses::ClientFor.method(:call)
+    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    track!("signed_up")
+    tick!
+    captured
+  ensure
+    Ses::ClientFor.define_singleton_method(:call, original_client_for) if original_client_for
+  end
+
+  test "sequence step sends set Reply-To when the sender address has one" do
+    @sender.update!(reply_to: "support@example.com")
+    args = capture_sequence_send_args
+    assert_equal 1, args.size
+    assert_equal ["support@example.com"], args.first[:reply_to_addresses]
+  end
+
+  test "sequence step sends omit Reply-To when the sender address has none" do
+    args = capture_sequence_send_args
+    assert_equal 1, args.size
+    refute args.first.key?(:reply_to_addresses)
+  end
+
   test "pausing a sequence holds sends; reactivating resumes them" do
     track!("signed_up")
     subscriber = @team.subscribers.find_by!(external_id: "user-1")

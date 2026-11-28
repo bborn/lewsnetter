@@ -9,19 +9,20 @@ module Mcp
         tool_name "sender_addresses_create"
 
         requires_ability :create, ::SenderAddress
-        description "Creates a sender address on the calling team, then queries AWS SES to populate its verification status. The record is saved regardless of whether the SES check succeeds."
+        description "Creates a sender address on the calling team (email, optional display name, optional reply_to: when set, every send from this address carries that Reply-To header), then queries AWS SES to populate its verification status. The record is saved regardless of whether the SES check succeeds."
         arguments_schema(
           type: "object",
           additionalProperties: false,
           required: ["email"],
           properties: {
             email: {type: "string", format: "email"},
-            name: {type: "string"}
+            name: {type: "string"},
+            reply_to: {type: "string", format: "email", description: "Optional Reply-To address. Leave out for no Reply-To header."}
           }
         )
 
         def call(arguments:, context:)
-          sa = context.team.sender_addresses.create!(arguments.slice("email", "name"))
+          sa = context.team.sender_addresses.create!(arguments.slice("email", "name", "reply_to"))
           ses_check = run_identity_check(sa)
           {sender_address: serialize_sender_address(sa.reload), ses_check: ses_check}
         end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_130230) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -625,6 +625,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_130230) do
     t.string "ses_status"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "reply_to"
     t.index ["team_id"], name: "index_sender_addresses_on_team_id"
   end
 

@@ -103,11 +103,17 @@
               <%= @sender_address.name.presence || "Not set" %>
             </dd>
           </div>
-          <div class="px-6 py-4 md:border-r border-zinc-200 dark:border-zinc-800">
+          <div class="px-6 py-4 border-b md:border-b border-zinc-200 dark:border-zinc-800 md:border-r">
+            <dt class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Reply-To</dt>
+            <dd class="font-sans break-all <%= @sender_address.reply_to.present? ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400 italic' %>">
+              <%= @sender_address.reply_to.presence || "Not set (replies go to the sender address)" %>
+            </dd>
+          </div>
+          <div class="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
             <dt class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">SES status</dt>
             <dd><%= sender_address_status_pill(@sender_address) %></dd>
           </div>
-          <div class="px-6 py-4 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
+          <div class="px-6 py-4 md:col-span-2">
             <dt class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Added</dt>
             <dd class="font-mono text-[13px] text-zinc-700 dark:text-zinc-300">
               <%= @sender_address.created_at.strftime("%b %-d, %Y at %-l:%M %p") %>

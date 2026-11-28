@@ -82,13 +82,14 @@ module Mcp
         }
       end
 
-      # SenderAddress schema: id, team_id, email, name, verified (boolean),
+      # SenderAddress schema: id, team_id, email, name, reply_to, verified (boolean),
       # ses_status (string), created_at, updated_at. No verified_at column.
       def serialize_sender_address(s)
         {
           id: s.id,
           email: s.email,
           name: s.name,
+          reply_to: s.reply_to,
           verified: s.verified,
           ses_status: s.ses_status,
           created_at: s.created_at.iso8601,
