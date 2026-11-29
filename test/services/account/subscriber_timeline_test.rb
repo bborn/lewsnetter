@@ -158,6 +158,17 @@ module Account
       assert_equal ["clicked", second.id], newest.values_at(:kind, :delivery_id)
     end
 
+    test "keeps delivery order when many sends share a timestamp" do
+      tied_at = Time.current - 1.hour
+      deliveries = Array.new(50) do |index|
+        Delivery.create!(campaign: make_campaign(subject: "Batch #{index}"), subscriber: @subscriber, sent_at: tied_at)
+      end
+
+      entries = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 20).call
+
+      assert_equal deliveries.first(20).map(&:id), entries.map { |entry| entry[:delivery_id] }
+    end
+
     test "bounce produces a bounced entry with subtype" do
       campaign = make_campaign(subject: "Hard bounce")
       Delivery.create!(
