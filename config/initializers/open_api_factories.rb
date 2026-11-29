@@ -13,7 +13,8 @@ module OpenApiFactories
       return if defined?(FactoryBot.factories) && FactoryBot.factories.any?
 
       require "factory_bot"
-      FactoryBot.definition_file_paths = [Rails.root.join("test/factories").to_s]
+      path = Rails.root.join("test/factories").to_s
+      FactoryBot.definition_file_paths |= [path]
       FactoryBot.find_definitions
     end
   end

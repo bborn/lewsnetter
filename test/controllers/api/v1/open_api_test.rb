@@ -24,6 +24,7 @@ class Api::V1::OpenApiTest < ActionDispatch::IntegrationTest
   # Production doesn't require factory_bot at boot, so the document loads
   # the factories itself on first render and must not save any examples.
   test "loads the factories when none are defined and saves nothing" do
+    paths = FactoryBot.definition_file_paths.dup
     FactoryBot::Internal.reset_configuration
     FactoryBot::Internal.register_default_strategies
     refute FactoryBot.factories.any?
@@ -35,6 +36,7 @@ class Api::V1::OpenApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert FactoryBot.factories.any?
   ensure
+    FactoryBot.definition_file_paths = paths if paths
     FactoryBot.reload
   end
 end
