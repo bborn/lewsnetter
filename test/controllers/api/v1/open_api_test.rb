@@ -20,4 +20,23 @@ class Api::V1::OpenApiTest < ActionDispatch::IntegrationTest
     assert list_response.fetch("example").first.fetch("subject").present?
     assert paths.fetch("/campaigns/{id}").key?("put")
   end
+
+  # Production doesn't require factory_bot at boot, so the document loads
+  # the factories itself on first render and must not save any examples.
+  test "loads the factories when none are defined and saves nothing" do
+    paths = FactoryBot.definition_file_paths.dup
+    FactoryBot::Internal.reset_configuration
+    FactoryBot::Internal.register_default_strategies
+    refute FactoryBot.factories.any?
+
+    assert_no_difference %w[Team.count User.count Campaign.count Subscriber.count SenderAddress.count] do
+      get "/api/v1/openapi.yaml"
+    end
+
+    assert_response :ok
+    assert FactoryBot.factories.any?
+  ensure
+    FactoryBot.definition_file_paths = paths if paths
+    FactoryBot.reload
+  end
 end
