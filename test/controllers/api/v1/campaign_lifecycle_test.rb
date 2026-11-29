@@ -19,6 +19,18 @@ class Api::V1::CampaignLifecycleTest < Api::V1::Test
     assert_equal "draft", @campaign.reload.status
   end
 
+  test "editing a failed campaign without a status leaves it failed" do
+    campaign = @team.campaigns.create!(subject: "Failed broadcast", body_markdown: "Hi", status: "failed")
+
+    patch "/api/v1/campaigns/#{campaign.id}",
+      params: {campaign: {subject: "Updated subject"}},
+      headers: {"Authorization" => "Bearer #{access_token}"},
+      as: :json
+
+    assert_response :success
+    assert_equal ["Updated subject", "failed"], campaign.reload.values_at(:subject, :status)
+  end
+
   # Scheduling over the API would skip the all-subscribers confirmation
   # campaigns_schedule enforces, so status writes other than "draft" are
   # ignored.
