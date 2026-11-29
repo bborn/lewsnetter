@@ -95,6 +95,67 @@ module Account
 
       entries = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 2).call
       assert_equal 2, entries.size
+      assert_empty Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 0).call
+    end
+
+    test "bounds delivery loading and keeps late activity on older mail" do
+      now = Time.current
+      opened_campaign = make_campaign(subject: "Opened email")
+      opened = Delivery.create!(campaign: opened_campaign, subscriber: @subscriber,
+        sent_at: now - 2.days, opened_at: now - 4.minutes)
+      clicked = Delivery.create!(
+        campaign: make_campaign(subject: "Clicked email"), subscriber: @subscriber,
+        sent_at: now - 3.days, clicked_at: now - 1.minute,
+        last_clicked_url: "https://example.com/landing"
+      )
+      legacy = Delivery.create!(
+        campaign: make_campaign(subject: "Legacy email"), subscriber: @subscriber,
+        complained_at: now - 3.minutes, bounced_at: now - 5.minutes,
+        unsubscribed_at: now - 6.minutes, bounce_type: "Permanent", error_message: "Mailbox unavailable"
+      )
+      @subscriber.events.create!(team: @team, name: "viewed_pricing", occurred_at: now - 2.minutes)
+      campaign_ids = Campaign.insert_all!(997.times.map { |index|
+        {team_id: @team.id, subject: "Broadcast #{index}", body_markdown: "Hello", status: "sent"}
+      }, returning: %w[id]).rows.flatten
+      Delivery.insert_all!(campaign_ids.map { |id|
+        {campaign_id: id, subscriber_id: @subscriber.id, sent_at: now - 1.hour}
+      })
+
+      limit = 6
+      loaded = 0
+      count_deliveries = ->(event) do
+        loaded += event.payload[:record_count] if event.payload[:class_name] == "Delivery"
+      end
+      entries = ActiveSupport::Notifications.subscribed(count_deliveries, "instantiation.active_record") do
+        Account::SubscriberTimeline.new(subscriber: @subscriber, limit: limit).call
+      end
+
+      assert_equal [
+        ["clicked", clicked.id], ["custom_event", nil], ["complained", legacy.id],
+        ["opened", opened.id], ["bounced", legacy.id], ["unsubscribed", legacy.id]
+      ], entries.map { |entry| entry.values_at(:kind, :delivery_id) }
+      assert_equal "https://example.com/landing", entries.first[:url]
+      assert_equal Rails.application.routes.url_helpers.account_campaign_path(opened_campaign), entries[3][:url]
+      assert_equal ["Bounced (Permanent): Legacy email", "Mailbox unavailable"], entries[4].values_at(:title, :subtitle)
+      assert_operator loaded, :<=, limit
+    end
+
+    test "keeps delivery and activity order for tied timestamps" do
+      tied_at = Time.current - 1.hour
+      first = Delivery.create!(campaign: make_campaign(subject: "First"), subscriber: @subscriber,
+        sent_at: tied_at, opened_at: tied_at)
+      second = Delivery.create!(campaign: make_campaign(subject: "Second"), subscriber: @subscriber,
+        sent_at: tied_at, clicked_at: tied_at + 1.minute)
+      third = Delivery.create!(campaign: make_campaign(subject: "Third"), subscriber: @subscriber,
+        opened_at: tied_at + 1.minute)
+
+      entries = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 4).call
+
+      assert_equal [
+        ["clicked", second.id], ["opened", third.id], ["campaign_sent", first.id], ["opened", first.id]
+      ], entries.map { |entry| entry.values_at(:kind, :delivery_id) }
+      newest = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 1).call.fetch(0)
+      assert_equal ["clicked", second.id], newest.values_at(:kind, :delivery_id)
     end
 
     test "bounce produces a bounced entry with subtype" do
