@@ -17,6 +17,20 @@ module Account
   class SubscriberTimeline
     DEFAULT_LIMIT = 100
 
+    # SQLite's scalar MAX returns NULL if any of its arguments are NULL.
+    LATEST_DELIVERY_ACTIVITY = Arel.sql(<<~SQL.squish)
+      MAX(
+        COALESCE(deliveries.sent_at, ''),
+        COALESCE(deliveries.delivered_at, ''),
+        COALESCE(deliveries.opened_at, ''),
+        COALESCE(deliveries.clicked_at, ''),
+        COALESCE(deliveries.bounced_at, ''),
+        COALESCE(deliveries.complained_at, ''),
+        COALESCE(deliveries.unsubscribed_at, '')
+      )
+    SQL
+    private_constant :LATEST_DELIVERY_ACTIVITY
+
     # Display kinds — also the values returned in the `:kind` field of each
     # entry. The view uses these to style dot colors / labels.
     KINDS = %w[
@@ -36,10 +50,7 @@ module Account
       @limit = limit
     end
 
-    # Returns an Array of Hashes ordered by `:at` desc. See the class doc for
-    # the entry shape. We over-fetch from each source then take the top
-    # `limit` after the merge — sorting in Ruby is cheap at this size and
-    # avoids a UNION across heterogeneous columns.
+    # Merge the bounded sources and keep their original order at equal times.
     def call
       entries = []
       entries.concat(signup_entries)
@@ -47,7 +58,7 @@ module Account
       entries.concat(event_entries)
 
       entries
-        .sort_by { |e| -e[:at].to_f }
+        .sort_by.with_index { |entry, index| [-entry[:at].to_f, index] }
         .first(@limit)
     end
 
@@ -68,11 +79,14 @@ module Account
       }]
     end
 
-    # One Delivery -> up to 7 entries. Preload the campaign so the view + the
-    # subtitle here avoid an N+1 per row.
+    # Any omitted delivery with activity has at least limit deliveries ahead
+    # of it, each contributing an entry that ranks ahead of its latest one.
     def delivery_entries
-      deliveries = subscriber.deliveries.includes(:campaign)
-      deliveries.flat_map { |d| entries_for_delivery(d) }
+      deliveries = subscriber.deliveries
+        .order(LATEST_DELIVERY_ACTIVITY.desc, :id)
+        .limit(limit)
+        .includes(:campaign)
+      deliveries.sort_by(&:id).flat_map { |delivery| entries_for_delivery(delivery) }
     end
 
     def entries_for_delivery(delivery)
