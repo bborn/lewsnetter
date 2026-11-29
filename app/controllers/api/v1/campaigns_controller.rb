@@ -39,6 +39,10 @@ if defined?(Api::V1::ApplicationController)
 
     private
 
+    def apply_filters
+      self.collection = collection.visible
+    end
+
     module StrongParameters
       # Only allow a list of trusted parameters through.
       def campaign_params
@@ -62,6 +66,9 @@ if defined?(Api::V1::ApplicationController)
           assets: []
           # 🚅 super scaffolding will insert new arrays above this line.
         )
+
+        # OpenAPI's parameter reporter only collects the permit filters.
+        return strong_params unless params.respond_to?(:[])
 
         # The only status a client may set directly is "draft" (to redraft a
         # failed campaign). Scheduling goes through campaigns_schedule, which
