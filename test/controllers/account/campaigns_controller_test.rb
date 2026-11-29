@@ -172,6 +172,22 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @campaign.deliveries.where(subscriber: author).where.not(ses_message_id: nil).count
   end
 
+  test "test send and preview as explain a suppressed address" do
+    Suppression.suppress(team: @team, email: @user.email, reason: "manual")
+    subscriber = @team.subscribers.create!(email: "reader@example.com", external_id: "reader", subscribed: true)
+    original = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+    begin
+      post test_send_account_campaign_url(@campaign)
+      assert_equal "Test send failed: #{@user.email} is on this team's suppression list.", flash[:alert]
+
+      post preview_as_account_campaign_url(@campaign), params: {preview_as: subscriber.email}
+      assert_equal "Preview send failed: #{@user.email} is on this team's suppression list.", flash[:alert]
+    ensure
+      Rails.application.config.ses_client = original
+    end
+  end
+
   test "send now records the confirmed audience the job re-checks" do
     segment = @team.segments.create!(name: "Some", definition: {"predicate" => "external_id = 'x'"})
     segmented = @team.campaigns.create!(subject: "Seg", body_markdown: "Hi", status: "draft", segment: segment, all_subscribers_confirmed: true)

@@ -228,11 +228,7 @@ class Account::CampaignsController < Account::ApplicationController
       if result.failed.empty? && result.message_ids.any?
         redirect_to [:account, @campaign], notice: "Test email sent to #{current_user.email}."
       else
-        # B14: SesSender tags render errors with a `render_failed:` prefix for
-        # internal logging; that prefix shouldn't leak into the UI flash.
-        raw_error = result.failed.first&.dig(:error) || "Unknown error"
-        error = raw_error.to_s.sub(/\A(?:render_failed|send_failed):\s*/, "")
-        redirect_to [:account, @campaign], alert: "Test send failed: #{error}"
+        redirect_to [:account, @campaign], alert: "Test send failed: #{send_failure_reason(result)}"
       end
     ensure
       @campaign.subject = original_subject
@@ -286,9 +282,7 @@ class Account::CampaignsController < Account::ApplicationController
         redirect_to [:account, @campaign],
           notice: "Preview rendered as #{target.email}, sent to your inbox (#{current_user.email})."
       else
-        raw_error = result.failed.first&.dig(:error) || "Unknown error"
-        error = raw_error.to_s.sub(/\A(?:render_failed|send_failed):\s*/, "")
-        redirect_to [:account, @campaign], alert: "Preview send failed: #{error}"
+        redirect_to [:account, @campaign], alert: "Preview send failed: #{send_failure_reason(result)}"
       end
     ensure
       @campaign.subject = original_subject
@@ -296,6 +290,20 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   private
+
+  # Why a one-off send to the current user didn't go out. SesSender tags
+  # render errors with a `render_failed:` prefix for internal logging; that
+  # prefix shouldn't leak into the UI flash. A suppressed address isn't a
+  # failure, so it's reported separately.
+  def send_failure_reason(result)
+    if (raw_error = result.failed.first&.dig(:error))
+      raw_error.to_s.sub(/\A(?:render_failed|send_failed):\s*/, "")
+    elsif result.suppressed.any?
+      "#{current_user.email} is on this team's suppression list."
+    else
+      "Unknown error"
+    end
+  end
 
   # The Send and Resume buttons confirm the recipient count before posting,
   # so the click is the all-subscribers confirmation for a segment-less
