@@ -48,11 +48,16 @@ module Mcp
 
           begin
             result = SesSender.send_bulk(campaign: campaign, subscribers: [fake])
+            errors = result.failed.map { |f| f[:error].to_s.sub(/\A(?:render_failed|send_failed):\s*/, "") }
+            errors << "Recipient is on this team's suppression list." if result.suppressed.any?
+            sent = errors.empty? && result.message_ids.any?(&:present?)
+            errors << "Test send did not return a message ID." if !sent && errors.empty?
+
             {
-              sent: result.failed.empty?,
+              sent: sent,
               recipient_email: fake.email,
               message_ids: result.message_ids,
-              errors: result.failed.map { |f| f[:error].to_s.sub(/\A(?:render_failed|send_failed):\s*/, "") }
+              errors: errors
             }
           ensure
             campaign.subject = original_subject

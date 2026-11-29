@@ -14,12 +14,13 @@ module Mcp
         end
 
         # Helper: temporarily replace SesSender.send_bulk with a block that returns fake_result.
-        def with_ses_stub(fake_result, &block)
+        def with_ses_stub(message_ids:, failed: [])
+          fake_result = SesSender::Result.new(message_ids: message_ids, failed: failed, suppressed: [])
           SesSender.singleton_class.class_eval do
             alias_method :_orig_send_bulk, :send_bulk
             define_method(:send_bulk) { |**_| fake_result }
           end
-          block.call
+          yield
         ensure
           SesSender.singleton_class.class_eval do
             alias_method :send_bulk, :_orig_send_bulk
@@ -30,8 +31,7 @@ module Mcp
         test "sends to a teammate's recipient_email via SesSender" do
           teammate = create(:onboarded_user)
           create(:membership, team: @team, user: teammate)
-          fake_result = Struct.new(:failed, :message_ids).new([], ["mock-msg-1"])
-          with_ses_stub(fake_result) do
+          with_ses_stub(message_ids: ["mock-msg-1"]) do
             result = SendTest.new.invoke(
               arguments: {"id" => @campaign.id, "recipient_email" => teammate.email.upcase},
               context: @ctx
@@ -44,16 +44,14 @@ module Mcp
         end
 
         test "defaults recipient_email to context.user.email" do
-          fake_result = Struct.new(:failed, :message_ids).new([], ["mock-id"])
-          with_ses_stub(fake_result) do
+          with_ses_stub(message_ids: ["mock-id"]) do
             result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
             assert_equal @user.email, result[:recipient_email]
           end
         end
 
         test "does not persist [TEST] prefix to campaign subject" do
-          fake_result = Struct.new(:failed, :message_ids).new([], ["mock-id"])
-          with_ses_stub(fake_result) do
+          with_ses_stub(message_ids: ["mock-id"]) do
             SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
           end
           assert_equal "My Campaign", @campaign.reload.subject
@@ -61,11 +59,44 @@ module Mcp
 
         test "returns sent:false and errors when SesSender fails" do
           error_entry = {subscriber: nil, error: "render_failed: bad mjml"}
-          fake_result = Struct.new(:failed, :message_ids).new([error_entry], [])
-          with_ses_stub(fake_result) do
+          with_ses_stub(message_ids: [], failed: [error_entry]) do
             result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
             refute result[:sent]
             assert_equal ["bad mjml"], result[:errors]
+          end
+        end
+
+        test "reports suppression without attempting an SES request" do
+          original_client_for = Ses::ClientFor.method(:call)
+          client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
+          Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+          @campaign.update!(plain_text_only: true)
+          Suppression.suppress(team: @team, email: @user.email, reason: "manual")
+
+          result = nil
+          assert_no_difference ["Delivery.count", "Subscriber.count"] do
+            result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+          end
+
+          assert_empty client.api_requests
+          assert_equal ["My Campaign", "draft"], @campaign.reload.values_at(:subject, :status)
+          assert_equal @user.email, result[:recipient_email]
+          assert_empty result[:message_ids]
+          refute result[:sent], "unexpected result #{result.values_at(:sent, :message_ids, :errors).inspect}"
+          assert_equal ["Recipient is on this team's suppression list."], result[:errors]
+        ensure
+          Ses::ClientFor.define_singleton_method(:call, original_client_for)
+        end
+
+        test "does not report a successful send without a message ID" do
+          [[], [nil]].each do |message_ids|
+            with_ses_stub(message_ids: message_ids) do
+              result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+
+              refute result[:sent]
+              assert_equal message_ids, result[:message_ids]
+              assert_equal ["Test send did not return a message ID."], result[:errors]
+            end
           end
         end
 
