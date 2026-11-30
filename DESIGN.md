@@ -9,7 +9,7 @@ Preview / specimen page: `/tmp/lewsnetter-design-preview.html` (a self-contained
 ## Product context
 
 - **What this is:** AI-native email marketing SaaS on BulletTrain. Replaces Intercom for tenants that want to send broadcasts to their own users.
-- **Who it's for:** Marketers + engineering-conscious operators at growth-stage SaaS companies. Today's only tenant: InfluenceKit.
+- **Who it's for:** Marketers + engineering-conscious operators at growth-stage SaaS companies.
 - **Space / category:** Email marketing tools (Mailchimp, Loops, Beehiiv, Resend, Customer.io, Intercom).
 - **Project type:** Multi-tenant web app with both authoring surfaces (campaign editor) and operational surfaces (subscriber lists, sending settings, analytics).
 

@@ -31,7 +31,7 @@ Built on Rails 8 + [BulletTrain](https://bullettrain.co). MIT licensed.
 | **AI** | Bring your own Anthropic key, or use the included quota | Bring your own Anthropic key |
 | **MCP server** | Same `/mcp` endpoint | Same `/mcp` endpoint |
 | **Pricing** | Per-team monthly | Free (you pay AWS + your VPS) |
-| **Support** | Bruno + community | Community |
+| **Support** | Email + community | Community |
 
 The hosted version is a thin convenience layer over the same OSS code. Everything that ships in this repo runs on the cloud version.
 
@@ -113,7 +113,7 @@ If you point an agent at this repo and say "deploy this," it should be able to. 
 
 ## Status
 
-Pre-1.0 but in production. Bruno is tenant zero — InfluenceKit's brand newsletter (~10k subscribers) ships through Lewsnetter every week. The app works end-to-end; expect rough edges.
+Pre-1.0 but in production: we send a weekly newsletter to about 10,000 subscribers with Lewsnetter. The app works end to end; expect rough edges.
 
 The 2014 codebase that previously lived at this name is archived on [`legacy-2014`](https://github.com/bborn/lewsnetter/tree/legacy-2014).
 

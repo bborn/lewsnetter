@@ -1,6 +1,6 @@
 # Architecture
 
-The "why we built it this way" doc. For evaluators, contributors, and future-Bruno trying to remember.
+The "why we built it this way" doc. For evaluators, contributors, and maintainers trying to remember.
 
 ## Stack
 
@@ -139,7 +139,7 @@ For billing:
 - Service objects for anything non-trivial. Thin controllers, thin models.
 - ERB templates over view components (BulletTrain convention; might revisit).
 - Strong opinions on UX/copy live in `DESIGN.md`. Read before touching styling.
-- Project planning notes (where Bruno keeps them) live in gitignored `initiatives/` or scratch files.
+- Project planning notes live in gitignored `initiatives/` or scratch files.
 
 ## Open questions / known weaknesses
 

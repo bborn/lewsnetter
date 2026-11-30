@@ -257,7 +257,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           <%# Plain <select> dropdowns. We deliberately bypass shared/fields/super_select
               here — that partial's content_for(:field) handoff into the ejected
               _field.html.erb doesn't surface a visible widget on this page
-              (Bruno's 2026-05-12 annotation) AND it produces a duplicated
+              (seen 2026-05-12) AND it produces a duplicated
               "(optional)" suffix because the label branch in the ejected field
               partial runs even when super_select sets its own. A native select
               with Tailwind chrome is reliable, accessible, and matches the
