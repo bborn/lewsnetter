@@ -5,6 +5,12 @@
 #   SSH_PRIVATE_KEY                     deploy key for Kamal SSH
 #   SERVER_HOST                         the production server IP/hostname
 #   RAILS_MASTER_KEY                    decrypts config/credentials.yml.enc
+#   DEVELOPER_EMAILS                    operator emails with /admin/avo access
+#
+# Optional repo secrets:
+#   BILLING_EXEMPT_EMAILS               operator emails that skip the SES paywall
+#   KAMAL_EXTRA_PROXY_HOSTS             comma-separated tenant-branded hosts
+#                                       (see proxy.hosts in config/deploy.yml)
 #
 # Optional repo secrets — only needed if you enable Cloudflare R2 backup
 # (see config/deploy.yml's LITESTREAM_REPLICA_BUCKET). Leave them unset for a
@@ -160,6 +166,9 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOKS_ENDPOINT_SECRET: ${{ secrets.STRIPE_WEBHOOKS_ENDPOINT_SECRET }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          DEVELOPER_EMAILS: ${{ secrets.DEVELOPER_EMAILS }}
+          BILLING_EXEMPT_EMAILS: ${{ secrets.BILLING_EXEMPT_EMAILS }}
+          KAMAL_EXTRA_PROXY_HOSTS: ${{ secrets.KAMAL_EXTRA_PROXY_HOSTS }}
         run: |
           mkdir -p .kamal
           umask 077
@@ -172,6 +181,8 @@ jobs:
             printf 'STRIPE_SECRET_KEY=%s\n'                "$STRIPE_SECRET_KEY"
             printf 'STRIPE_WEBHOOKS_ENDPOINT_SECRET=%s\n'  "$STRIPE_WEBHOOKS_ENDPOINT_SECRET"
             printf 'SENTRY_DSN=%s\n'                       "$SENTRY_DSN"
+            printf 'DEVELOPER_EMAILS=%s\n'                 "$DEVELOPER_EMAILS"
+            printf 'BILLING_EXEMPT_EMAILS=%s\n'            "$BILLING_EXEMPT_EMAILS"
             # Dotenv multi-line: KEY="line1\nline2\n..." with real newlines
             # inside the double quotes.
             printf 'ORIGIN_CERT="%s"\n' "$ORIGIN_CERT"

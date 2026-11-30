@@ -51,15 +51,15 @@ class ApplicationMailerTest < ActionMailer::TestCase
     @team.build_ses_configuration(
       region: "us-east-1",
       status: "verified",
-      unsubscribe_host: "email.influencekit.com"
+      unsubscribe_host: "email.example.com"
     ).save!
 
     mail = deliver_for(@subscriber.reload)
     header = mail.header["List-Unsubscribe"].to_s
 
-    assert_includes header, "https://email.influencekit.com/unsubscribe/",
+    assert_includes header, "https://email.example.com/unsubscribe/",
       "expected branded host, got: #{header.inspect}"
-    assert_includes header, "mailto:unsubscribe@email.influencekit.com",
+    assert_includes header, "mailto:unsubscribe@email.example.com",
       "expected branded mailto, got: #{header.inspect}"
     assert_equal "List-Unsubscribe=One-Click",
       mail.header["List-Unsubscribe-Post"].to_s

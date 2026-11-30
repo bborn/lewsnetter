@@ -689,7 +689,7 @@ Expected: `~30 tools` printed; `subscribers_list` returns a real (or empty) JSON
 git push -u origin feature/mcp-chassis  # same branch — Phase 2 commits ride on top
 ```
 
-(If you'd prefer a separate Phase 2 branch off `feature/mcp-chassis`, that's also fine — Bruno's flow is master-direct so it doesn't matter much.)
+(If you'd prefer a separate Phase 2 branch off `feature/mcp-chassis`, that's also fine — the project works master-direct, so it doesn't matter much.)
 
 ---
 

@@ -3,8 +3,7 @@
 Gem::Specification.new do |spec|
   spec.name = "lewsnetter-rails"
   spec.version = "0.1.0"
-  spec.authors = ["Bruno Bornsztein"]
-  spec.email = ["bruno@influencekit.com"]
+  spec.authors = ["Lewsnetter contributors"]
   spec.summary = "Push user data + custom attributes from a Rails app into Lewsnetter."
   spec.description = <<~DESC
     Mirrors the intercom-rails pattern: one mixin on your User model auto-syncs

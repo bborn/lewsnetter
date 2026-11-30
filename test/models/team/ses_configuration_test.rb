@@ -7,7 +7,7 @@ class Team::SesConfigurationTest < ActiveSupport::TestCase
   end
 
   test "accepts a valid unsubscribe_host" do
-    @config.unsubscribe_host = "email.influencekit.com"
+    @config.unsubscribe_host = "email.example.com"
     assert @config.valid?, @config.errors.full_messages.to_sentence
   end
 
@@ -33,8 +33,8 @@ class Team::SesConfigurationTest < ActiveSupport::TestCase
   end
 
   test "resolved_unsubscribe_host returns the configured host when present" do
-    @config.unsubscribe_host = "email.influencekit.com"
-    assert_equal "email.influencekit.com",
+    @config.unsubscribe_host = "email.example.com"
+    assert_equal "email.example.com",
       @config.resolved_unsubscribe_host(default: "app.example.com")
   end
 

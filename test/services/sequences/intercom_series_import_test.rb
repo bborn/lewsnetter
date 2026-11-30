@@ -23,11 +23,11 @@ class Sequences::IntercomSeriesImportTest < ActiveSupport::TestCase
     md, warnings = Sequences::IntercomBlocks.to_markdown(blocks(EMAIL_1))
     assert_empty warnings
     assert_includes md, %(Hi {{first_name|fallback:"there"}}!)
-    assert_includes md, %(**[Connect my accounts](https://{{custom_data.subdomain|fallback:"www"}}.influencekit.com/tokens)**)
-    assert_includes md, "Chris  \nCo-founder | InfluenceKit"
+    assert_includes md, %(**[Connect my accounts](https://{{custom_data.subdomain|fallback:"www"}}.example.com/tokens)**)
+    assert_includes md, "Sam  \nCo-founder | Acme"
 
     md4, = Sequences::IntercomBlocks.to_markdown(blocks(EMAIL_4))
-    assert_includes md4, %{(https://{{custom_data.subdomain | fallback:"www"}}.influencekit.com/tokens)}
+    assert_includes md4, %{(https://{{custom_data.subdomain | fallback:"www"}}.example.com/tokens)}
     assert_includes md4, "haven't connected", "HTML entities decode"
   end
 
@@ -59,13 +59,13 @@ class Sequences::IntercomSeriesImportTest < ActiveSupport::TestCase
       with = @team.subscribers.create!(email: "a-#{ruleset}@example.com", name: "Sam Lee", subscribed: true,
         custom_attributes: {"subdomain" => "acme"})
       html = CampaignRenderer.new(campaign: campaign, subscriber: with).call.html
-      assert_includes html, %(href="https://acme.influencekit.com/tokens"), "ruleset #{ruleset}"
+      assert_includes html, %(href="https://acme.example.com/tokens"), "ruleset #{ruleset}"
       assert_includes html, "Hi Sam!"
       assert_no_match(/\{\{|%7B%7B|fallback/, html, "no merge tag left unrendered (#{ruleset})")
 
       without = @team.subscribers.create!(email: "b-#{ruleset}@example.com", subscribed: true)
       html = CampaignRenderer.new(campaign: campaign, subscriber: without).call.html
-      assert_includes html, %(href="https://www.influencekit.com/tokens"), "ruleset #{ruleset}"
+      assert_includes html, %(href="https://www.example.com/tokens"), "ruleset #{ruleset}"
       assert_match(/Hi\s+there!/, html)
     end
   end

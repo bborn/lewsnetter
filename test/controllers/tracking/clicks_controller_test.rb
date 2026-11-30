@@ -85,7 +85,7 @@ class Tracking::ClicksControllerTest < ActionDispatch::IntegrationTest
     # the click and redirect correctly.
     token = @delivery.signed_click_token(url: @destination)
 
-    get "/track/c/#{token}", headers: {"HTTP_HOST" => "email.influencekit.com"}
+    get "/track/c/#{token}", headers: {"HTTP_HOST" => "email.example.com"}
 
     assert_redirected_to @destination
     @delivery.reload

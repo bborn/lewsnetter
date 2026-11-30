@@ -54,7 +54,7 @@ class Account::CampaignDraftsControllerTest < ActionDispatch::IntegrationTest
   # The Stimulus `ai-drafter` controller on the campaign edit page POSTs JSON
   # and consumes `{body_markdown, subjects, preheader}` from the response.
   # If this contract breaks, the editor silently fails — exactly the bug
-  # Bruno hit before this rebuild. Lock it in.
+  # we hit before this rebuild. Lock it in.
   test "create responds with JSON when requested as JSON" do
     AI::Base.force_stub = true
     begin

@@ -27,7 +27,7 @@ class AvoAdminAccessTest < ActionDispatch::IntegrationTest
 
   test "non-admin users are bounced from /admin/avo" do
     # An allowlist that doesn't include the factory user's email.
-    ENV["DEVELOPER_EMAILS"] = "bruno@influencekit.com"
+    ENV["DEVELOPER_EMAILS"] = "admin@example.com"
     user = create(:onboarded_user)
     refute user.developer?, "factory user should not be on the DEVELOPER_EMAILS allowlist"
 

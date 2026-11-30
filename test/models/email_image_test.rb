@@ -63,14 +63,14 @@ class EmailImageTest < ActiveSupport::TestCase
   # ---------------------------------------------------------------------
   test "public_url builds an /e/:id route on the team's branded email host" do
     @team.create_ses_configuration!(
-      region: "us-east-1", status: "verified", unsubscribe_host: "email.influencekit.com"
+      region: "us-east-1", status: "verified", unsubscribe_host: "email.example.com"
     )
     image = build_email_image
     image.save!
 
     url = image.public_url
     token = image.signed_id(purpose: EmailImage::SIGNED_ID_PURPOSE)
-    assert_equal "https://email.influencekit.com/e/#{token}", url
+    assert_equal "https://email.example.com/e/#{token}", url
   end
 
   test "public_url falls back to the app-wide host when no branded host is set" do

@@ -15,7 +15,7 @@ class UnsubscribeUrlHelperTest < ActiveSupport::TestCase
     @team.build_ses_configuration(
       region: "us-east-1",
       status: "verified",
-      unsubscribe_host: "email.influencekit.com"
+      unsubscribe_host: "email.example.com"
     ).save!
 
     url = UnsubscribeUrlHelper.url_for(
@@ -23,7 +23,7 @@ class UnsubscribeUrlHelperTest < ActiveSupport::TestCase
       default_host: "app.example.com"
     )
 
-    assert url.start_with?("https://email.influencekit.com/unsubscribe/"),
+    assert url.start_with?("https://email.example.com/unsubscribe/"),
       "expected URL to use team host, got #{url}"
   end
 

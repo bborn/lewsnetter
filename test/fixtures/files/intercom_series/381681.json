@@ -21,7 +21,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "Have you connected your social accounts to InfluenceKit yet? To get the most out of your reports, make sure all your platforms are synced. This way, you’ll have real-time analytics on impressions, clicks, engagement, and more — all in one place."
+                    "text": "Have you connected your social accounts to Acme yet? To get the most out of your reports, make sure all your platforms are synced. This way, you’ll have real-time analytics on impressions, clicks, engagement, and more — all in one place."
                   },
                   {
                     "type": "paragraph",
@@ -30,12 +30,12 @@
                   {
                     "type": "button",
                     "text": "Connect my accounts",
-                    "linkUrl": "https://{{custom_data.subdomain|fallback:\"www\"}}.influencekit.com/tokens",
+                    "linkUrl": "https://{{custom_data.subdomain|fallback:\"www\"}}.example.com/tokens",
                     "buttonStyle": "solid"
                   },
                   {
                     "type": "paragraph",
-                    "text": "Get started now to see the full power of InfluenceKit!"
+                    "text": "Get started now to see the full power of Acme!"
                   },
                   {
                     "type": "paragraph",
@@ -43,7 +43,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "Chris<br>Co-founder | InfluenceKit"
+                    "text": "Sam<br>Co-founder | Acme"
                   }
                 ],
                 "subject_blocks": [
@@ -77,7 +77,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "It looks like you haven&#x27;t connected any of your social accounts to InfluenceKit yet 😔"
+                    "text": "It looks like you haven&#x27;t connected any of your social accounts to Acme yet 😔"
                   },
                   {
                     "type": "paragraph",
@@ -89,7 +89,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "<a href=\"https://%7B%7B%20custom_data.subdomain%20%7C%20fallback:%22www%22%20%7D%7D.influencekit.com/tokens\">Take 30 seconds and connect your accounts now ➜</a>"
+                    "text": "<a href=\"https://%7B%7B%20custom_data.subdomain%20%7C%20fallback:%22www%22%20%7D%7D.example.com/tokens\">Take 30 seconds and connect your accounts now ➜</a>"
                   },
                   {
                     "type": "paragraph",
@@ -97,7 +97,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "Chris<br>Co-founder | InfluenceKit"
+                    "text": "Sam<br>Co-founder | Acme"
                   }
                 ],
                 "subject_blocks": [
@@ -124,7 +124,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "It looks like you haven&#x27;t connected any of your social accounts to InfluenceKit yet."
+                    "text": "It looks like you haven&#x27;t connected any of your social accounts to Acme yet."
                   },
                   {
                     "type": "paragraph",
@@ -136,7 +136,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "<a href=\"https://%7B%7B%20custom_data.subdomain%20%7C%20fallback:%22www%22%20%7D%7D.influencekit.com/tokens\">Take 30 seconds and connect your accounts now ➜</a>"
+                    "text": "<a href=\"https://%7B%7B%20custom_data.subdomain%20%7C%20fallback:%22www%22%20%7D%7D.example.com/tokens\">Take 30 seconds and connect your accounts now ➜</a>"
                   },
                   {
                     "type": "paragraph",
@@ -144,7 +144,7 @@
                   },
                   {
                     "type": "paragraph",
-                    "text": "Chris<br>Co-founder | InfluenceKit"
+                    "text": "Sam<br>Co-founder | Acme"
                   }
                 ],
                 "subject_blocks": [
