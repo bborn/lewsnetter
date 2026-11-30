@@ -265,7 +265,6 @@ class Account::CampaignsController < Account::ApplicationController
       company: target.company,
       email: current_user.email,
       name: target.name,
-      external_id: "preview-as-#{target.id}",
       subscribed: true,
       custom_attributes: target.custom_attributes || {}
     )
