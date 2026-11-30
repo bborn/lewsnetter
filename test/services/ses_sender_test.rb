@@ -26,6 +26,17 @@ class SesSenderTest < ActiveSupport::TestCase
     assert_equal [], result.failed
   end
 
+  test "preview_identity is refused outside a single unsaved preview recipient" do
+    other_team = create(:team)
+    stranger = other_team.subscribers.create!(email: "x@example.com", external_id: "x", subscribed: true)
+    stand_in = Subscriber.new(team: @team, email: "author@example.com", subscribed: true)
+
+    assert_raises(ArgumentError) { SesSender.send_bulk(campaign: @campaign, subscribers: [@s1, @s2], preview_identity: @s1) }
+    assert_raises(ArgumentError) { SesSender.send_bulk(campaign: @campaign, subscribers: [@s2], preview_identity: @s1) }
+    assert_raises(ArgumentError) { SesSender.send_bulk(campaign: @campaign, subscribers: [stand_in], preview_identity: stranger) }
+    assert_equal 0, @campaign.deliveries.count
+  end
+
   test "refuses subscribers from another team" do
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
