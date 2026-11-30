@@ -258,10 +258,8 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to([:account, @campaign], alert: "No subscriber found matching '#{lookup}'.") and return
     end
 
-    # Build an unpersisted Subscriber that copies the target's data but
-    # overrides email + external_id so:
-    #   1) SES delivers to current_user (not the real subscriber)
-    #   2) Unsubscribe URL becomes the preview sentinel (unpersisted)
+    # Keep this subscriber unsaved for the preview unsubscribe URL.
+    # Its email is used for delivery and suppression.
     preview_subscriber = Subscriber.new(
       team: target.team,
       company: target.company,
@@ -276,7 +274,7 @@ class Account::CampaignsController < Account::ApplicationController
     @campaign.subject = "[PREVIEW AS #{target.email}] #{original_subject}"
 
     begin
-      result = SesSender.send_bulk(campaign: @campaign, subscribers: [preview_subscriber])
+      result = SesSender.send_bulk(campaign: @campaign, subscribers: [preview_subscriber], preview_identity: target)
 
       if result.failed.empty? && result.message_ids.any?
         redirect_to [:account, @campaign],

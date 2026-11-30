@@ -30,7 +30,7 @@ class SesSender
   class << self
     # campaign: Campaign with a sender_address + body
     # subscribers: enumerable of Subscriber records
-    def send_bulk(campaign:, subscribers:)
+    def send_bulk(campaign:, subscribers:, preview_identity: nil)
       subscribers = Array(subscribers)
       if subscribers.empty?
         return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [])
@@ -126,7 +126,9 @@ class SesSender
 
         rendered =
           begin
-            CampaignRenderer.new(campaign: campaign, subscriber: subscriber, delivery: delivery).call
+            CampaignRenderer.new(
+              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
+            ).call
           rescue => e
             Rails.logger.warn(
               "[SesSender] render failed for subscriber=#{subscriber.id} " \

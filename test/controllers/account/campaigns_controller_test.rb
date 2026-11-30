@@ -445,48 +445,56 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/TEMPLATE CHROME/, response.body)
   end
 
-  test "preview_as preserves the subscriber's company for company variables" do
+  test "preview_as renders the selected subscriber and delivers only to the author" do
     company = @team.companies.create!(
       name: "Acme Corp",
       external_id: "co-acme",
       custom_attributes: {"plan" => "enterprise"}
     )
     subscriber = @team.subscribers.create!(
-      email: "alice@acme.com",
+      email: "alice@acme.example",
+      external_id: "source-alice",
       name: "Alice Smith",
-      company: company
+      company: company,
+      custom_attributes: {"region" => "west"}
     )
+    Suppression.suppress(team: @team, email: subscriber.email, reason: "manual")
     @campaign.update!(
+      subject: "Hello {{first_name}} ({{external_id}})",
       email_template: nil,
       plain_text_only: true,
-      body_markdown: "Company: {{company.name}} Plan: {{company.custom_data.plan}}",
+      body_markdown: "Email={{email}} ID={{external_id}} Company={{company.name}} " \
+        "Plan={{company.custom_data.plan}} Region={{custom_data.region}} {{unsubscribe_url}}",
       body_mjml: nil
     )
 
-    rendered = nil
-    captured_subscriber = nil
-    original_send_bulk = SesSender.method(:send_bulk)
-    SesSender.define_singleton_method(:send_bulk) do |campaign:, subscribers:|
-      captured_subscriber = subscribers.first
-      rendered = CampaignRenderer.new(campaign: campaign, subscriber: captured_subscriber).call
-      SesSender::Result.new(
-        message_ids: ["stub-preview-1"],
-        failed: [],
-        suppressed: [],
-        delivery_write_errors: 0,
-        already_delivered: []
-      )
-    end
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
+    client.stub_responses(:send_email, message_id: "stub-preview-1")
+    original = Ses::ClientFor.method(:call)
+    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
 
     begin
-      post preview_as_account_campaign_url(@campaign), params: {preview_as: subscriber.email}
+      assert_no_difference %w[Subscriber.count Delivery.count] do
+        assert_no_changes -> { subscriber.reload.attributes } do
+          post preview_as_account_campaign_url(@campaign), params: {preview_as: subscriber.email}
+        end
+      end
     ensure
-      SesSender.define_singleton_method(:send_bulk, original_send_bulk)
+      Ses::ClientFor.define_singleton_method(:call, original)
     end
 
     assert_redirected_to account_campaign_url(@campaign)
-    assert_equal @user.email, captured_subscriber.email
-    assert_equal company, captured_subscriber.company
-    assert_equal "Company: Acme Corp Plan: enterprise", rendered.text
+    assert_match "sent to your inbox", flash[:notice]
+    sends = client.api_requests.select { |request| request[:operation_name] == :send_email }
+    assert_equal 1, sends.size
+    params = sends.first.fetch(:params)
+    assert_equal({to_addresses: [@user.email]}, params.fetch(:destination))
+    content = params.dig(:content, :simple)
+    expected_subject = "[PREVIEW AS #{subscriber.email}] Hello Alice (source-alice)"
+    expected_body = "Email=#{subscriber.email} ID=source-alice Company=Acme Corp " \
+      "Plan=enterprise Region=west #preview-unsubscribe"
+    assert_equal [expected_subject, expected_body],
+      [content.dig(:subject, :data), content.dig(:body, :text, :data)]
+    assert_equal "Hello {{first_name}} ({{external_id}})", @campaign.reload.subject
   end
 end
