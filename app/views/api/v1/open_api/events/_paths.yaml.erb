@@ -1,0 +1,146 @@
+/teams/{team_id}/events/track:
+  post:
+    tags: [Event]
+    summary: Track a subscriber event
+    operationId: trackEvent
+    parameters:
+      - name: team_id
+        in: path
+        required: true
+        description: Team ID from the API or an Account URL.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [external_id]
+            anyOf:
+              - required: [event_name]
+              - required: [event]
+              - required: [name_event]
+            properties:
+              external_id:
+                type: string
+                description: The subscriber's ID in the source application.
+              event_name:
+                type: string
+                description: The event name.
+              event:
+                type: string
+                description: An alternative to event_name. Used only when event_name is absent.
+              name_event:
+                type: string
+                description: An alternative to event_name. Takes precedence over both other fields.
+              occurred_at:
+                type: string
+                format: date-time
+                description: Defaults to the current time.
+              properties:
+                type: object
+              auto_create:
+                type: boolean
+                default: false
+                description: Creates a subscriber with the supplied email if the external ID is unknown.
+              email:
+                type: string
+                format: email
+                description: Required when creating a subscriber.
+              name:
+                type: string
+                description: The name of a newly created subscriber.
+          example:
+            external_id: reader-1
+            event_name: trial_started
+    responses:
+      "201":
+        description: Event created
+        headers:
+          Location:
+            description: URL of the new event.
+            schema:
+              type: string
+              format: uri
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, subscriber_id, name, occurred_at, created_at, updated_at]
+              properties:
+                id:
+                  type: integer
+                subscriber_id:
+                  type: integer
+                name:
+                  type: string
+                occurred_at:
+                  type: string
+                  format: date-time
+                created_at:
+                  type: string
+                  format: date-time
+                updated_at:
+                  type: string
+                  format: date-time
+      "400":
+        description: Missing external ID
+      "404":
+        description: Team or subscriber not found
+      "422":
+        description: Missing event name or invalid occurred_at
+
+/teams/{team_id}/events/bulk:
+  post:
+    tags: [Event]
+    summary: Track subscriber events in bulk
+    operationId: bulkTrackEvents
+    parameters:
+      - name: team_id
+        in: path
+        required: true
+        description: Team ID from the API or an Account URL.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      description: |
+        Send one JSON object per nonblank line. Each row needs the external ID
+        of an existing subscriber and an event name in name or event.
+        The occurred_at and properties fields are optional.
+      content:
+        application/x-ndjson:
+          schema:
+            type: string
+          example: |
+            {"external_id":"reader-1","name":"trial_started"}
+            {"external_id":"reader-2","event":"plan_upgraded","properties":{"plan":"pro"}}
+    responses:
+      "200":
+        description: Import summary, including rejected rows
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [processed, created, errors]
+              properties:
+                processed:
+                  type: integer
+                  description: Number of nonblank lines read.
+                created:
+                  type: integer
+                  description: Number of events created.
+                errors:
+                  type: array
+                  items:
+                    type: object
+                    required: [line, error]
+                    properties:
+                      line:
+                        type: integer
+                        description: The line number in the request, starting at 1.
+                      error:
+                        type: string
+      "404":
+        description: Team not found
