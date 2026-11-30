@@ -190,3 +190,32 @@ jobs:
           } > .kamal/secrets
           chmod 600 .kamal/secrets
           bundle exec kamal deploy
+
+      # Tenant-branded hosts live only in the KAMAL_EXTRA_PROXY_HOSTS secret.
+      # If one drops off the proxy, that tenant's unsubscribe, tracking and
+      # image links break while the deploy itself still looks green, so
+      # request /up on each listed host and fail the run if any doesn't answer.
+      - name: Check tenant-branded hosts
+        env:
+          KAMAL_EXTRA_PROXY_HOSTS: ${{ secrets.KAMAL_EXTRA_PROXY_HOSTS }}
+        run: |
+          if [ -z "$KAMAL_EXTRA_PROXY_HOSTS" ]; then
+            echo "::notice::KAMAL_EXTRA_PROXY_HOSTS is empty; no tenant-branded hosts to check."
+            exit 0
+          fi
+          failed=0
+          for host in $(echo "$KAMAL_EXTRA_PROXY_HOSTS" | tr ',' ' '); do
+            code=000
+            for _ in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://$host/up" || true)
+              [ "$code" = "200" ] && break
+              sleep 10
+            done
+            if [ "$code" = "200" ]; then
+              echo "$host: 200"
+            else
+              echo "::error::$host/up answered $code after the deploy"
+              failed=1
+            fi
+          done
+          exit $failed
