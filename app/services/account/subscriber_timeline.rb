@@ -86,10 +86,25 @@ module Account
         .order(LATEST_DELIVERY_ACTIVITY.desc, :id)
         .limit(limit)
         .includes(:campaign)
-      deliveries.sort_by(&:id).flat_map { |delivery| entries_for_delivery(delivery) }
+      clicks = first_clicks(deliveries)
+      deliveries.sort_by(&:id).flat_map { |delivery| entries_for_delivery(delivery, clicks[delivery.id]) }
     end
 
-    def entries_for_delivery(delivery)
+    # The click each delivery's "clicked" entry stands for: its first human
+    # click, or its first click when every click was automated (link
+    # scanners usually hit first). Honeypot links aren't real clicks.
+    def first_clicks(deliveries)
+      ids = deliveries.select(&:clicked_at).map(&:id)
+      return {} if ids.empty?
+
+      ClickEvent.links.where(delivery_id: ids)
+        .order(:clicked_at, :id)
+        .select(:id, :delivery_id, :url, :clicked_at, :automated)
+        .group_by(&:delivery_id)
+        .transform_values { |events| events.find { |event| !event.automated } || events.first }
+    end
+
+    def entries_for_delivery(delivery, click = nil)
       campaign = delivery.campaign
       subject = campaign&.subject.presence || "Untitled campaign"
       campaign_url = campaign ? Rails.application.routes.url_helpers.account_campaign_path(campaign) : nil
@@ -131,12 +146,15 @@ module Account
       end
 
       if delivery.clicked_at
+        # Deliveries without ClickEvent rows only have the first click's time
+        # and the latest click's URL.
+        clicked_url = click ? click.url.presence : delivery.last_clicked_url.presence
         rows << {
-          at: delivery.clicked_at,
+          at: click&.clicked_at || delivery.clicked_at,
           kind: "clicked",
           title: "Clicked: #{subject}",
-          subtitle: delivery.last_clicked_url.presence,
-          url: delivery.last_clicked_url.presence || campaign_url,
+          subtitle: clicked_url,
+          url: clicked_url || campaign_url,
           delivery_id: delivery_id
         }
       end
