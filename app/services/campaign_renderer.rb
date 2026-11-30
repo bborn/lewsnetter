@@ -38,10 +38,11 @@ class CampaignRenderer
   # tracking markup so previews don't pollute stats and don't crash on the
   # in-memory placeholder subscriber. SesSender always passes a real Delivery
   # for production sends.
-  def initialize(campaign:, subscriber:, delivery: nil)
+  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil)
     @campaign = campaign
     @subscriber = subscriber
     @delivery = delivery
+    @preview_identity = preview_identity
   end
 
   def call
@@ -391,12 +392,13 @@ class CampaignRenderer
   def variables
     name = @subscriber.name.to_s.strip
     first, last = name.split(/\s+/, 2)
+    identity = @preview_identity || @subscriber
 
     base = {
       first_name: first.to_s,
       last_name: last.to_s,
-      email: @subscriber.email.to_s,
-      external_id: @subscriber.external_id.to_s,
+      email: identity.email.to_s,
+      external_id: identity.external_id.to_s,
       unsubscribe_url: unsubscribe_url_for(@subscriber)
     }
 

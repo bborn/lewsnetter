@@ -28,10 +28,21 @@ class SesSender
   class AlreadyDelivered < StandardError; end
 
   class << self
+    # preview_identity puts one subscriber's email and external ID into the
+    # rendered body. It's only for Preview as: one unsaved stand-in that
+    # delivers to the author. On any other send every recipient would get
+    # that subscriber's details.
+    def check_preview_identity!(campaign, subscribers, preview_identity)
+      if subscribers.size != 1 || subscribers.first.persisted? || preview_identity.team_id != campaign.team_id
+        raise ArgumentError, "preview_identity is only for a single unsaved preview recipient on the campaign's team"
+      end
+    end
+
     # campaign: Campaign with a sender_address + body
     # subscribers: enumerable of Subscriber records
-    def send_bulk(campaign:, subscribers:)
+    def send_bulk(campaign:, subscribers:, preview_identity: nil)
       subscribers = Array(subscribers)
+      check_preview_identity!(campaign, subscribers, preview_identity) if preview_identity
       if subscribers.empty?
         return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [])
       end
@@ -126,7 +137,9 @@ class SesSender
 
         rendered =
           begin
-            CampaignRenderer.new(campaign: campaign, subscriber: subscriber, delivery: delivery).call
+            CampaignRenderer.new(
+              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
+            ).call
           rescue => e
             Rails.logger.warn(
               "[SesSender] render failed for subscriber=#{subscriber.id} " \
