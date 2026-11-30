@@ -56,7 +56,7 @@ The full suite passes on `master`, so treat any failure as new.
 ## Conventions
 
 - **Commits:** Short imperative subject (`feat(mcp): ...`, `fix(agent): ...`, `docs: ...`). Body explains *why*, not what (the diff shows what). Co-author trailer is fine.
-- **Branching:** Bruno's flow is master-direct. Feature branches OK for big work, but merge with `--ff-only` to keep history linear. Push to master triggers GH Actions deploy via Kamal.
+- **Branching:** The maintainer's flow is master-direct. Feature branches OK for big work, but merge with `--ff-only` to keep history linear. Push to master triggers GH Actions deploy via Kamal.
 - **No `git push --force-with-lease` to master** without explicit user instruction.
 - **Don't skip pre-commit hooks** (`--no-verify`). If a hook fails, fix the underlying issue.
 - **Design system:** Read [`DESIGN.md`](DESIGN.md) before any visual change. Don't deviate without approval.
@@ -170,4 +170,4 @@ ssh root@<server> 'docker logs lewsnetter-web 2>&1 | grep "\[mcp\]\|\[chat\]\|\[
 
 - Architecture questions: read the spec in `docs/superpowers/specs/`.
 - "Why was this built this way": check git blame and the corresponding plan doc in `docs/superpowers/plans/`.
-- Stuck: open an issue, ping Bruno.
+- Stuck: open an issue.

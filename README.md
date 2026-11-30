@@ -31,7 +31,7 @@ Built on Rails 8 + [BulletTrain](https://bullettrain.co). MIT licensed.
 | **AI** | Bring your own Anthropic key, or use the included quota | Bring your own Anthropic key |
 | **MCP server** | Same `/mcp` endpoint | Same `/mcp` endpoint |
 | **Pricing** | Per-team monthly | Free (you pay AWS + your VPS) |
-| **Support** | Bruno + community | Community |
+| **Support** | Email + community | Community |
 
 The hosted version is a thin convenience layer over the same OSS code. Everything that ships in this repo runs on the cloud version.
 

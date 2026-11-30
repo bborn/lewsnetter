@@ -133,9 +133,9 @@ Rails.application.configure do
 
   # System mail (password reset, invitations, Devise notifications) routed
   # through AWS SES v2 using credentials in Rails.application.credentials.
-  # Single-tenant alpha: reuses Team #1's verified SES identity for
-  # influencekit.com. When opening to other tenants, swap this branch out
-  # for a dedicated transactional provider (Postmark) — letting tenants'
+  # Single-tenant alpha: reuses Team #1's verified SES identity. When
+  # opening to other tenants, swap this branch out for a dedicated
+  # transactional provider (Postmark) — letting tenants'
   # SES configs gate their own account-flow emails is operationally fragile.
   system_mail = Rails.application.credentials.system_mail
   if system_mail.present? && system_mail[:access_key_id].present?

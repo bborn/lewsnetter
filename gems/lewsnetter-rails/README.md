@@ -9,7 +9,7 @@ Your Rails app is the source of truth for users. Lewsnetter is the mirror you se
 ## Install
 
 ```ruby
-# Gemfile (in your source app — e.g. InfluenceKit)
+# Gemfile (in your source app)
 gem "lewsnetter-rails", path: "/path/to/lewsnetter/gems/lewsnetter-rails"
 ```
 
@@ -111,7 +111,7 @@ LewsnetterRails::Client.new.track_event(
 
 ```ruby
 LewsnetterRails::Client.new.suppress(email: "gone@example.com", reason: "manual",
-  source: "influencekit", note: "account deleted")
+  source: "my_app", note: "account deleted")
 # => {"email"=>"gone@example.com", "reason"=>"manual", "created"=>true, ...}
 ```
 

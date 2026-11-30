@@ -61,7 +61,7 @@ class Team < ApplicationRecord
   # comma-separated BILLING_EXEMPT_EMAILS allowlist (operator accounts).
   #
   # Each entry is either:
-  #   - an exact email           e.g. "bruno@influencekit.com"
+  #   - an exact email           e.g. "jane@example.com"
   #   - or a domain wildcard     e.g. "@example.com" (matches any address
   #                                    ending in that domain — used in tests)
   def billing_exempt?
