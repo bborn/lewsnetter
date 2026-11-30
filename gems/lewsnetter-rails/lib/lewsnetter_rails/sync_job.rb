@@ -24,7 +24,18 @@ module LewsnetterRails
       return unless LewsnetterRails.configuration.enabled
       record = model_class.constantize.find(id)
       payload = mapper.constantize.call(record)
-      LewsnetterRails::Client.new.upsert(payload)
+      return if payload.nil?
+
+      summary = LewsnetterRails::Client.new.upsert(payload)
+
+      if summary.is_a?(Hash) && summary["errors"].is_a?(Array)
+        raise LewsnetterRails::Error, "Lewsnetter rejected the subscriber sync" unless summary["errors"].empty?
+
+        counts = summary.values_at("processed", "created", "updated")
+        return summary if counts == [1, 1, 0] || counts == [1, 0, 1]
+      end
+
+      raise LewsnetterRails::Error, "Lewsnetter returned an invalid subscriber sync summary"
     end
   end
 end

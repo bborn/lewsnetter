@@ -58,6 +58,8 @@ end
 
 Every save → fires `LewsnetterRails::SyncJob` → POSTs to `/api/v1/teams/:slug/subscribers/bulk`. Idempotent on `external_id`, so retries are safe.
 
+If Lewsnetter rejects the row (a blank email, say), the job raises `LewsnetterRails::Error`. The job itself doesn't retry that error, but your queue backend may. A mapper that returns `nil` skips the record, here and in `Backfill`.
+
 ## Nightly catch-up
 
 Webhook-style sync can miss a deploy, a job-system blip, or any record updated before the gem was installed. Backfill closes the gap:
