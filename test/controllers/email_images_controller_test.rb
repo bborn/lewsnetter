@@ -64,7 +64,7 @@ class EmailImagesControllerTest < ActionDispatch::IntegrationTest
     # The image URL is hosted on the team's branded email subdomain. The
     # controller resolves everything from the signed token, so the Host
     # header is irrelevant.
-    get "/e/#{token_for(@image)}", headers: {"HTTP_HOST" => "email.influencekit.com"}
+    get "/e/#{token_for(@image)}", headers: {"HTTP_HOST" => "email.example.com"}
     assert_response :found
   end
 

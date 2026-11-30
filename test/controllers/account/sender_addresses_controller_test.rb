@@ -72,7 +72,7 @@ class Account::SenderAddressesControllerTest < ActionDispatch::IntegrationTest
 
   test "recheck route re-queries SES and updates the record" do
     sender_address = @team.sender_addresses.create!(
-      email: "bruno@example.com", name: "Bruno", verified: false, ses_status: "pending"
+      email: "jane@example.com", name: "Jane", verified: false, ses_status: "pending"
     )
     install_ses_stub_returning("SUCCESS")
 

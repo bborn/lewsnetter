@@ -11,8 +11,8 @@ class Ses::IdentityCreatorTest < ActiveSupport::TestCase
       status: "verified"
     )
     @sender_address = @team.sender_addresses.create!(
-      email: "bruno@example.com",
-      name: "Bruno",
+      email: "jane@example.com",
+      name: "Jane",
       verified: false,
       ses_status: "not_in_ses"
     )
@@ -40,7 +40,7 @@ class Ses::IdentityCreatorTest < ActiveSupport::TestCase
 
     assert result.ok?
     assert_equal "sent", result.status
-    assert_equal [{email_identity: "bruno@example.com"}], calls
+    assert_equal [{email_identity: "jane@example.com"}], calls
   end
 
   test "treats AlreadyExistsException as success" do

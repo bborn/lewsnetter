@@ -272,7 +272,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
   # The campaign edit form's Audience + Settings sections rely on visible
   # native <select> dropdowns for segment, sender, and template. The
   # upstream super_select / select2 chain wasn't surfacing a visible widget
-  # on this page (Bruno 2026-05-12), so we render plain selects directly.
+  # on this page (2026-05-12), so we render plain selects directly.
   # If this regresses, the dropdowns disappear and the campaign becomes
   # unauthorable — pin the markup.
   test "edit page renders visible select dropdowns for segment, sender, and template" do

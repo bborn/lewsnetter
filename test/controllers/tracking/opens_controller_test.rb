@@ -80,7 +80,7 @@ class Tracking::OpensControllerTest < ActionDispatch::IntegrationTest
     assert_nil @delivery.opened_at
 
     get "/track/o/#{@delivery.tracking_token}.gif",
-      headers: {"HTTP_HOST" => "email.influencekit.com"}
+      headers: {"HTTP_HOST" => "email.example.com"}
 
     assert_response :ok
     assert_equal "image/gif", response.media_type

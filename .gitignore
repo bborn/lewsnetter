@@ -98,6 +98,7 @@ CLAUDE.md
 # time. We never want to risk committing a real value here, so it's gitignored.
 /.kamal/secrets
 /.kamal/secrets-common
+/.kamal/extra_proxy_hosts
 
 # Local QA / agent tooling
 tmp/qa/
@@ -113,8 +114,8 @@ erd.pdf
 bun.lock
 
 # Internal planning + handoff docs. Local-only notes that don't belong in
-# the public OSS repo — Bruno's session handoffs, deploy bootstrap notes,
-# IK migration trackers, etc. Anyone forking this repo doesn't need them.
+# the public OSS repo (session handoffs, deploy bootstrap notes, migration
+# trackers). Anyone forking this repo doesn't need them.
 /initiatives/
 
 # Marketing video build artifacts — sources are tracked (cards/, src/,

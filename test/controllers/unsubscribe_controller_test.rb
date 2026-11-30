@@ -50,4 +50,53 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     assert @subscriber.reload.subscribed
     assert_nil @subscriber.unsubscribed_at
   end
+
+  test "re-subscribe link goes to the Reply-To of the sender the subscriber last heard from" do
+    create(:sender_address, team: @team, email: "first@acme.test", verified: true)
+    older = create(:sender_address, team: @team, email: "old@acme.test", verified: true)
+    latest = create(:sender_address, team: @team, email: "news@acme.test", reply_to: "hello@acme.test", verified: true)
+    [older, latest].each_with_index do |sender, i|
+      campaign = create(:campaign, team: @team, sender_address: sender)
+      Delivery.create!(campaign: campaign, subscriber: @subscriber, status: "sent", created_at: i.hours.from_now)
+    end
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    assert_select "a[href^='mailto:hello@acme.test?']", text: /Re-subscribe/
+  end
+
+  test "re-subscribe link falls back to a verified team sender when nothing was delivered" do
+    create(:sender_address, team: @team, email: "pending@acme.test", verified: false)
+    create(:sender_address, team: @team, email: "news@acme.test", verified: true)
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_select "a[href^='mailto:news@acme.test?']", text: /Re-subscribe/
+  end
+
+  test "no re-subscribe link when the team has no sender, and another team's sender is never used" do
+    other = create(:team)
+    create(:sender_address, team: other, email: "other@elsewhere.test", verified: true)
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    assert_select "a[href^='mailto:']", count: 0
+    assert_no_match(/other@elsewhere\.test/, response.body)
+  end
+
+  test "invalid-link page offers the instance abuse address only when one is configured" do
+    original = ENV["LEWSNETTER_ABUSE_EMAIL"]
+    ENV["LEWSNETTER_ABUSE_EMAIL"] = "abuse@ops.test"
+    get "/unsubscribe/not-a-real-token"
+    assert_select "a[href^='mailto:abuse@ops.test?']", text: "abuse@ops.test"
+
+    ENV.delete("LEWSNETTER_ABUSE_EMAIL")
+    get "/unsubscribe/not-a-real-token"
+    assert_select "a[href^='mailto:']", count: 0
+    assert_match(/Reply to your most recent email and we.ll remove you manually\./, response.body)
+  ensure
+    ENV["LEWSNETTER_ABUSE_EMAIL"] = original
+  end
 end

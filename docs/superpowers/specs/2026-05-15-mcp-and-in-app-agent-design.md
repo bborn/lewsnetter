@@ -1,7 +1,7 @@
 # MCP server + in-app agent
 
 **Date:** 2026-05-15
-**Author:** Bruno + Claude
+**Author:** maintainer + Claude
 **Status:** Design — pending review
 
 ## What we're building
@@ -147,4 +147,4 @@ Each phase is independently shippable. Subagent parallelism: phases 2 and 3 can 
 2. **One LLM config (not per-team) for v1.** Per-team is cleaner long-term but UI surface for v1 isn't worth it while we still have one tenant. The shape allows per-team to drop in later.
 3. **In-app agent uses `ruby_llm` directly, not the MCP HTTP roundtrip.** Same tool registry, two callers (HTTP for external, in-process for the in-app agent). Avoids HTTP overhead for in-process use; tools must therefore be designed to be safely callable without a Rack stack (which they are — they take a context object, not `request`).
 4. **Skills are ERB-rendered per-request, not statically loaded.** Pays off for `segment-cookbook.md` and `voice-samples.md` which are useless without the team's data. Cost: a tiny render at resource-read time. Worth it.
-5. **`agent.tool_call` events streamed visibly.** The agent narrates what it's doing ("Looking up your last campaign... Drafting subject candidates... Sending a test to bruno@..."). This is both UX (trust) and debugging (we can see when it goes off the rails).
+5. **`agent.tool_call` events streamed visibly.** The agent narrates what it's doing ("Looking up your last campaign... Drafting subject candidates... Sending a test to you@..."). This is both UX (trust) and debugging (we can see when it goes off the rails).

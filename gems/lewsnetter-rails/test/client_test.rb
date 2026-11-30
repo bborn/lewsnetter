@@ -66,11 +66,11 @@ class ClientTest < LewsnetterTest
 
   def test_suppress_posts_to_the_suppressions_endpoint
     stub = stub_request(:post, "#{BASE}/api/v1/teams/#{SLUG}/suppressions")
-      .with(body: {email: "gone@example.com", reason: "manual", source: "influencekit"}.to_json)
+      .with(body: {email: "gone@example.com", reason: "manual", source: "my-app"}.to_json)
       .to_return(status: 201, body: {email: "gone@example.com", created: true}.to_json)
 
     result = LewsnetterRails::Client.new.suppress(
-      email: "gone@example.com", reason: "manual", source: "influencekit"
+      email: "gone@example.com", reason: "manual", source: "my-app"
     )
     assert_requested stub
     assert_equal true, result["created"]

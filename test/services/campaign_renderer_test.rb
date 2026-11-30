@@ -250,7 +250,7 @@ class CampaignRendererTest < ActiveSupport::TestCase
     @team.build_ses_configuration(
       region: "us-east-1",
       status: "verified",
-      unsubscribe_host: "email.influencekit.com"
+      unsubscribe_host: "email.example.com"
     ).save!
 
     @campaign.update!(body_mjml: <<~MJML)
@@ -266,7 +266,7 @@ class CampaignRendererTest < ActiveSupport::TestCase
     MJML
 
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber.reload).call
-    assert_includes result.html, "email.influencekit.com/unsubscribe/"
+    assert_includes result.html, "email.example.com/unsubscribe/"
   end
 
   test "{{key|fallback}} uses the value when the variable is present" do
@@ -300,12 +300,12 @@ class CampaignRendererTest < ActiveSupport::TestCase
     # be used in place of the missing value inside the link URL.
     @campaign.update!(
       body_mjml: nil,
-      body_markdown: "Visit your [dashboard](https://{{subdomain|app}}.influencekit.com/login)."
+      body_markdown: "Visit your [dashboard](https://{{subdomain|app}}.example.com/login)."
     )
 
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber.reload).call
 
-    assert_includes result.html, "https://app.influencekit.com/login",
+    assert_includes result.html, "https://app.example.com/login",
       "expected {{subdomain|app}} fallback to render inside the markdown URL"
     refute_includes result.html, "%7Bsubdomain",
       "expected no URL-encoded braces in the rendered href"
@@ -324,12 +324,12 @@ class CampaignRendererTest < ActiveSupport::TestCase
     @subscriber.update!(custom_attributes: {"subdomain" => "acme"})
     @campaign.update!(
       body_mjml: nil,
-      body_markdown: "Visit your [dashboard](https://{{subdomain}}.influencekit.com/login)."
+      body_markdown: "Visit your [dashboard](https://{{subdomain}}.example.com/login)."
     )
 
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber.reload).call
 
-    assert_includes result.html, "https://acme.influencekit.com/login",
+    assert_includes result.html, "https://acme.example.com/login",
       "expected the {{subdomain}} placeholder to be interpolated inside the markdown link URL"
     refute_includes result.html, "%7Bsubdomain%7D",
       "expected no URL-encoded braces in the rendered href"
@@ -482,7 +482,7 @@ class CampaignRendererTest < ActiveSupport::TestCase
     @team.build_ses_configuration(
       region: "us-east-1",
       status: "verified",
-      unsubscribe_host: "email.influencekit.com"
+      unsubscribe_host: "email.example.com"
     ).save!
 
     @campaign.update!(body_mjml: <<~MJML)
@@ -503,10 +503,10 @@ class CampaignRendererTest < ActiveSupport::TestCase
     result = CampaignRenderer.new(campaign: @campaign.reload, subscriber: @subscriber, delivery: delivery).call
 
     # Open pixel is hosted on the branded host.
-    assert_match %r{https://email\.influencekit\.com/track/o/[^"]+\.gif}, result.html,
+    assert_match %r{https://email\.example\.com/track/o/[^"]+\.gif}, result.html,
       "expected the open pixel to use the team's branded unsubscribe_host"
     # Click redirect is hosted on the branded host too.
-    assert_match %r{https://email\.influencekit\.com/track/c/[^"]+}, result.html,
+    assert_match %r{https://email\.example\.com/track/c/[^"]+}, result.html,
       "expected the click tracker to use the team's branded unsubscribe_host"
   end
 
@@ -537,7 +537,7 @@ class CampaignRendererTest < ActiveSupport::TestCase
       "expected the open pixel to fall back to the BASE_URL host"
     assert_includes result.html, "https://#{base_host}/track/c/",
       "expected the click tracker to fall back to the BASE_URL host"
-    refute_includes result.html, "email.influencekit.com"
+    refute_includes result.html, "email.example.com"
   end
 
   test "leaves mailto: tel: and fragment links alone" do

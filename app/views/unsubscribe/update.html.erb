@@ -13,14 +13,16 @@
       You won't receive any more campaigns.
     </p>
 
-    <p class="text-sm text-zinc-500">
-      Changed your mind?
-      <%# TODO: replace mailto with /resubscribe/:token route once resubscribe flow is built. %>
-      <a href="mailto:bruno@influencekit.com?subject=Re-subscribe%20me&body=Please%20re-subscribe%20<%= CGI.escape(@subscriber.email) %>%20to%20<%= CGI.escape(@team&.name || 'the') %>%20newsletter."
-         class="font-medium text-zinc-900 hover:text-primary-600 underline-offset-2 underline">
-        Re-subscribe →
-      </a>
-    </p>
+    <% if @contact_email.present? %>
+      <p class="text-sm text-zinc-500">
+        Changed your mind?
+        <%# TODO: replace mailto with /resubscribe/:token route once resubscribe flow is built. %>
+        <%= mail_to @contact_email, "Re-subscribe →",
+              subject: "Re-subscribe me",
+              body: "Please re-subscribe #{@subscriber.email} to #{@team&.name.presence || "your"} newsletter.",
+              class: "font-medium text-zinc-900 hover:text-primary-600 underline-offset-2 underline" %>
+      </p>
+    <% end %>
   </div>
 <% else %>
   <div class="text-center">
@@ -31,12 +33,11 @@
     </h1>
 
     <p class="text-zinc-600 leading-relaxed max-w-md mx-auto mb-6">
-      Reply to your most recent email and we'll remove you manually — or email
-      <a href="mailto:bruno@influencekit.com?subject=Please%20unsubscribe%20me"
-         class="font-medium text-zinc-900 hover:text-primary-600 underline-offset-2 underline">
-        bruno@influencekit.com
-      </a>
-      and we'll take care of it.
+      Reply to your most recent email and we'll remove you manually<% if @contact_email.present? %>, or email
+      <%= mail_to @contact_email, @contact_email,
+            subject: "Please unsubscribe me",
+            class: "font-medium text-zinc-900 hover:text-primary-600 underline-offset-2 underline" %>
+      and we'll take care of it<% end %>.
     </p>
   </div>
 <% end %>

@@ -7,10 +7,12 @@ Mjml.raise_render_exception = Rails.env.development?
 # locations so MJML rendering works in all execution contexts.
 explicit_binary = ENV["MJML_BIN"].presence
 
+# Global installs under mise-managed Node versions (newest first).
+mise_installs = ENV["HOME"].present? ? Dir.glob(File.join(ENV["HOME"], ".local/share/mise/installs/node/*/bin/mjml")).sort.reverse : []
+
 candidates = [
   explicit_binary,
-  "/Users/bruno/.local/share/mise/installs/node/22.22.0/bin/mjml",
-  "/Users/bruno/.local/share/mise/installs/node/22.22.0/lib/node_modules/mjml/bin/mjml",
+  *mise_installs,
   "/opt/homebrew/bin/mjml",
   "/usr/local/bin/mjml"
 ].compact

@@ -52,7 +52,7 @@ bundle exec rails -v         # should print Rails 8.1.x
 ## Task 1: Add `fast-mcp` gem
 
 **Files:**
-- Modify: `/Users/bruno/Projects/rails/lewsnetter/Gemfile` (append near other API/integration gems)
+- Modify: `Gemfile` (append near other API/integration gems)
 
 - [ ] **Step 1: Add the gem line**
 
@@ -96,7 +96,7 @@ git commit -m "chore: add fast-mcp gem for MCP server chassis"
 ## Task 2: Add `app/mcp` to autoload paths
 
 **Files:**
-- Modify: `/Users/bruno/Projects/rails/lewsnetter/config/application.rb`
+- Modify: `config/application.rb`
 
 - [ ] **Step 1: Open `config/application.rb`** and locate the `class Application < Rails::Application` block. Look for any existing `config.autoload_paths` lines.
 
@@ -139,8 +139,8 @@ git commit -m "chore: autoload app/mcp for MCP server modules"
 A small struct passed to every tool. Defining it first means the base class and tests below can reference it.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/tool/context.rb`
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/tool/context_test.rb`
+- Create: `app/mcp/tool/context.rb`
+- Create: `test/mcp/tool/context_test.rb`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -226,8 +226,8 @@ git commit -m "feat(mcp): Mcp::Tool::Context value object for per-request state"
 The contract every tool implements. Subclasses declare `tool_name`, `description`, `arguments_schema`, and a `#call(arguments:, context:)` method.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/tool/base.rb`
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/tool/base_test.rb`
+- Create: `app/mcp/tool/base.rb`
+- Create: `test/mcp/tool/base_test.rb`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -408,8 +408,8 @@ git commit -m "feat(mcp): Mcp::Tool::Base with schema validation + descendant tr
 A trivial tool that returns the calling team's id, name, and slug. Proves the pattern; future tools follow this shape.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/tools/team/get_current.rb`
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/tools/team/get_current_test.rb`
+- Create: `app/mcp/tools/team/get_current.rb`
+- Create: `test/mcp/tools/team/get_current_test.rb`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -498,8 +498,8 @@ git commit -m "feat(mcp): team.get_current — first MCP tool, proves the patter
 Enumerates `app/mcp/tools/**/*.rb` (forces autoload of all tool files), then returns `Mcp::Tool::Base.descendants`. Used by both the server and the in-process agent (Phase 5) to discover tools.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/tool/loader.rb`
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/tool/loader_test.rb`
+- Create: `app/mcp/tool/loader.rb`
+- Create: `test/mcp/tool/loader_test.rb`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -582,8 +582,8 @@ git commit -m "feat(mcp): Mcp::Tool::Loader enumerates tools at boot"
 Validates `Authorization: Bearer <token>` against `Doorkeeper::AccessToken` (Lewsnetter's `Platform::AccessToken`). On success, sets `env["mcp.user"]` and `env["mcp.team"]`. On failure, returns a JSON-RPC `401` error.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/doorkeeper_auth.rb`
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/doorkeeper_auth_test.rb`
+- Create: `app/mcp/doorkeeper_auth.rb`
+- Create: `test/mcp/doorkeeper_auth_test.rb`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -726,7 +726,7 @@ git commit -m "feat(mcp): Mcp::DoorkeeperAuth Rack middleware"
 Builds the server instance and exposes a `.rack_app` Rack-callable that handles the MCP JSON-RPC protocol. Per-request, it pulls `mcp.user` / `mcp.team` from the env and passes a `Context` to each tool invocation.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/app/mcp/server.rb`
+- Create: `app/mcp/server.rb`
 
 > **Note on `fast-mcp` API:** the `fast-mcp` gem version pinned in Task 1 (`~> 1.5`) registers tools via `server.register_tool(name:, description:, input_schema:, &handler)`. If your installed version uses a different signature, run `bundle exec ri FastMcp::Server` and adapt the call site below; the contract — name + description + JSON Schema + a callable that receives parsed params — is stable across versions.
 
@@ -813,7 +813,7 @@ git commit -m "feat(mcp): Mcp::Server wires tools into FastMcp::Server"
 ## Task 9: Mount `/mcp` in routes
 
 **Files:**
-- Modify: `/Users/bruno/Projects/rails/lewsnetter/config/routes.rb`
+- Modify: `config/routes.rb`
 
 - [ ] **Step 1: Find the mount point**
 
@@ -885,7 +885,7 @@ git commit -m "feat(mcp): mount /mcp Rack endpoint with Doorkeeper auth"
 The big one. Boots the app, hits `/mcp` with a real token, runs an `initialize` handshake + `tools/list` + `tools/call team.get_current`, and asserts each step.
 
 **Files:**
-- Create: `/Users/bruno/Projects/rails/lewsnetter/test/mcp/server_integration_test.rb`
+- Create: `test/mcp/server_integration_test.rb`
 
 - [ ] **Step 1: Write the failing integration test**
 

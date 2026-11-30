@@ -17,9 +17,12 @@ class UnsubscribeController < ApplicationController
       # We deliberately do NOT 404 here: a real subscriber clicking a stale or
       # malformed link must not be left thinking we lost track of them. Render
       # the friendly "this link is invalid or expired" page (still 200) with a
-      # mailto fallback so they can get a human to remove them.
+      # mailto fallback so they can get a human to remove them. We can't tell
+      # which team sent the mail, so the fallback is the instance's abuse
+      # address (if the operator set one).
       @status = :invalid
       @unsubscribe_team_name = nil
+      @contact_email = ENV["LEWSNETTER_ABUSE_EMAIL"].presence
       render :update
       return
     end
@@ -44,11 +47,23 @@ class UnsubscribeController < ApplicationController
     @subscriber = subscriber
     @team = subscriber.team
     @unsubscribe_team_name = @team&.name
+    @contact_email = contact_email_for(subscriber)
     @status = :ok
     render :update
   end
 
   private
+
+  # Where a re-subscribe request should go: the sender the subscriber last
+  # heard from (its Reply-To if set), else any of the team's senders,
+  # verified first. Nil when the team has no sender addresses.
+  def contact_email_for(subscriber)
+    sender = SenderAddress.joins(campaigns: :deliveries)
+      .where(team_id: subscriber.team_id, deliveries: {subscriber_id: subscriber.id})
+      .order("deliveries.created_at DESC, deliveries.id DESC").first
+    sender ||= subscriber.team.sender_addresses.order(verified: :desc, id: :asc).first
+    sender&.reply_to.presence || sender&.email
+  end
 
   def find_subscriber
     token = params[:token].to_s

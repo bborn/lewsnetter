@@ -37,8 +37,8 @@ servers:
 # Cloudflare proxy is ON in front of this app (orange-cloud). We terminate
 # TLS at kamal-proxy using a Cloudflare Origin CA certificate (cert + key
 # stashed in .kamal/secrets as ORIGIN_CERT / ORIGIN_KEY) so the CF→origin
-# leg is also encrypted. With this in place Bruno flips CF SSL mode from
-# "Flexible" to "Full (Strict)" in the dashboard.
+# leg is also encrypted. With this in place the operator can switch CF SSL
+# mode from "Flexible" to "Full (Strict)" in the dashboard.
 #
 # Mechanism: Option A — Kamal 2's native `proxy.ssl.{certificate_pem,
 # private_key_pem}` keys (see Kamal::Configuration::Proxy#custom_ssl_certificate?
@@ -53,7 +53,7 @@ servers:
 # behind our own CF orange-cloud (lewsnetter.dev, app.lewsnetter.dev), which
 # can run CF "Full (Strict)".
 #
-# Tenant-branded hosts (e.g. e.influencekit.com) reach us by
+# Tenant-branded hosts (e.g. email.example.com) reach us by
 # CNAME'ing to email.lewsnetter.dev — a GREY-cloud (DNS-only) record that
 # resolves straight to this origin IP. A grey-cloud target is what avoids
 # Cloudflare error 1014: a cross-account CNAME may not point at a *proxied*
@@ -74,17 +74,27 @@ proxy:
   # Multi-host: kamal-proxy accepts requests for any of these hostnames and
   # routes them all to the same Rails app. lewsnetter.dev / app.lewsnetter.dev
   # are the platform itself. email.lewsnetter.dev is the grey-cloud CNAME
-  # target tenants point their branded host at. The remaining entries are
-  # live tenant-branded hosts (recorded in
-  # Team::SesConfiguration#unsubscribe_host).
+  # target tenants point their branded host at.
   #
-  # Adding a new tenant host = append it here + redeploy. Long-term this
-  # should be data-driven, but a static list is fine while tenants are few.
+  # Live tenant-branded hosts (recorded in
+  # Team::SesConfiguration#unsubscribe_host) are kept out of the repo. They
+  # come from KAMAL_EXTRA_PROXY_HOSTS (comma-separated; the deploy workflow
+  # sets it from the repo secret of the same name) or, for deploys run by
+  # hand, from the gitignored file .kamal/extra_proxy_hosts (one per line).
+  # Adding a tenant host = add it there + redeploy. A deploy that leaves out
+  # a live tenant host breaks that tenant's unsubscribe, tracking and image
+  # links, so check `bundle exec kamal config` lists it before deploying by hand.
   hosts:
     - lewsnetter.dev          # marketing — landing + legal pages
     - app.lewsnetter.dev      # the product — sign-in, /account, /api, /mcp, /oauth
     - email.lewsnetter.dev    # grey-cloud CNAME target for tenant branded hosts
-    - e.influencekit.com      # tenant (InfluenceKit) — unsub, tracking, images
+<%-
+  extra_hosts = ENV["KAMAL_EXTRA_PROXY_HOSTS"].to_s.split(",")
+  extra_hosts = File.readlines(".kamal/extra_proxy_hosts") if extra_hosts.empty? && File.exist?(".kamal/extra_proxy_hosts")
+  extra_hosts.map(&:strip).reject { |h| h.empty? || h.start_with?("#") }.uniq.each do |host|
+-%>
+    - <%= host %>
+<%- end -%>
   forward_headers: true
   app_port: 3000
   # Poll /up every 5s (vs Kamal's default) so the proxy catches Puma as soon
@@ -160,17 +170,9 @@ env:
     # Stripe price IDs aren't sensitive (they're public refs to your
     # pricing config). The secret keys live in env.secret below.
     STRIPE_PRODUCT_PRO_MONTHLY_2026_PRICE_ID: price_1TYDKzJJh96TtdCTaNDgbtqa
-    # Comma-separated list of operator email addresses that bypass the SES
-    # connection paywall. Anything else in the app is free for everyone.
-    BILLING_EXEMPT_EMAILS: "bruno@influencekit.com"
     # Open public signups now that billing is wired (gate lives in
     # config/routes.rb). Flip to "false" to disable signups again.
     LEWSNETTER_PUBLIC_SIGNUPS: "true"
-    # Operator emails (comma-separated) granted access to the /admin/avo
-    # console + /sidekiq dashboard via BulletTrain's User#developer? helper.
-    # Same env var also gates app/models/ability.rb's elevated CanCan
-    # abilities. Self-hosters: override this with your own admin emails.
-    DEVELOPER_EMAILS: "bruno@influencekit.com"
   secret:
     # Required for any deploy.
     - RAILS_MASTER_KEY
@@ -178,6 +180,14 @@ env:
     - STRIPE_SECRET_KEY
     - STRIPE_WEBHOOKS_ENDPOINT_SECRET
     - SENTRY_DSN
+    # Operator emails (comma-separated) granted access to the /admin/avo
+    # console + /sidekiq dashboard via BulletTrain's User#developer? helper.
+    # Same env var also gates app/models/ability.rb's elevated CanCan
+    # abilities. Set it to your own admin account email in .kamal/secrets.
+    - DEVELOPER_EMAILS
+    # Comma-separated operator emails that bypass the SES connection paywall.
+    # Anything else in the app is free for everyone. May be left empty.
+    - BILLING_EXEMPT_EMAILS
     # OPTIONAL: Cloudflare R2 backup credentials (paired with the
     # LITESTREAM_REPLICA_* block in env.clear above). These are listed so the
     # hosted deployment injects them, but they are NOT mandatory — for a
