@@ -169,6 +169,42 @@ module Account
       assert_equal deliveries.first(20).map(&:id), entries.map { |entry| entry[:delivery_id] }
     end
 
+    test "the clicked entry shows the first human click's time and URL" do
+      campaign = make_campaign(subject: "Links")
+      t0 = Time.utc(2026, 11, 1, 9)
+      delivery = Delivery.create!(
+        campaign: campaign, subscriber: @subscriber, ses_message_id: "msg-click",
+        sent_at: t0 - 1.hour, clicked_at: t0, last_clicked_url: "https://example.com/third",
+        status: "delivered"
+      )
+      ClickEvent.create!(delivery: delivery, url: "https://example.com/first", clicked_at: t0, automated: true, automated_reason: ClickEvent::REASONS.first)
+      ClickEvent.create!(delivery: delivery, url: "https://example.com/second", clicked_at: t0 + 1.hour)
+      ClickEvent.create!(delivery: delivery, url: "https://example.com/third", clicked_at: t0 + 2.hours)
+
+      clicked = Account::SubscriberTimeline.new(subscriber: @subscriber).call.find { |e| e[:kind] == "clicked" }
+
+      assert_equal t0 + 1.hour, clicked[:at]
+      assert_equal "https://example.com/second", clicked[:subtitle]
+      assert_equal "https://example.com/second", clicked[:url]
+    end
+
+    test "the clicked entry falls back to the first click when every click was automated" do
+      campaign = make_campaign(subject: "Scanned")
+      t0 = Time.utc(2026, 11, 1, 9)
+      delivery = Delivery.create!(
+        campaign: campaign, subscriber: @subscriber, ses_message_id: "msg-scan",
+        sent_at: t0 - 1.hour, clicked_at: t0, last_clicked_url: "https://example.com/b",
+        status: "delivered"
+      )
+      ClickEvent.create!(delivery: delivery, url: "https://example.com/a", clicked_at: t0, automated: true, automated_reason: ClickEvent::REASONS.first)
+      ClickEvent.create!(delivery: delivery, url: "https://example.com/b", clicked_at: t0 + 1.minute, automated: true, automated_reason: ClickEvent::REASONS.first)
+
+      clicked = Account::SubscriberTimeline.new(subscriber: @subscriber).call.find { |e| e[:kind] == "clicked" }
+
+      assert_equal t0, clicked[:at]
+      assert_equal "https://example.com/a", clicked[:url]
+    end
+
     test "bounce produces a bounced entry with subtype" do
       campaign = make_campaign(subject: "Hard bounce")
       Delivery.create!(
