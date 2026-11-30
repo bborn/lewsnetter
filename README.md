@@ -113,7 +113,7 @@ If you point an agent at this repo and say "deploy this," it should be able to. 
 
 ## Status
 
-Pre-1.0 but in production: a weekly newsletter to about 10,000 subscribers goes out through Lewsnetter. The app works end to end; expect rough edges.
+Pre-1.0 but in production: we send a weekly newsletter to about 10,000 subscribers with Lewsnetter. The app works end to end; expect rough edges.
 
 The 2014 codebase that previously lived at this name is archived on [`legacy-2014`](https://github.com/bborn/lewsnetter/tree/legacy-2014).
 
