@@ -14,6 +14,10 @@ module Oauth
 
     def create
       params_hash = JSON.parse(request.body.read)
+      unless params_hash.is_a?(Hash)
+        render json: {error: "The request body must be a JSON object"}, status: :bad_request
+        return
+      end
 
       redirect_uris = Array(params_hash["redirect_uris"]).join("\n")
       if redirect_uris.blank?

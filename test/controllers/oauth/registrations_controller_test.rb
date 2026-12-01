@@ -30,6 +30,16 @@ module Oauth
       assert_equal "none", body["token_endpoint_auth_method"]
     end
 
+    test "a JSON body that isn't an object is a 400" do
+      ["null", "[]", "5", "true", %("redirect_uris")].each do |body|
+        assert_no_difference -> { Platform::Application.count }, body do
+          post "/oauth/register", params: body, headers: {"Content-Type" => "application/json"}
+        end
+        assert_response :bad_request, body
+        assert_match(/JSON object/, response.parsed_body["error"], body)
+      end
+    end
+
     test "missing redirect_uris is a 400" do
       post "/oauth/register",
         params: {client_name: "x"}.to_json,
