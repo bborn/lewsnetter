@@ -29,6 +29,17 @@ class Oauth::ApplicationTeamBinderTest < ActiveSupport::TestCase
       "an application's team must be permanent once set"
   end
 
+  test "keeps the team another authorization bound after this one loaded the application" do
+    other_user = FactoryBot.create(:onboarded_user)
+    stale = Platform::Application.find_by!(id: @application.id)
+    Oauth::ApplicationTeamBinder.bind(application: @application, resource_owner: @user)
+
+    Oauth::ApplicationTeamBinder.bind(application: stale, resource_owner: other_user)
+
+    assert_equal @team, @application.reload.team
+    assert_equal @team, stale.team
+  end
+
   test "no-op when the application is nil" do
     assert_nothing_raised do
       Oauth::ApplicationTeamBinder.bind(application: nil, resource_owner: @user)

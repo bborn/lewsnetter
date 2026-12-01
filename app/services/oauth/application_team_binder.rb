@@ -58,7 +58,11 @@ module Oauth
       team = resource_owner.current_team
       return if team.nil?
 
-      application.update!(team: team)
+      # Checked again under a row lock: two people can authorize the same
+      # client at once, and the second must not move the first one's binding.
+      application.with_lock do
+        application.update!(team: team) if application.team_id.nil?
+      end
     end
   end
 end
