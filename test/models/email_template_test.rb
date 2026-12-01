@@ -50,6 +50,60 @@ class EmailTemplateTest < ActiveSupport::TestCase
       "expected a size error, got #{@template.errors[:assets].inspect}")
   end
 
+  test "a campaign that is about to go out keeps its template" do
+    %w[scheduled sending].each do |status|
+      campaign = @team.campaigns.create!(subject: "Broadcast", body_markdown: "Hi", email_template: @template, status: status)
+
+      refute @template.destroy, status
+      assert_match(/campaign uses this template/, @template.errors.full_messages.to_sentence)
+      assert_equal @template, campaign.reload.email_template
+      campaign.delete
+    end
+  end
+
+  test "a step of an active sequence keeps its template" do
+    step = sequence_step(status: "active")
+
+    refute @template.destroy
+    assert_match(/active sequence uses this template/, @template.errors.full_messages.to_sentence)
+    assert_equal @template, step.reload.email_template
+    refute step.campaign.reload.plain_text_only?
+  end
+
+  test "a step of an inactive sequence becomes plain text and still renders" do
+    subscriber = @team.subscribers.create!(email: "reader@example.com", name: "Reader")
+    steps = %w[draft paused].map { |status| sequence_step(status: status) }
+
+    assert @template.destroy
+
+    steps.each do |step|
+      assert_nil step.reload.email_template
+      assert step.campaign.reload.plain_text_only?
+      rendered = CampaignRenderer.new(campaign: step.campaign, subscriber: subscriber).call
+      assert_includes rendered.text, "Hi Reader"
+    end
+  end
+
+  test "draft, sent and failed campaigns let go of the template without becoming plain text" do
+    campaigns = %w[draft sent failed].map do |status|
+      @team.campaigns.create!(subject: "Broadcast", body_markdown: "Hi", email_template: @template, status: status)
+    end
+
+    assert @template.destroy
+
+    campaigns.each do |campaign|
+      assert_nil campaign.reload.email_template_id
+      refute campaign.plain_text_only?
+    end
+  end
+
+  test "destroying the team takes a template with a scheduled campaign along" do
+    @team.campaigns.create!(subject: "Broadcast", body_markdown: "Hi", email_template: @template, status: "scheduled")
+
+    assert @team.destroy
+    refute EmailTemplate.exists?(@template.id)
+  end
+
   # ---------------------------------------------------------------------
   # PaperTrail audit-history wiring. EmailTemplate edits propagate to
   # every campaign that uses the template, so this audit trail is what
@@ -93,5 +147,13 @@ class EmailTemplateTest < ActiveSupport::TestCase
       raw,
       permitted_classes: [Time, Date, DateTime, ActiveSupport::TimeWithZone, ActiveSupport::TimeZone, Symbol]
     )
+  end
+
+  private
+
+  def sequence_step(status:)
+    sender = @team.sender_addresses.create!(email: "#{status}@example.com", verified: true, ses_status: "verified")
+    sequence = create(:sequence, team: @team, sender_address: sender, status: status)
+    sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi {{first_name}}", email_template: @template)
   end
 end

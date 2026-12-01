@@ -34,7 +34,11 @@ if defined?(Api::V1::ApplicationController)
 
     # DELETE /api/v1/email_templates/:id
     def destroy
-      @email_template.destroy
+      if @email_template.destroy
+        head :no_content
+      else
+        render json: @email_template.errors, status: :unprocessable_entity
+      end
     end
 
     private

@@ -29,6 +29,15 @@ module Mcp
           end
         end
 
+        test "returns an error for a template a scheduled campaign uses" do
+          @team.campaigns.create!(subject: "Broadcast", status: "scheduled", email_template: @template, body_markdown: "Hi")
+
+          result = Delete.new.invoke(arguments: {"id" => @template.id}, context: @ctx)
+
+          assert_match(/scheduled or sending campaign uses this template/, result[:error])
+          assert @team.email_templates.exists?(@template.id)
+        end
+
         test "campaigns referencing the deleted template have email_template_id nullified (dependent: :nullify)" do
           campaign = @team.campaigns.create!(
             subject: "Test Campaign",
