@@ -61,18 +61,21 @@ class EmailTemplateTest < ActiveSupport::TestCase
     end
   end
 
-  test "a step of an active sequence keeps its template" do
-    step = sequence_step(status: "active")
+  test "a step of an active or paused sequence keeps its template" do
+    %w[active paused].each do |status|
+      step = sequence_step(status: status)
 
-    refute @template.destroy
-    assert_match(/active sequence uses this template/, @template.errors.full_messages.to_sentence)
-    assert_equal @template, step.reload.email_template
-    refute step.campaign.reload.plain_text_only?
+      refute @template.destroy, status
+      assert_match(/active or paused sequence uses this template/, @template.errors.full_messages.to_sentence)
+      assert_equal @template, step.reload.email_template
+      refute step.campaign.reload.plain_text_only?, status
+      step.sequence.destroy!
+    end
   end
 
-  test "a step of an inactive sequence becomes plain text and still renders" do
+  test "a step of a draft sequence becomes plain text and still renders" do
     subscriber = @team.subscribers.create!(email: "reader@example.com", name: "Reader")
-    steps = %w[draft paused].map { |status| sequence_step(status: status) }
+    steps = [sequence_step(status: "draft")]
 
     assert @template.destroy
 

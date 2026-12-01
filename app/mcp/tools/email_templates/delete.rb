@@ -10,7 +10,7 @@ module Mcp
 
         requires_ability :destroy, ::EmailTemplate
         requires_approval
-        description "Deletes an email template by id from the calling team. Refused while a scheduled or sending campaign or an active sequence uses it. Other campaigns that reference it have their email_template_id set to null, and steps of inactive sequences become plain text."
+        description "Deletes an email template by id from the calling team. Refused while a scheduled or sending campaign or an active or paused sequence uses it. Other campaigns that reference it have their email_template_id set to null, and steps of draft sequences become plain text."
         arguments_schema(
           type: "object",
           additionalProperties: false,
