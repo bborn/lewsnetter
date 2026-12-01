@@ -70,6 +70,24 @@ class Api::V1::EventsControllerTest < Api::V1::Test
     end
   end
 
+  test "track reads a form-encoded auto_create as a boolean" do
+    %w[false 0].each do |value|
+      assert_no_difference -> { @team.subscribers.count }, value do
+        post "/api/v1/teams/#{@team.id}/events/track",
+          params: {external_id: "form-reader", email: "form@example.test", event_name: "signed_up", auto_create: value},
+          headers: {"Authorization" => "Bearer #{access_token}"}
+      end
+      assert_response :not_found, value
+    end
+
+    assert_difference -> { @team.subscribers.count }, 1 do
+      post "/api/v1/teams/#{@team.id}/events/track",
+        params: {external_id: "form-reader", email: "form@example.test", event_name: "signed_up", auto_create: "true"},
+        headers: {"Authorization" => "Bearer #{access_token}"}
+    end
+    assert_response :created
+  end
+
   private
 
   def track(**params)
