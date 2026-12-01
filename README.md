@@ -50,8 +50,8 @@ git clone https://github.com/bborn/lewsnetter.git
 cd lewsnetter
 bin/setup                                    # installs Ruby/Node/SQLite deps
 EDITOR=vim bin/rails credentials:edit        # add llm.api_key + ses creds (see AGENTS.md)
-echo "<your-server-ip>" > .kamal/SERVER_HOST
-bundle exec kamal setup                      # first deploy: sets up Docker, Traefik, your app
+$EDITOR config/deploy.yml                    # your server IP, hosts and image name
+bundle exec kamal setup                      # first deploy: sets up Docker, kamal-proxy, your app
 ```
 
 About 20 minutes later, your app is live. Visit `https://your-domain.com`, create your account, and send your first campaign. Instance admin access comes from `DEVELOPER_EMAILS`, not from signing up first; see [`docs/self-hosting.md`](docs/self-hosting.md).

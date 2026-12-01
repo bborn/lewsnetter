@@ -182,7 +182,7 @@ Add those, push to master, and CI redeploys on every commit.
 The Origin CA cert in `.kamal/secrets` doesn't match the hostname Cloudflare is sending. Confirm the cert SANs cover the hostname (`openssl x509 -in cert.pem -text | grep DNS`) and that kamal-proxy is using the right cert (`kamal app logs`).
 
 **Litestream isn't replicating.**
-Check `kamal app logs | grep litestream`. Usually one of: R2 credentials wrong, bucket doesn't exist, or `litestream.yml` config path is wrong. The replica section in `config/litestream.yml` should reference each SQLite file by absolute path.
+Check `kamal app logs | grep litestream`. Usually one of: R2 credentials wrong, bucket doesn't exist, or `litestream.yml` config path is wrong. The replica section in `litestream.yml` (repo root) should reference each SQLite file by absolute path.
 
 **Database lost on container restart.**
 Make sure `volumes:` in `config/deploy.yml` mounts `lewsnetter_storage:/rails/storage`. SQLite files live at `/rails/storage/lewsnetter_production*.sqlite3`.
