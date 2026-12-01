@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "erb"
 require "faraday"
 require "faraday/retry"
 
@@ -94,7 +95,7 @@ module LewsnetterRails
     end
 
     def delete_path(external_id)
-      "/api/v1/teams/#{config.team_slug}/subscribers/by_external_id/#{external_id}"
+      "/api/v1/teams/#{config.team_slug}/subscribers/by_external_id/#{ERB::Util.url_encode(external_id.to_s)}"
     end
 
     def handle_response(response)
