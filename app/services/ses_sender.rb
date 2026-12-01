@@ -72,7 +72,7 @@ class SesSender
       # we never hand a known-bad address to SES. One indexed query per batch
       # (using deterministic-encrypted email lookup) — cheap even on the
       # largest batches, and avoids loading 11k rows just to do a Set check.
-      batch_emails = subscribers.map { |s| s.email.to_s.downcase }.uniq.reject(&:blank?)
+      batch_emails = subscribers.map { |s| s.email.to_s.strip.downcase }.uniq.reject(&:blank?)
       suppressed_set = Suppression.for_team_emails(team, batch_emails)
 
       message_ids = []
@@ -94,7 +94,7 @@ class SesSender
           next
         end
 
-        email_key = subscriber.email.to_s.downcase
+        email_key = subscriber.email.to_s.strip.downcase
         if suppressed_set.include?(email_key)
           # Record a Delivery row so per-campaign analytics can explain why
           # this person got nothing. We use a dedicated "suppressed" status

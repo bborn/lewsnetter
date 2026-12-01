@@ -37,6 +37,23 @@ class SesSenderTest < ActiveSupport::TestCase
     assert_equal 0, @campaign.deliveries.count
   end
 
+  test "a suppressed address stored with surrounding spaces or capitals is not mailed" do
+    original = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+    Suppression.suppress(team: @team, email: "blocked@example.com", reason: "complaint")
+    padded = [" blocked@example.com", "blocked@example.com ", "\tBlocked@Example.com\n"].map.with_index do |email, i|
+      @team.subscribers.create!(email: email, external_id: "padded-#{i}", subscribed: true)
+    end
+
+    result = SesSender.send_bulk(campaign: @campaign, subscribers: [@s1, *padded])
+
+    assert_equal padded, result.suppressed
+    assert_equal 1, result.message_ids.size
+    assert_equal %w[suppressed], padded.flat_map { it.deliveries.pluck(:status) }.uniq
+  ensure
+    Rails.application.config.ses_client = original
+  end
+
   test "refuses subscribers from another team" do
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
