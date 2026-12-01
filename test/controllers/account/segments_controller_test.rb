@@ -59,6 +59,54 @@ class Account::SegmentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal ["lone@example.com"], response.parsed_body["sample"].map { it["email"] }
   end
 
+  test "preview shows the URL's team, not the team the user last viewed" do
+    other_team = create(:team)
+    create(:membership, team: other_team, user: @user, user_email: "second@example.com", role_ids: [Role.admin.id])
+    @team.subscribers.create!(email: "current@example.com", custom_attributes: {"plan" => "pro"})
+    other_team.subscribers.create!(email: "other@example.com", custom_attributes: {"plan" => "pro"})
+
+    preview_segment(other_team)
+
+    assert_response :success
+    assert_equal ["other@example.com"], response.parsed_body["sample"].map { it["email"] }
+    assert_equal 1, response.parsed_body["count"]
+    assert_equal @team, @user.reload.current_team
+  end
+
+  test "preview is refused on a team the user isn't in" do
+    stranger = create(:team)
+    stranger.subscribers.create!(email: "stranger@example.com")
+    @team.subscribers.create!(email: "current@example.com")
+
+    preview_segment(stranger)
+
+    assert_response :not_found
+  end
+
+  test "preview needs read access to the team's segments" do
+    @team.subscribers.create!(email: "current@example.com")
+    Account::SegmentsController.define_method(:current_ability) { Class.new { include CanCan::Ability }.new }
+
+    preview_segment(@team)
+
+    assert_not response.successful?
+    assert_not_includes response.body, "current@example.com"
+  ensure
+    Account::SegmentsController.remove_method(:current_ability)
+  end
+
+  test "a member without edit rights can preview" do
+    viewer = create(:onboarded_user)
+    create(:membership, team: @team, user: viewer, user_email: "viewer@example.com")
+    sign_in viewer
+    @team.subscribers.create!(email: "current@example.com")
+
+    preview_segment(@team)
+
+    assert_response :success
+    assert_equal ["current@example.com"], response.parsed_body["sample"].map { it["email"] }
+  end
+
   test "edit lists an attribute the segment uses even when no subscriber has it yet" do
     segment = @team.segments.create!(name: "Never connected", rules: {
       "type" => "group", "combinator" => "and",
@@ -145,6 +193,11 @@ class Account::SegmentsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def preview_segment(team)
+    rules = {"type" => "group", "combinator" => "and", "rules" => []}
+    post preview_account_team_segments_url(team), params: {rules: rules.to_json}, as: :json
+  end
 
   def plan_rule(plan)
     {"type" => "group", "combinator" => "and", "rules" => [
