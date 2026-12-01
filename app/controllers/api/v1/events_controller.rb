@@ -53,24 +53,26 @@ if defined?(Api::V1::ApplicationController)
       return render(json: {error: "external_id is required"}, status: :bad_request) unless external_id
 
       subscriber = team.subscribers.find_by(external_id: external_id)
-      if subscriber.nil?
-        if payload[:auto_create] && payload[:email].present?
-          subscriber = team.subscribers.create!(
-            external_id: external_id,
-            email: payload[:email],
-            name: payload[:name]
-          )
-        else
-          return render(json: {error: "Subscriber not found for external_id=#{external_id}"}, status: :not_found)
-        end
+      if subscriber.nil? && !(payload[:auto_create] && payload[:email].present?)
+        return render(json: {error: "Subscriber not found for external_id=#{external_id}"}, status: :not_found)
       end
 
-      @event = subscriber.events.create!(
-        team: team,
-        name: payload[:name_event] || payload[:event_name] || payload[:event],
-        occurred_at: payload[:occurred_at] || Time.current,
-        properties: payload[:properties] || {}
-      )
+      # Together, so an event that fails validation doesn't leave behind the
+      # subscriber created for it.
+      Event.transaction do
+        subscriber ||= team.subscribers.create!(
+          external_id: external_id,
+          email: payload[:email],
+          name: payload[:name]
+        )
+
+        @event = subscriber.events.create!(
+          team: team,
+          name: payload[:name_event] || payload[:event_name] || payload[:event],
+          occurred_at: payload[:occurred_at] || Time.current,
+          properties: payload[:properties] || {}
+        )
+      end
       render :show, status: :created, location: [:api, :v1, @event]
     end
 
