@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Start command for a trial deploy on Laravel Cloud.
+#
+# Laravel Cloud builds from git on its own Ruby image (no Dockerfile), gives
+# each instance an ephemeral disk, and expects the app to listen on $PORT over
+# IPv6. This runs Puma in single mode with Solid Queue inside it, so the web
+# server and the job worker share the SQLite files on that disk.
+#
+# The disk resets on every deploy, so the databases start empty each time.
+# Fine for trying the app; a real install needs MySQL or Postgres.
+set -euo pipefail
+
+export MJML_BIN="${MJML_BIN:-$PWD/node_modules/.bin/mjml}"
+export RAILS_SERVE_STATIC_FILES="${RAILS_SERVE_STATIC_FILES:-1}"
+export SOLID_QUEUE_IN_PUMA="${SOLID_QUEUE_IN_PUMA:-1}"
+export WEB_CONCURRENCY="${WEB_CONCURRENCY:-0}"
+export RAILS_ENV="${RAILS_ENV:-production}"
+
+bin/rails db:prepare
+exec bin/rails server -b '::' -p "${PORT:-8080}"
