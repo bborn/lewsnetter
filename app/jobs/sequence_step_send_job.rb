@@ -23,6 +23,7 @@ class SequenceStepSendJob < ApplicationJob
     return if claimed.zero?
 
     enrollment = SequenceEnrollment.includes(:subscriber, sequence: :team).find(enrollment_id)
+    claimed_until = enrollment.next_send_at
     sequence = enrollment.sequence
     subscriber = enrollment.subscriber
 
@@ -54,19 +55,40 @@ class SequenceStepSendJob < ApplicationJob
 
     result = SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
 
-    if result.suppressed.any?
-      enrollment.suppress!(at: now)
-    elsif result.failed.any?
-      handle_failure(enrollment, result.failed.first[:error], now)
-    else
+    # The email is out whatever happened to the enrollment meanwhile.
+    if result.suppressed.none? && result.failed.none?
       bump_last_contacted!(subscriber, now)
       subscriber.add_tag!(step.sent_tag) if step.sent_tag
-      enrollment.await_action!(step, step_index, at: now)
-      enrollment.advance!(at: now)
     end
+
+    record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now)
   end
 
   private
+
+  # Sending takes a while, and the enrollment can exit, be claimed again
+  # after the lease, or have a step removed under it before we get back. Only
+  # move it on from what it is now, and only while the claim is still ours
+  # (leaving the sequence clears next_send_at, so that ends the claim too).
+  def record_result(enrollment_id, step, result, claimed_until:, at:)
+    SequenceEnrollment.transaction do
+      enrollment = SequenceEnrollment.lock.find_by(id: enrollment_id, next_send_at: claimed_until)
+      next if enrollment.nil?
+
+      if enrollment.sequence.steps.exclude?(step)
+        # Removing the step already left current_step on the one after it.
+        enrollment.current_step -= 1
+        enrollment.advance!(at: at)
+      elsif result.suppressed.any?
+        enrollment.suppress!(at: at)
+      elsif result.failed.any?
+        handle_failure(enrollment, result.failed.first[:error], at)
+      else
+        enrollment.await_action!(step, enrollment.current_step, at: at)
+        enrollment.advance!(at: at)
+      end
+    end
+  end
 
   def handle_failure(enrollment, error, now)
     attempts = enrollment.attempts + 1
