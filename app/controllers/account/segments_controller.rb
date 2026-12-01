@@ -66,6 +66,9 @@ class Account::SegmentsController < Account::ApplicationController
   # so the user can verify their filter is doing what they expect).
   # Doesn't persist anything.
   def preview
+    @team = current_user.teams.find(params[:team_id])
+    authorize! :read, Segment.new(team: @team)
+
     tree = begin
       JSON.parse(params[:rules].to_s)
     rescue
@@ -74,7 +77,7 @@ class Account::SegmentsController < Account::ApplicationController
     sql = nil
     if tree.is_a?(Hash)
       begin
-        sql = Segments::PredicateCompiler.new(tree, team: current_team).to_sql
+        sql = Segments::PredicateCompiler.new(tree, team: @team).to_sql
       rescue Segments::PredicateCompiler::InvalidTree => e
         return render json: {error: e.message}, status: :unprocessable_entity
       end
@@ -83,7 +86,7 @@ class Account::SegmentsController < Account::ApplicationController
       return render json: {error: errors.join(", ")}, status: :unprocessable_entity if errors.any?
     end
 
-    scope = current_team.subscribers
+    scope = @team.subscribers
     needs_company_join = sql&.include?("companies.") || referenced_fields(tree).any? { |k| k.start_with?("companies.", "company_attributes.") }
     scope = scope.left_outer_joins(:company) if needs_company_join
     scope = scope.where(sql) if sql.present?
