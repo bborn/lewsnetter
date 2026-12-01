@@ -144,4 +144,24 @@ class Account::EmailTemplatesControllerTest < ActionDispatch::IntegrationTest
     @template.reload
     refute_predicate @template.assets, :attached?
   end
+
+  test "destroy explains why a template in use is kept" do
+    @team.campaigns.create!(subject: "Broadcast", body_markdown: "Hi", email_template: @template, status: "scheduled")
+
+    assert_no_difference -> { EmailTemplate.count } do
+      delete account_email_template_url(@template)
+    end
+    assert_redirected_to account_email_template_url(@template)
+    assert_match(/scheduled or sending campaign uses this template/, flash[:alert])
+
+    delete account_email_template_url(@template, format: :json)
+    assert_response :unprocessable_entity
+  end
+
+  test "destroy removes a template nothing is about to send" do
+    delete account_email_template_url(@template)
+
+    assert_redirected_to account_team_email_templates_url(@team)
+    refute EmailTemplate.exists?(@template.id)
+  end
 end

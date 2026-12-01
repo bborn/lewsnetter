@@ -122,4 +122,14 @@ class Api::V1::EmailTemplatesControllerTest < Api::Test
     delete "/api/v1/email_templates/#{@another_email_template.id}", params: {access_token: another_access_token}
     assert_response :not_found
   end
+
+  test "destroy refuses a template a scheduled campaign uses" do
+    @team.campaigns.create!(subject: "Broadcast", body_markdown: "Hi", email_template: @email_template, status: "scheduled")
+
+    assert_no_difference("EmailTemplate.count") do
+      delete "/api/v1/email_templates/#{@email_template.id}", params: {access_token: access_token}
+    end
+    assert_response :unprocessable_entity
+    assert_match(/scheduled or sending campaign/, response.parsed_body["base"].to_sentence)
+  end
 end

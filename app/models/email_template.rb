@@ -41,6 +41,8 @@ class EmailTemplate < ApplicationRecord
 
   # 🚅 add validations above.
 
+  # Prepended so it runs before `dependent: :nullify` clears the campaigns.
+  before_destroy :release_campaigns, prepend: true
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -48,6 +50,25 @@ class EmailTemplate < ApplicationRecord
   # 🚅 add methods above.
 
   private
+
+  # A Markdown campaign can't render without its template, so one that is
+  # about to go out keeps it, and so does a step of an active or paused
+  # sequence (a paused one sends again once resumed). A step of a draft
+  # sequence becomes a plain-text email, the way SequenceStep stores a step
+  # with no template.
+  def release_campaigns
+    return if destroyed_by_association
+
+    if campaigns.where(status: %w[scheduled sending]).exists?
+      errors.add(:base, "A scheduled or sending campaign uses this template. Cancel the schedule or wait for delivery to finish before deleting it.")
+      throw :abort
+    elsif Sequence.where(status: %w[active paused]).joins(:steps).exists?(sequence_steps: {email_template_id: id})
+      errors.add(:base, "An active or paused sequence uses this template. Choose another template for its steps before deleting it.")
+      throw :abort
+    end
+
+    campaigns.where(status: "sequence").update_all(plain_text_only: true)
+  end
 
   # Hand-rolled validator (vs. ActiveStorage::Validations gem) because we
   # only need two rules and want to avoid pulling another dep. Runs over

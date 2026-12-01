@@ -124,10 +124,14 @@ class Account::EmailTemplatesController < Account::ApplicationController
   # DELETE /account/email_templates/:id
   # DELETE /account/email_templates/:id.json
   def destroy
-    @email_template.destroy
     respond_to do |format|
-      format.html { redirect_to [:account, @team, :email_templates], notice: I18n.t("email_templates.notifications.destroyed") }
-      format.json { head :no_content }
+      if @email_template.destroy
+        format.html { redirect_to [:account, @team, :email_templates], notice: I18n.t("email_templates.notifications.destroyed") }
+        format.json { head :no_content }
+      else
+        format.html { redirect_to [:account, @email_template], alert: @email_template.errors.full_messages.to_sentence }
+        format.json { render json: @email_template.errors, status: :unprocessable_entity }
+      end
     end
   end
 
