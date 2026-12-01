@@ -510,6 +510,83 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_equal true, other.subscribed, "Other team's subscriber must not be affected"
   end
 
+  # ----- One topic ARN on several teams (a shared AWS account, or a team
+  # that typed in another team's ARN) -----
+
+  def share_topic_with_other_team
+    other_team = create(:team)
+    other_team.create_ses_configuration!(
+      region: "us-east-1", encrypted_access_key_id: "AKIAOTHER", encrypted_secret_access_key: "secret",
+      sns_bounce_topic_arn: @bounce_topic, status: "verified"
+    )
+    other_team
+  end
+
+  def complaint_about(email, message_id)
+    post "/webhooks/ses/sns", params: {
+      "Type" => "Notification", "TopicArn" => @bounce_topic,
+      "Message" => {
+        eventType: "Complaint", mail: {messageId: message_id},
+        complaint: {complainedRecipients: [{emailAddress: email}]}
+      }.to_json
+    }.to_json, headers: {"CONTENT_TYPE" => "application/json"}
+    assert_response :ok
+  end
+
+  test "an event on a shared topic goes to the team that sent the message" do
+    first_team = @team
+    second_team = share_topic_with_other_team
+    second_subscriber = second_team.subscribers.create!(email: "victim@example.com", external_id: "s2", subscribed: true)
+
+    [[second_team, second_subscriber, first_team], [first_team, @subscriber, second_team]].each do |sender, recipient, bystander|
+      template = sender.email_templates.create!(name: "T", mjml_body: "<mjml></mjml>")
+      campaign = sender.campaigns.create!(subject: "S", email_template: template, status: "sent")
+      delivery = Delivery.create!(campaign: campaign, subscriber: recipient, ses_message_id: "shared-#{sender.id}", status: "sent")
+      bystander_before = [bystander.suppressions.count, bystander.subscribers.pluck(:subscribed)]
+
+      complaint_about("victim@example.com", delivery.ses_message_id)
+
+      assert_equal "complained", delivery.reload.status
+      assert_equal false, recipient.reload.subscribed
+      assert_equal ["victim@example.com"], sender.suppressions.map(&:email)
+      assert_equal bystander_before, [bystander.suppressions.count, bystander.subscribers.pluck(:subscribed)]
+    end
+  end
+
+  test "an event on a shared topic about a message none of its teams sent is ignored" do
+    second_team = share_topic_with_other_team
+    outsider = create(:team)
+    template = outsider.email_templates.create!(name: "T", mjml_body: "<mjml></mjml>")
+    campaign = outsider.campaigns.create!(subject: "S", email_template: template, status: "sent")
+    subscriber = outsider.subscribers.create!(email: "victim@example.com", external_id: "o1", subscribed: true)
+    Delivery.create!(campaign: campaign, subscriber: subscriber, ses_message_id: "outsider-msg", status: "sent")
+    Delivery.create!(campaign: @team.campaigns.create!(subject: "S", body_markdown: "Hi", status: "sent"),
+      subscriber: @subscriber, ses_message_id: nil, status: "sent")
+
+    ["outsider-msg", "unknown", nil].each { |message_id| complaint_about("victim@example.com", message_id) }
+
+    assert_empty [@team, second_team, outsider].flat_map(&:suppressions)
+    assert @subscriber.reload.subscribed
+    assert subscriber.reload.subscribed
+  end
+
+  test "a subscription confirmation on a shared topic is confirmed once" do
+    share_topic_with_other_team
+    fetched = []
+    original = Net::HTTP.method(:get)
+    Net::HTTP.define_singleton_method(:get) { |uri, *| fetched << uri.to_s }
+
+    post "/webhooks/ses/sns", params: {
+      "Type" => "SubscriptionConfirmation", "TopicArn" => @bounce_topic,
+      "SubscribeURL" => "https://sns.us-east-1.amazonaws.com/confirm-token"
+    }.to_json, headers: {"CONTENT_TYPE" => "application/json"}
+
+    assert_response :ok
+    assert_equal ["https://sns.us-east-1.amazonaws.com/confirm-token"], fetched
+  ensure
+    Net::HTTP.define_singleton_method(:get, original)
+  end
+
   # ----- H2: cross-tenant Delivery row pollution ------------------------------
 
   test "H2 — bounce arriving on Team B's topic does NOT mutate Team A's Delivery row even if ses_message_id matches" do

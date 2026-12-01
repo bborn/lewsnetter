@@ -13,7 +13,8 @@
 #      using a cert from sns.<region>.amazonaws.com. Closes H2/H3 in the
 #      data-isolation audit.
 #   2. TopicArn → Team::SesConfiguration lookup — routes the (now-trusted)
-#      payload to the correct tenant.
+#      payload to the correct tenant. When several teams have the same
+#      topic, the team whose Delivery has the event's message id gets it.
 #
 # In addition to flipping subscriber flags (used by segment filters), we
 # update the matching `Delivery` row by `ses_message_id` so per-campaign
@@ -77,7 +78,9 @@ class Webhooks::Ses::SnsController < ApplicationController
 
   def handle_subscription_confirmation(payload)
     topic_arn = payload["TopicArn"]
-    config = config_for_topic(topic_arn)
+    # A shared topic has one subscription to this URL, so confirming it once
+    # is right whichever team we attribute it to in the log.
+    config = configs_for_topic(topic_arn).first
     return unless config
 
     # Confirming requires a GET to the SubscribeURL. Net::HTTP is fine here.
@@ -95,8 +98,8 @@ class Webhooks::Ses::SnsController < ApplicationController
 
   def handle_notification(payload)
     topic_arn = payload["TopicArn"]
-    config = config_for_topic(topic_arn)
-    return unless config
+    configs = configs_for_topic(topic_arn)
+    return if configs.empty?
 
     message =
       begin
@@ -106,15 +109,19 @@ class Webhooks::Ses::SnsController < ApplicationController
         return
       end
 
-    team = config.team
+    mail = message["mail"] || {}
+    message_id = mail["messageId"]
+    team = team_for_message(configs, message_id)
+    if team.nil?
+      Rails.logger.warn("[SNS] topic=#{topic_arn} is used by #{configs.size} teams and none of them sent message_id=#{message_id.inspect}; ignored")
+      return
+    end
 
     # SES publishes two different notification shapes to SNS:
     #   1. "SES Notifications" (legacy, set via VerifiedEmail/Identity): uses `notificationType`.
     #   2. "SES Event Publishing" (configuration set → SNS destination, what we use): uses `eventType`.
     # We accept either key so the handler works for both wirings.
     event_type = message["eventType"] || message["notificationType"]
-    mail = message["mail"] || {}
-    message_id = mail["messageId"]
     Rails.logger.info("[SNS] received event_type=#{event_type.inspect} team=#{team.id} topic=#{topic_arn} message_id=#{message_id.inspect}")
 
     # Every handler below receives `team` so the Delivery lookup can be
@@ -143,8 +150,21 @@ class Webhooks::Ses::SnsController < ApplicationController
     end
   end
 
-  def config_for_topic(topic_arn)
-    return nil if topic_arn.blank?
+  # Teams sharing an AWS account share its topics, and any team can enter
+  # any ARN, so a topic alone doesn't say whose message an event is about.
+  # When several teams claim it, the event goes to the team that sent the
+  # message, found by its Delivery row; with none, it is ignored. A topic
+  # with one team behaves as it always has.
+  def team_for_message(configs, message_id)
+    return configs.first.team if configs.one?
+    return nil if message_id.blank?
+
+    Team.joins(campaigns: :deliveries)
+      .find_by(id: configs.map(&:team_id), deliveries: {ses_message_id: message_id})
+  end
+
+  def configs_for_topic(topic_arn)
+    return [] if topic_arn.blank?
     scope = Team::SesConfiguration.where(sns_bounce_topic_arn: topic_arn)
       .or(Team::SesConfiguration.where(sns_complaint_topic_arn: topic_arn))
     # Delivery topic was added with the Ses::SnsAutoWire rollout. The
@@ -154,7 +174,7 @@ class Webhooks::Ses::SnsController < ApplicationController
     if Team::SesConfiguration.column_names.include?("sns_delivery_topic_arn")
       scope = scope.or(Team::SesConfiguration.where(sns_delivery_topic_arn: topic_arn))
     end
-    scope.first
+    scope.order(:id).to_a
   end
 
   # Permanent bounces auto-unsubscribe the recipient. A single soft bounce
