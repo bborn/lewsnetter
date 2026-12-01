@@ -10,8 +10,9 @@ module Mcp
 
         requires_ability :update, ::Campaign
         description <<~DESC
-          Updates an existing campaign. The model enforces that sent campaigns cannot
-          have their body changed. Set plain_text_only: true to send a pure plain-text
+          Updates an existing campaign. Once a campaign is sending or sent, its subject,
+          preheader, body, plain_text_only and template can't change (raises
+          ActiveRecord::RecordInvalid); create a new campaign instead. Set plain_text_only: true to send a pure plain-text
           email (body_markdown sent verbatim, no HTML part, template, or tracking).
           Validation errors raise ActiveRecord::RecordInvalid.
         DESC

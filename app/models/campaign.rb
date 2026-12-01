@@ -65,6 +65,7 @@ class Campaign < ApplicationRecord
   validate :body_present_in_some_form
   validate :sequence_status_is_permanent
   validate :send_status_cannot_be_reopened, on: :update
+  validate :sent_content_is_permanent, on: :update
   validate :plain_text_requires_markdown_body
   validate :assets_must_be_images_under_max_size
   # 🚅 add validations above.
@@ -378,6 +379,20 @@ class Campaign < ApplicationRecord
     when "sending"
       errors.add(:status, "can't reopen a campaign while it's sending") unless status.in?(%w[sent failed])
     end
+  end
+
+  # What subscribers received is the record: reports, postmortems and the
+  # version history all describe it. Once a campaign is sending or sent, its
+  # content stays as it went out; send a new campaign to change it.
+  SENT_CONTENT_ATTRIBUTES = %w[subject preheader body_markdown body_mjml plain_text_only email_template_id].freeze
+
+  def sent_content_is_permanent
+    return unless status_in_database.in?(%w[sending sent])
+
+    changed = SENT_CONTENT_ATTRIBUTES.select { |attr| will_save_change_to_attribute?(attr) }
+    return if changed.empty?
+
+    errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_in_database}; create a new campaign instead")
   end
 
   # The dispatcher's "why this didn't send" note only describes the draft it

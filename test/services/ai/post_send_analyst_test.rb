@@ -119,7 +119,8 @@ module AI
     end
 
     test "the prompt includes the current Markdown campaign copy" do
-      @campaign.update!(body_markdown: "## Markdown-only copy", body_mjml: nil)
+      # Sent content is permanent through the model; set the fixture directly.
+      @campaign.update_columns(body_markdown: "## Markdown-only copy", body_mjml: nil)
 
       assert_includes analysis_prompt, "## Markdown-only copy"
     end
@@ -127,7 +128,7 @@ module AI
     test "the prompt prefers Markdown and keeps a legacy text fallback" do
       assert_includes analysis_prompt, "Body excerpt:\nHi there"
 
-      @campaign.update!(body_markdown: "Preferred copy")
+      @campaign.update_columns(body_markdown: "Preferred copy")
       prompt = analysis_prompt
       assert_includes prompt, "Body excerpt:\nPreferred copy"
       refute_includes prompt, "Hi there"

@@ -13,6 +13,26 @@ module Mcp
           @campaign = @team.campaigns.create!(subject: "Original", status: "draft", body_markdown: "Original body")
         end
 
+        test "refuses to change the content of a sending or sent campaign" do
+          %w[sending sent].each do |status|
+            campaign = @team.campaigns.create!(subject: "As sent", body_markdown: "Sent copy", status: status)
+
+            error = assert_raises(ActiveRecord::RecordInvalid, status) do
+              Update.new.invoke(arguments: {"id" => campaign.id, "body_markdown" => "Rewritten", "subject" => "New"}, context: @ctx)
+            end
+            assert_match(/Subject and Body can't change once a campaign is #{status}/, error.message)
+            assert_equal ["As sent", "Sent copy"], campaign.reload.values_at(:subject, :body_markdown)
+          end
+        end
+
+        test "a failed campaign can still be edited before it is resumed" do
+          campaign = @team.campaigns.create!(subject: "Typo", body_markdown: "Body", status: "failed")
+
+          Update.new.invoke(arguments: {"id" => campaign.id, "subject" => "Fixed"}, context: @ctx)
+
+          assert_equal "Fixed", campaign.reload.subject
+        end
+
         test "updates subject" do
           result = Update.new.invoke(
             arguments: {"id" => @campaign.id, "subject" => "Updated Subject"},

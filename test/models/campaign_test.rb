@@ -433,4 +433,11 @@ class CampaignTest < ActiveSupport::TestCase
       permitted_classes: [Time, Date, DateTime, ActiveSupport::TimeWithZone, ActiveSupport::TimeZone, Symbol]
     )
   end
+
+  test "a sent campaign's status bookkeeping still saves" do
+    campaign = create(:campaign, status: "sending")
+
+    assert campaign.update(status: "sent", sent_at: Time.current, stats: {"sent" => 1})
+    assert campaign.update(stats: {"sent" => 2})
+  end
 end
