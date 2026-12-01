@@ -34,6 +34,12 @@ Rails.application.config.after_initialize do
   next unless config.cf_aig_token.present?
   next unless defined?(RubyLLM::Providers::Anthropic)
 
+  # RubyLLM won't call a provider without an API key. With a stored key there
+  # is none here; the headers below never send this value.
+  if config.gateway_holds_key? && config.api_key.blank?
+    RubyLLM.configure { |c| c.anthropic_api_key = "stored-in-cloudflare-ai-gateway" }
+  end
+
   RubyLLM::Providers::Anthropic.class_eval do
     define_method(:headers) do
       {

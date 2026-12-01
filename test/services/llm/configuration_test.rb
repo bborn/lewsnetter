@@ -52,6 +52,25 @@ module Llm
       assert_equal "claude-haiku-4-5", config.default_model
     end
 
+    test "usable without an API key when a Cloudflare gateway holds it" do
+      gateway = {base_url: "https://gateway.example.com/v1/anthropic", cf_aig_token: "cfut_test"}
+
+      [{}, {provider: "cloudflare"}, {provider: "anthropic"}].each do |provider|
+        assert Configuration.new(credentials: {llm: gateway.merge(provider)}, env: {}).usable?, provider
+      end
+      assert Configuration.new(credentials: {}, env: {"LLM_BASE_URL" => gateway[:base_url], "CF_AIG_TOKEN" => gateway[:cf_aig_token]}).usable?
+    end
+
+    test "half a gateway configuration isn't usable" do
+      [
+        {base_url: "https://gateway.example.com/v1/anthropic"},
+        {cf_aig_token: "cfut_test"},
+        {base_url: "https://gateway.example.com/v1", cf_aig_token: "cfut_test", provider: "openai_compatible"}
+      ].each do |llm|
+        refute Configuration.new(credentials: {llm: llm}, env: {}).usable?, llm
+      end
+    end
+
     test ".current returns a Configuration built from app credentials + ENV" do
       assert_kind_of Configuration, Configuration.current
     end

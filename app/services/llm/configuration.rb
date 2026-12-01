@@ -30,7 +30,13 @@ module Llm
     end
 
     def usable?
-      api_key.present?
+      api_key.present? || gateway_holds_key?
+    end
+
+    # With Cloudflare's Stored Keys the provider key lives in the gateway, so
+    # its URL and token are enough (see cloudflare_ai_gateway.rb).
+    def gateway_holds_key?
+      cf_aig_token.present? && base_url.present? && provider.in?([:anthropic, :cloudflare])
     end
 
     def api_key
