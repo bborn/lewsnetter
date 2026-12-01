@@ -50,6 +50,22 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     assert_equal "Acme Corp", alice.custom_attributes["company"]
   end
 
+  test "stores list attributes as arrays, like the API and MCP do" do
+    existing = @team.subscribers.create!(external_id: "r1", email: "r1@example.com",
+      custom_attributes: {"plan" => "pro", "legacy_tags" => "x,y"})
+    import = Subscribers::Import.new(team: @team)
+    import.csv.attach(
+      io: StringIO.new(%(external_id,email,feature_tags,city\nr1,r1@example.com,"billing,crm","Paris, France"\n)),
+      filename: "lists.csv", content_type: "text/csv"
+    )
+    import.save!
+
+    ImportSubscribersJob.perform_now(import.id)
+
+    assert_equal({"plan" => "pro", "legacy_tags" => "x,y", "feature_tags" => %w[billing crm], "city" => "Paris, France"},
+      existing.reload.custom_attributes)
+  end
+
   test "parses subscribed booleans across true/false/yes/no" do
     ImportSubscribersJob.perform_now(@import.id)
 

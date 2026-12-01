@@ -144,13 +144,9 @@ class ImportSubscribersJob < ApplicationJob
     # Anything that isn't a known top-level field gets folded into
     # custom_attributes. Existing custom_attributes are preserved and merged.
     # Keys are stringified since custom_attributes is a JSON column.
-    custom = subscriber.custom_attributes || {}
-    row.each do |key, value|
-      next if KNOWN_FIELDS.include?(key)
-      next if value.nil?
-      custom[key.to_s] = value
-    end
-    subscriber.custom_attributes = custom
+    imported = row.except(*KNOWN_FIELDS).compact.stringify_keys
+    subscriber.custom_attributes = (subscriber.custom_attributes || {})
+      .merge(Subscribers::AttributeNormalizer.call(imported))
 
     if subscriber.save
       {outcome: was_new ? :created : :updated, email: subscriber.email, errors: []}
