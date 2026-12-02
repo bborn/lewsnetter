@@ -67,6 +67,17 @@ module Mcp
           end
         end
 
+        test "refuses to edit the email a sequence step sends" do
+          step = create(:sequence, team: @team).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+
+          error = assert_raises(ActiveRecord::RecordInvalid) do
+            Update.new.invoke(arguments: {"id" => step.campaign_id, "body_markdown" => "Changed"}, context: @ctx)
+          end
+
+          assert_match(/edit the step instead/, error.message)
+          assert_equal "Step copy", step.campaign.reload.body_markdown
+        end
+
         test "raises RecordInvalid when clearing subject" do
           assert_raises(ActiveRecord::RecordInvalid) do
             Update.new.invoke(arguments: {"id" => @campaign.id, "subject" => ""}, context: @ctx)

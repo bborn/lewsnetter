@@ -64,6 +64,7 @@ class Campaign < ApplicationRecord
   validate :sender_address_belongs_to_team
   validate :body_present_in_some_form
   validate :sequence_status_is_permanent
+  validate :sequence_content_comes_from_step, on: :update
   validate :send_status_cannot_be_reopened, on: :update
   validate :sent_content_is_permanent, on: :update
   validate :plain_text_requires_markdown_body
@@ -368,6 +369,18 @@ class Campaign < ApplicationRecord
     return if new_record? || !will_save_change_to_status?
     return unless status_in_database == "sequence" || status == "sequence"
     errors.add(:status, "can't change for a sequence step's email")
+  end
+
+  # A step's columns are the source of truth for its email. An edit here
+  # would be sent to enrolled subscribers while the step still shows the old
+  # copy, and the next save of the step would undo it.
+  def sequence_content_comes_from_step
+    return unless status_in_database == "sequence"
+    step = SequenceStep.find_by(campaign_id: id)
+    return if step.nil?
+
+    differs = step.campaign_content.any? { |name, value| attribute_changed?(name.to_s) && self[name] != value }
+    errors.add(:base, "belongs to a sequence step; edit the step instead") if differs
   end
 
   def send_status_cannot_be_reopened

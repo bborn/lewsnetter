@@ -421,6 +421,72 @@ class CampaignTest < ActiveSupport::TestCase
     assert @campaign.valid?, @campaign.errors.full_messages.to_sentence
   end
 
+  test "a step's backing campaign only takes the step's content" do
+    team = create(:team)
+    template = team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}</mj-body></mjml>")
+    sender = team.sender_addresses.create!(email: "other@example.com", verified: true, ses_status: "verified")
+    segment = team.segments.create!(name: "S", definition: {"predicate" => "subscribed = 1"})
+    step = create(:sequence, team: team).steps.create!(delay_minutes: 0, subject: "Welcome", preheader: "Hi", body_markdown: "Step copy", email_template: template)
+
+    {
+      subject: "Changed", preheader: "Changed", body_markdown: "Changed", body_mjml: template.mjml_body,
+      email_template_id: nil, plain_text_only: true, segment_id: segment.id, sender_address_id: sender.id
+    }.each do |name, value|
+      campaign = Campaign.find(step.campaign_id)
+
+      refute campaign.update(name => value), name
+      assert_includes campaign.errors[:base], "belongs to a sequence step; edit the step instead"
+      assert_equal [step.campaign_content[name]], [campaign.reload[name]], name
+    end
+
+    assert Campaign.find(step.campaign_id).update(subject: "Welcome", scheduled_for: 1.day.from_now)
+  end
+
+  test "edits to the step and the sequence still reach the backing campaign" do
+    team = create(:team)
+    template = team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}</mj-body></mjml>")
+    sender = team.sender_addresses.create!(email: "new@example.com", verified: true, ses_status: "verified")
+    sequence = create(:sequence, team: team)
+    step = sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+
+    step.update!(subject: "Welcome 2", preheader: "Pre", body_markdown: "New copy", email_template: template)
+    assert_equal ["Welcome 2", "Pre", "New copy", template.id, false],
+      Campaign.find(step.campaign_id).values_at(:subject, :preheader, :body_markdown, :email_template_id, :plain_text_only)
+
+    step.update!(email_template: nil)
+    assert Campaign.find(step.campaign_id).plain_text_only?
+
+    Sequence.find(sequence.id).update!(sender_address: sender)
+    assert_equal sender.id, Campaign.find(step.campaign_id).sender_address_id
+  end
+
+  test "a sequence can change sender while a backing campaign still differs from its step" do
+    team = create(:team)
+    sender = team.sender_addresses.create!(email: "new@example.com", verified: true, ses_status: "verified")
+    sequence = create(:sequence, team: team)
+    step = sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+    Campaign.where(id: step.campaign_id).update_all(body_markdown: "Edited before")
+
+    Sequence.find(sequence.id).update!(sender_address: sender)
+
+    assert_equal sender.id, Campaign.find(step.campaign_id).sender_address_id
+  end
+
+  test "a backing campaign without a step can be edited" do
+    campaign = Campaign.create!(team: create(:team), subject: "Orphan", body_markdown: "Hi", status: "sequence")
+
+    assert campaign.update(subject: "Changed")
+  end
+
+  test "a step whose backing campaign was edited earlier can still be saved" do
+    step = create(:sequence, team: create(:team)).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+    Campaign.where(id: step.campaign_id).update_all(body_markdown: "Edited before", body_mjml: "<mjml></mjml>")
+
+    SequenceStep.find(step.id).update!(subject: "Welcome 2")
+
+    assert_equal ["Welcome 2", "Step copy", nil], Campaign.find(step.campaign_id).values_at(:subject, :body_markdown, :body_mjml)
+  end
+
   private
 
   # PaperTrail stores object_changes as YAML by default; round-trip it the

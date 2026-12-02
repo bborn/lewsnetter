@@ -44,6 +44,18 @@ class Api::V1::CampaignLifecycleTest < Api::V1::Test
     end
   end
 
+  test "a sequence step's email can't be edited through the API" do
+    step = create(:sequence, team: @team).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+
+    patch "/api/v1/campaigns/#{step.campaign_id}",
+      params: {campaign: {body_markdown: "Changed"}},
+      headers: {"Authorization" => "Bearer #{access_token}"},
+      as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal "Step copy", step.campaign.reload.body_markdown
+  end
+
   private
 
   def update_status(status)

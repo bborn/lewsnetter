@@ -99,6 +99,21 @@ class SequenceStep < ApplicationRecord
     end
   end
 
+  # What the backing campaign sends. Campaign rejects edits that differ.
+  def campaign_content
+    {
+      subject: subject,
+      preheader: preheader,
+      body_markdown: body_markdown,
+      body_mjml: nil,
+      email_template_id: email_template_id,
+      # No template = a plain-text email (Campaign needs one or the other).
+      plain_text_only: email_template_id.nil?,
+      segment_id: nil,
+      sender_address_id: sequence.sender_address_id
+    }
+  end
+
   # 🚅 add methods above.
 
   private
@@ -149,17 +164,7 @@ class SequenceStep < ApplicationRecord
   end
 
   def sync_backing_campaign
-    attrs = {
-      team: sequence.team,
-      status: "sequence",
-      subject: subject,
-      preheader: preheader,
-      body_markdown: body_markdown,
-      email_template: email_template,
-      # No template = a plain-text email (Campaign needs one or the other).
-      plain_text_only: email_template.nil?,
-      sender_address: sequence.sender_address
-    }
+    attrs = {team: sequence.team, status: "sequence", **campaign_content}
     if campaign
       campaign.update!(attrs)
     else
