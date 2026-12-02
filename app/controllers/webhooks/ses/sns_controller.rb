@@ -200,7 +200,7 @@ class Webhooks::Ses::SnsController < ApplicationController
       )
     end
 
-    handle_soft_bounce(team, bounce, bounce_subtype) if bounce_type == "Transient"
+    handle_soft_bounce(team, bounce, bounce_subtype, message_id) if bounce_type == "Transient"
 
     return unless bounce_type == "Permanent"
 
@@ -214,11 +214,10 @@ class Webhooks::Ses::SnsController < ApplicationController
       # purged). Idempotent — re-fires of the same SNS event are a no-op.
       Suppression.suppress(team: team, email: email, reason: "hard_bounce", source: bounce_subtype)
 
-      subscriber = team.subscribers.find_by(email: email)
-      next unless subscriber
-
-      subscriber.update!(subscribed: false, bounced_at: Time.current)
-      Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} unsubscribed (permanent)")
+      subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
+        subscriber.update!(subscribed: false, bounced_at: Time.current)
+        Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} unsubscribed (permanent)")
+      end
     end
   end
 
@@ -226,17 +225,16 @@ class Webhooks::Ses::SnsController < ApplicationController
   # soft-bounced on SOFT_BOUNCE_THRESHOLD consecutive campaigns it goes on
   # the suppression list. The subscriber row is left subscribed so an
   # operator can lift the suppression without re-subscribing anyone.
-  def handle_soft_bounce(team, bounce, bounce_subtype)
+  def handle_soft_bounce(team, bounce, bounce_subtype, message_id)
     Array(bounce["bouncedRecipients"]).each do |recipient|
       email = recipient["emailAddress"].to_s.downcase
       next if email.blank?
 
-      subscriber = team.subscribers.find_by(email: email)
-      next unless subscriber
-
-      row = Suppression.suppress_after_repeated_soft_bounces(team: team, subscriber: subscriber)
-      if row
-        Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} suppressed (repeated soft bounce, last=#{bounce_subtype})")
+      subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
+        row = Suppression.suppress_after_repeated_soft_bounces(team: team, subscriber: subscriber)
+        if row
+          Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} suppressed (repeated soft bounce, last=#{bounce_subtype})")
+        end
       end
     end
   rescue => e
@@ -262,11 +260,10 @@ class Webhooks::Ses::SnsController < ApplicationController
     Array(mail["destination"]).each do |raw_email|
       email = raw_email.to_s.downcase
       next if email.blank?
-      subscriber = team.subscribers.find_by(email: email)
-      next unless subscriber
-
-      subscriber.update!(subscribed: false, bounced_at: Time.current)
-      Rails.logger.info("[SNS:reject] team=#{team.id} email=#{email} unsubscribed (reason=#{reason})")
+      subscribers_for(team, raw_email, message_id).each do |subscriber|
+        subscriber.update!(subscribed: false, bounced_at: Time.current)
+        Rails.logger.info("[SNS:reject] team=#{team.id} email=#{email} unsubscribed (reason=#{reason})")
+      end
     end
   end
 
@@ -289,11 +286,10 @@ class Webhooks::Ses::SnsController < ApplicationController
       # no future campaign can re-add this address. Idempotent on re-fires.
       Suppression.suppress(team: team, email: email, reason: "complaint", source: feedback_type)
 
-      subscriber = team.subscribers.find_by(email: email)
-      next unless subscriber
-
-      subscriber.update!(subscribed: false, complained_at: Time.current)
-      Rails.logger.info("[SNS:complaint] team=#{team.id} email=#{email} unsubscribed (complaint)")
+      subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
+        subscriber.update!(subscribed: false, complained_at: Time.current)
+        Rails.logger.info("[SNS:complaint] team=#{team.id} email=#{email} unsubscribed (complaint)")
+      end
     end
   end
 
@@ -311,6 +307,23 @@ class Webhooks::Ses::SnsController < ApplicationController
     Rails.logger.info("[SNS:delivery] team=#{team.id} message_id=#{message_id.inspect}")
   end
 
+  # The team's subscribers an event's address belongs to. Subscriber emails
+  # keep the case they were typed in and are encrypted, so a lookup only finds
+  # an exact spelling: the event's own, its lowercase form, and the one on the
+  # subscriber this message was sent to.
+  def subscribers_for(team, address, message_id)
+    address = address.to_s
+    recipient = delivery_for(team, message_id)&.subscriber
+    spellings = [address, address.downcase]
+    spellings << recipient.email if recipient && recipient.email.strip.casecmp?(address)
+    team.subscribers.where(email: spellings.uniq)
+  end
+
+  def delivery_for(team, message_id)
+    return if message_id.blank?
+    Delivery.joins(:campaign).where(campaigns: {team_id: team.id}).find_by(ses_message_id: message_id)
+  end
+
   # Find the Delivery row by SES MessageId and yield it for in-place update.
   # Scoped to the team that owns the SNS topic (H2): without this, a
   # malicious tenant could craft a payload referencing another team's
@@ -320,9 +333,7 @@ class Webhooks::Ses::SnsController < ApplicationController
   # + skip; subscriber-flag updates in the caller still proceed.
   def update_delivery_for(team, message_id)
     return if message_id.blank?
-    delivery = Delivery.joins(:campaign)
-      .where(campaigns: {team_id: team.id})
-      .find_by(ses_message_id: message_id)
+    delivery = delivery_for(team, message_id)
     if delivery.nil?
       Rails.logger.info("[SNS] no Delivery match for team=#{team.id} message_id=#{message_id.inspect}")
       return

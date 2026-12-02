@@ -487,6 +487,82 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  def post_event(message)
+    post_sns("Type" => "Notification", "TopicArn" => @bounce_topic, "Message" => message.to_json)
+  end
+
+  # Subscriber emails keep the case they were typed in.
+  test "a bounce, complaint or reject finds a subscriber stored with capitals" do
+    {
+      "Bounce" => {bounce: {bounceType: "Permanent", bouncedRecipients: [{emailAddress: "Victim@Example.com"}]}},
+      "Complaint" => {complaint: {complainedRecipients: [{emailAddress: "Victim@Example.com"}]}},
+      "Reject" => {reject: {reason: "Bad content"}, mail: {destination: ["Victim@Example.com"]}}
+    }.each do |type, message|
+      @subscriber.update!(email: "Victim@Example.com", subscribed: true)
+
+      post_event(message.merge(eventType: type))
+
+      assert_equal false, @subscriber.reload.subscribed, type
+    end
+  end
+
+  test "an event spelling the address differently finds the subscriber the message went to" do
+    make_delivery(ses_message_id: "msg-case")
+
+    ["Victim@Example.com", " Victim@Example.com "].each do |stored|
+      @subscriber.update!(email: stored, subscribed: true, complained_at: nil)
+
+      post_event(eventType: "Complaint", mail: {messageId: "msg-case"},
+        complaint: {complainedRecipients: [{emailAddress: "victim@example.com"}]})
+
+      assert_equal false, @subscriber.reload.subscribed, stored.inspect
+      assert_not_nil @subscriber.complained_at
+    end
+  end
+
+  test "an address other than the one the message went to leaves that subscriber alone" do
+    make_delivery(ses_message_id: "msg-other")
+
+    post_event(eventType: "Complaint", mail: {messageId: "msg-other"},
+      complaint: {complainedRecipients: [{emailAddress: "someone-else@example.com"}]})
+
+    assert_equal true, @subscriber.reload.subscribed
+  end
+
+  test "every row sharing the address is unsubscribed" do
+    copies = [
+      @team.subscribers.create!(email: "victim@example.com", external_id: "v2", subscribed: true),
+      @team.subscribers.create!(email: "Victim@Example.com", external_id: "v3", subscribed: true)
+    ]
+
+    post_event(eventType: "Bounce", bounce: {bounceType: "Permanent", bouncedRecipients: [{emailAddress: "Victim@Example.com"}]})
+
+    assert_equal [false], [@subscriber, *copies].map { it.reload.subscribed }.uniq
+  end
+
+  test "repeated soft bounces suppress an address stored with capitals" do
+    @subscriber.update!(email: "Victim@Example.com")
+    3.times do |i|
+      make_delivery(ses_message_id: "msg-cap-#{i}", sent_at: (3 - i).days.ago)
+      post_sns(soft_bounce_payload("msg-cap-#{i}"))
+    end
+
+    assert_equal "repeated_soft_bounce", @team.suppressions.find_by!(email: "victim@example.com").reason
+  end
+
+  test "a message id from another team's send doesn't reach that team's subscriber" do
+    other_team = create(:team)
+    outsider = other_team.subscribers.create!(email: "Victim@Example.com", external_id: "o1", subscribed: true)
+    template = other_team.email_templates.create!(name: "T", mjml_body: "<mjml></mjml>")
+    campaign = other_team.campaigns.create!(subject: "Other", email_template: template, status: "sent")
+    Delivery.create!(campaign: campaign, subscriber: outsider, ses_message_id: "msg-theirs", status: "sent")
+
+    post_event(eventType: "Complaint", mail: {messageId: "msg-theirs"},
+      complaint: {complainedRecipients: [{emailAddress: "Victim@Example.com"}]})
+
+    assert_equal true, outsider.reload.subscribed
+  end
+
   test "cross-tenant routing — a bounce on team A's topic does not unsubscribe team B's subscriber" do
     other_team = create(:team)
     other_team.subscribers.create!(email: "victim@example.com", external_id: "ov", subscribed: true)
