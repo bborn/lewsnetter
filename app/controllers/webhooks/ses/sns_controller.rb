@@ -319,9 +319,15 @@ class Webhooks::Ses::SnsController < ApplicationController
     team.subscribers.where(email: spellings.uniq)
   end
 
+  # Called once per recipient and again for the delivery update, so keep the
+  # row for the rest of this request.
   def delivery_for(team, message_id)
     return if message_id.blank?
-    Delivery.joins(:campaign).where(campaigns: {team_id: team.id}).find_by(ses_message_id: message_id)
+    @deliveries ||= {}
+    @deliveries.fetch([team.id, message_id]) do
+      @deliveries[[team.id, message_id]] =
+        Delivery.joins(:campaign).where(campaigns: {team_id: team.id}).find_by(ses_message_id: message_id)
+    end
   end
 
   # Find the Delivery row by SES MessageId and yield it for in-place update.
