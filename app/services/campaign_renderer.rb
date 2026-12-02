@@ -18,8 +18,8 @@
 #     {{unsubscribe_url}} and any top-level key from subscriber.custom_attributes.
 #   - Compile MJML → HTML via mjml-rails.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
-#   - Return html + a stripped plain-text alternative + the personalized
-#     subject + preheader.
+#   - Add the hidden preheader and build a plain-text alternative.
+#   - Return html + text + the personalized subject + preheader.
 #
 # Unknown variables (e.g. {{foo}} where the subscriber has no `foo` attribute)
 # are intentionally left in place so a user sending a test to themselves
@@ -49,12 +49,16 @@ class CampaignRenderer
     return plain_text_result if @campaign.plain_text_only?
 
     html = render_html
+    # Built before tracking so the text part shows the real link targets.
+    text = html_to_text(html)
+    preheader = substitute(@campaign.preheader.to_s)
+    html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
     Result.new(
       html: html,
-      text: strip_to_text(html),
+      text: text,
       subject: substitute(@campaign.subject.to_s),
-      preheader: substitute(@campaign.preheader.to_s)
+      preheader: preheader
     )
   end
 
@@ -65,7 +69,7 @@ class CampaignRenderer
   # click-tracking — a plain-text email is intentionally tracker-free. Liquid
   # variable substitution still runs (personalization + {{unsubscribe_url}}),
   # and the author's line breaks are preserved (no whitespace collapsing the
-  # way strip_to_text does for the HTML alternative).
+  # the HTML alternative's text part does).
   def plain_text_result
     Result.new(
       html: nil,
@@ -432,7 +436,96 @@ class CampaignRenderer
     UnsubscribeUrlHelper.url_for(subscriber: subscriber)
   end
 
-  def strip_to_text(html)
-    ActionView::Base.full_sanitizer.sanitize(html.to_s).gsub(/\s+/, " ").strip
+  # Inboxes show the first text in the body next to the subject. The
+  # preheader goes first, hidden, followed by invisible spacer characters so
+  # the body's opening words don't trail after it in the preview.
+  PREHEADER_STYLE = "display:none;font-size:1px;color:#ffffff;line-height:1px;" \
+    "max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all".freeze
+  PREHEADER_SPACER = ("&#847;&zwnj;&nbsp;" * 90).freeze
+
+  def add_preheader(html, preheader)
+    return html if preheader.blank? || author_preview?
+
+    div = %(<div style="#{PREHEADER_STYLE}" aria-hidden="true">#{ERB::Util.html_escape(preheader)}#{PREHEADER_SPACER}</div>)
+    html.sub(/<body\b[^>]*>/i) { |tag| "#{tag}#{div}" }
+  end
+
+  # A template or legacy MJML body with its own <mj-preview> already sets the
+  # preview text.
+  def author_preview?
+    [@campaign.email_template&.mjml_body, @campaign.body_mjml].any? { |mjml| mjml.to_s.include?("<mj-preview") }
+  end
+
+  TEXT_BLOCKS = %w[p div table tr ul ol blockquote pre section header footer article].freeze
+  TEXT_HEADINGS = %w[h1 h2 h3 h4 h5 h6].freeze
+
+  # The text/plain alternative: the email's words in reading order, with
+  # paragraph breaks, links as "label (url)", list items as "- item" and
+  # images as their alt text. Hidden elements (preheader, honeypot) are left
+  # out.
+  def html_to_text(html)
+    doc = Nokogiri::HTML5(html.to_s)
+    doc.css("head, style, script, title").remove
+    out = +""
+    append_text(doc.at_css("body") || doc, out)
+    out.lines.map { |line| tidy_text_line(line) }.join("\n")
+      .gsub(/\n{3,}/, "\n\n").strip
+  end
+
+  # Collapse spacing, keeping the indent of a nested list item.
+  def tidy_text_line(line)
+    indent = line[/\A {2,}(?=- )/].to_s
+    indent + line.strip.gsub(/[ \t]+/, " ")
+  end
+
+  def append_text(node, out)
+    node.children.each do |child|
+      if child.text?
+        out << child.text.gsub(/\s+/, " ")
+      elsif child.element? && !hidden_element?(child)
+        append_element_text(child, out)
+      end
+    end
+  end
+
+  def append_element_text(el, out)
+    case el.name
+    when "br" then out << "\n"
+    when "hr" then out << "\n\n---\n\n"
+    when "img"
+      alt = el["alt"].to_s.strip
+      out << "[#{alt}]" if alt.present?
+    when "a" then out << link_text(el)
+    when "li"
+      item = +""
+      append_text(el, item)
+      out << "\n- " << item.strip.gsub(/\s*\n\s*/, "\n  ")
+    when *TEXT_HEADINGS
+      out << "\n\n"
+      append_text(el, out)
+      out << "\n\n"
+    when *TEXT_BLOCKS
+      out << "\n"
+      append_text(el, out)
+      out << "\n"
+    else
+      append_text(el, out)
+    end
+  end
+
+  def link_text(el)
+    label = +""
+    append_text(el, label)
+    label = label.gsub(/\s+/, " ").strip
+    href = el["href"].to_s.strip
+    target = href.delete_prefix("mailto:")
+    return label if href.blank? || href.start_with?("#") || label == href || label == target
+    return href if label.empty?
+
+    "#{label} (#{href})"
+  end
+
+  def hidden_element?(el)
+    el["aria-hidden"] == "true" || el["style"].to_s.match?(/display\s*:\s*none/i)
   end
 end

@@ -64,6 +64,75 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_equal "Hello {{unknown_var}}", result.subject
   end
 
+  test "puts the preheader first in the body, hidden, so inboxes preview it" do
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+
+    body = Nokogiri::HTML5(result.html).at_css("body")
+    first = body.element_children.first
+    assert_equal "Quick note for Alice", first.text.gsub(/[\u034f\u200c\u00a0]/, "").strip
+    assert_match(/display:none/, first["style"])
+    assert_equal "true", first["aria-hidden"]
+    refute_includes result.text, "Quick note for Alice", "the preheader stays out of the text part"
+  end
+
+  test "the preheader is escaped and left out when blank or when the template has its own mj-preview" do
+    @campaign.update!(preheader: "<b>Deals</b> & more")
+    html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+    assert_includes html, "&lt;b&gt;Deals&lt;/b&gt; &amp; more"
+
+    @campaign.update!(preheader: "")
+    refute_includes CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html, "mso-hide:all\" aria-hidden"
+
+    @campaign.update!(preheader: "Set here")
+    @template.update!(mjml_body: @template.mjml_body.sub("<mj-body>", "<mj-head><mj-preview>Own preview</mj-preview></mj-head><mj-body>"))
+    @campaign.update!(body_mjml: @template.mjml_body)
+    html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+    refute_includes html, "Set here"
+    assert_includes html, "Own preview"
+  end
+
+  test "the text part keeps paragraphs, list items, link targets and image alt text" do
+    @template.update!(mjml_body: "<mjml><mj-body>{{body}}<mj-section><mj-column><mj-text>Footer: <a href=\"{{unsubscribe_url}}\">Unsubscribe</a></mj-text></mj-column></mj-section></mj-body></mjml>")
+    @campaign.update!(body_mjml: nil, body_markdown: <<~MD)
+      # Big news
+
+      Hi {{first_name}}, read [the post](https://example.com/post).
+
+      - First thing
+      - Second thing
+
+      ![A chart of growth](https://example.com/chart.png)
+
+      Visit https://example.com/plain directly.
+    MD
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: nil).call
+    text = result.text
+
+    assert_includes text, "Big news\n\nHi Alice, read the post (https://example.com/post)."
+    assert_includes text, "- First thing\n- Second thing"
+
+    @campaign.update!(body_markdown: "- Loose one\n\n- Loose two\n  - Nested\n")
+    assert_includes CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.text,
+      "- Loose one\n- Loose two\n  - Nested"
+    assert_includes text, "[A chart of growth]"
+    assert_includes text, "Visit https://example.com/plain directly."
+    assert_match %r{Unsubscribe \(https?://[^)]+/unsubscribe/}, text
+    refute_match(/<[a-z]/i, text)
+    refute_match(/  /, text)
+  end
+
+  test "the text part shows real link targets even when links are click-tracked" do
+    @campaign.update!(body_mjml: @template.mjml_body.sub("Hello", %(<a href="https://example.com/x">Hello</a>)))
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent")
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery).call
+
+    assert_includes result.html, "/track/c/"
+    assert_includes result.text, "Hello (https://example.com/x)"
+    refute_includes result.text, "/track/"
+  end
+
   test "falls back to the email_template body when body_mjml is blank" do
     @campaign.update_columns(body_mjml: nil)
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
