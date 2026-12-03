@@ -53,7 +53,7 @@ if defined?(Api::V1::ApplicationController)
       return render(json: {error: "external_id is required"}, status: :bad_request) unless external_id
 
       subscriber = team.subscribers.find_by(external_id: external_id)
-      if subscriber.nil? && !(payload[:auto_create] && payload[:email].present?)
+      if subscriber.nil? && !(auto_create?(payload) && payload[:email].present?)
         return render(json: {error: "Subscriber not found for external_id=#{external_id}"}, status: :not_found)
       end
 
@@ -130,6 +130,12 @@ if defined?(Api::V1::ApplicationController)
 
     def find_team_for_push
       Team.find(params[:team_id])
+    end
+
+    # Form-encoded requests carry every value as a string, so "false" and
+    # "0" need casting to mean no.
+    def auto_create?(payload)
+      ActiveModel::Type::Boolean.new.cast(payload[:auto_create])
     end
 
     def track_params
