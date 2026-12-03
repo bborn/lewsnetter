@@ -27,9 +27,10 @@ Multi-tenancy lives at the **Team** level (BulletTrain convention). Every meanin
 Notable models:
 
 - **`Team`** — top-level tenant. `has_many` everything.
-- **`Subscriber`** — the email recipient. `email` + `name` are encrypted at rest via Rails 8 ActiveRecord Encryption (deterministic on email so we can query, non-deterministic on name). Custom attributes live in a JSON column for flexible segmentation via `json_extract`.
+- **`Subscriber`** — the email recipient. `email` is encrypted at rest via Rails 8 ActiveRecord Encryption (deterministic, so we can query it); `name` is plaintext so it can be searched. Custom attributes live in a JSON column for flexible segmentation via `json_extract`.
 - **`Segment`** — saved query against subscribers + their custom_attributes. Predicate is parsed to safe SQL via a whitelisted operator dictionary. The AI agent uses the same predicate format.
 - **`Campaign`** — markdown body + Liquid placeholders + an EmailTemplate (MJML chrome) + a Segment (audience) + a SenderAddress (from). Renders to HTML at send time.
+- **`Sequence`** — automated multi-step emails a subscriber enrolls in. See [sequences.md](sequences.md).
 - **`EmailTemplate`** — reusable MJML chrome. Variables like `{{ body }}` slot the campaign content in.
 - **`Team::SesConfiguration`** — per-team AWS credentials, region, SNS topics, physical postal address. Credentials are encrypted at rest.
 - **`Team::SesDomain`** — verified sending domains (DKIM tokens, verification status). One team can have many; the wizard UI assumes one for now.
@@ -47,7 +48,7 @@ Controller (UI)   →   Service object   ←   MCP tool
                           Model
 ```
 
-Both the UI and the MCP server call the same service objects. Both go through the same Pundit/CanCanCan abilities. Both produce the same audit trail. There is no "API mode" vs "agent mode" — they're the same code path.
+Both the UI and the MCP server call the same service objects. Both go through the same CanCanCan abilities. Both produce the same audit trail. There is no "API mode" vs "agent mode" — they're the same code path.
 
 This is intentional. The thesis: **AI agents will be the primary users of most software within a few years**, and apps designed UI-first will struggle to expose the same capabilities. By building the tools first and the UI second, we get parity for free.
 
@@ -98,7 +99,6 @@ Gotchas:
 
 ## Decisions we deliberately did NOT make
 
-- **No native drip campaigns.** Agents drive sequences via MCP + cron. See `docs/mcp.md` for the recipe.
 - **No analytics dashboard.** Basic open/click/bounce metrics on each campaign are there; rich cross-campaign analytics aren't built. Future work if users ask.
 - **No transactional email.** Lewsnetter is for marketing/newsletter sends only. Transactional belongs in your app, via SES directly or a dedicated tool like Postmark.
 - **No multi-domain sending UI per team.** The model supports it; the wizard doesn't. One sending domain per team is the assumed case.
@@ -144,7 +144,6 @@ For billing:
 ## Open questions / known weaknesses
 
 - No request-level rate limiting (rack-attack would help)
-- No global Sentry / error tracking wired up
 - Devise confirmable is off (signups are open + confirmed by default)
 - Solid Cable WebSocket auth is BulletTrain-default; agents using MCP don't need it but human chat panel does
 - SQLite WAL contention is theoretically possible at very high write volume; we haven't hit it
