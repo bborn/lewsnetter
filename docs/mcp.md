@@ -17,46 +17,47 @@ For programmatic use (your own scripts, agents you run yourself), use a personal
 
 ## Tools
 
-Lewsnetter ships ~43 MCP tools. Source of truth: `app/mcp/tools/`. They're grouped by domain:
+Source of truth: `app/mcp/tools/`. Names are `<group>_<verb>`, and ids are integers. They're grouped by domain:
 
-| Domain | Tools (selection) |
+| Domain | Tools |
 |---|---|
-| **Subscribers** | `subscribers.list`, `.get`, `.create`, `.update`, `.delete`, `.bulk_upsert`, `.find_by_external_id`, `.count` |
-| **Campaigns** | `campaigns.list`, `.get`, `.create`, `.update`, `.delete`, `.schedule`, `.send_now`, `.send_test`, `.postmortem` |
-| **Segments** | `segments.list`, `.get`, `.create`, `.update`, `.delete`, `.count_matching`, `.sample_matching` |
-| **Email templates** | `email_templates.list`, `.get`, `.create`, `.update`, `.delete` |
-| **Sender addresses** | `sender_addresses.list`, `.get`, `.create`, `.verify`, `.delete` |
-| **Events** | `events.list`, `.create` (custom subscriber events you segment on) |
+| **Subscribers** | `subscribers_list`, `subscribers_get`, `subscribers_find_by_external_id`, `subscribers_count`, `subscribers_create`, `subscribers_update`, `subscribers_bulk_upsert`, `subscribers_delete` |
+| **Campaigns** | `campaigns_list`, `campaigns_get`, `campaigns_create`, `campaigns_update`, `campaigns_delete`, `campaigns_schedule`, `campaigns_send_now`, `campaigns_resume_send`, `campaigns_send_test`, `campaigns_postmortem` |
+| **Segments** | `segments_list`, `segments_get`, `segments_create`, `segments_update`, `segments_delete`, `segments_count_matching`, `segments_sample_matching` |
+| **Email templates** | `email_templates_list`, `email_templates_get`, `email_templates_create`, `email_templates_update`, `email_templates_delete`, `email_templates_render_preview` |
+| **Sender addresses** | `sender_addresses_list`, `sender_addresses_get`, `sender_addresses_create`, `sender_addresses_verify` |
+| **Events** | `events_track`, `events_bulk_track`, `events_list_for_subscriber` (custom subscriber events you segment on) |
 | **Sequences** | `sequences_list`, `sequences_stats` (enrollment counts + per-step funnel; read-only), `sequences_import_intercom` (drafts only), `sequences_update` (status, exit/goal/trigger segment, re-entry), `sequences_set_enabled` (the team's Sequences flag) |
-| **Team** | `team.get` (current team metadata + limits) |
-| **LLM (introspection)** | `llm.*` (agent-side conveniences — usually you don't need these directly) |
+| **Team** | `team_get_current`, `team_custom_attribute_schema` (attributes you can segment on), `team_list_companies` |
+| **LLM** | `llm_draft_campaign`, `llm_analyze_send` (need an LLM key on the instance) |
 
-### Example tool: `subscribers.list`
+### Example tool: `subscribers_list`
 
 ```json
 {
-  "name": "subscribers.list",
+  "name": "subscribers_list",
   "arguments": {
-    "segment_id": "abc123",
+    "subscribed": true,
+    "query": "acme",
     "limit": 100,
-    "page": 1
+    "offset": 0
   }
 }
 ```
 
-Returns subscribers matching the segment, paginated. Read the tool source for the full schema:
+Returns matching subscribers, paginated. To see who a segment matches, use `segments_sample_matching`. Read the tool source for the full schema:
 
 ```sh
 cat app/mcp/tools/subscribers/list.rb
 ```
 
-### Example tool: `campaigns.send_now`
+### Example tool: `campaigns_send_now`
 
 ```json
 {
-  "name": "campaigns.send_now",
+  "name": "campaigns_send_now",
   "arguments": {
-    "campaign_id": "xyz789"
+    "id": 789
   }
 }
 ```
@@ -71,28 +72,22 @@ Run on a schedule. Posts a brief to wherever you read it (Slack, your inbox, you
 
 ```
 Every weekday at 9am:
-  1. subscribers.count → total subscribers
-  2. events.list(after: yesterday) → new signups + unsubscribes
-  3. campaigns.list(status: "sent", since: 7.days.ago)
-     → for each, campaigns.postmortem(campaign_id) for open/click/bounce stats
+  1. subscribers_count(subscribed: true) → contacts you can mail
+  2. campaigns_list(status: "sent") → pick yesterday's
+     → for each, campaigns_postmortem(id) for open/click/bounce stats
+  3. sequences_stats(id) → how each active sequence is doing
   4. Compose a summary, send to me
 ```
 
-### 2) Drip campaigns via cron (instead of native drip)
+### 2) Drip campaigns
 
-Lewsnetter now has native Sequences (see [sequences.md](sequences.md)), which
-is the better fit for most drips. The cron approach still works when the
-logic doesn't fit a fixed step list: the agent IS the drip engine.
+Use native [Sequences](sequences.md): Lewsnetter enrolls subscribers and sends
+each step on schedule. An agent starts one by tracking the event it waits for:
 
 ```
-Every 6 hours:
-  1. subscribers.list(filter: { custom_attr: { signed_up_at: { gt: 7.days.ago },
-                                                 welcome_3_sent: false } })
-  2. For each: campaigns.send_now(campaign_id: "welcome_email_3", to: [subscriber.id])
-  3. For each: subscribers.update(id, custom_attributes: { welcome_3_sent: true })
+When a trial starts:
+  events_track(external_subscriber_id: "user-42", name: "trial_started")
 ```
-
-The "drip" is one cron schedule + one segment definition + a custom attribute marking sent state. More flexible than visual drip builders — you can change the logic in plain language without dragging boxes.
 
 ### 3) Compose + send from a spec
 
@@ -101,12 +96,12 @@ Prompt: "Draft a release-notes email about our new search feature.
 Audience: brand-tier customers active in the last 30 days. Send tomorrow at 10am ET."
 
 Agent:
-  1. segments.list → find the "brand-tier active 30d" segment, or:
-  2. segments.create → build one if missing
-  3. segments.count_matching → confirm size before composing
-  4. campaigns.create → draft MJML + Markdown body
-  5. campaigns.send_test → preview to the operator
-  6. campaigns.schedule(send_at: tomorrow 10am ET)
+  1. segments_list → find the "brand-tier active 30d" segment, or:
+  2. segments_create → build one if missing
+  3. segments_count_matching → confirm size before composing
+  4. campaigns_create → draft Markdown body
+  5. campaigns_send_test → preview to the operator
+  6. campaigns_schedule(id, scheduled_for: tomorrow 10am ET)
 ```
 
 The agent owns the workflow. Lewsnetter owns the primitives.
@@ -122,7 +117,7 @@ If you want your agent to react to events Lewsnetter generates (campaign sent, s
 ## Limitations
 
 - **No streaming yet.** All tool responses are single JSON payloads. Long operations (big bulk imports) block until done.
-- **No tool-level rate limiting yet** — please don't hammer `subscribers.bulk_upsert` in a tight loop.
+- **No tool-level rate limiting yet** — please don't hammer `subscribers_bulk_upsert` in a tight loop.
 - **No multi-tenant agent token scoping** — a token is bound to one team. If your agent needs to act across multiple teams, request a token per team.
 
 ## Reading the source
