@@ -76,10 +76,11 @@ module Mcp
       [status, headers, [body]]
     end
 
+    # Built the way WellKnownController builds the origin in the document
+    # itself, so the two agree behind any chain of proxies.
     def resource_metadata_url(env)
-      scheme = env["HTTP_X_FORWARDED_PROTO"] || env["rack.url_scheme"] || "https"
-      host = env["HTTP_HOST"] || "localhost"
-      "#{scheme}://#{host}/.well-known/oauth-protected-resource"
+      request = ActionDispatch::Request.new(env)
+      "#{request.protocol}#{request.host_with_port}/.well-known/oauth-protected-resource"
     end
   end
 end

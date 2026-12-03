@@ -72,6 +72,30 @@ module Mcp
       assert_match(%r{/.well-known/oauth-protected-resource}, headers["www-authenticate"])
     end
 
+    test "the metadata URL is the one the metadata document is served from" do
+      {
+        {"HTTP_HOST" => "app.example.com"} => "http://app.example.com",
+        {"HTTP_HOST" => "app.example.com:3000"} => "http://app.example.com:3000",
+        {"HTTP_HOST" => "app.example.com", "HTTP_X_FORWARDED_PROTO" => "https"} => "https://app.example.com",
+        # Each proxy in a chain appends its own value.
+        {"HTTP_HOST" => "app.example.com", "HTTP_X_FORWARDED_PROTO" => "https, https"} => "https://app.example.com",
+        # config.assume_ssl sets this in production.
+        {"HTTP_HOST" => "app.example.com", "HTTP_X_FORWARDED_PROTO" => "https, http", "HTTPS" => "on"} => "https://app.example.com",
+        {"HTTP_HOST" => "10.0.0.5:3000", "HTTP_X_FORWARDED_HOST" => "app.example.com", "HTTP_X_FORWARDED_PROTO" => "https"} => "https://app.example.com"
+      }.each do |request_headers, origin|
+        env = Rack::MockRequest.env_for("/mcp", request_headers.merge(method: "POST"))
+
+        _status, headers, _body = @middleware.call(env)
+
+        document = WellKnownController.action(:oauth_protected_resource)
+          .call(Rack::MockRequest.env_for("/.well-known/oauth-protected-resource", request_headers)).last
+        body = +""
+        document.each { |part| body << part }
+        assert_equal origin, JSON.parse(body)["resource"]
+        assert_equal %(Bearer resource_metadata="#{origin}/.well-known/oauth-protected-resource"), headers["www-authenticate"]
+      end
+    end
+
     # ---- C2 regressions ---------------------------------------------------
 
     test "uses the token's application.team — NOT user.current_team — when user belongs to multiple teams" do
