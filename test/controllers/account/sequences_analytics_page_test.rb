@@ -94,8 +94,15 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     assert_empty css_select("[data-path-gap='2'] [data-goal-hits]")
   end
 
-  test "deleting a step shows the drift note on the page" do
+  test "deleting a step leaves no drift note" do
     @fx.steps[0].destroy!
+    get account_sequence_url(@fx.sequence.id)
+    assert_response :success
+    assert_empty css_select("[data-funnel-note='inconsistent']")
+  end
+
+  test "rows left behind by a step deletion before #178 was fixed show the drift note" do
+    legacy_step_deletion!(@fx)
     get account_sequence_url(@fx.sequence.id)
     assert_response :success
     assert_equal 1, css_select("[data-funnel-note='inconsistent']").size

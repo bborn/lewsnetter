@@ -123,4 +123,15 @@ module SequenceFunnelFixture
       "SELECT state, COUNT(*) FROM sequence_enrollments WHERE sequence_id = #{sequence.id} GROUP BY state"
     ).to_h { |s, n| [s, n.to_i] }.reverse_merge("active" => 0, "completed" => 0, "exited" => 0, "suppressed" => 0)
   end
+
+  # Deletes the first step the way the app did before #178 was fixed: only
+  # active enrollments were re-pointed, so finished rows past the deleted step
+  # kept their old index. Returns how many finished rows were left stale.
+  def legacy_step_deletion!(fx)
+    finished = SequenceEnrollment.where(sequence_id: fx.sequence.id)
+      .where.not(state: "active").where("current_step > 0").pluck(:id)
+    fx.steps[0].destroy!
+    SequenceEnrollment.where(id: finished).update_all("current_step = current_step + 1")
+    finished.size
+  end
 end

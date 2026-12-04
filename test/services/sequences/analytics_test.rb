@@ -151,10 +151,16 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     assert_equal 3, a.weakest_step[:position] # counting the goal exits as drop-off would have picked step 2
   end
 
-  test "deleting a step leaves residuals that the drift check reports" do
+  test "deleting a step keeps the funnel consistent" do
     @fx.steps[0].destroy!
     a = Sequences::Analytics.new(Sequence.find(@fx.sequence.id), now: NOW)
-    assert_equal [5, -6], a.funnel_residuals
+    assert a.funnel_consistent?, "residuals #{a.funnel_residuals.inspect}"
+  end
+
+  test "rows left behind by a step deletion before #178 was fixed show up as drift" do
+    stale = legacy_step_deletion!(@fx)
+    a = Sequences::Analytics.new(Sequence.find(@fx.sequence.id), now: NOW)
+    assert stale.positive?
     refute a.funnel_consistent?
     assert a.funnel_drift_notable?
   end
