@@ -61,7 +61,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     assert_includes body, "Goal rate"
     assert_includes body, "no holdout", "goal rate must be labelled as correlation"
     assert_match(/automated opens/i, body, "opens must say machine opens are excluded")
-    assert_includes body, "Bounces are not an exit"
+    assert_includes body, "bounced. A bounced person stays enrolled"
   end
 
   test "headline falls back to completion when no step exits on goal" do
@@ -82,6 +82,34 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     get account_sequence_url(@fx.sequence)
     assert_equal 1, css_select("[data-funnel-note='inconsistent']").size
     assert_includes css_select("[data-funnel-note]").text, "off by 2 people"
+  end
+
+  test "the gap before a step puts goal hits on their own line and out of continued" do
+    get account_sequence_url(@fx.sequence)
+    gap = css_select("[data-path-gap='3']").text.squish
+    assert_includes gap, "continued 86%" # 12 of 14: the 6 who hit the goal are not drop-off
+    assert_includes gap, "2 left before this email (2 exit rule)"
+    assert_includes gap, "6 hit the goal"
+    assert_includes gap, "5 still waiting"
+    assert_empty css_select("[data-path-gap='2'] [data-goal-hits]")
+  end
+
+  test "deleting a step shows the drift note on the page" do
+    @fx.steps[0].destroy!
+    get account_sequence_url(@fx.sequence.id)
+    assert_response :success
+    assert_equal 1, css_select("[data-funnel-note='inconsistent']").size
+    assert_includes css_select("[data-funnel-note]").text, "A step may have been removed after people left"
+  end
+
+  test "a goal on the last step with no finish wait shows the completion headline" do
+    seq = Sequence.create!(team: @team, name: "Last", status: "active", sender_address: @sender, trigger_type: "event",
+      trigger_event_name: "x", goal_event_name: "y", finish_after_minutes: 0)
+    SequenceStep.create!(sequence: seq, delay_minutes: 0, subject: "A", body_markdown: "Hi")
+    SequenceStep.create!(sequence: seq, delay_minutes: 60, subject: "B", body_markdown: "Hi", action_trigger: "goal", action_exit: true)
+    get account_sequence_url(seq)
+    assert_includes response.body, "Completion rate"
+    assert_includes response.body, "none on this sequence can fire"
   end
 
   test "an empty sequence renders without dividing by zero" do

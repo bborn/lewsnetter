@@ -220,6 +220,18 @@ Sizes: default (8/14 padding, 14px font), `.btn-lg` (12/20, 15px), `.btn-xl` (16
 
 ---
 
+### Sequence analytics (approved deviations)
+
+The sequence index and show pages (`app/views/account/sequences/`, `SequencesHelper`) depart from the system in five approved ways:
+
+- **Chart palette.** Goal green, completed blue, unsubscribed red, exit-rule purple, suppressed/failed amber, plus neutral gray, in light and dark steps. They sit outside the semantic colors above because a stacked exit bar needs five distinguishable categories.
+- **`--sq-*` variables and `.sq-*` classes** in `application.css` hold those colors (fills, strokes, backgrounds, text) so server-rendered SVG follows `html.dark` without inline colors.
+- **Native SVG `<title>` tooltips** on chart marks instead of a JS tooltip. Every chart also has a table view.
+- **Index columns:** Name, Steps, Enrolled, Where they ended up (mini exit bar), Rate, By week (sparkline). This is more than the standard list table.
+- **Vertical path cards.** The path is a vertical list of step cards joined by gap connectors that carry the continue rate, instead of a flat table. The table stays behind "Show the path as a table".
+
+---
+
 ## Applying the system through BulletTrain
 
 Lewsnetter is on BulletTrain 1.45 using `bullet_train-themes-light`. The theme architecture is three-layered (`themes` → `themes-tailwind_css` → `themes-light`) with view-partial inheritance via the `BulletTrain::Themes` resolver.
@@ -319,3 +331,4 @@ Avoid ejecting `shared/fields/*` partials — that road leads to drift with futu
 | 2026-05-14 | Sharp corners (max 12px radius) | Anti-bubble; matches the tech-product baseline of Vercel/Linear/Resend |
 | 2026-05-14 | Editorial moment on campaign show send action | Sending is consequential; oversized typography + generous whitespace |
 | 2026-05-14 | Apply via Tailwind config + theme.rb tweaks first | BulletTrain doc explicitly recommends extending Light over ejecting whole theme |
+| 2026-12-04 | Sequence analytics pages: five deviations (chart palette, `--sq-*` classes, SVG `<title>` tooltips, index columns, vertical path cards) | Approved by Bruno on PR #177; see "Sequence analytics" above |

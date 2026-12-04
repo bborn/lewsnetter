@@ -22,8 +22,10 @@ module Sequences
   #
   #   reached[i-1]  =  reached[i] + waiting[i] + left_before[i]
   #
-  # and the conversion shown for step i is reached[i] / (reached[i] + left_before[i]):
-  # of the people whose wait for step i is over, how many got there.
+  # The conversion shown for step i is reached[i] / (reached[i] + dropped[i]),
+  # where dropped[i] = left_before[i] minus the goal exits. Someone who hit the
+  # goal got what the sequence was for, so they are counted on their own line
+  # (goal_left) and left out of the rate and of weakest_step.
   # Subscribers still waiting are left out of both sides, so a freshly
   # enrolled burst does not read as a drop-off.
   #
@@ -75,13 +77,20 @@ module Sequences
 
     # Has a step that exits people when the goal is hit? Only those hits are
     # recorded: a goal reached by someone not on such a step leaves no trace.
+    # A goal exit on the last step never fires when the sequence has no finish
+    # wait: the enrollment completes right after that email goes out and only
+    # active enrollments are checked. That counts as not tracked.
     def goal_tracked?
       return @goal_tracked if defined?(@goal_tracked)
-      @goal_tracked = self.class.goal_tracked?(steps)
+      @goal_tracked = self.class.goal_tracked?(steps, sequence.finish_after_minutes)
     end
 
-    def self.goal_tracked?(steps)
-      steps.any? { |s| s.action_trigger == "goal" && s.action_exit }
+    def self.goal_tracked?(steps, finish_after_minutes)
+      last = steps.last
+      steps.any? do |s|
+        next false unless s.action_trigger == "goal" && s.action_exit
+        !s.equal?(last) || finish_after_minutes.to_i.positive?
+      end
     end
 
     # :goal when goal exits are recorded, else :completed.
@@ -105,10 +114,12 @@ module Sequences
     end
 
     # reached[i-1] - (reached[i] + waiting[i] + left[i]) for each step after the
-    # first. All zero when the step counts reconcile. Real data drifts by a
-    # person or two: SequenceStepSendJob keeps the email that went out even if
-    # the enrollment ended meanwhile (an unsubscribe during the send), so that
-    # person counts as reaching step i and as leaving before it.
+    # first. All zero when the step counts reconcile. Real data can drift, for
+    # two reasons. SequenceStepSendJob keeps the email that went out even if the
+    # enrollment ended meanwhile (an unsubscribe during the send), so that person
+    # counts as reaching step i and as leaving before it. And deleting a step
+    # re-points only active enrollments, so exited and suppressed rows keep the
+    # old current_step (data fix tracked in issue #178; this class only reports it).
     def funnel_residuals
       funnel.each_cons(2).map { |prev, cur| prev[:reached] - cur[:reached] - cur[:waiting] - cur[:left] }
     end
@@ -122,10 +133,11 @@ module Sequences
     def funnel_drift_notable? = funnel_drift > [1, enrolled * 0.02].max
 
     # The step with the lowest continue rate, once there is enough to compare:
-    # at least three steps and 30 people past the wait on it. Nil otherwise.
+    # at least three steps and 30 people past the wait on it. Goal exits are not
+    # drop-off, so they count on neither side. Nil otherwise.
     def weakest_step
       return nil if funnel.size < 3
-      candidates = funnel.select { |r| r[:from_previous] && (r[:reached] + r[:left]) >= 30 }
+      candidates = funnel.select { |r| r[:from_previous] && (r[:reached] + r[:dropped]) >= 30 }
       return nil if candidates.size < 2
       candidates.min_by { |r| r[:from_previous] }
     end
@@ -288,9 +300,11 @@ module Sequences
         waiting_through += waiting
         left = left_before[i]
         left_total = left.values.sum
+        goal_left = left[:goal]
+        dropped = left_total - goal_left
         reached = d[:sent] + step.skipped_count.to_i
         eligible = total - waiting_through # not still waiting for this step or an earlier one
-        from_previous = (previous_reached && (reached + left_total).positive?) ? reached.fdiv(reached + left_total) : nil
+        from_previous = (previous_reached && (reached + dropped).positive?) ? reached.fdiv(reached + dropped) : nil
         previous_reached = reached
         {
           step: step, index: i, position: i + 1,
@@ -298,6 +312,7 @@ module Sequences
           opened: d[:opened], clicked: d[:clicked], machine_only: d[:machine_only],
           skipped: step.skipped_count.to_i, waiting: waiting,
           reached: reached, left: left_total, left_by: left.dup,
+          goal_left: goal_left, dropped: dropped,
           goal_after: left_before[i + 1][:goal] || 0,
           from_previous: from_previous,
           from_entry: eligible.positive? ? reached.fdiv(eligible) : nil,

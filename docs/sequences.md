@@ -123,25 +123,31 @@ The sequence page answers five questions, all computed by
 
 Things to know when reading the numbers:
 
-- **Goal rate is correlation.** There is no holdout group, so it says who
-  converted, not that the sequence made them convert.
+- **Goal rate is correlation.** There is no holdout group, so some of the
+  people who hit the goal would have converted anyway.
 - **Goal hits are only recorded on steps whose action exits people on goal.**
-  A goal reached by anyone else leaves no trace; a sequence with a goal but
-  no such step falls back to the completion rate.
-- **Opens are people, not machines.** Automated opens (Apple Mail Privacy
-  Protection, link scanners) are excluded; a human link click counts as an
-  open. Same definition as `Campaign#delivery_stats`.
-- **Reached** is sent plus skipped by the step's skip rule; a skip is not a
-  drop-off. **Continued** is measured among people whose wait is over, so a
-  burst of new enrollments is not read as drop-off.
+  A goal reached by anyone else leaves no trace. A sequence with a goal but no
+  such step falls back to the completion rate. So does one whose only goal
+  exit is on the last step with no finish wait: that action can never fire,
+  because the enrollment completes right after the email goes out.
+- **Automated opens (Apple Mail Privacy Protection, link scanners) are
+  excluded from opens;** a human link click counts as an open. Same
+  definition as `Campaign#delivery_stats`.
+- **Reached** is sent plus skipped by the step's skip rule. **Continued** is
+  measured among people whose wait is over, so a burst of new enrollments is
+  not read as drop-off. People who hit the goal are left out of it and of the
+  lowest-continue-rate flag; the gap shows them on their own line ("N hit the
+  goal").
 - A cohort bar is an outline until its last member has had the sequence's
   total delay plus the finish wait to finish. Weeks under 5 people draw a dot.
-- Bounces are not an exit; the person stays enrolled unless suppressed.
-- Step counts can be off by a person or two. The send job keeps an email that
-  went out even if the enrollment ended meanwhile (an unsubscribe during the
-  send), so that person counts as reaching the step and as leaving before it.
-  The path shows a note when the difference passes 1 person and 2% of those
-  enrolled.
+- A bounced person stays enrolled unless the address is then suppressed.
+- Step counts can drift apart, for two reasons. The send job keeps an email
+  that went out even if the enrollment ended meanwhile (an unsubscribe during
+  the send), so that person counts as reaching the step and as leaving before
+  it. And deleting a step re-points only active enrollments, so people who had
+  already exited or been suppressed keep the old step number (issue #178 tracks
+  the data fix; the page only reports it). The path shows a note when the
+  difference passes 1 person and 2% of those enrolled.
 
 `Sequence#step_stats` and `#enrollment_counts` remain for `sequences_stats`
 and `sequences_list` over MCP. They agree with the page wherever they

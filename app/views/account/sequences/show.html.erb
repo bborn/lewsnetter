@@ -59,7 +59,7 @@
       <div class="px-6 py-5" data-summary="click_rate">
         <div class="<%= label %>">Click rate</div>
         <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_pct(a.click_rate) %></div>
-        <div class="mt-1 font-mono text-[12px] <%= muted %>">people, not machines, of delivered</div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>">human clicks per delivered email</div>
       </div>
       <div class="px-6 py-5" data-summary="time_to_goal">
         <div class="<%= label %>">Median time to goal</div>
@@ -69,11 +69,11 @@
     </div>
     <p class="mt-3 text-[13px] <%= muted %> max-w-[760px]" data-note="goal-honesty">
       <% if a.goal_tracked? %>
-        Goal rate is everyone who hit the goal after an email and left the sequence for it, out of everyone enrolled. There is no holdout group, so it shows who converted, not that the sequence made them convert.
+        Goal rate is the share of enrolled people who hit the goal after an email and left the sequence for it. There is no holdout group, so some of them would have converted anyway.
       <% elsif @sequence.goal? %>
-        This sequence has a goal, but no step exits people on it, so goal hits are not recorded here. Showing the completion rate instead. Add a step action that exits on goal to track it.
+        Goal hits are recorded by a step action that exits on goal, and none on this sequence can fire. The headline is the completion rate. Add a step action that exits on goal to track it; on the last step it also needs a finish wait.
       <% else %>
-        This sequence has no goal, so the headline is the share of enrollments that ran every step to the end.
+        This sequence has no goal. The headline is the share of enrollments that ran every step.
       <% end %>
       <% if in_progress_share > 0.1 %>
         <%= number_to_percentage(in_progress_share * 100, precision: 0) %> of enrollments are still in progress, so the rate will move.
@@ -91,24 +91,26 @@
 
     <% if funnel.any? %>
       <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]">
-        Reached = sent the email, or skipped by its rule (a skip is not a drop-off). Continued = of the people whose wait is over, the share who got here. Opens count people: automated opens (Apple Mail Privacy Protection, link scanners) are left out, and anyone who clicked a link counts as having opened.
+        Reached means the email was sent or skipped by its rule. Continued is the share of people whose wait is over who got here; people who hit the goal are left out. Automated opens (Apple Mail Privacy Protection, link scanners) are excluded from opens, and a click counts as an open.
       </p>
       <% if a.funnel_drift_notable? %>
         <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]" data-funnel-note="inconsistent">
-          The step counts here are off by <%= a.funnel_drift %> <%= (a.funnel_drift == 1) ? "person" : "people" %> between steps. That happens when someone leaves (an unsubscribe, say) while their email is going out: they count as reaching the step and as leaving before it. Reach and sends are exact; the continued percentages can be a few points out.
+          The step counts are off by <%= a.funnel_drift %> <%= (a.funnel_drift == 1) ? "person" : "people" %> between steps. A step may have been removed after people left, or someone unsubscribed while an email was going out. Reach and sends are exact; the continued percentages can be a few points out.
         </p>
       <% end %>
       <ol class="list-none m-0 p-0">
         <% funnel.each do |row| %>
           <% step = row[:step] %>
           <% if row[:index].positive? %>
-            <% reason_words = {goal: "hit goal", unsubscribed: "unsubscribed", rule: "exit rule", suppressed: "suppressed"} %>
+            <% reason_words = {unsubscribed: "unsubscribed", rule: "exit rule", suppressed: "suppressed"} %>
             <li class="flex gap-4" data-path-gap="<%= row[:position] %>">
               <div class="w-8 shrink-0 flex justify-center"><div class="w-px bg-zinc-200 dark:bg-zinc-800 h-full min-h-[28px]"></div></div>
               <div class="py-1.5 font-mono text-[12px] <%= muted %> <%= a.enrolled.zero? ? "invisible" : "flex flex-wrap items-baseline gap-x-2 gap-y-0.5" %>">
                 <span class="whitespace-nowrap">continued <span class="tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_pct(row[:from_previous], digits: 0) %></span></span>
                 <span aria-hidden="true">·</span>
-                <span><span class="tabular-nums"><%= sequence_count(row[:left]) %></span> left before this email<% if row[:left_by].any? %> (<%= row[:left_by].sort_by { |_, n| -n }.map { |cat, n| "#{n} #{reason_words.fetch(cat)}" }.join(", ") %>)<% end %></span>
+                <% dropped_by = row[:left_by].except(:goal).select { |_, n| n.positive? } %>
+                <span><span class="tabular-nums"><%= sequence_count(row[:dropped]) %></span> left before this email<% if dropped_by.any? %> (<%= dropped_by.sort_by { |_, n| -n }.map { |cat, n| "#{n} #{reason_words.fetch(cat)}" }.join(", ") %>)<% end %></span>
+                <% if row[:goal_left].positive? %><span aria-hidden="true">·</span><span class="whitespace-nowrap" data-goal-hits="true"><span class="tabular-nums"><%= sequence_count(row[:goal_left]) %></span> hit the goal</span><% end %>
                 <% if row[:waiting].positive? %><span aria-hidden="true">·</span><span class="whitespace-nowrap"><span class="tabular-nums"><%= sequence_count(row[:waiting]) %></span> still waiting</span><% end %>
                 <% if weakest && weakest[:index] == row[:index] %><span class="ml-1 px-1.5 py-px rounded border border-zinc-300 dark:border-zinc-600 text-zinc-900 dark:text-zinc-100" data-weakest="true">lowest continue rate</span><% end %>
               </div>
@@ -173,7 +175,7 @@
                 <span>sent <span class="tabular-nums"><%= sequence_count(row[:sent]) %></span></span>
                 <span>delivered <span class="tabular-nums"><%= sequence_count(row[:delivered]) %></span></span>
                 <% if row[:skipped].positive? %><span>skipped by rule <span class="tabular-nums"><%= sequence_count(row[:skipped]) %></span></span><% end %>
-                <% if row[:machine_only].positive? %><span>machine-only opens, not counted <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
+                <% if row[:machine_only].positive? %><span>machine opens left out <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
               </div>
             </div>
           </li>
@@ -227,7 +229,7 @@
       <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Nobody has enrolled yet.</div>
     <% else %>
       <% segments = sequence_exit_segments(a.exit_totals, enrolled) %>
-      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">Every enrollment appears once. Exit rules are the exit segment, step click actions and any other reason the sequence recorded.</p>
+      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">Every enrollment is counted once. Exits by the exit segment or a click action are under Exit rule.</p>
       <div class="<%= card %> p-5">
         <div class="flex h-4 gap-0.5" role="img"
              aria-label="<%= segments.select { |s| s[:n].positive? }.map { |s| "#{s[:label]} #{s[:n]}" }.join(", ") %>">
@@ -270,7 +272,7 @@
           </div>
         <% end %>
         <p class="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 text-[13px] <%= muted %>" data-note="bounced">
-          Bounces are not an exit: <%= sequence_count(a.bounced_emails) %> of <%= sequence_count(a.sent_emails) %> emails sent (<%= sequence_pct(a.sent_emails.zero? ? nil : a.bounced_emails.fdiv(a.sent_emails)) %>) bounced. The person stays enrolled unless their address is then suppressed.
+          <%= sequence_count(a.bounced_emails) %> of <%= sequence_count(a.sent_emails) %> emails sent (<%= sequence_pct(a.sent_emails.zero? ? nil : a.bounced_emails.fdiv(a.sent_emails)) %>) bounced. A bounced person stays enrolled unless the address is then suppressed.
         </p>
       </div>
     <% end %>
@@ -284,7 +286,7 @@
     <% else %>
       <% maturity_days = (a.maturity_minutes / 1440.0).ceil %>
       <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">
-        <%= sequence_primary_label(a.primary) %> by the week people enrolled (Monday start, UTC). <% if maturity_days.positive? %>A week is only comparable once its last member has had <%= pluralize(maturity_days, "day") %> to finish the sequence; until then its bar is an outline and will still grow.<% else %>The newest week is an outline while it is still filling and will still grow.<% end %> Weeks under <%= Sequences::Analytics::MIN_COHORT %> people show a dot, not a rate.
+        <%= sequence_primary_label(a.primary) %> by the week people enrolled (Monday start, UTC). <% if maturity_days.positive? %>Compare a week once its last member has had <%= pluralize(maturity_days, "day") %> to finish the sequence; until then its bar is an outline and can still grow.<% else %>The newest week is an outline while people are still enrolling, and it can still grow.<% end %> Weeks under <%= Sequences::Analytics::MIN_COHORT %> people get a dot instead of a rate.
       </p>
       <div class="<%= card %> p-5">
         <%= sequence_cohort_chart(a.cohorts, a.primary) %>
@@ -327,11 +329,11 @@
     <% ttg = a.time_to_goal %>
     <div class="<%= card %> p-5">
       <% if !a.goal_tracked? %>
-        <p class="text-[14px] <%= muted %>">Time to goal needs a step action that exits people when the goal is hit. Without one the goal is not recorded, so there is nothing to time.</p>
+        <p class="text-[14px] <%= muted %>">Time to goal needs a step action that exits people when they hit the goal. Add one to start recording it.</p>
       <% elsif ttg[:n].zero? %>
-        <p class="text-[14px] <%= muted %>">No one has hit the goal yet.</p>
+        <p class="text-[14px] <%= muted %>">Goal exits will appear here once someone hits the goal.</p>
       <% elsif ttg[:n] < Sequences::Analytics::MIN_GOAL_SAMPLE %>
-        <p class="text-[14px] <%= muted %>" data-ttg="few">Only <%= pluralize(ttg[:n], "person") %> hit the goal so far, too few to draw a spread. Median <%= sequence_days(ttg[:median_days]) %>.</p>
+        <p class="text-[14px] <%= muted %>" data-ttg="few"><%= pluralize(ttg[:n], "person") %> hit the goal so far, which is too few for a spread. Median <%= sequence_days(ttg[:median_days]) %>.</p>
       <% else %>
         <div class="flex gap-8 mb-4 font-mono text-[13px]">
           <div><span class="<%= label %>">Median</span> <span class="tabular-nums text-zinc-900 dark:text-zinc-100 ml-1" data-ttg="median"><%= sequence_days(ttg[:median_days]) %></span></div>
@@ -339,7 +341,7 @@
           <div><span class="<%= label %>">Goal exits</span> <span class="tabular-nums text-zinc-900 dark:text-zinc-100 ml-1"><%= sequence_count(ttg[:n]) %></span></div>
         </div>
         <%= sequence_ttg_chart(ttg) %>
-        <p class="mt-3 text-[13px] <%= muted %>">Time from enrollment to the moment the goal was recorded. Goal hits are only recorded when the next step is due or the hourly check runs, so the exact minute can lag a little.</p>
+        <p class="mt-3 text-[13px] <%= muted %>">Time from enrollment to the goal being recorded. A goal hit is recorded when the next step comes due or the hourly check runs, so times can run a little late.</p>
       <% end %>
     </div>
   </section>

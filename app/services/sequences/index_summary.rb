@@ -40,7 +40,7 @@ module Sequences
       @sequences.to_h do |seq|
         st = states[seq.id]
         enrolled = st.values.sum
-        primary = Analytics.goal_tracked?(seq.steps) ? :goal : :completed
+        primary = Analytics.goal_tracked?(seq.steps, seq.finish_after_minutes) ? :goal : :completed
         count = (primary == :goal) ? totals[seq.id][:goal] : st["completed"]
         maturity = seq.steps.sum(&:delay_minutes) + seq.finish_after_minutes.to_i
         [seq.id, Row.new(

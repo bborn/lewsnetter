@@ -51,7 +51,11 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     f.each_cons(2) { |a, b| assert_equal a[:reached], b[:reached] + b[:waiting] + b[:left] }
     assert_nil f[0][:from_previous]
     assert_in_delta 25.0 / 28, f[1][:from_previous], 1e-9
-    assert_in_delta 12.0 / 20, f[2][:from_previous], 1e-9
+    # Of the 8 who left before step 3, 6 hit the goal. Goal hits are not
+    # drop-off, so only the 2 who left for another reason count against it.
+    assert_in_delta 12.0 / 14, f[2][:from_previous], 1e-9
+    assert_equal [0, 0, 6, 0], f.map { |r| r[:goal_left] }
+    assert_equal [0, 3, 2, 2], f.map { |r| r[:dropped] }
     # entry base drops people still waiting for this step or an earlier one
     assert_in_delta 28.0 / 28, f[0][:from_entry], 1e-9
     assert_in_delta 25.0 / 28, f[1][:from_entry], 1e-9
@@ -75,6 +79,66 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     plain = Sequences::Analytics.new(Sequence.find(@fx.sequence.id), now: NOW)
     assert_equal :completed, plain.primary
     assert_in_delta 10.0 / 31, plain.primary_rate, 1e-9
+  end
+
+  test "a goal exit on the last step with no finish wait counts as goal not tracked" do
+    seq = Sequence.create!(team: @team, name: "Last step goal", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x", goal_event_name: "y", finish_after_minutes: 0)
+    SequenceStep.create!(sequence: seq, delay_minutes: 0, subject: "A", body_markdown: "Hi")
+    SequenceStep.create!(sequence: seq, delay_minutes: 60, subject: "B", body_markdown: "Hi", action_trigger: "goal", action_exit: true)
+    assert_equal :completed, Sequences::Analytics.new(seq, now: NOW).primary
+
+    seq.update!(finish_after_minutes: 1440)
+    assert_equal :goal, Sequences::Analytics.new(Sequence.find(seq.id), now: NOW).primary
+  end
+
+  test "the model never fires a goal exit on the last step when there is no finish wait" do
+    seq = Sequence.create!(team: @team, name: "Single", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x", goal_event_name: "y", finish_after_minutes: 0)
+    step = SequenceStep.create!(sequence: seq, delay_minutes: 0, subject: "A", body_markdown: "Hi", action_trigger: "goal", action_exit: true)
+    enr = seq.enrollments.create!(subscriber: FactoryBot.create(:subscriber, team: @team), state: "active", current_step: 0,
+      enrolled_at: NOW, next_send_at: NOW)
+    enr.await_action!(step, 0)
+    enr.advance!
+    assert_equal "completed", enr.reload.state
+    refute enr.resolve_pending_action!
+  end
+
+  test "a goal exit on a middle step still counts as tracked" do
+    assert Sequences::Analytics.goal_tracked?(@fx.sequence.steps.to_a, 0)
+    refute Sequences::Analytics.goal_tracked?(@fx.sequence.steps.to_a.each { |s| s.action_exit = false }, 0)
+  end
+
+  test "weakest step ignores goal exits in both the sample and the rate" do
+    seq = Sequence.create!(team: @team, name: "Weakest", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x", goal_event_name: "y")
+    steps = 3.times.map do |i|
+      attrs = {sequence: seq, delay_minutes: 60, subject: "S#{i}", body_markdown: "Hi"}
+      attrs.update(action_trigger: "goal", action_exit: true) if i.zero?
+      SequenceStep.create!(attrs)
+    end
+    steps.zip([100, 40, 20]).each { |s, n| s.update_column(:skipped_count, n) }
+    add = ->(n, reason, cs) {
+      n.times do |k|
+        sub = FactoryBot.create(:subscriber, team: @team)
+        seq.enrollments.create!(subscriber: sub, state: "exited", exit_reason: reason, current_step: cs, enrolled_at: NOW - 30.days, exited_at: NOW - 20.days)
+      end
+    }
+    add.call(40, "goal", 1)         # everyone leaving before step 2 hit the goal
+    add.call(12, "unsubscribed", 2) # real drop-off before step 3
+
+    a = Sequences::Analytics.new(Sequence.find(seq.id), now: NOW)
+    assert_in_delta 1.0, a.funnel[1][:from_previous], 1e-9 # 40 of 40; goal hits are not drop-off
+    assert_in_delta 20.0 / 32, a.funnel[2][:from_previous], 1e-9
+    assert_equal 3, a.weakest_step[:position] # counting the goal exits as drop-off would have picked step 2
+  end
+
+  test "deleting a step leaves residuals that the drift check reports" do
+    @fx.steps[0].destroy!
+    a = Sequences::Analytics.new(Sequence.find(@fx.sequence.id), now: NOW)
+    assert_equal [5, -6], a.funnel_residuals
+    refute a.funnel_consistent?
+    assert a.funnel_drift_notable?
   end
 
   test "cohorts group by UTC Monday and mark immature and tiny cohorts" do
