@@ -113,6 +113,61 @@ class Sequences::IntercomSeriesImportTest < ActiveSupport::TestCase
     end
   end
 
+  test "a directory re-import links exclusions to sequences previously imported by export title" do
+    with_series_directory do |dir, port|
+      target = import(port, export_dir: dir, only: [101]).first.sequence
+
+      existing, added = import(port, export_dir: dir)
+
+      assert_equal [:exists, :created], [existing.status, added.status]
+      assert_equal target.id, existing.sequence.id
+      assert_equal [target.id], added.sequence.reload.excluded_sequence_ids, added.warnings.inspect
+      assert_equal [target.name], added.excluded
+      assert_empty added.warnings
+    end
+  end
+
+  test "a filtered directory import resolves an exclusion outside the selection even in a dry run" do
+    with_series_directory do |dir, port|
+      target = import(port, export_dir: dir, only: [101]).first.sequence
+
+      assert_no_difference("Sequence.count") do
+        preview = import(port, export_dir: dir, only: [202], dry_run: true).first
+        assert_equal :would_create, preview.status
+        assert_equal [target.name], preview.excluded, preview.warnings.inspect
+      end
+
+      added = import(port, export_dir: dir, only: [202]).first
+      assert_equal [target.id], added.sequence.reload.excluded_sequence_ids
+      assert_empty added.warnings
+    end
+  end
+
+  test "an unavailable export only prevents importing the series that needs it" do
+    with_series_directory do |dir, port|
+      File.unlink(File.join(dir, "101.json"))
+      added = import(port, export_dir: dir, only: [202]).first
+      assert_equal :created, added.status
+      assert_empty added.excluded
+      assert_includes added.warnings, "excluded series 101 isn't ported: rule dropped"
+      assert_raises(Sequences::IntercomSeriesImporter::SpecError) { import(port, export_dir: dir) }
+    end
+  end
+
+  test "filtered imports can skip a malformed reference export" do
+    with_series_directory do |dir, port|
+      ["{", "null", '{"series":[]}'].each do |contents|
+        File.write(File.join(dir, "101.json"), contents)
+        result = import(port, export_dir: dir, only: [202], dry_run: true).first
+        assert_equal :would_create, result.status
+        assert_includes result.warnings, "excluded series 101 isn't ported: rule dropped"
+      end
+
+      File.write(File.join(dir, "101.json"), "{")
+      assert_raises(JSON::ParserError) { import(port, export_dir: dir, only: [101]) }
+    end
+  end
+
   test "a bad spec raises and creates nothing" do
     bad = spec
     bad["series"].first["steps"] << {"email" => "123"}
@@ -157,9 +212,20 @@ class Sequences::IntercomSeriesImportTest < ActiveSupport::TestCase
     @export.dig("rulesets", ruleset, "ruleset_links", 0, "object", "localized_email_contents", 0, "blocks")
   end
 
-  def import(spec)
-    Sequences::IntercomSeriesImporter.new(team: @team, export_dir: EXPORT_DIR, spec: spec,
-      sender_address: @sender, email_template: @template).call
+  def with_series_directory
+    Dir.mktmpdir do |dir|
+      entries = {101 => "Welcome", 202 => "Follow up"}.map do |id, title|
+        File.write(File.join(dir, "#{id}.json"), JSON.generate(series: {id: id, title: title}))
+        {"intercom_id" => id, "trigger" => {"event" => "signed_up"}}
+      end
+      entries.last["exclude"] = [101]
+      yield dir, {"series" => entries}
+    end
+  end
+
+  def import(spec, export_dir: EXPORT_DIR, **options)
+    Sequences::IntercomSeriesImporter.new(team: @team, export_dir: export_dir, spec: spec,
+      sender_address: @sender, email_template: @template, **options).call
   end
 
   def spec(exclude: [])
