@@ -52,7 +52,7 @@ module SequencesHelper
     pct = ratio * 100
     return "<0.1%" if pct < 0.05 && digits == 1
     # Never round 99.6% up to "100%": someone did not make it.
-    digits = 1 if pct < 100 && pct.round(digits) >= 100
+    digits += 1 while pct < 100 && pct.round(digits) >= 100
     "#{number_with_precision(pct, precision: (pct >= 100) ? 0 : digits, strip_insignificant_zeros: strip)}%"
   end
 
