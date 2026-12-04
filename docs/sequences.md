@@ -110,7 +110,7 @@ Removing a step moves anyone waiting on it to the next step.
 
 ## Stats
 
-The sequence page answers six questions, all computed by
+The sequence page answers five questions, all computed by
 `Sequences::Analytics` (the index uses the lighter `Sequences::IndexSummary`):
 
 | Question | Where |
@@ -137,6 +137,11 @@ Things to know when reading the numbers:
 - A cohort bar is an outline until its last member has had the sequence's
   total delay plus the finish wait to finish. Weeks under 5 people draw a dot.
 - Bounces are not an exit; the person stays enrolled unless suppressed.
+- Step counts can be off by a person or two. The send job keeps an email that
+  went out even if the enrollment ended meanwhile (an unsubscribe during the
+  send), so that person counts as reaching the step and as leaving before it.
+  The path shows a note when the difference passes 1 person and 2% of those
+  enrolled.
 
 `Sequence#step_stats` and `#enrollment_counts` remain for `sequences_stats`
 and `sequences_list` over MCP. They agree with the page wherever they
