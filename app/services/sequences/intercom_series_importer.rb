@@ -77,7 +77,7 @@ module Sequences
 
     def call
       results = []
-      created = {}
+      imported = {}
       @segments = {}
       @created_segments = []
       # requires_new: a savepoint, so the dry-run rollback holds even when
@@ -85,10 +85,10 @@ module Sequences
       Sequence.transaction(requires_new: true) do
         entries.each do |entry|
           result = import_series(entry)
-          created[entry["intercom_id"].to_s] = result.sequence if result.status == :created
+          imported[entry["intercom_id"].to_s] = result.sequence
           results << result
         end
-        link_exclusions(entries.zip(results), created)
+        link_exclusions(entries.zip(results), imported)
         raise ActiveRecord::Rollback if @dry_run
       end
       return results unless @dry_run
@@ -176,15 +176,18 @@ module Sequences
     # An `exclude` reference is an intercom id or a sequence name. An id
     # resolves to a series created in this run, or to the sequence named by
     # that id's spec entry if an earlier run (or call) imported it.
-    def link_exclusions(pairs, created)
+    def link_exclusions(pairs, imported)
       pairs.each do |entry, result|
         next unless result.status == :created && entry["exclude"].present?
         excluded = Array(entry["exclude"]).filter_map do |ref|
-          seq = created[ref.to_s] || @team.sequences.find_by(name: spec_name(ref) || ref.to_s)
+          next imported[ref.to_s] if imported.key?(ref.to_s)
+
+          name = spec_name(ref)
+          seq = @team.sequences.find_by(name: name || ref.to_s)
           if seq
             next seq
-          elsif spec_name(ref)
-            result.warnings << "excluded series #{ref} (#{spec_name(ref)}) isn't imported yet: rule dropped; import it first"
+          elsif name
+            result.warnings << "excluded series #{ref} (#{name}) isn't imported yet: rule dropped; import it first"
           else
             result.warnings << "excluded series #{ref} isn't ported: rule dropped"
           end
@@ -197,7 +200,16 @@ module Sequences
 
     def spec_name(ref)
       entry = Array(@spec["series"]).find { |e| e["intercom_id"].to_s == ref.to_s }
-      entry && (entry["name"].presence || @exports[ref.to_s]&.dig("series", "title"))
+      return unless entry
+      return entry["name"] if entry["name"].present?
+      return unless @exports.key?(ref.to_s) || ref.to_s.match?(/\A\d+\z/)
+
+      export = load_export(ref)
+      series = export["series"] if export.is_a?(Hash)
+      series["title"] if series.is_a?(Hash)
+    rescue SpecError, JSON::ParserError, SystemCallError
+      # An unavailable reference can be dropped; selected exports must still load.
+      nil
     end
 
     def load_export(intercom_id)
