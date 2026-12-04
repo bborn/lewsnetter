@@ -148,6 +148,22 @@ class SequenceTest < ActiveSupport::TestCase
     assert_equal 0, Delivery.where(campaign_id: campaign_id).count
   end
 
+  test "deleting a step re-points exited and suppressed enrollments past it" do
+    3.times { create(:sequence_step, sequence: @sequence) }
+    steps = @sequence.steps.reload.to_a
+    exited = @sequence.enrollments.create!(subscriber: @subscriber, state: "exited",
+      current_step: 2, exit_reason: "goal", exited_at: Time.current, enrolled_at: Time.current)
+    suppressed = @sequence.enrollments.create!(subscriber: create(:subscriber, team: @team),
+      state: "suppressed", current_step: 3, exit_reason: "suppressed", exited_at: Time.current,
+      enrolled_at: Time.current)
+
+    steps[1].destroy!
+    remaining = @sequence.steps.reload.to_a
+
+    assert_equal steps[2], remaining[exited.reload.current_step]
+    assert_equal steps[3], remaining[suppressed.reload.current_step]
+  end
+
   test "destroying the team cleans up sequences" do
     @sequence.enroll!(@subscriber)
     @team.destroy!
