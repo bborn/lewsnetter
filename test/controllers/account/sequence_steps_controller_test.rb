@@ -107,7 +107,7 @@ class Account::SequenceStepsControllerTest < ActionDispatch::IntegrationTest
       [step.action_trigger, step.action_tag, step.action_exit, step.sent_tag]
 
     get account_sequence_url(@sequence)
-    assert_select "tr[data-step-position='1']", text: /tag nudged · On goal: tag Connected Accts, exit/
+    assert_select "[data-path-step='1']", text: /tag nudged · On goal: tag Connected Accts, exit/
   end
 
   test "a goal action without a sequence goal re-renders with the error" do

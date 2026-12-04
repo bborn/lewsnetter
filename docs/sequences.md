@@ -110,7 +110,36 @@ Removing a step moves anyone waiting on it to the next step.
 
 ## Stats
 
-The sequence page shows enrollment counts by state (with exit reasons) and,
-per step: waiting, sent, delivered, opened, clicked, bounced, unsubscribed and
-skipped. The same numbers are available over MCP via `sequences_list` and
-`sequences_stats`.
+The sequence page answers six questions, all computed by
+`Sequences::Analytics` (the index uses the lighter `Sequences::IndexSummary`):
+
+| Question | Where |
+|---|---|
+| Is it working? | Summary strip: goal rate (or completion rate if no step exits on goal), enrolled, click rate, median time to goal |
+| Where do people drop out? | "The path": per step, reached, continued from the previous step, share of entrants, clicks, opens, bounces, unsubscribes; the step with the lowest continue rate is flagged |
+| How do people leave? | "How people left": goal, completed, unsubscribed, exit rule, suppressed or send failed, still in progress. Every enrollment counted once |
+| Is it getting better? | Goal (or completion) rate by the week people enrolled, last 26 weeks |
+| How long to goal? | Distribution, median and 90th percentile of enrollment to goal |
+
+Things to know when reading the numbers:
+
+- **Goal rate is correlation.** There is no holdout group, so it says who
+  converted, not that the sequence made them convert.
+- **Goal hits are only recorded on steps whose action exits people on goal.**
+  A goal reached by anyone else leaves no trace; a sequence with a goal but
+  no such step falls back to the completion rate.
+- **Opens are people, not machines.** Automated opens (Apple Mail Privacy
+  Protection, link scanners) are excluded; a human link click counts as an
+  open. Same definition as `Campaign#delivery_stats`.
+- **Reached** is sent plus skipped by the step's skip rule; a skip is not a
+  drop-off. **Continued** is measured among people whose wait is over, so a
+  burst of new enrollments is not read as drop-off.
+- A cohort bar is an outline until its last member has had the sequence's
+  total delay plus the finish wait to finish. Weeks under 5 people draw a dot.
+- Bounces are not an exit; the person stays enrolled unless suppressed.
+
+`Sequence#step_stats` and `#enrollment_counts` remain for `sequences_stats`
+and `sequences_list` over MCP. They agree with the page wherever they
+overlap (see `test/controllers/account/sequences_legacy_numbers_test.rb`).
+To look at the pages with prod-shaped data in development, run
+`bin/rails sequences:demo_seed` (refuses to run in production).

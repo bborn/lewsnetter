@@ -10,16 +10,13 @@ class Account::SequencesController < Account::ApplicationController
 
   # GET /account/teams/:team_id/sequences
   def index
-    @sequences = @team.sequences.includes(:steps, :trigger_segment).order(updated_at: :desc)
-    @enrollment_counts = SequenceEnrollment.where(sequence_id: @sequences.map(&:id))
-      .group(:sequence_id, :state).count
+    @sequences = @team.sequences.includes(:steps, :trigger_segment).order(updated_at: :desc).to_a
+    @summary = Sequences::IndexSummary.new(@sequences)
   end
 
   # GET /account/sequences/:id
   def show
-    @step_stats = @sequence.step_stats
-    @enrollment_counts = @sequence.enrollment_counts
-    @exit_reasons = @sequence.enrollments.where(state: %w[exited suppressed]).group(:exit_reason).count
+    @analytics = Sequences::Analytics.new(@sequence)
   end
 
   # GET /account/teams/:team_id/sequences/new

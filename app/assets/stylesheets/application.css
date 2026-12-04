@@ -1950,3 +1950,51 @@ html.dark a:hover,
     font-weight: 500;
   }
 }
+
+/* ============================================================
+   Sequence analytics chart colors (DESIGN.md deviation; see the PR description)
+   ============================================================
+   Categorical hues for "how people left", picked in the order
+   goal, completed, unsubscribed, exit rule, suppressed/failed, and
+   checked with the dataviz validator (normal + CVD separation, light
+   and dark surfaces). They are not the status-pill semantics: the
+   only passing orders put green first, and orange stays the accent.
+   Dark steps are re-picked for the dark surface, not inverted. */
+:root {
+  --sq-goal: #008a17;
+  --sq-completed: #257de0;
+  --sq-unsub: #ec4647;
+  --sq-rule: #6a4ce2;
+  --sq-suppressed: #f2a600;
+  --sq-progress: #d4d4d8;
+  --sq-reach: #a1a1aa;
+  --sq-grid: #e4e4e7;
+  --sq-ring: #ffffff;
+}
+html.dark {
+  --sq-goal: #0aac23;
+  --sq-completed: #338ced;
+  --sq-unsub: #eb6263;
+  --sq-rule: #9887ef;
+  --sq-suppressed: #d28e05;
+  --sq-progress: #3f3f46;
+  --sq-reach: #71717a;
+  --sq-grid: #27272a;
+  --sq-ring: #18181b;
+}
+.sq-bg-goal { background-color: var(--sq-goal); }
+.sq-bg-completed { background-color: var(--sq-completed); }
+.sq-bg-unsubscribed { background-color: var(--sq-unsub); }
+.sq-bg-rule { background-color: var(--sq-rule); }
+.sq-bg-suppressed { background-color: var(--sq-suppressed); }
+.sq-bg-in_progress { background-color: var(--sq-progress); }
+.sq-bg-reach { background-color: var(--sq-reach); }
+.sq-fill-goal { fill: var(--sq-goal); }
+.sq-fill-completed { fill: var(--sq-completed); }
+.sq-stroke-goal { stroke: var(--sq-goal); }
+.sq-stroke-completed { stroke: var(--sq-completed); }
+.sq-fill-reach { fill: var(--sq-reach); }
+.sq-fill-ring { fill: var(--sq-ring); }
+.sq-stroke-grid { stroke: var(--sq-grid); }
+.sq-text { fill: #52525b; font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; }
+html.dark .sq-text { fill: #a1a1aa; }
