@@ -222,9 +222,9 @@ class CampaignRenderer
   #   `{{body}}` placeholder (or append if missing).
   # - Legacy path: use `campaign.body_mjml`, falling back to the template body.
   def resolved_mjml
+    source = mjml_source
     if @campaign.body_markdown.present?
-      template_mjml = @campaign.email_template&.mjml_body
-      raise "Campaign #{@campaign.id} has body_markdown but no email_template to host {{body}}" if template_mjml.blank?
+      raise "Campaign #{@campaign.id} has body_markdown but no email_template to host {{body}}" if source.blank?
 
       # Substitute variables in the markdown source BEFORE compiling to HTML.
       # Commonmarker URL-encodes any `{` and `}` it finds in an href, so a link
@@ -243,12 +243,16 @@ class CampaignRenderer
       substituted_markdown = substitute(@campaign.body_markdown)
       body_mj_section = markdown_to_mj_section(substituted_markdown)
       marker = "lewsnetter-body-#{SecureRandom.hex(16)}"
-      inject_body(substitute(template_mjml, "body" => marker), body_mj_section, marker: marker)
+      inject_body(substitute(source, "body" => marker), body_mj_section, marker: marker)
     else
-      source = @campaign.body_mjml.presence || @campaign.email_template&.mjml_body
       raise "Campaign #{@campaign.id} has no body_markdown, no body_mjml and no email_template body" if source.blank?
       substitute(source)
     end
+  end
+
+  def mjml_source
+    return @campaign.body_mjml if @campaign.body_markdown.blank? && @campaign.body_mjml.present?
+    @campaign.email_template&.mjml_body
   end
 
   # Wraps the markdown-rendered HTML in an `<mj-section><mj-column><mj-text>`
@@ -444,16 +448,10 @@ class CampaignRenderer
   PREHEADER_SPACER = ("&#847;&zwnj;&nbsp;" * 90).freeze
 
   def add_preheader(html, preheader)
-    return html if preheader.blank? || author_preview?
+    return html if preheader.blank? || mjml_source.to_s.include?("<mj-preview")
 
     div = %(<div style="#{PREHEADER_STYLE}" aria-hidden="true">#{ERB::Util.html_escape(preheader)}#{PREHEADER_SPACER}</div>)
     html.sub(/<body\b[^>]*>/i) { |tag| "#{tag}#{div}" }
-  end
-
-  # A template or legacy MJML body with its own <mj-preview> already sets the
-  # preview text.
-  def author_preview?
-    [@campaign.email_template&.mjml_body, @campaign.body_mjml].any? { |mjml| mjml.to_s.include?("<mj-preview") }
   end
 
   TEXT_BLOCKS = %w[p div table tr ul ol blockquote pre section header footer article].freeze

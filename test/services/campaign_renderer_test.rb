@@ -91,6 +91,32 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_includes html, "Own preview"
   end
 
+  test "a preview in unused legacy MJML does not suppress the Markdown campaign preheader" do
+    legacy = @campaign.body_mjml.sub("<mj-body>", "<mj-head><mj-preview>Legacy preview</mj-preview></mj-head><mj-body>")
+    @campaign.update!(body_markdown: "Markdown content", body_mjml: legacy)
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+
+    assert_includes result.text, "Markdown content"
+    refute_includes result.html, "Legacy preview"
+    assert_equal 1, result.html.scan("Quick note for Alice").size
+    refute_includes result.text, "Quick note for Alice"
+  end
+
+  test "a template preview only supplies the preview when the template is rendered" do
+    @template.update!(mjml_body: @template.mjml_body.sub("<mj-body>", "<mj-head><mj-preview>Template preview</mj-preview></mj-head><mj-body>"))
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    assert_includes result.text, "Hello Alice on the growth plan"
+    refute_includes result.html, "Template preview"
+    assert_equal 1, result.html.scan("Quick note for Alice").size
+
+    @campaign.update!(body_mjml: nil)
+    html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+    assert_includes html, "Template preview"
+    refute_includes html, "Quick note for Alice"
+  end
+
   test "the text part keeps paragraphs, list items, link targets and image alt text" do
     @template.update!(mjml_body: "<mjml><mj-body>{{body}}<mj-section><mj-column><mj-text>Footer: <a href=\"{{unsubscribe_url}}\">Unsubscribe</a></mj-text></mj-column></mj-section></mj-body></mjml>")
     @campaign.update!(body_mjml: nil, body_markdown: <<~MD)
