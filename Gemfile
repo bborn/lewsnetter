@@ -54,7 +54,9 @@ gem "tzinfo-data", platforms: %i[mingw mswin x64_mingw jruby]
 gem "bootsnap", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.2"
+# image_processing 2.x no longer pulls in a processor; Active Storage uses vips.
+gem "ruby-vips", "~> 2.3"
 
 # Active Storage on Cloudflare R2 (S3-compatible API).
 gem "aws-sdk-s3", require: false
@@ -100,10 +102,6 @@ group :development do
 
   # Speed up commands on slow machines / big apps [https://github.com/rails/spring]
   # gem "spring"
-
-  # Workaround to get image process to behave on a Mac in development
-  # https://github.com/libvips/ruby-vips/issues/155#issuecomment-1047370993
-  gem "ruby-vips"
 
   # Generate a diagram of all the models in the app by running:
   # bundle exec erd
