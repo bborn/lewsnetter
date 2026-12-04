@@ -120,12 +120,14 @@ class SequenceStep < ApplicationRecord
 
   # Enrollments point at steps by 0-based index. Removing a step shifts the
   # later ones down by one, so pull the pointers of anyone past it back too
-  # (anyone waiting on this step now waits on the next).
+  # (anyone waiting on this step now waits on the next). Finished
+  # enrollments shift too, so an exit stays on the step it left from.
   def shift_later_enrollments
     removed = index
     return if removed.nil?
-    active = SequenceEnrollment.where(sequence_id: sequence_id, state: "active")
-    active.where("current_step > ?", removed).update_all("current_step = current_step - 1")
+    enrollments = SequenceEnrollment.where(sequence_id: sequence_id)
+    enrollments.where("current_step > ?", removed).update_all("current_step = current_step - 1")
+    active = enrollments.where(state: "active")
     # A pending action belongs to the step that set it: drop it with the
     # step, and re-point the ones set by later steps.
     active.where(pending_action_step: removed)
