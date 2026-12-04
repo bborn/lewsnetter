@@ -15,34 +15,63 @@
   </header>
 
   <% if @sequences.any? %>
+    <p class="mb-4 text-[13px] text-zinc-500 dark:text-zinc-400 max-w-[760px]">
+      Rate is the share of enrolled people who hit the goal, or who finished the sequence when no goal is tracked. There is no holdout, so some of them would have converted anyway. In the By week column, dashes mark weeks that can still change.
+    </p>
     <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
       <table class="w-full text-left">
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
             <th class="<%= th %>">Name</th>
-            <th class="<%= th %>">Trigger</th>
-            <th class="<%= th %>">Status</th>
             <th class="<%= th %> text-right">Steps</th>
-            <th class="<%= th %> text-right">Active</th>
-            <th class="<%= th %> text-right">Completed</th>
-            <th class="<%= th %> text-right">Exited</th>
+            <th class="<%= th %> text-right">Enrolled</th>
+            <th class="<%= th %>">Where they ended up</th>
+            <th class="<%= th %> text-right">Rate</th>
+            <th class="<%= th %>">By week</th>
           </tr>
         </thead>
         <tbody>
           <% @sequences.each do |sequence| %>
-            <% counts = ->(state) { @enrollment_counts.fetch([sequence.id, state], 0) } %>
-            <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-950/40">
-              <td class="px-6 py-3.5 text-[14px] font-medium">
-                <%= link_to sequence.name, account_sequence_path(sequence), class: "text-zinc-900 dark:text-zinc-100 hover:text-orange-600 dark:hover:text-orange-400" %>
+            <% row = @summary.row(sequence) %>
+            <% states = row.states %>
+            <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-950/40" data-sequence-row="<%= sequence.id %>">
+              <td class="px-6 py-3.5">
+                <div class="flex items-center gap-2.5">
+                  <%= link_to sequence.name, account_sequence_path(sequence), class: "text-[14px] font-medium text-zinc-900 dark:text-zinc-100 hover:text-orange-600 dark:hover:text-orange-400" %>
+                  <%= render "account/sequences/status_pill", status: sequence.status %>
+                </div>
+                <div class="mt-0.5 font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
+                  <%= render "account/sequences/trigger_label", sequence: sequence %>
+                </div>
               </td>
-              <td class="px-6 py-3.5 font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
-                <%= render "account/sequences/trigger_label", sequence: sequence %>
+              <td class="<%= num %>" data-stat="steps"><%= sequence.steps.size %></td>
+              <td class="<%= num %>" data-stat="enrolled"><%= number_with_delimiter(row.enrolled) %></td>
+              <td class="px-6 py-3.5 w-[200px]">
+                <% if row.enrolled.positive? %>
+                  <% segments = sequence_exit_segments(row.totals, row.enrolled).select { |seg| seg[:n].positive? } %>
+                  <div class="flex h-2.5 gap-0.5" role="img"
+                       aria-label="<%= segments.map { |seg| "#{seg[:label]} #{number_with_delimiter(seg[:n])}" }.join(", ") %>">
+                    <% segments.each do |seg| %>
+                      <div class="sq-bg-<%= seg[:key] %> first:rounded-l-sm last:rounded-r-sm min-w-[3px]" style="flex: <%= seg[:n] %> 1 0%" title="<%= seg[:label] %>: <%= number_with_delimiter(seg[:n]) %>"></div>
+                    <% end %>
+                  </div>
+                  <div class="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums flex flex-wrap gap-x-2" data-stat="outcomes">
+                    <span class="whitespace-nowrap"><span data-stat="completed"><%= number_with_delimiter(states["completed"]) %></span> done</span>
+                    <span class="whitespace-nowrap"><span data-stat="exited"><%= number_with_delimiter(states["exited"] + states["suppressed"]) %></span> left</span>
+                    <span class="whitespace-nowrap"><span data-stat="active"><%= number_with_delimiter(states["active"]) %></span> in progress</span>
+                  </div>
+                <% else %>
+                  <span class="font-mono text-[12px] text-zinc-400 dark:text-zinc-500">No enrollments</span>
+                <% end %>
               </td>
-              <td class="px-6 py-3.5"><%= render "account/sequences/status_pill", status: sequence.status %></td>
-              <td class="<%= num %>"><%= sequence.steps.size %></td>
-              <td class="<%= num %>"><%= number_with_delimiter(counts.("active")) %></td>
-              <td class="<%= num %>"><%= number_with_delimiter(counts.("completed")) %></td>
-              <td class="<%= num %>"><%= number_with_delimiter(counts.("exited") + counts.("suppressed")) %></td>
+              <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                <div class="font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-50" data-stat="rate"><%= sequence_pct(row.rate) %></div>
+                <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400"><%= (row.primary == :goal) ? "goal" : "completed" %></div>
+              </td>
+              <td class="px-6 py-3.5">
+                <% spark = sequence_sparkline(row.cohorts, row.primary) %>
+                <% if spark %><%= spark %><% else %><span class="font-mono text-[12px] text-zinc-400 dark:text-zinc-500">Not enough weeks</span><% end %>
+              </td>
             </tr>
           <% end %>
         </tbody>

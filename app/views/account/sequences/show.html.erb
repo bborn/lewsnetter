@@ -1,9 +1,17 @@
 <% content_for :page_title, @sequence.name %>
+<% a = @analytics %>
+<% funnel = a.funnel %>
+<% enrolled = a.enrolled %>
 <% th = "px-4 py-3 font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 font-normal" %>
-<% num = "px-4 py-3.5 font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300" %>
+<% num = "px-4 py-3 font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300" %>
 <% label = "font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400" %>
+<% muted = "text-zinc-500 dark:text-zinc-400" %>
+<% card = "rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" %>
+<% weakest = a.weakest_step %>
+<% in_progress_share = enrolled.zero? ? 0 : a.in_progress.fdiv(enrolled) %>
+<% median_ttg = a.time_to_goal[:median_days] %>
 
-<div class="max-w-[1120px] mx-auto px-8 pt-14 pb-24 space-y-10">
+<div class="max-w-[1120px] mx-auto px-8 pt-14 pb-24 space-y-12">
 
   <header class="flex items-start justify-between gap-6">
     <div>
@@ -12,7 +20,7 @@
         <%= @sequence.name %>
         <%= render "account/sequences/status_pill", status: @sequence.status %>
       </h1>
-      <p class="mt-2 font-mono text-[13px] text-zinc-500 dark:text-zinc-400">
+      <p class="mt-2 font-mono text-[13px] <%= muted %>">
         <%= render "account/sequences/trigger_label", sequence: @sequence %>
       </p>
     </div>
@@ -32,82 +40,314 @@
     </div>
   </header>
 
-  <%# Enrollment KPI strip. %>
-  <section class="grid grid-cols-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-x divide-zinc-200 dark:divide-zinc-800">
-    <% {"active" => "In progress", "completed" => "Completed", "exited" => "Exited", "suppressed" => "Suppressed"}.each do |state, title| %>
-      <div class="px-6 py-5" data-enrollment-state="<%= state %>">
-        <div class="<%= label %>"><%= title %></div>
-        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= number_with_delimiter(@enrollment_counts[state]) %></div>
-        <% if state == "exited" && @exit_reasons.except("suppressed").any? %>
-          <div class="mt-1 font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
-            <%= @exit_reasons.except("suppressed").map { |reason, n| "#{reason.to_s.tr("_", " ")} #{n}" }.join(" · ") %>
-          </div>
-        <% end %>
+  <%# 1. Is it working? %>
+  <section aria-labelledby="working-h" data-section="summary">
+    <h2 id="working-h" class="sr-only">Is it working?</h2>
+    <div class="grid grid-cols-4 <%= card %> divide-x divide-zinc-200 dark:divide-zinc-800">
+      <div class="px-6 py-5" data-summary="rate">
+        <div class="<%= label %>"><%= sequence_primary_label(a.primary) %><%= " · so far" if in_progress_share > 0.1 %></div>
+        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_pct(a.primary_rate) %></div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>">
+          <%= sequence_count(a.primary_count) %> of <%= sequence_count(enrolled) %> enrolled
+        </div>
       </div>
-    <% end %>
+      <div class="px-6 py-5" data-summary="enrolled">
+        <div class="<%= label %>">Enrolled</div>
+        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_count(enrolled) %></div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>"><%= sequence_count(a.in_progress) %> still in progress</div>
+      </div>
+      <div class="px-6 py-5" data-summary="click_rate">
+        <div class="<%= label %>">Click rate</div>
+        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_pct(a.click_rate) %></div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>">human clicks per delivered email</div>
+      </div>
+      <div class="px-6 py-5" data-summary="time_to_goal">
+        <div class="<%= label %>">Median time to goal</div>
+        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_days(median_ttg) %></div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>"><%= sequence_count(a.time_to_goal[:n]) %> goal exits</div>
+      </div>
+    </div>
+    <p class="mt-3 text-[13px] <%= muted %> max-w-[760px]" data-note="goal-honesty">
+      <% if a.goal_tracked? %>
+        Goal rate is the share of enrolled people who hit the goal after an email and left the sequence for it. There is no holdout group, so some of them would have converted anyway.
+      <% elsif @sequence.goal? %>
+        Goal hits are recorded by a step action that exits on goal, and none on this sequence can fire. The headline is the completion rate. Add a step action that exits on goal to track it; on the last step it also needs a finish wait.
+      <% else %>
+        This sequence has no goal. The headline is the share of enrollments that ran every step.
+      <% end %>
+      <% if in_progress_share > 0.1 %>
+        <%= number_to_percentage(in_progress_share * 100, precision: 0) %> of enrollments are still in progress, so the rate will move.
+      <% end %>
+    </p>
   </section>
 
-  <%# Steps with per-step funnel counts. %>
-  <section>
-    <div class="flex items-baseline justify-between mb-4">
-      <h2 class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50">Steps</h2>
+  <%# 2. Where do people drop out? The path. %>
+  <section aria-labelledby="path-h" data-section="path">
+    <div class="flex items-baseline justify-between mb-2">
+      <h2 id="path-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50">The path</h2>
       <%= link_to "Add step", new_account_sequence_sequence_step_path(@sequence),
             class: "px-4 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-[14px] text-zinc-900 dark:text-zinc-100" %>
     </div>
 
-    <% if @step_stats.any? %>
-      <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-x-auto bg-white dark:bg-zinc-900">
-        <table class="w-full text-left">
-          <thead>
-            <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
-              <th class="<%= th %>">#</th>
-              <th class="<%= th %>">Email</th>
-              <th class="<%= th %> text-right">Waiting</th>
-              <th class="<%= th %> text-right">Sent</th>
-              <th class="<%= th %> text-right">Delivered</th>
-              <th class="<%= th %> text-right">Opened</th>
-              <th class="<%= th %> text-right">Clicked</th>
-              <th class="<%= th %> text-right">Bounced</th>
-              <th class="<%= th %> text-right">Unsub</th>
-              <th class="<%= th %> text-right">Skipped</th>
-              <th class="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% @step_stats.each do |row| %>
-              <% step = row[:step] %>
-              <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0" data-step-position="<%= row[:position] %>">
-                <td class="px-4 py-3.5 font-mono text-[13px] text-zinc-500 dark:text-zinc-400 align-top"><%= row[:position] %></td>
-                <td class="px-4 py-3.5 align-top">
-                  <div class="text-[14px] font-medium text-zinc-900 dark:text-zinc-100"><%= step.subject %></div>
-                  <div class="mt-0.5 font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
+    <% if funnel.any? %>
+      <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]">
+        Reached means the email was sent or skipped by its rule. Continued is the share of people whose wait is over who got here; people who hit the goal are left out. Automated opens (Apple Mail Privacy Protection, link scanners) are excluded from opens, and a click counts as an open.
+      </p>
+      <% if a.funnel_drift_notable? %>
+        <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]" data-funnel-note="inconsistent">
+          The step counts are off by <%= a.funnel_drift %> <%= (a.funnel_drift == 1) ? "person" : "people" %> between steps. A step may have been removed after people left, or someone unsubscribed while an email was going out. Reach and sends are exact; the continued percentages can be a few points out.
+        </p>
+      <% end %>
+      <ol class="list-none m-0 p-0">
+        <% funnel.each do |row| %>
+          <% step = row[:step] %>
+          <% if row[:index].positive? %>
+            <% reason_words = {unsubscribed: "unsubscribed", rule: "exit rule", suppressed: "suppressed"} %>
+            <li class="flex gap-4" data-path-gap="<%= row[:position] %>">
+              <div class="w-8 shrink-0 flex justify-center"><div class="w-px bg-zinc-200 dark:bg-zinc-800 h-full min-h-[28px]"></div></div>
+              <div class="py-1.5 font-mono text-[12px] <%= muted %> <%= a.enrolled.zero? ? "invisible" : "flex flex-wrap items-baseline gap-x-2 gap-y-0.5" %>">
+                <span class="whitespace-nowrap">continued <span class="tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_pct(row[:from_previous], digits: 0) %></span></span>
+                <span aria-hidden="true">·</span>
+                <% dropped_by = row[:left_by].except(:goal).select { |_, n| n.positive? } %>
+                <span><span class="tabular-nums"><%= sequence_count(row[:dropped]) %></span> left before this email<% if dropped_by.any? %> (<%= dropped_by.sort_by { |_, n| -n }.map { |cat, n| "#{n} #{reason_words.fetch(cat)}" }.join(", ") %>)<% end %></span>
+                <% if row[:goal_left].positive? %><span aria-hidden="true">·</span><span class="whitespace-nowrap" data-goal-hits="true"><span class="tabular-nums"><%= sequence_count(row[:goal_left]) %></span> hit the goal</span><% end %>
+                <% if row[:waiting].positive? %><span aria-hidden="true">·</span><span class="whitespace-nowrap"><span class="tabular-nums"><%= sequence_count(row[:waiting]) %></span> still waiting</span><% end %>
+                <% if weakest && weakest[:index] == row[:index] %><span class="ml-1 px-1.5 py-px rounded border border-zinc-300 dark:border-zinc-600 text-zinc-900 dark:text-zinc-100" data-weakest="true">lowest continue rate</span><% end %>
+              </div>
+            </li>
+          <% end %>
+          <li class="flex gap-4" data-path-step="<%= row[:position] %>">
+            <div class="w-8 shrink-0 flex justify-center">
+              <div class="w-8 h-8 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono text-[12px] flex items-center justify-center text-zinc-700 dark:text-zinc-300 tabular-nums"><%= row[:position] %></div>
+            </div>
+            <div class="flex-1 min-w-0 <%= card %> px-5 py-4">
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-[15px] font-medium text-zinc-900 dark:text-zinc-100 truncate"><%= step.subject %></div>
+                  <div class="mt-0.5 font-mono text-[12px] <%= muted %>">
                     <%= sequence_step_delay_label(step) %>
                     <% if step.skip_segment %> · skip <%= step.skip_segment.name %><% end %>
                     <% if step.sent_tag.present? %> · tag <%= step.sent_tag %><% end %>
                     <% if (action = sequence_step_action_label(step)) %> · <%= action %><% end %>
                   </div>
-                </td>
-                <% %i[waiting sent delivered opened clicked bounced unsubscribed skipped].each do |key| %>
-                  <td class="<%= num %> align-top" data-stat="<%= key %>"><%= number_with_delimiter(row[key]) %></td>
+                </div>
+                <%= link_to "Edit", edit_account_sequence_step_path(step), class: "text-[13px] text-orange-600 dark:text-orange-400 hover:underline shrink-0" %>
+              </div>
+
+              <div class="mt-3 flex items-center gap-3">
+                <div class="flex-1 h-2 rounded-sm bg-zinc-100 dark:bg-zinc-800 overflow-hidden" role="img"
+                     aria-label="Reached <%= row[:reached] %> of <%= enrolled %> enrolled">
+                  <div class="h-full sq-bg-reach rounded-sm" style="width: <%= sequence_bar_pct(row[:reached], enrolled) %>%"></div>
+                </div>
+                <div class="font-mono text-[13px] tabular-nums text-zinc-900 dark:text-zinc-100 w-28 text-right">
+                  <%= sequence_count(row[:reached]) %> reached
+                </div>
+              </div>
+
+              <dl class="mt-3 grid grid-cols-5 gap-x-4 gap-y-2">
+                <div>
+                  <dt class="<%= label %>">Clicked</dt>
+                  <dd class="mt-1 font-mono text-[15px] tabular-nums font-medium text-zinc-900 dark:text-zinc-50"><%= sequence_pct(row[:click_rate]) %>
+                    <% if row[:click_rate] %><span class="text-[12px] font-normal <%= muted %>"><%= sequence_count(row[:clicked]) %></span><% end %></dd>
+                </div>
+                <% if a.goal_tracked? %>
+                  <div>
+                    <dt class="<%= label %>">Goal after</dt>
+                    <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_count(row[:goal_after]) %></dd>
+                  </div>
                 <% end %>
-                <td class="px-4 py-3.5 text-right align-top whitespace-nowrap">
-                  <%= link_to "Edit", edit_account_sequence_step_path(step), class: "text-[13px] text-orange-600 dark:text-orange-400 hover:underline" %>
-                </td>
+                <div>
+                  <dt class="<%= label %>">Opened</dt>
+                  <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_pct(row[:open_rate]) %>
+                    <% if row[:open_rate] %><span class="text-[12px] <%= muted %>"><%= sequence_count(row[:opened]) %></span><% end %></dd>
+                </div>
+                <div>
+                  <dt class="<%= label %>">Bounced</dt>
+                  <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_count(row[:bounced]) %></dd>
+                </div>
+                <div>
+                  <dt class="<%= label %>">Unsubscribed</dt>
+                  <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_count(row[:unsubscribed]) %></dd>
+                </div>
+              </dl>
+              <div class="mt-2 font-mono text-[12px] <%= muted %> flex flex-wrap gap-x-4">
+                <span>from entry <span class="tabular-nums"><%= sequence_pct(row[:from_entry], digits: 0) %></span></span>
+                <span>sent <span class="tabular-nums"><%= sequence_count(row[:sent]) %></span></span>
+                <span>delivered <span class="tabular-nums"><%= sequence_count(row[:delivered]) %></span></span>
+                <% if row[:skipped].positive? %><span>skipped by rule <span class="tabular-nums"><%= sequence_count(row[:skipped]) %></span></span><% end %>
+                <% if row[:machine_only].positive? %><span>machine opens left out <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
+              </div>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+
+      <details class="mt-6" data-table-view="path">
+        <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show the path as a table</summary>
+        <div class="mt-3 <%= card %> overflow-x-auto">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+                <th class="<%= th %>">#</th>
+                <th class="<%= th %>">Email</th>
+                <th class="<%= th %> text-right">Waiting</th>
+                <th class="<%= th %> text-right">Sent</th>
+                <th class="<%= th %> text-right">Delivered</th>
+                <th class="<%= th %> text-right">Opened</th>
+                <th class="<%= th %> text-right">Clicked</th>
+                <th class="<%= th %> text-right">Bounced</th>
+                <th class="<%= th %> text-right">Unsub</th>
+                <th class="<%= th %> text-right">Skipped</th>
               </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              <% funnel.each do |row| %>
+                <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0" data-step-position="<%= row[:position] %>">
+                  <td class="px-4 py-3 font-mono text-[13px] <%= muted %>"><%= row[:position] %></td>
+                  <td class="px-4 py-3 text-[14px] text-zinc-900 dark:text-zinc-100"><%= row[:step].subject %></td>
+                  <% %i[waiting sent delivered opened clicked bounced unsubscribed skipped].each do |key| %>
+                    <td class="<%= num %>" data-stat="<%= key %>"><%= number_with_delimiter(row[key]) %></td>
+                  <% end %>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </details>
     <% else %>
-      <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center py-12 px-6">
+      <div class="<%= card %> text-center py-12 px-6">
         <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No steps</div>
         <%= link_to "Add the first email →", new_account_sequence_sequence_step_path(@sequence), class: "button" %>
       </div>
     <% end %>
   </section>
 
+  <%# 3. How are people leaving? %>
+  <section aria-labelledby="exits-h" data-section="exits">
+    <h2 id="exits-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">How people left</h2>
+    <% if enrolled.zero? %>
+      <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Nobody has enrolled yet.</div>
+    <% else %>
+      <% segments = sequence_exit_segments(a.exit_totals, enrolled) %>
+      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">Every enrollment is counted once. Exits by the exit segment or a click action are under Exit rule.</p>
+      <div class="<%= card %> p-5">
+        <div class="flex h-4 gap-0.5" role="img"
+             aria-label="<%= segments.select { |s| s[:n].positive? }.map { |s| "#{s[:label]} #{s[:n]}" }.join(", ") %>">
+          <% segments.select { |s| s[:n].positive? }.each do |s| %>
+            <div class="sq-bg-<%= s[:key] %> first:rounded-l-sm last:rounded-r-sm min-w-[3px]" style="flex: <%= s[:n] %> 1 0%" title="<%= s[:label] %>: <%= s[:n] %> (<%= sequence_pct(s[:n].fdiv(enrolled)) %>)"></div>
+          <% end %>
+        </div>
+        <table class="mt-4 w-full text-left" data-table-view="exits">
+          <tbody>
+            <% segments.each do |s| %>
+              <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0" data-exit-category="<%= s[:key] %>">
+                <td class="py-2 w-5"><span class="inline-block w-2.5 h-2.5 rounded-sm sq-bg-<%= s[:key] %>"></span></td>
+                <td class="py-2 text-[14px] text-zinc-900 dark:text-zinc-100"><%= s[:label] %></td>
+                <td class="py-2 font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300" data-stat="count"><%= sequence_count(s[:n]) %></td>
+                <td class="py-2 pl-4 font-mono text-[13px] tabular-nums text-right <%= muted %> w-24"><%= sequence_pct(s[:n].fdiv(enrolled), strip: false) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <div class="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-4 gap-4" data-section="states">
+          <% {"active" => "In progress", "completed" => "Completed", "exited" => "Exited", "suppressed" => "Suppressed"}.each do |state, title| %>
+            <div data-enrollment-state="<%= state %>">
+              <div class="<%= label %>"><%= title %></div>
+              <div class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= number_with_delimiter(a.states[state]) %></div>
+            </div>
+          <% end %>
+        </div>
+        <% reasons = a.exit_reason_rows %>
+        <% if reasons.any? %>
+          <div class="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+            <div class="<%= label %> mb-2">Reasons recorded</div>
+            <ul class="m-0 p-0 list-none space-y-1">
+              <% reasons.each do |reason, name, n, _| %>
+                <li class="flex justify-between font-mono text-[13px]" data-exit-reason="<%= reason %>">
+                  <span class="text-zinc-700 dark:text-zinc-300"><%= name %></span>
+                  <span class="tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_count(n) %></span>
+                </li>
+              <% end %>
+            </ul>
+          </div>
+        <% end %>
+        <p class="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 text-[13px] <%= muted %>" data-note="bounced">
+          <%= sequence_count(a.bounced_emails) %> of <%= sequence_count(a.sent_emails) %> emails sent (<%= sequence_pct(a.sent_emails.zero? ? nil : a.bounced_emails.fdiv(a.sent_emails)) %>) bounced. A bounced person stays enrolled unless the address is then suppressed.
+        </p>
+      </div>
+    <% end %>
+  </section>
+
+  <%# 4. Is it getting better? %>
+  <section aria-labelledby="cohorts-h" data-section="cohorts">
+    <h2 id="cohorts-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">Is it getting better?</h2>
+    <% if enrolled.zero? %>
+      <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Cohorts appear once people enroll.</div>
+    <% else %>
+      <% maturity_days = (a.maturity_minutes / 1440.0).ceil %>
+      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">
+        <%= sequence_primary_label(a.primary) %> by the week people enrolled (Monday start, UTC). <% if maturity_days.positive? %>Compare a week once its last member has had <%= pluralize(maturity_days, "day") %> to finish the sequence; until then its bar is an outline and can still grow.<% else %>The newest week is an outline while people are still enrolling, and it can still grow.<% end %> Weeks under <%= Sequences::Analytics::MIN_COHORT %> people get a dot instead of a rate.
+      </p>
+      <div class="<%= card %> p-5">
+        <%= sequence_cohort_chart(a.cohorts, a.primary) %>
+        <details class="mt-4" data-table-view="cohorts">
+          <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show cohorts as a table</summary>
+          <table class="mt-3 w-full text-left">
+            <thead>
+              <tr class="border-b border-zinc-200 dark:border-zinc-800">
+                <th class="<%= th %>">Week of</th>
+                <th class="<%= th %> text-right">Enrolled</th>
+                <th class="<%= th %> text-right">Goal</th>
+                <th class="<%= th %> text-right">Completed</th>
+                <th class="<%= th %> text-right">In progress</th>
+                <th class="<%= th %> text-right"><%= sequence_primary_label(a.primary) %></th>
+                <th class="<%= th %>">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% a.cohorts.select { |c| c[:n].positive? }.reverse_each do |c| %>
+                <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0" data-cohort-week="<%= c[:week] %>">
+                  <td class="px-4 py-2 font-mono text-[13px] text-zinc-900 dark:text-zinc-100"><%= c[:week] %></td>
+                  <td class="<%= num %>" data-stat="n"><%= sequence_count(c[:n]) %></td>
+                  <td class="<%= num %>" data-stat="goal"><%= sequence_count(c[:goal]) %></td>
+                  <td class="<%= num %>" data-stat="completed"><%= sequence_count(c[:completed]) %></td>
+                  <td class="<%= num %>" data-stat="in_progress"><%= sequence_count(c[:in_progress]) %></td>
+                  <td class="<%= num %>" data-stat="rate"><%= sequence_pct(c[:rate], strip: false) %></td>
+                  <td class="px-4 py-2 font-mono text-[12px] <%= muted %>"><%= c[:mature] ? "settled" : "still maturing" %><%= ", too few" if c[:rate].nil? %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </details>
+      </div>
+    <% end %>
+  </section>
+
+  <%# 5. How long to goal? %>
+  <section aria-labelledby="ttg-h" data-section="time-to-goal">
+    <h2 id="ttg-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">How long to goal</h2>
+    <% ttg = a.time_to_goal %>
+    <div class="<%= card %> p-5">
+      <% if !a.goal_tracked? %>
+        <p class="text-[14px] <%= muted %>">Time to goal needs a step action that exits people when they hit the goal. Add one to start recording it.</p>
+      <% elsif ttg[:n].zero? %>
+        <p class="text-[14px] <%= muted %>">Goal exits will appear here once someone hits the goal.</p>
+      <% elsif ttg[:n] < Sequences::Analytics::MIN_GOAL_SAMPLE %>
+        <p class="text-[14px] <%= muted %>" data-ttg="few"><%= pluralize(ttg[:n], "person") %> hit the goal so far, which is too few for a spread. Median <%= sequence_days(ttg[:median_days]) %>.</p>
+      <% else %>
+        <div class="flex gap-8 mb-4 font-mono text-[13px]">
+          <div><span class="<%= label %>">Median</span> <span class="tabular-nums text-zinc-900 dark:text-zinc-100 ml-1" data-ttg="median"><%= sequence_days(ttg[:median_days]) %></span></div>
+          <div><span class="<%= label %>">90% within</span> <span class="tabular-nums text-zinc-900 dark:text-zinc-100 ml-1" data-ttg="p90"><%= sequence_days(ttg[:p90_days]) %></span></div>
+          <div><span class="<%= label %>">Goal exits</span> <span class="tabular-nums text-zinc-900 dark:text-zinc-100 ml-1"><%= sequence_count(ttg[:n]) %></span></div>
+        </div>
+        <%= sequence_ttg_chart(ttg) %>
+        <p class="mt-3 text-[13px] <%= muted %>">Time from enrollment to the goal being recorded. A goal hit is recorded when the next step comes due or the hourly check runs, so times can run a little late.</p>
+      <% end %>
+    </div>
+  </section>
+
   <%# Settings summary. %>
-  <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+  <section class="<%= card %>">
     <dl class="grid grid-cols-3 divide-x divide-zinc-200 dark:divide-zinc-800">
       <div class="px-6 py-5">
         <dt class="<%= label %>">Sender</dt>
