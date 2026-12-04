@@ -164,6 +164,16 @@ class SequenceTest < ActiveSupport::TestCase
     assert_equal steps[3], remaining[suppressed.reload.current_step]
   end
 
+  test "deleting a step keeps completed enrollments one past the last step" do
+    3.times { create(:sequence_step, sequence: @sequence) }
+    completed = @sequence.enrollments.create!(subscriber: @subscriber, state: "completed",
+      current_step: 4, completed_at: Time.current, enrolled_at: Time.current)
+
+    @sequence.steps.reload.second.destroy!
+
+    assert_equal @sequence.steps.reload.size, completed.reload.current_step
+  end
+
   test "destroying the team cleans up sequences" do
     @sequence.enroll!(@subscriber)
     @team.destroy!
