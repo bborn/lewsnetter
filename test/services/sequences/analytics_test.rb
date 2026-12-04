@@ -109,6 +109,24 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     refute Sequences::Analytics.goal_tracked?(@fx.sequence.steps.to_a.each { |s| s.action_exit = false }, 0)
   end
 
+  test "weakest step is nil when the lowest rate is within two points of the next" do
+    seq = Sequence.create!(team: @team, name: "Close", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x")
+    steps = 3.times.map { |i| SequenceStep.create!(sequence: seq, delay_minutes: 60, subject: "S#{i}", body_markdown: "Hi") }
+    steps.zip([100, 98, 96]).each { |s, n| s.update_column(:skipped_count, n) }
+    [1, 2].each do |cs|
+      2.times do
+        sub = FactoryBot.create(:subscriber, team: @team)
+        seq.enrollments.create!(subscriber: sub, state: "exited", exit_reason: "unsubscribed", current_step: cs, enrolled_at: NOW - 30.days, exited_at: NOW - 20.days)
+      end
+    end
+
+    a = Sequences::Analytics.new(Sequence.find(seq.id), now: NOW)
+    assert_in_delta 98.0 / 100, a.funnel[1][:from_previous], 1e-9
+    assert_in_delta 96.0 / 98, a.funnel[2][:from_previous], 1e-9
+    assert_nil a.weakest_step
+  end
+
   test "weakest step ignores goal exits in both the sample and the rate" do
     seq = Sequence.create!(team: @team, name: "Weakest", status: "active", sender_address: @sender,
       trigger_type: "event", trigger_event_name: "x", goal_event_name: "y")

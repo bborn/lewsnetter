@@ -134,12 +134,17 @@ module Sequences
 
     # The step with the lowest continue rate, once there is enough to compare:
     # at least three steps and 30 people past the wait on it. Goal exits are not
-    # drop-off, so they count on neither side. Nil otherwise.
+    # drop-off, so they count on neither side. It has to trail the next-lowest
+    # step by WEAKEST_MARGIN, or the flag would land on a step whose rate reads
+    # the same as its neighbours once rounded. Nil otherwise.
+    WEAKEST_MARGIN = 0.02
+
     def weakest_step
       return nil if funnel.size < 3
       candidates = funnel.select { |r| r[:from_previous] && (r[:reached] + r[:dropped]) >= 30 }
       return nil if candidates.size < 2
-      candidates.min_by { |r| r[:from_previous] }
+      lowest, runner_up = candidates.min_by(2) { |r| r[:from_previous] }
+      lowest if runner_up[:from_previous] - lowest[:from_previous] >= WEAKEST_MARGIN
     end
 
     # Click rate over every email sent by the sequence (human clicks / delivered).
