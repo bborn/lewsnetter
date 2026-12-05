@@ -68,8 +68,8 @@ module Ses
 
       ensure_configuration_set
       ensure_topics
-      ensure_subscriptions
       persist_topic_arns
+      ensure_subscriptions
       ensure_event_destination
 
       Result.new(
