@@ -12,7 +12,7 @@
 #        the boot. Worker role: refuse to start while any database is missing.
 #     2. If the command is `bin/rails server`, wrap it in `litestream replicate
 #        -exec` so the replicator runs alongside Puma and dies with it.
-#        Otherwise (e.g. worker role running `bin/rake solid_queue:start`),
+#        Otherwise (e.g. worker role running `bin/jobs`),
 #        exec directly — the web role's replicate covers all three databases.
 #
 #   R2 DISABLED ($LITESTREAM_REPLICA_BUCKET unset — the default):

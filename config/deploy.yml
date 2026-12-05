@@ -32,7 +32,12 @@ servers:
   worker:
     hosts:
       - 178.156.185.100
-    cmd: bundle exec rake solid_queue:start
+    # bin/jobs boots through config/environment, so the app is eager loaded
+    # before Solid Queue forks its worker. `rake solid_queue:start` skipped
+    # eager loading (Rails defaults rake_eager_load to false), the worker's
+    # threads autoloaded app classes on first use, and on 2026-12-04 two of
+    # them deadlocked autoloading Campaign and SequenceStep at the same time.
+    cmd: bin/jobs
 
 # Cloudflare proxy is ON in front of this app (orange-cloud). We terminate
 # TLS at kamal-proxy using a Cloudflare Origin CA certificate (cert + key

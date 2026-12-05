@@ -14,7 +14,7 @@ class DockerEntrypointTest < Minitest::Test
   ENTRYPOINT = File.expand_path("../bin/docker-entrypoint", __dir__)
   DATABASES = %w[lewsnetter_production lewsnetter_production_queue lewsnetter_production_cable].freeze
   WEB_CMD = ["./bin/rails", "server", "-p", "3000"].freeze
-  WORKER_CMD = ["bundle", "exec", "rake", "solid_queue:start"].freeze
+  WORKER_CMD = ["bin/jobs"].freeze
 
   def setup
     @dir = Dir.mktmpdir("entrypoint")
@@ -23,6 +23,7 @@ class DockerEntrypointTest < Minitest::Test
     FileUtils.mkdir_p([@storage, File.join(@dir, "bin"), File.join(@dir, "stubs")])
     FileUtils.touch(@log)
     stub("bin/rails")
+    stub("bin/jobs")
     stub("stubs/bundle")
   end
 
@@ -80,7 +81,7 @@ class DockerEntrypointTest < Minitest::Test
     status = run_entrypoint(WORKER_CMD)
 
     assert status.success?
-    assert_equal ["bundle exec rake solid_queue:start"], calls
+    assert_equal ["jobs"], calls.map(&:strip)
   end
 
   private

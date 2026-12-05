@@ -133,7 +133,7 @@ USER 1000:1000
 
 # Entrypoint runs `litestream restore` against each SQLite database (no-op if
 # no replicas exist yet) before exec'ing the passed command — which is either
-# `bin/rails server` (web role) or `bin/rake solid_queue:start` (worker).
+# `bin/rails server` (web role) or `bin/jobs` (worker).
 # For the web role the entrypoint wraps the command in `litestream replicate
 # -exec` so the replicator runs alongside Puma.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
