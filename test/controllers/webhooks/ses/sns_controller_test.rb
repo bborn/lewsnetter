@@ -374,6 +374,121 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil delivery.delivered_at, "but delivered_at should still be stamped"
   end
 
+  test "replaying the same permanent Bounce keeps the original bounce times" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-bounce")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Bounce",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "bounce" => {
+          "bounceType" => "Permanent",
+          "bounceSubType" => "General",
+          "bouncedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+
+    post_sns(payload)
+    first_delivery_bounce = delivery.reload.bounced_at
+    first_subscriber_bounce = @subscriber.reload.bounced_at
+    assert_not_nil first_delivery_bounce
+    assert_not_nil first_subscriber_bounce
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_delivery_bounce, delivery.reload.bounced_at
+      assert_equal first_subscriber_bounce, @subscriber.reload.bounced_at
+      assert_equal "bounced", delivery.status
+    end
+  end
+
+  test "replaying the same Complaint keeps the original complaint times" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-complaint")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @complaint_topic,
+      "Message" => {
+        "eventType" => "Complaint",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "complaint" => {
+          "complainedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+
+    post_sns(payload)
+    first_delivery_complaint = delivery.reload.complained_at
+    first_subscriber_complaint = @subscriber.reload.complained_at
+    assert_not_nil first_delivery_complaint
+    assert_not_nil first_subscriber_complaint
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_delivery_complaint, delivery.reload.complained_at
+      assert_equal first_subscriber_complaint, @subscriber.reload.complained_at
+      assert_equal "complained", delivery.status
+    end
+  end
+
+  test "a permanent Bounce on a later delivery moves the subscriber's bounce time" do
+    @subscriber.update!(subscribed: true, bounced_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-bounce")
+
+    post_sns(bounce_payload(delivery.ses_message_id, "Permanent"))
+
+    assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+    assert_equal false, @subscriber.subscribed
+  end
+
+  test "a permanent Bounce after a soft one on the same delivery stamps the subscriber" do
+    delivery = make_delivery(ses_message_id: "msg-soft-then-hard")
+
+    post_sns(bounce_payload(delivery.ses_message_id, "Transient"))
+    assert_nil @subscriber.reload.bounced_at
+
+    travel 1.hour do
+      post_sns(bounce_payload(delivery.ses_message_id, "Permanent"))
+      assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+      assert_equal "Permanent", delivery.reload.bounce_type
+    end
+  end
+
+  test "a Complaint on a later delivery moves the subscriber's complaint time" do
+    @subscriber.update!(subscribed: true, complained_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-complaint")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @complaint_topic,
+      "Message" => {
+        "eventType" => "Complaint",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "complaint" => {"complainedRecipients" => [{"emailAddress" => "victim@example.com"}]}
+      }.to_json
+    }
+
+    post_sns(payload)
+
+    assert_in_delta Time.current, @subscriber.reload.complained_at, 5
+    assert_equal false, @subscriber.subscribed
+  end
+
+  def bounce_payload(message_id, bounce_type)
+    {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Bounce",
+        "mail" => {"messageId" => message_id},
+        "bounce" => {
+          "bounceType" => bounce_type,
+          "bouncedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+  end
+
   test "Event Publishing Reject marks the Delivery row failed with the reason" do
     delivery = make_delivery(ses_message_id: "msg-reject-1")
     payload = {
@@ -392,6 +507,42 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     delivery.reload
     assert_equal "failed", delivery.status
     assert_includes delivery.error_message, "Bad content"
+  end
+
+  test "replaying the same Reject keeps the subscriber's original bounce time" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-reject")
+    payload = reject_payload(delivery.ses_message_id)
+
+    post_sns(payload)
+    first_bounce = @subscriber.reload.bounced_at
+    assert_not_nil first_bounce
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_bounce, @subscriber.reload.bounced_at
+      assert_equal "failed", delivery.reload.status
+    end
+  end
+
+  test "a Reject on a later delivery moves the subscriber's bounce time" do
+    @subscriber.update!(subscribed: true, bounced_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-reject")
+
+    post_sns(reject_payload(delivery.ses_message_id))
+
+    assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+  end
+
+  def reject_payload(message_id)
+    {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Reject",
+        "mail" => {"messageId" => message_id, "destination" => ["victim@example.com"]},
+        "reject" => {"reason" => "Bad content"}
+      }.to_json
+    }
   end
 
   test "bounce with unknown message_id still updates the subscriber and 200s" do
