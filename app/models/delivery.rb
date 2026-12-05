@@ -114,6 +114,14 @@ class Delivery < ApplicationRecord
     Rails.application.message_verifier(:delivery_click).generate(payload)
   end
 
+  def mark_delivered!
+    with_lock do
+      self.delivered_at ||= Time.current
+      self.status = "delivered" if status == "sent"
+      save! if changed?
+    end
+  end
+
   # 🚅 add methods above.
 
   private

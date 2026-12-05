@@ -331,6 +331,29 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil delivery.delivered_at
   end
 
+  test "replaying the same Delivery event keeps the original delivery time" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-delivery")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Delivery",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "delivery" => {"timestamp" => Time.current.iso8601}
+      }.to_json
+    }
+
+    post_sns(payload)
+    first_delivery_time = delivery.reload.delivered_at
+    assert_not_nil first_delivery_time
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_delivery_time, delivery.reload.delivered_at
+      assert_equal "delivered", delivery.status
+    end
+  end
+
   test "Delivery event arriving after Bounce does NOT clobber the bounced status" do
     delivery = make_delivery(ses_message_id: "msg-late-deliv", status: "bounced", bounced_at: 1.minute.ago)
     payload = {
