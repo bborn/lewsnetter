@@ -62,6 +62,7 @@ class Sequence < ApplicationRecord
 
   after_update :sync_step_senders, if: :saved_change_to_sender_address_id?
   before_validation :normalize_excluded_sequence_ids
+  after_destroy :remove_from_sequence_exclusions
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -220,6 +221,14 @@ class Sequence < ApplicationRecord
     return if excluded_sequence_ids.empty?
     known = team.sequences.where(id: excluded_sequence_ids).count
     errors.add(:excluded_sequence_ids, "must be sequences on this team") if known != excluded_sequence_ids.size
+  end
+
+  def remove_from_sequence_exclusions
+    return if destroyed_by_association == Team.reflect_on_association(:sequences)
+
+    team.sequences.where("? IN (SELECT value FROM json_each(excluded_sequence_ids))", id).find_each do |sequence|
+      sequence.update_column(:excluded_sequence_ids, sequence.excluded_sequence_ids - [id], touch: true)
+    end
   end
 
   def sender_address_required_to_activate
