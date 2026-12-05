@@ -509,6 +509,42 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_includes delivery.error_message, "Bad content"
   end
 
+  test "replaying the same Reject keeps the subscriber's original bounce time" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-reject")
+    payload = reject_payload(delivery.ses_message_id)
+
+    post_sns(payload)
+    first_bounce = @subscriber.reload.bounced_at
+    assert_not_nil first_bounce
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_bounce, @subscriber.reload.bounced_at
+      assert_equal "failed", delivery.reload.status
+    end
+  end
+
+  test "a Reject on a later delivery moves the subscriber's bounce time" do
+    @subscriber.update!(subscribed: true, bounced_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-reject")
+
+    post_sns(reject_payload(delivery.ses_message_id))
+
+    assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+  end
+
+  def reject_payload(message_id)
+    {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Reject",
+        "mail" => {"messageId" => message_id, "destination" => ["victim@example.com"]},
+        "reject" => {"reason" => "Bad content"}
+      }.to_json
+    }
+  end
+
   test "bounce with unknown message_id still updates the subscriber and 200s" do
     # No matching delivery row at all — webhook still flips the subscriber.
     payload = {

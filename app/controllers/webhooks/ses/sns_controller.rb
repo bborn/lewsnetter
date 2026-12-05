@@ -256,7 +256,11 @@ class Webhooks::Ses::SnsController < ApplicationController
   def handle_reject(team, reject, mail, message_id)
     reason = reject["reason"]
 
+    # A delivery already marked failed has seen this Reject: a replay keeps
+    # the subscriber's first bounce time.
+    replay = false
     update_delivery_for(team, message_id) do |delivery|
+      replay = delivery.status == "failed"
       delivery.update!(
         status: "failed",
         error_message: "rejected: #{reason}"
@@ -267,7 +271,8 @@ class Webhooks::Ses::SnsController < ApplicationController
       email = raw_email.to_s.downcase
       next if email.blank?
       subscribers_for(team, raw_email, message_id).each do |subscriber|
-        subscriber.update!(subscribed: false, bounced_at: Time.current)
+        bounced_at = (replay && subscriber.bounced_at) || Time.current
+        subscriber.update!(subscribed: false, bounced_at: bounced_at)
         Rails.logger.info("[SNS:reject] team=#{team.id} email=#{email} unsubscribed (reason=#{reason})")
       end
     end
