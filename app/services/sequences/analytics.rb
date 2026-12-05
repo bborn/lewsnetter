@@ -219,14 +219,15 @@ module Sequences
     def self.cohort_query(sequence_id_or_ids, since:)
       ids = Array(sequence_id_or_ids).map(&:to_i)
       return [] if ids.empty?
+      sequence_column = "sequence_id, " if sequence_id_or_ids.is_a?(Array)
       # Monday on or before the date (UTC); the column is stored in UTC.
       week = "date(enrolled_at, '-6 days', 'weekday 1')"
       sql = <<~SQL.squish
-        SELECT #{"sequence_id, " if ids.size > 1}#{week} AS week, COUNT(*),
+        SELECT #{sequence_column}#{week} AS week, COUNT(*),
           SUM(exit_reason = 'goal' AND state = 'exited'), SUM(state = 'completed'), SUM(state = 'active')
         FROM sequence_enrollments
         WHERE sequence_id IN (?) AND enrolled_at >= ?
-        GROUP BY #{"sequence_id, " if ids.size > 1}week
+        GROUP BY #{sequence_column}week
       SQL
       ActiveRecord::Base.connection.select_rows(
         ActiveRecord::Base.sanitize_sql_array([sql, ids, since.to_time(:utc)])

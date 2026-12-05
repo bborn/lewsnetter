@@ -189,6 +189,20 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     refute recent[:mature]
   end
 
+  test "index cohorts match the detail series for any number of sequences" do
+    other = @team.sequences.create!(name: "Other", trigger_type: "event", trigger_event_name: "joined")
+    other.enrollments.create!(subscriber: @fx.enrollments.first.subscriber, enrolled_at: BASE, state: "completed")
+
+    assert_empty Sequences::IndexSummary.new([], now: NOW).rows
+    [[@fx.sequence], [@fx.sequence, other]].each do |sequences|
+      summary = Sequences::IndexSummary.new(sequences, now: NOW)
+      sequences.each do |sequence|
+        detail = Sequences::Analytics.new(sequence, now: NOW)
+        assert_equal detail.cohorts, summary.row(sequence).cohorts
+      end
+    end
+  end
+
   test "time to goal buckets, median and p90" do
     ttg = @analytics.time_to_goal
     assert_equal 6, ttg[:n]
