@@ -42,6 +42,17 @@ class DeliveryTest < ActiveSupport::TestCase
     refute d.valid?
   end
 
+  test "a delivery notification sees a terminal status and timestamp written after lookup" do
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent")
+    pending_notification = Delivery.find(delivery.id)
+    delivery.update!(status: "bounced", delivered_at: 5.minutes.ago.change(usec: 0))
+
+    pending_notification.mark_delivered!
+
+    assert_equal "bounced", pending_notification.reload.status
+    assert_equal delivery.delivered_at, pending_notification.delivered_at
+  end
+
   test "ses_message_id is unique across deliveries" do
     Delivery.create!(campaign: @campaign, subscriber: @subscriber, ses_message_id: "ses-xyz", sent_at: Time.current)
     other = @team.subscribers.create!(email: "b@example.com", external_id: "del-b", subscribed: true)

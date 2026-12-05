@@ -297,13 +297,7 @@ class Webhooks::Ses::SnsController < ApplicationController
   # No subscriber-side action; this exists purely to stamp the Delivery row
   # so the postmortem can show a delivered count.
   def handle_delivery(team, message_id)
-    update_delivery_for(team, message_id) do |delivery|
-      # If the row was already marked bounced/complained by an out-of-order
-      # event, keep that terminal status — `delivered` shouldn't undo it.
-      attrs = {delivered_at: Time.current}
-      attrs[:status] = "delivered" if delivery.status == "sent"
-      delivery.update!(attrs)
-    end
+    update_delivery_for(team, message_id, &:mark_delivered!)
     Rails.logger.info("[SNS:delivery] team=#{team.id} message_id=#{message_id.inspect}")
   end
 
