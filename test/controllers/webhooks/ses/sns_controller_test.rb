@@ -374,6 +374,64 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil delivery.delivered_at, "but delivered_at should still be stamped"
   end
 
+  test "replaying the same permanent Bounce keeps the original bounce times" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-bounce")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Bounce",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "bounce" => {
+          "bounceType" => "Permanent",
+          "bounceSubType" => "General",
+          "bouncedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+
+    post_sns(payload)
+    first_delivery_bounce = delivery.reload.bounced_at
+    first_subscriber_bounce = @subscriber.reload.bounced_at
+    assert_not_nil first_delivery_bounce
+    assert_not_nil first_subscriber_bounce
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_delivery_bounce, delivery.reload.bounced_at
+      assert_equal first_subscriber_bounce, @subscriber.reload.bounced_at
+      assert_equal "bounced", delivery.status
+    end
+  end
+
+  test "replaying the same Complaint keeps the original complaint times" do
+    delivery = make_delivery(ses_message_id: "msg-replayed-complaint")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @complaint_topic,
+      "Message" => {
+        "eventType" => "Complaint",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "complaint" => {
+          "complainedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+
+    post_sns(payload)
+    first_delivery_complaint = delivery.reload.complained_at
+    first_subscriber_complaint = @subscriber.reload.complained_at
+    assert_not_nil first_delivery_complaint
+    assert_not_nil first_subscriber_complaint
+
+    travel 1.hour do
+      post_sns(payload)
+      assert_equal first_delivery_complaint, delivery.reload.complained_at
+      assert_equal first_subscriber_complaint, @subscriber.reload.complained_at
+      assert_equal "complained", delivery.status
+    end
+  end
+
   test "Event Publishing Reject marks the Delivery row failed with the reason" do
     delivery = make_delivery(ses_message_id: "msg-reject-1")
     payload = {

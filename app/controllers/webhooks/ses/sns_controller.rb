@@ -194,7 +194,8 @@ class Webhooks::Ses::SnsController < ApplicationController
     update_delivery_for(team, message_id) do |delivery|
       delivery.update!(
         status: "bounced",
-        bounced_at: Time.current,
+        # SNS can deliver the same notification twice; keep the first time.
+        bounced_at: delivery.bounced_at || Time.current,
         bounce_type: bounce_type,
         bounce_subtype: bounce_subtype
       )
@@ -215,7 +216,7 @@ class Webhooks::Ses::SnsController < ApplicationController
       Suppression.suppress(team: team, email: email, reason: "hard_bounce", source: bounce_subtype)
 
       subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
-        subscriber.update!(subscribed: false, bounced_at: Time.current)
+        subscriber.update!(subscribed: false, bounced_at: subscriber.bounced_at || Time.current)
         Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} unsubscribed (permanent)")
       end
     end
@@ -272,7 +273,8 @@ class Webhooks::Ses::SnsController < ApplicationController
   # rate — we just want to make sure we never send to this address again.
   def handle_complaint(team, complaint, message_id)
     update_delivery_for(team, message_id) do |delivery|
-      delivery.update!(status: "complained", complained_at: Time.current)
+      # Keep the first time on a replayed notification.
+      delivery.update!(status: "complained", complained_at: delivery.complained_at || Time.current)
     end
 
     feedback_type = complaint["complaintFeedbackType"]
@@ -287,7 +289,7 @@ class Webhooks::Ses::SnsController < ApplicationController
       Suppression.suppress(team: team, email: email, reason: "complaint", source: feedback_type)
 
       subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
-        subscriber.update!(subscribed: false, complained_at: Time.current)
+        subscriber.update!(subscribed: false, complained_at: subscriber.complained_at || Time.current)
         Rails.logger.info("[SNS:complaint] team=#{team.id} email=#{email} unsubscribed (complaint)")
       end
     end
