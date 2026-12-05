@@ -191,10 +191,14 @@ class Webhooks::Ses::SnsController < ApplicationController
     bounce_type = bounce["bounceType"]
     bounce_subtype = bounce["bounceSubType"]
 
+    # SNS can deliver the same notification twice. A bounce of the same type
+    # the delivery already recorded is a replay: keep the first times. A
+    # permanent bounce after a soft one is new and still stamps the subscriber.
+    replay = false
     update_delivery_for(team, message_id) do |delivery|
+      replay = delivery.bounced_at.present? && delivery.bounce_type == bounce_type
       delivery.update!(
         status: "bounced",
-        # SNS can deliver the same notification twice; keep the first time.
         bounced_at: delivery.bounced_at || Time.current,
         bounce_type: bounce_type,
         bounce_subtype: bounce_subtype
@@ -216,7 +220,8 @@ class Webhooks::Ses::SnsController < ApplicationController
       Suppression.suppress(team: team, email: email, reason: "hard_bounce", source: bounce_subtype)
 
       subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
-        subscriber.update!(subscribed: false, bounced_at: subscriber.bounced_at || Time.current)
+        bounced_at = (replay && subscriber.bounced_at) || Time.current
+        subscriber.update!(subscribed: false, bounced_at: bounced_at)
         Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} unsubscribed (permanent)")
       end
     end
@@ -272,8 +277,10 @@ class Webhooks::Ses::SnsController < ApplicationController
   # underlying email provider will already have raised our complaint
   # rate — we just want to make sure we never send to this address again.
   def handle_complaint(team, complaint, message_id)
+    # A complaint the delivery already recorded is a replay: keep the first times.
+    replay = false
     update_delivery_for(team, message_id) do |delivery|
-      # Keep the first time on a replayed notification.
+      replay = delivery.complained_at.present?
       delivery.update!(status: "complained", complained_at: delivery.complained_at || Time.current)
     end
 
@@ -289,7 +296,8 @@ class Webhooks::Ses::SnsController < ApplicationController
       Suppression.suppress(team: team, email: email, reason: "complaint", source: feedback_type)
 
       subscribers_for(team, recipient["emailAddress"], message_id).each do |subscriber|
-        subscriber.update!(subscribed: false, complained_at: subscriber.complained_at || Time.current)
+        complained_at = (replay && subscriber.complained_at) || Time.current
+        subscriber.update!(subscribed: false, complained_at: complained_at)
         Rails.logger.info("[SNS:complaint] team=#{team.id} email=#{email} unsubscribed (complaint)")
       end
     end

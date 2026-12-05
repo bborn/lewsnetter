@@ -432,6 +432,63 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a permanent Bounce on a later delivery moves the subscriber's bounce time" do
+    @subscriber.update!(subscribed: true, bounced_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-bounce")
+
+    post_sns(bounce_payload(delivery.ses_message_id, "Permanent"))
+
+    assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+    assert_equal false, @subscriber.subscribed
+  end
+
+  test "a permanent Bounce after a soft one on the same delivery stamps the subscriber" do
+    delivery = make_delivery(ses_message_id: "msg-soft-then-hard")
+
+    post_sns(bounce_payload(delivery.ses_message_id, "Transient"))
+    assert_nil @subscriber.reload.bounced_at
+
+    travel 1.hour do
+      post_sns(bounce_payload(delivery.ses_message_id, "Permanent"))
+      assert_in_delta Time.current, @subscriber.reload.bounced_at, 5
+      assert_equal "Permanent", delivery.reload.bounce_type
+    end
+  end
+
+  test "a Complaint on a later delivery moves the subscriber's complaint time" do
+    @subscriber.update!(subscribed: true, complained_at: 30.days.ago)
+    delivery = make_delivery(ses_message_id: "msg-second-complaint")
+    payload = {
+      "Type" => "Notification",
+      "TopicArn" => @complaint_topic,
+      "Message" => {
+        "eventType" => "Complaint",
+        "mail" => {"messageId" => delivery.ses_message_id},
+        "complaint" => {"complainedRecipients" => [{"emailAddress" => "victim@example.com"}]}
+      }.to_json
+    }
+
+    post_sns(payload)
+
+    assert_in_delta Time.current, @subscriber.reload.complained_at, 5
+    assert_equal false, @subscriber.subscribed
+  end
+
+  def bounce_payload(message_id, bounce_type)
+    {
+      "Type" => "Notification",
+      "TopicArn" => @bounce_topic,
+      "Message" => {
+        "eventType" => "Bounce",
+        "mail" => {"messageId" => message_id},
+        "bounce" => {
+          "bounceType" => bounce_type,
+          "bouncedRecipients" => [{"emailAddress" => "victim@example.com"}]
+        }
+      }.to_json
+    }
+  end
+
   test "Event Publishing Reject marks the Delivery row failed with the reason" do
     delivery = make_delivery(ses_message_id: "msg-reject-1")
     payload = {
