@@ -113,6 +113,22 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     assert second.summary[:subscriptions].values.all? { |s| s[:action] == :exists }
   end
 
+  test "re-running requests a pending subscription again so SNS resends the confirmation" do
+    subscriptions_by_topic = Hash.new { |h, k| h[k] = [] }
+    bounce_arn = "arn:aws:sns:us-east-1:123456789012:lewsnetter-ses-bounces"
+    subscriptions_by_topic[bounce_arn] << OpenStruct.new(
+      protocol: "https", endpoint: @webhook_url, subscription_arn: "PendingConfirmation"
+    )
+    fake_sns = build_fake_sns(existing_subscriptions_by_topic: subscriptions_by_topic)
+    install_client_stubs(ses: build_fake_ses(configuration_set_exists: true), sns: fake_sns)
+
+    result = Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
+
+    assert result.ok?, result.error_message
+    assert_includes fake_sns[:subscribe_calls].map { |c| c[:topic_arn] }, bounce_arn
+    assert_equal :created, result.summary[:subscriptions][:bounce][:action]
+  end
+
   test "returns ok: false with error_message when a step fails" do
     fake_ses = build_fake_ses(configuration_set_exists: false)
     fake_sns = build_fake_sns(existing_subscriptions_by_topic: Hash.new { |h, k| h[k] = [] })

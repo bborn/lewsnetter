@@ -179,8 +179,11 @@ module Ses
           topic_arn: topic_arn,
           next_token: next_token
         )
+        # A pending subscription doesn't count: its confirmation may have
+        # been dropped, and only a fresh Subscribe makes SNS resend it.
         match = response.subscriptions.find { |s|
-          s.protocol == "https" && s.endpoint == endpoint
+          s.protocol == "https" && s.endpoint == endpoint &&
+            s.subscription_arn != "PendingConfirmation"
         }
         return match.subscription_arn if match
         next_token = response.next_token
