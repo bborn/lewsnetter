@@ -170,6 +170,15 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     assert_equal "19.4%", row.css("[data-stat='rate']").text.strip # 6 goal exits of 31 enrolled
   end
 
+  test "index renders the weekly goal rate for a team with just one sequence" do
+    travel_to(Time.utc(2026, 12, 4, 12)) do
+      get account_team_sequences_url(@team)
+      assert_select "tr[data-sequence-row]", count: 1 do
+        assert_select "svg[aria-label='Goal rate by enrollment week, latest 0%']"
+      end
+    end
+  end
+
   private
 
   def count_queries
