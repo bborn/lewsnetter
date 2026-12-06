@@ -134,6 +134,19 @@ class SequenceTest < ActiveSupport::TestCase
     assert_equal 0, SequenceEnrollment.where(sequence_id: @sequence.id).count
   end
 
+  test "rolling back sequence destruction restores its exclusion references" do
+    dependent = create(:sequence, team: @team, excluded_sequence_ids: [@sequence.id])
+
+    Sequence.transaction(requires_new: true) do
+      @sequence.destroy!
+      assert_empty dependent.reload.excluded_sequence_ids
+      raise ActiveRecord::Rollback
+    end
+
+    assert Sequence.exists?(@sequence.id)
+    assert_equal [@sequence.id], dependent.reload.excluded_sequence_ids
+  end
+
   # Re-entry mails the same subscriber the same step again, so the one-row-
   # per-subscriber rule for broadcasts must not apply to step deliveries,
   # and deleting the step must still work with repeats present.
@@ -176,8 +189,11 @@ class SequenceTest < ActiveSupport::TestCase
 
   test "destroying the team cleans up sequences" do
     @sequence.enroll!(@subscriber)
-    @team.destroy!
+    other = create(:sequence, team: @team, excluded_sequence_ids: [@sequence.id])
+    @sequence.update!(excluded_sequence_ids: [other.id])
+    assert_no_queries_match(/UPDATE "sequences".*"excluded_sequence_ids"/i) { @team.destroy! }
     assert_not Sequence.exists?(@sequence.id)
+    assert_not Sequence.exists?(other.id)
   end
 
   private

@@ -121,11 +121,26 @@ class Account::SequencesControllerTest < ActionDispatch::IntegrationTest
     assert Sequence.exists?(other.id)
   end
 
-  test "destroy removes the sequence" do
+  test "destroy removes the sequence and a live sequence that excluded it can still be paused" do
     sequence = FactoryBot.create(:sequence, team: @team)
+    first = FactoryBot.create(:sequence, team: @team)
+    last = FactoryBot.create(:sequence, team: @team)
+    survivor = FactoryBot.create(:sequence, team: @team, status: "active", sender_address: @sender,
+      excluded_sequence_ids: [last.id, sequence.id, first.id])
+    only_reference = FactoryBot.create(:sequence, team: @team, excluded_sequence_ids: [sequence.id])
+    unrelated = FactoryBot.create(:sequence, team: @team, excluded_sequence_ids: [last.id])
+
     delete account_sequence_url(sequence)
     assert_redirected_to account_team_sequences_url(@team)
     refute Sequence.exists?(sequence.id)
+
+    # What the Pause button on the show page sends.
+    patch account_sequence_url(survivor), params: {sequence: {status: "paused"}}
+    assert_redirected_to account_sequence_url(survivor)
+    assert survivor.reload.paused?
+    assert_equal [last.id, first.id], survivor.excluded_sequence_ids
+    assert_empty only_reference.reload.excluded_sequence_ids
+    assert_equal [last.id], unrelated.reload.excluded_sequence_ids
   end
 
   test "goal, exclusion and finish settings save from the form and show on the page" do
