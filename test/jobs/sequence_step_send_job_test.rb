@@ -106,7 +106,6 @@ class SequenceStepSendJobTest < ActiveJob::TestCase
   end
 
   test "deleting the subscriber during the send doesn't fail the job" do
-    @steps[0].update!(sent_tag: nil)
     enrollment = enroll(step: 0)
 
     assert_nothing_raised do
