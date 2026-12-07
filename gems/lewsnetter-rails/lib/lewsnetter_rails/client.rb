@@ -102,7 +102,7 @@ module LewsnetterRails
       if response.success?
         response.body.is_a?(String) ? safely_parse(response.body) : response.body
       else
-        raise TransportError, "Lewsnetter #{response.status}: #{response.body.to_s[0, 500]}"
+        raise TransportError.new("Lewsnetter #{response.status}: #{response.body.to_s[0, 500]}", status: response.status)
       end
     end
 

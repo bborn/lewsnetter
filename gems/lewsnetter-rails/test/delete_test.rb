@@ -20,19 +20,38 @@ class DeleteTest < LewsnetterTest
     end
   end
 
-  def test_destroy_deletes_by_id_by_default
-    request = stub_delete("42").to_return(status: 204)
-
+  def test_destroy_enqueues_a_delete_by_id_by_default
     User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
 
-    assert_requested request
+    assert_enqueued_with(job: LewsnetterRails::DeleteJob, args: [{external_id: "42"}])
   end
 
-  def test_destroy_deletes_by_the_configured_external_id
+  def test_destroy_enqueues_a_delete_by_the_configured_external_id
     LewsnetterRails.configuration.external_id_method = :uuid
-    request = stub_delete("u-1").to_return(status: 204)
 
     User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+
+    assert_enqueued_with(job: LewsnetterRails::DeleteJob, args: [{external_id: "u-1"}])
+  end
+
+  def test_destroy_enqueues_nothing_when_disabled
+    LewsnetterRails.configuration.enabled = false
+
+    User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+
+    assert_no_enqueued_jobs
+  end
+
+  def test_destroy_does_not_call_lewsnetter_inline
+    User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+
+    assert_not_requested :delete, /lewsnetter\.test/
+  end
+
+  def test_job_deletes_the_subscriber
+    request = stub_delete("42").to_return(status: 204)
+
+    perform_enqueued_jobs { User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete }
 
     assert_requested request
   end
@@ -47,41 +66,59 @@ class DeleteTest < LewsnetterTest
     end
   end
 
-  def test_destroy_logs_a_network_failure
-    output = StringIO.new
-    LewsnetterRails.configuration.logger = Logger.new(output)
+  def test_job_retries_a_network_failure
     stub_delete("42").to_raise(Faraday::ConnectionFailed.new("connection refused"))
 
-    User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+    LewsnetterRails::DeleteJob.perform_now(external_id: "42")
 
-    assert_match(/WARN.*delete failed for DeleteTest::User#42: connection refused/, output.string)
+    assert_enqueued_with(job: LewsnetterRails::DeleteJob, args: [{external_id: "42"}])
   end
 
-  def test_destroy_tolerates_a_timeout_without_a_logger
-    LewsnetterRails.configuration.logger = nil
-    request = stub_delete("42").to_timeout
+  def test_job_retries_a_timeout
+    stub_delete("42").to_timeout
 
-    User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+    LewsnetterRails::DeleteJob.perform_now(external_id: "42")
+
+    assert_enqueued_with(job: LewsnetterRails::DeleteJob, args: [{external_id: "42"}])
+  end
+
+  def test_job_retries_a_server_error
+    stub_delete("42").to_return(status: 503)
+
+    LewsnetterRails::DeleteJob.perform_now(external_id: "42")
+
+    assert_enqueued_with(job: LewsnetterRails::DeleteJob, args: [{external_id: "42"}])
+  end
+
+  def test_job_gives_up_after_five_attempts
+    request = stub_delete("42").to_return(status: 503)
+
+    LewsnetterRails::DeleteJob.perform_now(external_id: "42")
+    error = assert_raises(LewsnetterRails::TransportError) do
+      4.times { ActiveJob::Base.execute(queue_adapter.enqueued_jobs.pop) }
+    end
+
+    assert_equal 503, error.status
+    assert_requested request, times: 5
+    assert_no_enqueued_jobs
+  end
+
+  def test_job_treats_an_absent_subscriber_as_deleted
+    request = stub_delete("42").to_return(status: 404)
+
+    LewsnetterRails::DeleteJob.perform_now(external_id: "42")
 
     assert_requested request
+    assert_no_enqueued_jobs
   end
 
-  def test_destroy_still_reports_missing_configuration
+  def test_job_reports_missing_configuration
     LewsnetterRails.configuration.team_slug = nil
 
     assert_raises(LewsnetterRails::ConfigurationError) do
-      User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
+      LewsnetterRails::DeleteJob.perform_now(external_id: "42")
     end
-  end
-
-  def test_destroy_logs_an_http_failure
-    output = StringIO.new
-    LewsnetterRails.configuration.logger = Logger.new(output)
-    stub_delete("42").to_return(status: 503)
-
-    User.new(id: 42, uuid: "u-1").enqueue_lewsnetter_delete
-
-    assert_match(/WARN.*delete failed for DeleteTest::User#42: .*503/, output.string)
+    assert_no_enqueued_jobs
   end
 
   private

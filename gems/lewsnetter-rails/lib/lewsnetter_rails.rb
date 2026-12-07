@@ -6,7 +6,17 @@ require "active_support/core_ext/object/blank"
 module LewsnetterRails
   class Error < StandardError; end
   class ConfigurationError < Error; end
-  class TransportError < Error; end
+
+  class TransportError < Error
+    # HTTP status when Lewsnetter answered with an error; nil for errors
+    # raised before a response (those surface as Faraday::Error).
+    attr_reader :status
+
+    def initialize(message = nil, status: nil)
+      super(message)
+      @status = status
+    end
+  end
 
   class Configuration
     attr_accessor :base_url, :api_token, :team_slug, :enabled, :job_queue,
@@ -86,5 +96,6 @@ end
 require "lewsnetter_rails/client"
 require "lewsnetter_rails/sync_job"
 require "lewsnetter_rails/track_job"
+require "lewsnetter_rails/delete_job"
 require "lewsnetter_rails/backfill"
 require "lewsnetter_rails/acts_as_subscriber"

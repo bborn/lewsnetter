@@ -3,7 +3,7 @@
 module LewsnetterRails
   # Mixin for the source app's user-like model. Mirrors the intercom-rails
   # pattern: declare which mapper turns a record into a Lewsnetter payload,
-  # and after_commit will enqueue a sync job. Destroys enqueue a delete.
+  # and after_commit will enqueue a sync job. Destroys enqueue a DeleteJob.
   #
   # Usage in the source app's model:
   #
@@ -57,11 +57,12 @@ module LewsnetterRails
       )
     end
 
+    # The record is gone once this runs, so capture the external_id now and
+    # let DeleteJob retry the call; a network blip can't break the host
+    # app's destroy or leave the subscriber behind in Lewsnetter.
     def enqueue_lewsnetter_delete
       return unless LewsnetterRails.configuration.enabled
-      LewsnetterRails::Client.new.delete(external_id: LewsnetterRails.external_id_for(self))
-    rescue LewsnetterRails::TransportError, Faraday::Error => e
-      LewsnetterRails.configuration.logger&.warn("[LewsnetterRails] delete failed for #{self.class.name}##{id}: #{e.message}")
+      LewsnetterRails::DeleteJob.perform_later(external_id: LewsnetterRails.external_id_for(self))
     end
   end
 end
