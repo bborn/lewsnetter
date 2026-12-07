@@ -42,10 +42,8 @@ class SegmentEnrollmentSweepJob < ApplicationJob
   end
 
   def sweep_actions(sequence)
-    sequence.enrollments.active.where.not(pending_action_step: nil)
-      .includes(:subscriber).find_each do |enrollment|
-        enrollment.resolve_pending_action!(final: false)
-      end
+    pending = sequence.enrollments.active.where.not(pending_action_step: nil)
+    each_locked_enrollment(pending) { |enrollment| enrollment.resolve_pending_action!(final: false) }
   end
 
   def sweep_exits(sequence)
@@ -53,8 +51,21 @@ class SegmentEnrollmentSweepJob < ApplicationJob
     return if segment.nil?
 
     matching = segment.applies_to(sequence.team.subscribers).select(:id)
-    sequence.enrollments.active.where(subscriber_id: matching).find_each do |enrollment|
+    exits = sequence.enrollments.active.where(subscriber_id: matching)
+    # Segment membership is checked once per batch; rechecking it for every
+    # row would run the segment query again each time.
+    each_locked_enrollment(exits, recheck: sequence.enrollments.active) do |enrollment|
       enrollment.exit!("exit_segment")
+    end
+  end
+
+  def each_locked_enrollment(candidates, recheck: candidates)
+    candidates.select(:id).find_each do |candidate|
+      SequenceEnrollment.transaction do
+        # A send or another sweep may have changed this row since the batch loaded.
+        enrollment = recheck.lock.find_by(id: candidate.id)
+        yield enrollment if enrollment
+      end
     end
   end
 end
