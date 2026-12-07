@@ -139,6 +139,74 @@ class SendCampaignJobTest < ActiveJob::TestCase
     Rails.application.config.ses_client = original_client
   end
 
+  test "claim lock failures leave another worker's campaign alone" do
+    @campaign.update!(status: "sending", stats: {"errors" => ["previous error"]})
+    job = SendCampaignJob.new(@campaign.id)
+    job.define_singleton_method(:claim_campaign) { |*, **| raise ActiveRecord::StatementTimeout, "SQLite3::BusyException: database is locked" }
+
+    assert_raises(ActiveRecord::StatementTimeout) { job.perform_now }
+    assert_equal "sending", @campaign.reload.status
+    assert_equal ["previous error"], @campaign.stats["errors"]
+  end
+
+  test "database failures while recording a batch propagate even for a segmented campaign" do
+    @campaign.update!(segment: @team.segments.create!(name: "Subscribed", definition: {"predicate" => "subscribed = TRUE"}))
+    job = SendCampaignJob.new(@campaign.id)
+    job.define_singleton_method(:bump_last_contacted!) do |batch, _result|
+      Subscriber.where(id: batch.map(&:id)).update_all("no_such_contact_column = 1")
+    end
+
+    assert_raises(ActiveRecord::StatementInvalid) { with_stub_ses { job.perform_now } }
+    assert_equal "failed", @campaign.reload.status
+    assert_empty @campaign.stats["errors"]
+  end
+
+  test "a lock timeout finishing a segmentless send propagates without a predicate error" do
+    on_finish = ->(campaign) { raise ActiveRecord::StatementTimeout if campaign.will_save_change_to_status?(to: "sent") }
+    Campaign.before_update(on_finish)
+
+    assert_raises(ActiveRecord::StatementTimeout) { with_stub_ses { SendCampaignJob.perform_now(@campaign.id) } }
+    assert_equal "failed", @campaign.reload.status
+    assert_empty @campaign.stats["errors"]
+  ensure
+    Campaign.skip_callback(:update, :before, on_finish)
+  end
+
+  test "a lock timeout reading a segmented audience propagates without a predicate error" do
+    @campaign.update!(segment: @team.segments.create!(name: "Subscribed", definition: {"predicate" => "subscribed = TRUE"}))
+    error = database_error(SQLite3::BusyException, "database is locked", ActiveRecord::StatementTimeout)
+    on_read = ->(_) { raise error }
+    Subscriber.after_find(on_read)
+
+    assert_raises(ActiveRecord::StatementTimeout) { with_stub_ses { SendCampaignJob.perform_now(@campaign.id) } }
+    assert_equal "failed", @campaign.reload.status
+    assert_empty @campaign.stats["errors"]
+  ensure
+    Subscriber.skip_callback(:find, :after, on_read)
+  end
+
+  test "a database error reading an unsegmented audience propagates without a predicate error" do
+    error = database_error(SQLite3::SQLException, "no such column: x")
+    on_read = ->(_) { raise error }
+    Subscriber.after_find(on_read)
+
+    assert_raises(ActiveRecord::StatementInvalid) { with_stub_ses { SendCampaignJob.perform_now(@campaign.id) } }
+    assert_equal "failed", @campaign.reload.status
+    assert_empty @campaign.stats["errors"]
+  ensure
+    Subscriber.skip_callback(:find, :after, on_read)
+  end
+
+  test "records a segmented audience predicate rejected by the database" do
+    @campaign.update!(segment: @team.segments.create!(name: "Malformed", definition: {"predicate" => "email ="}))
+
+    assert_no_difference -> { Delivery.count } do
+      with_stub_ses { SendCampaignJob.perform_now(@campaign.id) }
+    end
+    assert_equal "failed", @campaign.reload.status
+    assert_match(/Predicate failed in DB/, @campaign.stats.fetch("errors").first)
+  end
+
   test "marks as failed on exception" do
     SesSender.singleton_class.class_eval do
       alias_method :_orig_send_bulk, :send_bulk
@@ -247,6 +315,17 @@ class SendCampaignJobTest < ActiveJob::TestCase
   end
 
   # --- Resend safety -------------------------------------------------------
+
+  # What Active Record raises for a SQLite failure: its own error, caused by the driver's.
+  def database_error(cause_class, message, error_class = ActiveRecord::StatementInvalid)
+    raise cause_class, message
+  rescue cause_class
+    begin
+      raise error_class, "#{cause_class}: #{message}"
+    rescue error_class => e
+      e
+    end
+  end
 
   def with_stub_ses
     original = Rails.application.config.ses_client

@@ -23,15 +23,12 @@ class SendCampaignJob < ApplicationJob
       return
     end
 
-    recipients =
-      begin
-        audience_for(campaign)
-      rescue Segment::InvalidPredicate => e
-        Rails.logger.error("[SendCampaignJob] #{e.message}")
-        record_failure(campaign, e.message)
-        return
-      end
+    send_claimed_campaign(campaign)
+  end
 
+  private
+
+  def send_claimed_campaign(campaign)
     # A resume keeps counting from where the interrupted run left off; a
     # fresh send was reset to zero by the claim.
     sent_count = campaign.stats["sent"].to_i
@@ -53,7 +50,7 @@ class SendCampaignJob < ApplicationJob
       seen_emails << subscriber.email.to_s.strip.downcase
     end
 
-    recipients.find_in_batches(batch_size: BATCH_SIZE) do |batch|
+    each_recipient_batch(campaign) do |batch|
       unique_batch = []
       batch.each do |subscriber|
         key = subscriber.email.to_s.strip.downcase
@@ -86,22 +83,15 @@ class SendCampaignJob < ApplicationJob
     end
 
     campaign.update!(status: "sent", sent_at: Time.current)
-  rescue ActiveRecord::StatementInvalid => e
-    # The predicate passed our allowlist but Postgres rejected it (bad column
-    # name, syntax error, etc). Capture it as a failure rather than crashing
-    # the worker — the user can edit the segment and retry.
-    Rails.logger.error("[SendCampaignJob] Predicate failed in DB: #{e.message}")
-    if campaign
-      record_failure(campaign, "Predicate failed in DB: #{e.message.split("\n").first}")
-    end
+  rescue Segment::InvalidPredicate => e
+    Rails.logger.error("[SendCampaignJob] #{e.message}")
+    record_failure(campaign, e.message)
   rescue => e
-    Rails.logger.error("[SendCampaignJob] Failed to send campaign #{campaign_id}: #{e.class}: #{e.message}")
+    Rails.logger.error("[SendCampaignJob] Failed to send campaign #{campaign.id}: #{e.class}: #{e.message}")
     Rails.logger.error(e.backtrace.first(10).join("\n")) if e.backtrace
-    Campaign.where(id: campaign_id).update_all(status: "failed")
+    Campaign.where(id: campaign.id).update_all(status: "failed")
     raise
   end
-
-  private
 
   # Row lock so overlapping scheduler ticks, a manual Send and a Resume
   # can't all start the same campaign. Every path re-checks the audience
@@ -134,8 +124,19 @@ class SendCampaignJob < ApplicationJob
 
   # The campaign's audience minus anyone who already has a Delivery for it.
   # Predicate validation lives on Segment#applies_to.
-  def audience_for(campaign)
-    campaign.unsent_audience
+  def each_recipient_batch(campaign)
+    reading_audience = true
+    campaign.unsent_audience.find_in_batches(batch_size: BATCH_SIZE) do |batch|
+      reading_audience = false
+      yield batch
+      reading_audience = true
+    end
+  rescue ActiveRecord::StatementInvalid => e
+    # Only SQL errors from reading a segmented audience can be predicate
+    # failures. Lock timeouts, I/O errors and batch writes must propagate.
+    raise unless reading_audience && campaign.segment_id && e.cause.is_a?(SQLite3::SQLException)
+
+    raise Segment::InvalidPredicate, "Predicate failed in DB: #{e.message.lines.first.chomp}"
   end
 
   def record_failure(campaign, message)
