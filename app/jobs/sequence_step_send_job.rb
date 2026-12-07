@@ -58,7 +58,7 @@ class SequenceStepSendJob < ApplicationJob
     # The email is out whatever happened to the enrollment meanwhile.
     if result.suppressed.none? && result.failed.none?
       bump_last_contacted!(subscriber, now)
-      subscriber.add_tag!(step.sent_tag) if step.sent_tag
+      add_sent_tag!(subscriber, step.sent_tag) if step.sent_tag
     end
 
     record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now)
@@ -99,6 +99,13 @@ class SequenceStepSendJob < ApplicationJob
     else
       enrollment.update!(attempts: attempts, next_send_at: now + RETRY_DELAY)
     end
+  end
+
+  def add_sent_tag!(subscriber, tag)
+    subscriber.add_tag!(tag)
+  rescue ActiveRecord::RecordNotFound => e
+    # The subscriber may have been deleted while SES was sending.
+    raise unless e.model == "Subscriber"
   end
 
   def bump_last_contacted!(subscriber, now)
