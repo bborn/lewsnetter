@@ -60,7 +60,7 @@ module LewsnetterRails
     def enqueue_lewsnetter_delete
       return unless LewsnetterRails.configuration.enabled
       LewsnetterRails::Client.new.delete(external_id: LewsnetterRails.external_id_for(self))
-    rescue LewsnetterRails::TransportError => e
+    rescue LewsnetterRails::TransportError, Faraday::Error => e
       LewsnetterRails.configuration.logger&.warn("[LewsnetterRails] delete failed for #{self.class.name}##{id}: #{e.message}")
     end
   end
