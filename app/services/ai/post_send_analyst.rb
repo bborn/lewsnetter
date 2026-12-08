@@ -12,6 +12,8 @@ module AI
       "what_to_try_next" => "What to try next"
     }.freeze
 
+    UNTRACKED_ENGAGEMENT = "Opens and clicks were not tracked for this plain-text campaign."
+
     # The shape the model answers in (structured output).
     class AnalysisSchema < Schematist::Schema
       string :what_worked, description: "2-4 sentences of markdown, no heading"
@@ -50,7 +52,7 @@ module AI
         three-part postmortem: what worked, what didn't, and what to try next.
 
         Keep each section to 2-4 sentences. Be specific — cite the actual
-        open/click/bounce/complaint rates. If data is missing or zero, say so
+        open/click/bounce/complaint rates when measured. If data is missing or zero, say so
         plainly rather than making up numbers.
 
         `opened`, `clicked` and `clicks_total` are human engagement. The
@@ -60,10 +62,13 @@ module AI
     end
 
     def user_prompt
+      current_stats = stats.inspect
+      current_stats += "\n#{UNTRACKED_ENGAGEMENT} Do not infer engagement rates." if @campaign.plain_text_only?
+
       <<~PROMPT
         Campaign: #{@campaign.subject.inspect}
         Sent at: #{@campaign.sent_at}
-        Stats: #{stats.inspect}
+        Stats: #{current_stats}
         Historical baseline (team avg over last 10 campaigns): #{baseline.inspect}
 
         Subject: #{@campaign.subject}
@@ -96,7 +101,11 @@ module AI
         "clicked", "clicked_automated", "clicked_raw", "clicks_total", "clicks_total_raw",
         "bounced", "complained", "unsubscribed"
       )
-      send_side.merge(engagement)
+      combined = send_side.merge(engagement)
+      return combined unless @campaign.plain_text_only?
+
+      combined.except("opens", "clicks", "opened", "opened_automated", "opened_raw",
+        "clicked", "clicked_automated", "clicked_raw", "clicks_total", "clicks_total_raw")
     end
 
     def engagement_stats
@@ -139,13 +148,9 @@ module AI
     def stub_markdown
       s = stats
       sent = s["sent"] || 0
-      opens = s["opened"] || 0
-      clicks = s["clicked"] || 0
       bounces = s["bounced"] || 0
       complaints = s["complained"] || 0
 
-      open_rate = percent(opens, sent)
-      click_rate = percent(clicks, sent)
       bounce_rate = percent(bounces, sent)
       complaint_rate = percent(complaints, sent)
 
@@ -161,15 +166,33 @@ module AI
         "*Stub-mode analysis — set `ANTHROPIC_API_KEY` for a real LLM postmortem.*"
       end
 
+      if @campaign&.plain_text_only?
+        engagement_summary = UNTRACKED_ENGAGEMENT
+        next_steps = "Compare bounces and complaints with earlier sends and invite readers to reply directly."
+      else
+        open_rate = percent(s["opened"], sent)
+        click_rate = percent(s["clicked"], sent)
+        engagement_summary = <<~TEXT.chomp
+          Open rate landed at **#{open_rate}%** and click-through at **#{click_rate}%**.
+          Those numbers tell us the inbox placement was solid enough for opens to
+          register, and a subset of the audience cared enough to click through.
+        TEXT
+        next_steps = <<~TEXT.chomp
+          Try a tighter segment for the next send — narrowing to recently engaged
+          subscribers usually lifts open rate 2-4 points. Also consider A/B
+          testing two subject lines on a 10% slice before committing to the full
+          audience. Keep the cadence consistent so the inbox providers learn your
+          sending pattern.
+        TEXT
+      end
+
       <<~MARKDOWN
         #{note}
 
         ## What worked
 
         Campaign **#{subject}** went out at #{sent_at} to #{sent} recipients.
-        Open rate landed at **#{open_rate}%** and click-through at **#{click_rate}%**.
-        Those numbers tell us the inbox placement was solid enough for opens to
-        register, and a subset of the audience cared enough to click through.
+        #{engagement_summary}
 
         ## What didn't
 
@@ -181,11 +204,7 @@ module AI
 
         ## What to try next
 
-        Try a tighter segment for the next send — narrowing to recently engaged
-        subscribers usually lifts open rate 2-4 points. Also consider A/B
-        testing two subject lines on a 10% slice before committing to the full
-        audience. Keep the cadence consistent so the inbox providers learn your
-        sending pattern.
+        #{next_steps}
       MARKDOWN
     end
 
