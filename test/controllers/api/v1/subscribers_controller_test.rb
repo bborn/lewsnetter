@@ -86,6 +86,55 @@ class Api::V1::SubscribersControllerTest < Api::Test
     assert_response :not_found
   end
 
+  %i[custom_attributes attributes].each do |key|
+    test "create persists normalized subscriber #{key}" do
+      attrs = {plan: "paid", profile: {region: "west"}, ids: [2, 3], feature_tags: "billing,crm"}
+      post "/api/v1/teams/#{@team.id}/subscribers", params: {
+        access_token: access_token, subscriber: {email: "new@example.test", external_id: "new"}.merge(key => attrs)
+      }, as: :json
+      assert_response :created
+      assert_equal attrs.stringify_keys.merge("profile" => {"region" => "west"}, "feature_tags" => %w[billing crm]),
+        @team.subscribers.find_by!(external_id: "new").custom_attributes
+    end
+
+    test "update persists normalized subscriber #{key}" do
+      patch "/api/v1/subscribers/#{@subscriber.id}", params: {
+        access_token: access_token, subscriber: {key => {feature_tags: "billing,crm"}, :team_id => @other_subscribers.first.team_id}
+      }, as: :json
+      assert_response :ok
+      assert_equal @team.id, @subscriber.reload.team_id
+      assert_equal({"feature_tags" => %w[billing crm]}, @subscriber.reload.custom_attributes)
+    end
+
+    test "external ID upsert persists normalized subscriber #{key}" do
+      @subscriber.update!(external_id: "returning")
+      assert_no_difference -> { @team.subscribers.count } do
+        post "/api/v1/teams/#{@team.id}/subscribers", params: {
+          access_token: access_token, subscriber: {external_id: "returning"}.merge(key => {feature_tags: "billing,crm"})
+        }, as: :json
+      end
+      assert_response :ok
+      assert_equal({"feature_tags" => %w[billing crm]}, @subscriber.reload.custom_attributes)
+    end
+  end
+
+  test "omitted attributes are preserved and an explicit empty alias clears them" do
+    @subscriber.update!(custom_attributes: {"plan" => "paid"})
+    path = "/api/v1/subscribers/#{@subscriber.id}"
+    patch path, params: {access_token: access_token, subscriber: {name: "New name"}}, as: :json
+    assert_response :ok
+    assert_equal({"plan" => "paid"}, @subscriber.reload.custom_attributes)
+
+    patch path, params: {access_token: access_token, subscriber: {custom_attributes: {plan: "paid"}, attributes: {}}}, as: :json
+    assert_response :ok
+    assert_empty @subscriber.reload.custom_attributes
+
+    @subscriber.update!(custom_attributes: {"plan" => "paid"})
+    patch path, params: {access_token: access_token, subscriber: {custom_attributes: {}}}, as: :json
+    assert_response :ok
+    assert_empty @subscriber.reload.custom_attributes
+  end
+
   test "update" do
     # Post an attribute update ensure nothing is seriously broken.
     put "/api/v1/subscribers/#{@subscriber.id}", params: {

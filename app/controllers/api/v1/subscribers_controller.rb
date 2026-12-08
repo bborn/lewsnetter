@@ -172,13 +172,12 @@ if defined?(Api::V1::ApplicationController)
         # The API surfaces `attributes:` to source apps (Intercom-style); we
         # store it as `custom_attributes` because ActiveRecord reserves
         # `attributes` as an instance method name.
-        if params[:subscriber].respond_to?(:key?) && params[:subscriber].key?(:attributes)
-          strong_params[:custom_attributes] = params[:subscriber][:attributes].permit!.to_h
+        attributes = if params[:subscriber].respond_to?(:key?) && params[:subscriber].key?(:attributes)
+          params[:subscriber][:attributes].permit!.to_h
+        else
+          strong_params[:custom_attributes]&.to_h
         end
-
-        if strong_params[:custom_attributes].present?
-          strong_params[:custom_attributes] = ::Subscribers::AttributeNormalizer.call(strong_params[:custom_attributes])
-        end
+        strong_params[:custom_attributes] = ::Subscribers::AttributeNormalizer.call(attributes) if attributes
 
         process_params(strong_params)
 
