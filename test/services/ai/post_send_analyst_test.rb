@@ -118,6 +118,38 @@ module AI
       assert_match(/50\.0%/, analyst.call)
     end
 
+    test "a plain-text campaign reports delivery outcomes and identifies untracked engagement" do
+      @campaign = historical_campaign("Plain", sent: 4, plain_text_only: true)
+      @team.subscribers.each do |subscriber|
+        @campaign.deliveries.create!(subscriber: subscriber, status: "delivered", ses_message_id: "plain-#{subscriber.id}")
+      end
+
+      fallback, = analyst_answering(nil)
+      [AI::PostSendAnalyst.new(campaign: @campaign).call, fallback.call].each do |markdown|
+        assert_includes markdown, "4 recipients"
+        assert_includes markdown, "Opens and clicks were not tracked"
+        assert_includes markdown, "Bounce rate"
+        assert_includes markdown, "complaint rate"
+        refute_match(/open rate|click-through/i, markdown)
+      end
+    end
+
+    test "the prompt marks plain-text engagement as untracked and retains measured outcomes" do
+      @campaign = historical_campaign("Plain", sent: 4, plain_text_only: true)
+      @campaign.update_column(:stats, {"sent" => 4, "opens" => 0, "clicks" => 0})
+      prompt = analysis_prompt
+      assert_includes prompt, "Opens and clicks were not tracked"
+      assert_includes prompt, '"bounced"'
+      refute_match(/"(?:opens|clicks|opened|clicked|clicks_total)(?:_raw|_automated)?"/, prompt)
+    end
+
+    test "tracked campaigns with no events still report measured zero rates" do
+      @campaign = historical_campaign("Tracked", sent: 4)
+      markdown = AI::PostSendAnalyst.new(campaign: @campaign).call
+      assert_includes markdown, "Open rate landed at **0.0%** and click-through at **0.0%**"
+      assert_includes analysis_prompt, '"opened" => 0'
+    end
+
     test "the prompt includes the current Markdown campaign copy" do
       # Sent content is permanent through the model; set the fixture directly.
       @campaign.update_columns(body_markdown: "## Markdown-only copy", body_mjml: nil)

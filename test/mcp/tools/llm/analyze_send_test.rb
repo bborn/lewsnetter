@@ -42,6 +42,14 @@ module Mcp
           assert_match(/## What to try next/, result[:markdown])
         end
 
+        test "plain-text analysis explains unavailable engagement" do
+          @campaign.update_columns(plain_text_only: true, body_markdown: "Plain copy", body_mjml: nil)
+          result = AnalyzeSend.new.invoke(arguments: {"campaign_id" => @campaign.id}, context: @ctx)
+          assert_equal true, result[:configured]
+          assert_equal @campaign.id, result[:campaign_id]
+          assert_includes result[:markdown], "Opens and clicks were not tracked"
+        end
+
         test "raises RecordNotFound when campaign belongs to another team" do
           other_team = create(:team)
           other_campaign = other_team.campaigns.create!(
