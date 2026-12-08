@@ -34,6 +34,12 @@ class Account::SubscribersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "updating subscriber attributes through the account normalizes the submitted map" do
+    patch account_subscriber_url(@subscriber), params: {subscriber: {custom_attributes: {feature_tags: "billing,crm"}}}
+    assert_redirected_to account_subscriber_url(@subscriber)
+    assert_equal({"feature_tags" => %w[billing crm]}, @subscriber.reload.custom_attributes)
+  end
+
   test "subscribers show lists the subscriber's tags" do
     @subscriber.add_tag!("Connected Accts")
     get account_subscriber_url(@subscriber)
