@@ -189,14 +189,59 @@ class SequenceActionsFlowTest < Api::V1::Test
     assert_includes subscriber.reload.tags, "Did not connect"
   end
 
-  test "hitting the goal during the finish wait exits without the completion tag" do
-    @sequence.update!(finish_after_minutes: 3.days.in_minutes.to_i, completed_tag: "Did not connect")
+  test "finish wait exit segment is checked when the final tick follows the sweep" do
+    @step2.destroy!
+    @sequence.reload.update!(finish_after_minutes: 10, completed_tag: "Finished", exit_segment: plan_segment("paid"))
+    start = Time.utc(2026, 12, 8, 12)
+    travel_to start
+    subscriber = enroll!
+    tick!
+    enrollment = @sequence.enrollments.find_by!(subscriber: subscriber)
+    assert_equal 1, enrollment.current_step
+    assert_equal start + 10.minutes, enrollment.next_send_at
+
+    travel_to start + 7.minutes
+    SegmentEnrollmentSweepJob.perform_now
+    assert_equal "active", enrollment.reload.state
+    travel_to start + 9.minutes
+    subscriber.update!(custom_attributes: {"plan" => "paid"})
+    travel_to start + 10.minutes
+    tick!
+
+    assert_equal "exited", enrollment.reload.state
+    assert_equal "exit_segment", enrollment.exit_reason
+    assert_nil enrollment.completed_at
+    assert_nil enrollment.next_send_at
+    assert_not_includes subscriber.reload.tags, "Finished"
+    assert_equal [@step1.id], sent_step_ids(subscriber)
+    assert_equal 1, subscriber.times_contacted
+  end
+
+  test "the finish tick completes an unsubscribed reader when there is no email to send" do
+    @sequence.update!(finish_after_minutes: 10)
+    subscriber = enroll!
+    tick!
+    travel 3.days + 1.minute do
+      tick!
+      subscriber.update!(subscribed: false)
+    end
+    travel 3.days + 12.minutes do
+      tick!
+    end
+
+    assert_equal "completed", @sequence.enrollments.find_by!(subscriber: subscriber).state
+    assert_equal [@step1.id, @step2.id], sent_step_ids(subscriber)
+  end
+
+  test "a pending goal takes precedence over the exit segment during the finish wait" do
+    @sequence.update!(finish_after_minutes: 3.days.in_minutes.to_i, completed_tag: "Did not connect", exit_segment: plan_segment("paid"))
     subscriber = enroll!
     tick!
     travel 3.days + 1.minute do
       tick!
     end
     travel 4.days do
+      subscriber.update!(custom_attributes: {"plan" => "paid"})
       track!("account:connected")
     end
     travel 6.days + 2.minutes do

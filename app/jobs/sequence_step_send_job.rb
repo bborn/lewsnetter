@@ -36,18 +36,18 @@ class SequenceStepSendJob < ApplicationJob
     return if enrollment.resolve_pending_action!(at: now)
 
     step = sequence.steps[step_index]
-    # Past the last step: the finish wait is over (or the step was deleted
-    # mid-flight).
-    return enrollment.complete!(at: now) if step.nil?
-
-    # The column, not Mailkick's subscribed?(list) (opt-in, so always false here).
-    return enrollment.exit!("unsubscribed", at: now) unless subscriber[:subscribed]
-    if Suppression.for_team_emails(sequence.team, [subscriber.email.to_s.downcase]).any?
-      return enrollment.suppress!(at: now)
+    if step
+      # The column, not Mailkick's subscribed?(list) (opt-in, so always false here).
+      return enrollment.exit!("unsubscribed", at: now) unless subscriber[:subscribed]
+      if Suppression.for_team_emails(sequence.team, [subscriber.email.to_s.downcase]).any?
+        return enrollment.suppress!(at: now)
+      end
     end
     if sequence.exit_segment && sequence.subscriber_in_segment?(sequence.exit_segment, subscriber)
       return enrollment.exit!("exit_segment", at: now)
     end
+    return enrollment.complete!(at: now) unless step
+
     if step.skip_segment && sequence.subscriber_in_segment?(step.skip_segment, subscriber)
       SequenceStep.where(id: step.id).update_counters(skipped_count: 1)
       return enrollment.advance!(at: now)
