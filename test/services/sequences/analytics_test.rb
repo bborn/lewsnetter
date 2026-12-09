@@ -229,6 +229,52 @@ class Sequences::AnalyticsTest < ActiveSupport::TestCase
     assert_nil row[:from_entry]
   end
 
+  test "a plain-text step marks engagement not tracked and stays out of the click rate" do
+    plain = SequenceStep.create!(sequence: @fx.sequence, delay_minutes: 60, subject: "Plain", body_markdown: "Hi")
+    assert plain.campaign.plain_text_only?
+    before = Sequences::Analytics.new(@fx.sequence, now: NOW).click_rate
+    @fx.enrollments.first(3).each_with_index do |e, k|
+      Delivery.create!(campaign: plain.campaign, subscriber: e.subscriber, ses_message_id: "plain-#{k}",
+        status: "delivered", sent_at: NOW - 1.day, delivered_at: NOW - 1.day)
+    end
+
+    a = Sequences::Analytics.new(@fx.sequence, now: NOW)
+    row = a.funnel.last
+    assert_equal false, row[:engagement_tracked]
+    assert_equal 3, row[:delivered]
+    assert_nil row[:open_rate]
+    assert_nil row[:click_rate]
+    assert_equal 1, a.untracked_steps
+    assert a.funnel.first(4).all? { |r| r[:engagement_tracked] }
+    assert_in_delta before, a.click_rate, 1e-9, "plain-text deliveries must not dilute the click rate"
+  end
+
+  test "an HTML step with no opens reports a measured 0%" do
+    template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body></mj-body></mjml>")
+    seq = Sequence.create!(team: @team, name: "Html", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x")
+    step = SequenceStep.create!(sequence: seq, subject: "A", body_markdown: "Hi", email_template: template)
+    sub = FactoryBot.create(:subscriber, team: @team)
+    Delivery.create!(campaign: step.campaign, subscriber: sub, ses_message_id: "h-1", status: "delivered",
+      sent_at: NOW, delivered_at: NOW)
+
+    a = Sequences::Analytics.new(seq, now: NOW)
+    row = a.funnel.first
+    assert_equal true, row[:engagement_tracked]
+    assert_equal 0.0, row[:open_rate]
+    assert_equal 0.0, row[:click_rate]
+    assert_equal 0.0, a.click_rate
+  end
+
+  test "a sequence of only plain-text steps has no click rate" do
+    seq = Sequence.create!(team: @team, name: "All plain", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x")
+    step = SequenceStep.create!(sequence: seq, subject: "A", body_markdown: "Hi")
+    Delivery.create!(campaign: step.campaign, subscriber: FactoryBot.create(:subscriber, team: @team),
+      ses_message_id: "p-1", status: "delivered", sent_at: NOW, delivered_at: NOW)
+    assert_nil Sequences::Analytics.new(seq, now: NOW).click_rate
+  end
+
   test "the query count does not grow with the number of steps" do
     count = ->(analytics) {
       n = 0

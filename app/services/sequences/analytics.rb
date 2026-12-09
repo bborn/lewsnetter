@@ -14,6 +14,11 @@ module Sequences
   #   unsubscribed unsubscribed_at present
   #   waiting      active enrollments whose next step is this one
   #
+  # A step with no template goes out as plain text, with no open pixel and no
+  # tracked links. Its row has engagement_tracked: false and nil open and
+  # click rates (its zero opens and clicks mean "not measured"), and the
+  # sequence click rate leaves it out.
+  #
   # Funnel vocabulary. A step is "reached" by an enrollment when it was sent
   # the email or skipped it by the step's skip rule (a skip is not a drop-off).
   # Enrollments leave from `current_step`, the index of the step they were
@@ -65,7 +70,7 @@ module Sequences
       @now = now
     end
 
-    def steps = @steps ||= sequence.steps.includes(:skip_segment).to_a
+    def steps = @steps ||= sequence.steps.includes(:skip_segment, :campaign).to_a
 
     def enrolled = states.values.sum
 
@@ -147,11 +152,16 @@ module Sequences
       lowest if runner_up[:from_previous] - lowest[:from_previous] >= WEAKEST_MARGIN
     end
 
-    # Click rate over every email sent by the sequence (human clicks / delivered).
+    # Click rate over every tracked email the sequence sent (human clicks /
+    # delivered). Plain-text steps are left out of both sides; nil when no
+    # tracked step has delivered anything.
     def click_rate
-      delivered = funnel.sum { |r| r[:delivered] }
-      delivered.positive? ? funnel.sum { |r| r[:clicked] }.fdiv(delivered) : nil
+      tracked = funnel.select { |r| r[:engagement_tracked] }
+      delivered = tracked.sum { |r| r[:delivered] }
+      delivered.positive? ? tracked.sum { |r| r[:clicked] }.fdiv(delivered) : nil
     end
+
+    def untracked_steps = funnel.count { |r| !r[:engagement_tracked] }
 
     # --- Exits ------------------------------------------------------------
 
@@ -214,6 +224,13 @@ module Sequences
         {week: monday, n: n, goal: goal, completed: completed, in_progress: active,
          rate: (n >= MIN_COHORT) ? numerator.fdiv(n) : nil, mature: mature_at <= now}
       end
+    end
+
+    # Plain-text emails carry no open pixel or tracked links. The backing
+    # campaign is what actually sends, so it decides; a step without one has
+    # sent nothing yet and follows its template choice.
+    def self.engagement_tracked?(step)
+      step.campaign ? !step.campaign.plain_text_only? : step.email_template_id.present?
     end
 
     def self.cohort_query(sequence_id_or_ids, since:)
@@ -312,6 +329,8 @@ module Sequences
         eligible = total - waiting_through # not still waiting for this step or an earlier one
         from_previous = (previous_reached && (reached + dropped).positive?) ? reached.fdiv(reached + dropped) : nil
         previous_reached = reached
+        tracked = self.class.engagement_tracked?(step)
+        rates = tracked && d[:delivered].positive?
         {
           step: step, index: i, position: i + 1,
           sent: d[:sent], delivered: d[:delivered], bounced: d[:bounced], unsubscribed: d[:unsubscribed],
@@ -322,8 +341,9 @@ module Sequences
           goal_after: left_before[i + 1][:goal] || 0,
           from_previous: from_previous,
           from_entry: eligible.positive? ? reached.fdiv(eligible) : nil,
-          click_rate: d[:delivered].positive? ? d[:clicked].fdiv(d[:delivered]) : nil,
-          open_rate: d[:delivered].positive? ? d[:opened].fdiv(d[:delivered]) : nil
+          engagement_tracked: tracked,
+          click_rate: rates ? d[:clicked].fdiv(d[:delivered]) : nil,
+          open_rate: rates ? d[:opened].fdiv(d[:delivered]) : nil
         }
       end
     end

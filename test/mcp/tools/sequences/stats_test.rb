@@ -12,7 +12,8 @@ module Mcp
           @team.update!(sequences_enabled: true)
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
           @sequence = create(:sequence, :live, team: @team)
-          @step1 = create(:sequence_step, sequence: @sequence, subject: "Hello")
+          template = create(:email_template, team: @team)
+          @step1 = create(:sequence_step, sequence: @sequence, subject: "Hello", email_template: template)
           @step2 = create(:sequence_step, sequence: @sequence, delay_minutes: 1440)
         end
 
@@ -38,10 +39,23 @@ module Mcp
           assert_equal 1, first[:position]
           assert_equal 2, first[:sent]
           assert_equal 1, first[:opened]
+          assert_equal 0, first[:clicked], "an HTML step keeps a measured zero"
+          assert_equal true, first[:engagement_tracked]
           assert_equal 0, first[:waiting]
           assert_equal 1, second[:waiting]
           assert_equal 0, second[:sent]
           assert_equal 1440, second[:delay_minutes]
+        end
+
+        test "a plain-text step reports engagement as not tracked and leaves out opens and clicks" do
+          sub = create(:subscriber, team: @team)
+          Delivery.create!(campaign: @step2.campaign, subscriber: sub, ses_message_id: "m-p", sent_at: Time.current)
+          second = Stats.new.invoke(arguments: {"id" => @sequence.id}, context: @ctx)[:steps].last
+          assert_equal false, second[:engagement_tracked]
+          assert_equal 1, second[:sent]
+          refute second.key?(:opened)
+          refute second.key?(:clicked)
+          assert_includes Stats.description, "engagement_tracked"
         end
 
         test "steps carry their sent tag and action" do
