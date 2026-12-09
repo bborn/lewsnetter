@@ -89,6 +89,14 @@
   </div>
 
   <div>
+    <label class="flex items-start gap-2 text-[13px] font-medium text-zinc-700 dark:text-zinc-300">
+      <%= f.check_box :transactional, class: "mt-0.5 rounded border-zinc-300 dark:border-zinc-700 text-orange-600 focus:ring-orange-600" %>
+      <span>Transactional</span>
+    </label>
+    <p class="<%= help %>">For email people expect right away, like a login link or a receipt. It's sent even within the team's hours between marketing emails, and isn't counted toward them.</p>
+  </div>
+
+  <div>
     <%= f.label :sender_address_id, "Sender", class: lbl %>
     <%= f.select :sender_address_id, senders, {include_blank: "—"}, class: input %>
     <p class="<%= help %>">Required to activate.</p>

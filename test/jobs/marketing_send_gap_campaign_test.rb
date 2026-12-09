@@ -1,0 +1,146 @@
+require "test_helper"
+
+# The team's marketing send gap as a campaign sees it: anyone who got a
+# marketing email too recently is skipped, and the skip is recorded.
+class MarketingSendGapCampaignTest < ActiveJob::TestCase
+  MJML = "<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>"
+
+  setup do
+    @team = create(:team)
+    @sender = @team.sender_addresses.create!(email: "from@example.com", verified: true, ses_status: "verified")
+    @recent = @team.subscribers.create!(email: "recent@example.com", external_id: "recent")
+    @rested = @team.subscribers.create!(email: "rested@example.com", external_id: "rested")
+    @fresh = @team.subscribers.create!(email: "fresh@example.com", external_id: "fresh")
+    @recent.update_columns(last_marketing_sent_at: 5.hours.ago)
+    @rested.update_columns(last_marketing_sent_at: 3.days.ago)
+
+    @original_ses = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+  end
+
+  teardown do
+    Rails.application.config.ses_client = @original_ses
+  end
+
+  test "with no gap set, everyone gets the campaign" do
+    campaign = send_campaign
+
+    assert_equal 3, campaign.stats["sent"]
+    assert_equal 0, campaign.stats["gap_skipped"]
+    assert_equal 3, campaign.deliveries.sent.count
+  end
+
+  test "skips subscribers inside the gap and records why" do
+    @team.update!(marketing_send_gap_hours: 48)
+
+    campaign = send_campaign
+
+    assert_equal 2, campaign.stats["sent"]
+    assert_equal 1, campaign.stats["gap_skipped"]
+    skipped = campaign.deliveries.find_by!(subscriber: @recent)
+    assert_equal "skipped", skipped.status
+    assert_nil skipped.ses_message_id
+    assert_match(/send gap/i, skipped.error_message)
+    assert_equal [@rested.id, @fresh.id].sort, campaign.deliveries.sent.pluck(:subscriber_id).sort
+    assert_equal 1, campaign.delivery_stats[:skipped]
+  end
+
+  test "a skipped subscriber keeps their gap clock and isn't counted as contacted" do
+    @team.update!(marketing_send_gap_hours: 48)
+    before = @recent.last_marketing_sent_at
+
+    freeze_time do
+      send_campaign
+      assert_in_delta before, @recent.reload.last_marketing_sent_at, 1.second
+      assert_equal 0, @recent.times_contacted
+      assert_equal Time.current, @fresh.reload.last_marketing_sent_at
+    end
+  end
+
+  test "resuming the send doesn't mail the skipped subscriber" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = send_campaign
+    @recent.update_columns(last_marketing_sent_at: 1.week.ago)
+    campaign.update_columns(status: "failed")
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @recent).status
+    assert_equal 2, campaign.reload.deliveries.sent.count
+  end
+
+  test "a sequence email inside the gap makes the campaign skip that subscriber" do
+    @team.update!(marketing_send_gap_hours: 48, sequences_enabled: true)
+    @recent.update_columns(last_marketing_sent_at: nil)
+    run_sequence_step(@fresh, transactional: false)
+
+    campaign = send_campaign
+
+    assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @fresh).status
+  end
+
+  test "a transactional sequence email doesn't count toward the gap" do
+    @team.update!(marketing_send_gap_hours: 48, sequences_enabled: true)
+    run_sequence_step(@fresh, transactional: true)
+
+    campaign = send_campaign
+
+    assert_equal "sent", campaign.deliveries.find_by!(subscriber: @fresh).status
+  end
+
+  test "a failed send gives the gap back" do
+    @team.update!(marketing_send_gap_hours: 48)
+    failing = Object.new
+    failing.define_singleton_method(:send_email) { |**| raise "SES down" }
+    Rails.application.config.ses_client = nil
+    original_client_for = Ses::ClientFor.method(:call)
+    Ses::ClientFor.define_singleton_method(:call) { |_team| failing }
+    begin
+      send_campaign
+    ensure
+      Ses::ClientFor.define_singleton_method(:call, original_client_for)
+    end
+
+    assert_nil @fresh.reload.last_marketing_sent_at
+    assert_in_delta 3.days.ago, @rested.reload.last_marketing_sent_at, 5.seconds
+  end
+
+  test "a send that blows up gives the slot back, so the resume mails them" do
+    @team.update!(marketing_send_gap_hours: 48)
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+    original = SesSender.method(:send_bulk)
+    SesSender.define_singleton_method(:send_bulk) { |**| raise "SES client blew up" }
+    begin
+      assert_raises(RuntimeError) { SendCampaignJob.perform_now(campaign.id) }
+    ensure
+      SesSender.define_singleton_method(:send_bulk, original)
+    end
+    assert_nil @fresh.reload.last_marketing_sent_at
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal [@rested.id, @fresh.id].sort, campaign.reload.deliveries.sent.pluck(:subscriber_id).sort
+  end
+
+  private
+
+  def send_campaign
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+    SendCampaignJob.perform_now(campaign.id)
+    campaign.reload
+  end
+
+  def run_sequence_step(subscriber, transactional:)
+    sequence = @team.sequences.create!(name: "Seq #{transactional}", status: "active", trigger_type: "event",
+      trigger_event_name: "x", sender_address: @sender, transactional: transactional)
+    sequence.steps.create!(delay_minutes: 0, subject: "Step", body_markdown: "Step")
+    enrollment = sequence.enrollments.create!(subscriber: subscriber, state: "active", current_step: 0,
+      enrolled_at: 1.hour.ago, next_send_at: 1.minute.ago)
+    SequenceStepSendJob.perform_now(enrollment.id, 0)
+    assert_equal 1, Delivery.where(subscriber: subscriber, sequence_step: sequence.steps.first).sent.count
+  end
+end
