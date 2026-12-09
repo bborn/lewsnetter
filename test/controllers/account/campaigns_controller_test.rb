@@ -140,6 +140,26 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/action="#{Regexp.escape(send_now_account_campaign_path(@campaign))}"/, response.body)
   end
 
+  test "show counts skipped subscribers when the send gap skipped everyone" do
+    subscriber = @team.subscribers.create!(email: "recent@example.com", external_id: "recent", subscribed: true)
+    @campaign.deliveries.create!(subscriber: subscriber, status: "skipped", error_message: "inside the team's marketing send gap")
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago)
+
+    get account_campaign_url(@campaign)
+
+    assert_response :success
+    assert_match(/1 skipped, emailed too recently/, response.body)
+    refute_match(/No deliveries recorded yet/, response.body)
+  end
+
+  test "the resume callout counts skipped subscribers as handled" do
+    fail_partway!
+
+    get account_campaign_url(@campaign)
+
+    assert_match(/sent, failed, suppressed or skipped/, response.body)
+  end
+
   test "send_now is rejected when campaign is not sendable" do
     @campaign.update!(status: "sent", sent_at: 1.hour.ago)
 
