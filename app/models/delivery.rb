@@ -13,7 +13,10 @@ class Delivery < ApplicationRecord
   # Suppression list — the row exists for postmortem accounting, but SES
   # never saw the message. Distinct from `failed` so the postmortem can
   # show "didn't send by design" separately from "tried and broke."
-  STATUSES = %w[sent delivered bounced complained failed suppressed].freeze
+  #
+  # `skipped` is set by SendCampaignJob for a subscriber inside the team's
+  # marketing send gap (see MarketingSendGap): never sent, by design.
+  STATUSES = %w[sent delivered bounced complained failed suppressed skipped].freeze
 
   # 🚅 add attribute accessors above.
 
@@ -44,6 +47,7 @@ class Delivery < ApplicationRecord
   scope :bounced, -> { where.not(bounced_at: nil).or(where(status: "bounced")) }
   scope :complained, -> { where.not(complained_at: nil).or(where(status: "complained")) }
   scope :failed, -> { where(status: "failed") }
+  scope :skipped, -> { where(status: "skipped") }
   # 🚅 add scopes above.
 
   validates :status, presence: true, inclusion: {in: STATUSES}

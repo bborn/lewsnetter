@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -691,6 +691,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.json "excluded_sequence_ids", default: [], null: false
     t.integer "finish_after_minutes", default: 0, null: false
     t.string "completed_tag"
+    t.boolean "transactional", default: false, null: false
     t.index ["exit_segment_id"], name: "index_sequences_on_exit_segment_id"
     t.index ["goal_segment_id"], name: "index_sequences_on_goal_segment_id"
     t.index ["sender_address_id"], name: "index_sequences_on_sender_address_id"
@@ -716,6 +717,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.integer "times_contacted", default: 0, null: false
     t.string "email_domain"
     t.json "tags", default: [], null: false
+    t.datetime "last_marketing_sent_at"
     t.index ["company_id"], name: "index_subscribers_on_company_id"
     t.index ["last_contacted_at"], name: "index_subscribers_on_last_contacted_at"
     t.index ["team_id", "email"], name: "index_subscribers_on_team_id_and_email"
@@ -808,6 +810,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
     t.string "locale"
     t.string "stripe_customer_id"
     t.boolean "sequences_enabled", default: false, null: false
+    t.integer "marketing_send_gap_hours"
   end
 
   create_table "users", force: :cascade do |t|

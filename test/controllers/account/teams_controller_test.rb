@@ -47,4 +47,24 @@ class Account::TeamsControllerTest < ActionDispatch::IntegrationTest
     patch account_team_url(@team), params: {team: {name: @team.name}}
     assert_redirected_to account_team_url(@team)
   end
+
+  test "the marketing send gap is off by default and set from the team form" do
+    assert_nil @team.marketing_send_gap_hours
+
+    get edit_account_team_url(@team)
+    assert_select "input[name=?]", "team[marketing_send_gap_hours]"
+
+    patch account_team_url(@team), params: {team: {marketing_send_gap_hours: "48"}}
+    assert_redirected_to account_team_url(@team)
+    assert_equal 48, @team.reload.marketing_send_gap_hours
+
+    patch account_team_url(@team), params: {team: {marketing_send_gap_hours: ""}}
+    assert_nil @team.reload.marketing_send_gap_hours
+  end
+
+  test "a negative marketing send gap is refused" do
+    patch account_team_url(@team), params: {team: {marketing_send_gap_hours: "-5"}}
+    assert_response :unprocessable_entity
+    assert_nil @team.reload.marketing_send_gap_hours
+  end
 end

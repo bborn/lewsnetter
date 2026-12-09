@@ -43,6 +43,31 @@ Nobody enrolls who is unsubscribed, suppressed, already in the exit segment,
 already active in the sequence, or has ever been enrolled in one of the
 sequences listed under *Not if enrolled in*.
 
+## Hours between marketing emails
+
+A team can set a minimum number of hours between two marketing emails to one
+subscriber (`teams.marketing_send_gap_hours`, blank = no minimum, the
+default). Campaigns and sequences count together.
+
+- **Sequence step inside the gap.** The step waits. Its `next_send_at` moves
+  to the moment the gap ends (last marketing email + the gap) and
+  `current_step` stays where it is, so the step is sent later, once, in order.
+  The steps after it keep their waits, counted from when it actually goes
+  out. A step action from the previous step keeps waiting for its click or
+  goal meanwhile.
+- **Campaign inside the gap.** The subscriber is skipped. They get a Delivery
+  with status `skipped`, counted in `campaign.stats["gap_skipped"]`, the
+  postmortem's `skipped` and the campaign page. A resume doesn't mail them.
+- **Transactional sequences** (a login link, a receipt) are always sent right
+  away and don't count toward the gap. Tick *Transactional* on the sequence,
+  or `sequences_update` with `transactional: true`.
+
+The clock is `subscribers.last_marketing_sent_at`, stamped when a campaign or
+non-transactional sequence email is sent (test sends don't count). It is
+stamped even with no gap set, so turning the gap on later is measured from
+real history. Set it from the team's settings page, the teams API
+(`marketing_send_gap_hours`), Avo, or MCP `team_update_settings`.
+
 ## Goals, tags and step actions
 
 - **Tags** live on the subscriber (`subscribers.tags`), separate from

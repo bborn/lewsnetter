@@ -192,9 +192,10 @@ module Chats
     # The calls the user approves in the chat panel before they run.
     APPROVED_TOOLS = %w[
       campaigns_delete email_templates_delete segments_delete subscribers_delete sequences_set_enabled
+      team_update_settings
     ].freeze
 
-    test "deletes and turning Sequences on or off wait for approval" do
+    test "deletes, turning Sequences on or off and team settings wait for approval" do
       APPROVED_TOOLS.each do |name|
         assert agent_tool(name).requires_approval?(llm_call(name, "id" => 1, "enabled" => true)), "#{name} should ask first"
       end

@@ -268,7 +268,10 @@ class Campaign < ApplicationRecord
       bounced: rel.bounced.count,
       complained: rel.complained.count,
       unsubscribed: rel.where.not(unsubscribed_at: nil).count,
-      failed: rel.failed.count
+      failed: rel.failed.count,
+      # Not sent because the subscriber got a marketing email too recently
+      # (the team's marketing send gap).
+      skipped: rel.skipped.count
     }
   end
 

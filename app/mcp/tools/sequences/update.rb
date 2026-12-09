@@ -16,7 +16,9 @@ module Mcp
           "goal_segment_id and trigger_segment_id take a segment id from segments_list, or null " \
           "to clear (trigger_segment_id is required for segment-triggered sequences). A " \
           "subscriber in the exit segment is never enrolled and leaves if already in. " \
-          "reentry_days null means once ever."
+          "reentry_days null means once ever. transactional: true for sequences that must " \
+          "always go out right away (a login link, a receipt); they skip the team's marketing " \
+          "send gap and don't count toward it."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -29,11 +31,12 @@ module Mcp
             goal_segment_id: {type: ["integer", "null"]},
             trigger_segment_id: {type: ["integer", "null"]},
             goal_event_name: {type: ["string", "null"]},
-            reentry_days: {type: ["integer", "null"], minimum: 1}
+            reentry_days: {type: ["integer", "null"], minimum: 1},
+            transactional: {type: "boolean"}
           }
         )
 
-        FIELDS = %w[name status exit_segment_id goal_segment_id trigger_segment_id goal_event_name reentry_days].freeze
+        FIELDS = %w[name status exit_segment_id goal_segment_id trigger_segment_id goal_event_name reentry_days transactional].freeze
 
         def approval_summary(arguments:, context:)
           "Activate sequence #{record_label(context.team.sequences, arguments["id"], :name)}: " \

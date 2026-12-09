@@ -27,6 +27,12 @@ module Mcp
           assert_equal "active", result[:sequence][:status]
         end
 
+        test "marks a sequence transactional" do
+          result = @tool.invoke(arguments: {"id" => @sequence.id, "transactional" => true}, context: @ctx)
+          assert @sequence.reload.transactional?
+          assert_equal true, result[:sequence][:transactional]
+        end
+
         test "a sequence without a sender cannot go active" do
           bare = create(:sequence, team: @team, name: "No sender")
           error = assert_raises(Mcp::Tool::ArgumentError) do
