@@ -33,7 +33,8 @@ sequence's own status says.
    skipped (counted) and the next one is scheduled.
 4. **Finish.** After the last step the enrollment is `completed`. With a
    *wait after last step* it stays active that long first (so a goal or exit
-   segment can still take it out), then completes. *Tag on finish* tags
+   segment can still take it out), then gets the same unsubscribe and
+   suppression checks as a step before it completes. *Tag on finish* tags
    everyone who completes.
 
 The hourly sweep also exits active enrollments that have entered the exit
