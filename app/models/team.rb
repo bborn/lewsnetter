@@ -45,14 +45,14 @@ class Team < ApplicationRecord
   validates :marketing_send_gap_hours, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 24 * 365}, allow_nil: true
   # 🚅 add validations above.
 
-  # Seed every brand-new team with sample subscribers + a draft campaign
-  # so the first thing a user sees isn't an empty dashboard. Idempotent;
-  # globally skippable via LEWSNETTER_SKIP_SEEDING for the test suite +
-  # programmatic team-creation paths (e.g. seed scripts, factories).
   # Blank or 0 from a form or API call means "no gap".
   before_validation do
     self.marketing_send_gap_hours = nil if marketing_send_gap_hours_before_type_cast.to_s.strip.in?(["", "0"])
   end
+  # Seed every brand-new team with sample subscribers + a draft campaign
+  # so the first thing a user sees isn't an empty dashboard. Idempotent;
+  # globally skippable via LEWSNETTER_SKIP_SEEDING for the test suite +
+  # programmatic team-creation paths (e.g. seed scripts, factories).
   after_create_commit :seed_sample_data
   # 🚅 add callbacks above.
 
