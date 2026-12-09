@@ -14,7 +14,10 @@
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
 # Delivery with status "skipped", which keeps a resume from mailing them
-# later and lets the postmortem count them (stats["gap_skipped"]).
+# later and lets the postmortem count them (stats["gap_skipped"]). A batch
+# is claimed before any of it is mailed, so a worker killed mid-batch leaves
+# claims behind. Each claim names the campaign, and the resume takes its own
+# back instead of skipping the people that run never reached.
 class SendCampaignJob < ApplicationJob
   BATCH_SIZE = 50
 
@@ -70,7 +73,7 @@ class SendCampaignJob < ApplicationJob
       end
 
       if unique_batch.any?
-        claim = gap.claim(unique_batch.map(&:id))
+        claim = gap.claim(unique_batch.map(&:id), campaign: campaign)
         sendable, too_soon = unique_batch.partition { |subscriber| claim.claimed?(subscriber.id) }
         gap_skipped_count += record_gap_skips(campaign, too_soon)
 

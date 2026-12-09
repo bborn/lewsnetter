@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -718,6 +718,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.string "email_domain"
     t.json "tags", default: [], null: false
     t.datetime "last_marketing_sent_at"
+    t.bigint "last_marketing_campaign_id"
     t.index ["company_id"], name: "index_subscribers_on_company_id"
     t.index ["last_contacted_at"], name: "index_subscribers_on_last_contacted_at"
     t.index ["team_id", "email"], name: "index_subscribers_on_team_id_and_email"
