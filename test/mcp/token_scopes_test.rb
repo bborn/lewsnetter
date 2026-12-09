@@ -17,7 +17,7 @@ module Mcp
       llm_analyze_send llm_draft_campaign
       segments_count_matching segments_get segments_list segments_sample_matching
       sender_addresses_get sender_addresses_list
-      sequences_list sequences_stats
+      sequence_steps_get sequences_list sequences_stats
       subscribers_count subscribers_find_by_external_id subscribers_get subscribers_list
       team_custom_attribute_schema team_get_current team_list_companies
     ].freeze
