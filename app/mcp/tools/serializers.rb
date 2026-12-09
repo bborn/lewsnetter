@@ -97,6 +97,20 @@ module Mcp
         }
       end
 
+      # `waiting` (active enrollments due this step next) only when given.
+      def serialize_sequence_step(step, waiting: nil)
+        {
+          id: step.id,
+          position: step.position,
+          subject: step.subject,
+          body: step.body_markdown,
+          delay_minutes: step.delay_minutes,
+          delay_amount: step.delay_amount,
+          delay_unit: step.delay_unit,
+          waiting: waiting
+        }.compact
+      end
+
       def serialize_event(e)
         {
           id: e.id,

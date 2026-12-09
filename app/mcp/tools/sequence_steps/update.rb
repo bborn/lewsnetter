@@ -39,7 +39,7 @@ module Mcp
           raise Mcp::Tool::ArgumentError, "Give at least one of subject, body or delay_minutes" if changes.empty?
 
           step.update!(changes)
-          {step: Serializer.step(step.reload), sequence_id: step.sequence_id}
+          {step: Serializers.serialize_sequence_step(step.reload), sequence_id: step.sequence_id}
         rescue ActiveRecord::RecordInvalid => e
           raise Mcp::Tool::ArgumentError, e.record.errors.full_messages.to_sentence
         end
