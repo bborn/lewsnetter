@@ -114,6 +114,32 @@ module Mcp
           assert result[:top_links].is_a?(Array)
         end
 
+        test "plain-text campaign reports engagement as not tracked instead of zero" do
+          @campaign.update_column(:plain_text_only, true)
+          make_delivery(delivered_at: Time.current, status: "delivered")
+          make_delivery(bounced_at: Time.current, status: "bounced", bounce_subtype: "Permanent")
+
+          result = Postmortem.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+
+          assert_equal false, result[:engagement_tracked]
+          %i[opened opened_automated opened_raw clicked clicks_total clicked_automated
+            clicked_raw clicks_total_raw].each do |key|
+            assert_not result[:stats].key?(key), "#{key} should be omitted for plain-text"
+          end
+          assert_equal 2, result[:stats][:sent]
+          assert_equal 1, result[:stats][:delivered]
+          assert_equal 1, result[:stats][:bounced]
+          assert_equal 0, result[:stats][:unsubscribed]
+        end
+
+        test "HTML campaign keeps measured zero engagement and is marked tracked" do
+          make_delivery
+          result = Postmortem.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+          assert_equal true, result[:engagement_tracked]
+          assert_equal 0, result[:stats][:opened]
+          assert_equal 0, result[:stats][:clicked]
+        end
+
         test "raises RecordNotFound for campaign on another team" do
           other_team = create(:team)
           other = other_team.campaigns.create!(subject: "Other", status: "sent", body_markdown: "body")

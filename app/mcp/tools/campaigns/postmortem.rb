@@ -6,6 +6,11 @@ module Mcp
       class Postmortem < Mcp::Tool::Base
         include Mcp::Tools::Serializers
 
+        # Plain-text sends have no tracking pixel or tracked links, so these
+        # counters would read 0 whether or not anyone engaged.
+        UNTRACKED_KEYS = %i[opened opened_automated opened_raw clicked clicks_total
+          clicked_automated clicked_raw clicks_total_raw].freeze
+
         tool_name "campaigns_postmortem"
         read_only
         requires_ability :read, ::Campaign
@@ -21,7 +26,10 @@ module Mcp
           Mail Privacy Protection / scanner opens are excluded and reported in
           `opened_automated` / `clicked_automated`. The `*_raw` keys are the
           unfiltered counts. top_links gives human `clicks` / `unique_clicks`
-          per URL plus `automated_clicks`.
+          per URL plus `automated_clicks`. Plain-text campaigns carry no
+          tracking pixel or tracked links, so for them `engagement_tracked` is
+          false, the open/click keys are omitted and top_links is empty: their
+          engagement was not measured, which is different from zero.
         DESC
         arguments_schema(
           type: "object",
@@ -39,6 +47,8 @@ module Mcp
           # scanners, Apple MPP, honeypot hits) is reported alongside in
           # the *_automated / *_raw keys. See Campaign#delivery_stats.
           stats = campaign.delivery_stats
+          engagement_tracked = !campaign.plain_text_only?
+          stats = stats.except(*UNTRACKED_KEYS) unless engagement_tracked
 
           # top_links: aggregated from ClickEvent rows — `clicks` and
           # `unique_clicks` are human, `automated_clicks` is scanner traffic
@@ -56,7 +66,9 @@ module Mcp
           end
 
           top_links =
-            if tracked.any?
+            if !engagement_tracked
+              []
+            elsif tracked.any?
               tracked
             else
               legacy_links = Array((campaign.stats || {})["links"])
@@ -67,6 +79,7 @@ module Mcp
 
           {
             stats: stats,
+            engagement_tracked: engagement_tracked,
             top_links: top_links,
             analyzed_at: Time.current.iso8601
           }
