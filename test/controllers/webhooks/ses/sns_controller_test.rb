@@ -289,6 +289,18 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
       "only two soft bounces since the last open; must not suppress"
   end
 
+  test "a campaign skipped for the send gap doesn't break a soft-bounce streak" do
+    make_delivery(ses_message_id: "msg-skip-0", sent_at: 4.days.ago)
+    post_sns(soft_bounce_payload("msg-skip-0"))
+    make_delivery(ses_message_id: "msg-skip-1", sent_at: 3.days.ago)
+    post_sns(soft_bounce_payload("msg-skip-1"))
+    make_delivery(ses_message_id: nil, sent_at: nil, status: "skipped")
+    make_delivery(ses_message_id: "msg-skip-2", sent_at: 1.day.ago)
+    post_sns(soft_bounce_payload("msg-skip-2"))
+
+    assert_equal "repeated_soft_bounce", @team.suppressions.find_by(email: "victim@example.com")&.reason
+  end
+
   test "Event Publishing Complaint updates the matching Delivery row" do
     delivery = make_delivery(ses_message_id: "msg-complaint-1")
     payload = {
