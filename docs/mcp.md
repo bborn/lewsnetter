@@ -27,7 +27,7 @@ Source of truth: `app/mcp/tools/`. Names are `<group>_<verb>`, and ids are integ
 | **Email templates** | `email_templates_list`, `email_templates_get`, `email_templates_create`, `email_templates_update`, `email_templates_delete`, `email_templates_render_preview` |
 | **Sender addresses** | `sender_addresses_list`, `sender_addresses_get`, `sender_addresses_create`, `sender_addresses_verify` |
 | **Events** | `events_track`, `events_bulk_track`, `events_list_for_subscriber` (custom subscriber events you segment on) |
-| **Sequences** | `sequences_list`, `sequences_stats` (enrollment counts + per-step funnel; read-only), `sequences_import_intercom` (drafts only), `sequences_update` (status, exit/goal/trigger segment, re-entry), `sequences_set_enabled` (the team's Sequences flag) |
+| **Sequences** | `sequences_list`, `sequences_stats` (enrollment counts + per-step funnel; read-only), `sequences_import_intercom` (drafts only), `sequences_update` (status, exit/goal/trigger segment, re-entry), `sequence_steps_get` (a sequence's steps: subject, body, delay; read-only), `sequence_steps_update` (one step's subject, body, delay), `sequences_set_enabled` (the team's Sequences flag) |
 | **Team** | `team_get_current`, `team_custom_attribute_schema` (attributes you can segment on), `team_list_companies` |
 | **LLM** | `llm_draft_campaign`, `llm_analyze_send` (need an LLM key on the instance) |
 
