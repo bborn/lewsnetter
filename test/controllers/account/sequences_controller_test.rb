@@ -198,4 +198,13 @@ class Account::SequencesControllerTest < ActionDispatch::IntegrationTest
       assert_equal minutes, sequence.reload.finish_after_minutes, days
     end
   end
+
+  test "a sequence can be marked transactional from its form" do
+    sequence = FactoryBot.create(:sequence, team: @team)
+    get edit_account_sequence_url(sequence)
+    assert_select "input[type=checkbox][name=?]", "sequence[transactional]"
+
+    patch account_sequence_url(sequence), params: {sequence: {transactional: "1"}}
+    assert sequence.reload.transactional?
+  end
 end

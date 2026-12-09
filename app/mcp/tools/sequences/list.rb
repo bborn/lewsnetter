@@ -48,6 +48,7 @@ module Mcp
             excluded_sequence_ids: s.excluded_sequence_ids,
             finish_after_minutes: s.finish_after_minutes,
             completed_tag: s.completed_tag,
+            transactional: s.transactional,
             sender_address_id: s.sender_address_id,
             steps_count: s.steps.size,
             enrollments: s.enrollment_counts,

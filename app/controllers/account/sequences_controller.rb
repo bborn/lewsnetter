@@ -79,7 +79,7 @@ class Account::SequencesController < Account::ApplicationController
     permitted = params.require(:sequence).permit(
       :name, :status, :trigger_type, :trigger_event_name, :trigger_segment_id,
       :exit_segment_id, :reentry_days, :sender_address_id,
-      :goal_segment_id, :goal_event_name, :finish_after_days, :completed_tag,
+      :goal_segment_id, :goal_event_name, :finish_after_days, :completed_tag, :transactional,
       excluded_sequence_ids: []
     )
     permitted[:reentry_days] = nil if permitted.key?(:reentry_days) && permitted[:reentry_days].blank?

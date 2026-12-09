@@ -3,6 +3,13 @@
 # segment since the last step gets nothing more. First, though, the previous
 # step's action (goal hit / link clicked) gets its turn: it can tag the
 # subscriber and exit them before this step goes out.
+#
+# The team's marketing send gap (MarketingSendGap) comes before all of that:
+# a step due too soon after the subscriber's last marketing email waits, by
+# moving next_send_at to the moment the gap ends. current_step stays put, so
+# the step is neither skipped nor sent twice, and the steps after it keep
+# their delays, counted from when this one actually goes out. Transactional
+# sequences don't wait and don't count toward the gap.
 class SequenceStepSendJob < ApplicationJob
   queue_as :default
 
@@ -33,9 +40,17 @@ class SequenceStepSendJob < ApplicationJob
       return
     end
 
+    step = sequence.steps[step_index]
+    gap = MarketingSendGap.new(sequence.team) unless sequence.transactional?
+
+    # Checked before the previous step's action is resolved, so that action
+    # keeps waiting for its click or goal while this step waits.
+    if step && gap && (allowed_at = gap.next_allowed_at(subscriber.id, at: now))
+      return wait_for_gap!(enrollment_id, claimed_until, allowed_at)
+    end
+
     return if enrollment.resolve_pending_action!(at: now)
 
-    step = sequence.steps[step_index]
     # Past the last step: the finish wait is over (or the step was deleted
     # mid-flight).
     return enrollment.complete!(at: now) if step.nil?
@@ -53,12 +68,23 @@ class SequenceStepSendJob < ApplicationJob
       return enrollment.advance!(at: now)
     end
 
+    # Take the gap slot right before sending. Losing it means another send
+    # reached this subscriber since the check above.
+    if gap
+      claim = gap.claim([subscriber.id], at: now)
+      if !claim.claimed?(subscriber.id) && (allowed_at = gap.next_allowed_at(subscriber.id, at: now))
+        return wait_for_gap!(enrollment_id, claimed_until, allowed_at)
+      end
+    end
+
     result = SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
 
     # The email is out whatever happened to the enrollment meanwhile.
     if result.suppressed.none? && result.failed.none?
       bump_last_contacted!(subscriber, now)
       add_sent_tag!(subscriber, step.sent_tag) if step.sent_tag
+    elsif claim
+      gap.release(claim, [subscriber.id])
     end
 
     record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now)
@@ -88,6 +114,13 @@ class SequenceStepSendJob < ApplicationJob
         enrollment.advance!(at: at)
       end
     end
+  end
+
+  # Puts the claimed step back to wait until `until_time`, without touching
+  # current_step or attempts. Only while the claim is still ours.
+  def wait_for_gap!(enrollment_id, claimed_until, until_time)
+    SequenceEnrollment.where(id: enrollment_id, state: "active", next_send_at: claimed_until)
+      .update_all(next_send_at: until_time, updated_at: Time.current)
   end
 
   def handle_failure(enrollment, error, now)

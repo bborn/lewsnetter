@@ -1,0 +1,76 @@
+# The team's minimum time between two marketing emails to one subscriber
+# (teams.marketing_send_gap_hours). Campaigns and non-transactional sequence
+# steps both count; transactional sequences neither wait nor count.
+#
+# The clock is subscribers.last_marketing_sent_at. A sender takes the slot
+# before it sends: claim stamps the column in one conditional UPDATE per
+# subscriber, so of two senders racing for the same person (a campaign batch
+# and a sequence step, or two sequences) only one wins. If the email then
+# doesn't go out, release puts the old value back.
+#
+# The column is stamped even when the team has no gap set, so turning the
+# gap on later is measured from real history.
+class MarketingSendGap
+  Claim = Struct.new(:at, :claimed_ids, :previous, keyword_init: true) do
+    def claimed?(id) = claimed_ids.include?(id)
+  end
+
+  attr_reader :team
+
+  def initialize(team)
+    @team = team
+  end
+
+  def gap
+    hours = team.marketing_send_gap_hours.to_i
+    hours.positive? ? hours.hours : nil
+  end
+
+  def enabled? = !gap.nil?
+
+  # When this subscriber may next get a marketing email, or nil if now is
+  # fine. Read-only: a sender still has to claim before it sends.
+  def next_allowed_at(subscriber_id, at: Time.current)
+    return nil unless enabled?
+    last = Subscriber.where(id: subscriber_id).pick(:last_marketing_sent_at)
+    return nil if last.nil?
+    allowed = last + gap
+    (allowed > at) ? allowed : nil
+  end
+
+  # Stamps last_marketing_sent_at = at for every subscriber whose last
+  # marketing email is at least the gap ago. With no gap, everyone is
+  # claimed. Returns a Claim listing who may be sent to.
+  def claim(subscriber_ids, at: Time.current)
+    # The column keeps microseconds; release matches on this exact value.
+    at = at.floor(6)
+    ids = Array(subscriber_ids).uniq
+    previous = Subscriber.where(id: ids).pluck(:id, :last_marketing_sent_at).to_h
+
+    unless enabled?
+      Subscriber.where(id: ids).update_all(last_marketing_sent_at: at)
+      return Claim.new(at: at, claimed_ids: ids.to_set, previous: previous)
+    end
+
+    cutoff = at - gap
+    claimed = previous.filter_map do |id, last|
+      next if last && last > cutoff
+      won = Subscriber.where(id: id)
+        .where("last_marketing_sent_at IS NULL OR last_marketing_sent_at <= ?", cutoff)
+        .update_all(last_marketing_sent_at: at)
+      id if won == 1
+    end
+    Claim.new(at: at, claimed_ids: claimed.to_set, previous: previous)
+  end
+
+  # Gives the slot back for subscribers who were claimed but not mailed
+  # (failed, suppressed, already delivered). Leaves the row alone if another
+  # send has stamped it since.
+  def release(claim, subscriber_ids)
+    Array(subscriber_ids).each do |id|
+      next unless claim.claimed?(id)
+      Subscriber.where(id: id, last_marketing_sent_at: claim.at)
+        .update_all(last_marketing_sent_at: claim.previous[id])
+    end
+  end
+end

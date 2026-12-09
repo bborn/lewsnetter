@@ -7,9 +7,16 @@ en:
       name:
         label: Team Name
         placeholder: What's your company or project called?
+      marketing_send_gap_hours:
+        _: &marketing_send_gap_hours Hours between marketing emails
+        label: *marketing_send_gap_hours
+        heading: *marketing_send_gap_hours
+        placeholder: No minimum
+        help: "The fewest hours between two marketing emails to one subscriber, counting campaigns and sequences together. Anyone emailed more recently is left out of a campaign, and their next sequence email is sent once the time has passed. Transactional sequences are always sent right away. Leave blank for no minimum."
       # 🚅 super scaffolding will insert new fields above this line.
   activerecord:
     attributes:
       team:
         _:
+        marketing_send_gap_hours: *marketing_send_gap_hours
         # 🚅 super scaffolding will insert new activerecord attributes above this line.

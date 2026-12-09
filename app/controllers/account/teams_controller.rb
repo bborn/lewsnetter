@@ -5,6 +5,7 @@ class Account::TeamsController < Account::ApplicationController
 
   def permitted_fields
     [
+      :marketing_send_gap_hours,
       # 🚅 super scaffolding will insert new fields above this line.
     ]
   end

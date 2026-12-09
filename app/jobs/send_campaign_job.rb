@@ -10,6 +10,11 @@
 # already have a Delivery for the campaign, and the unique index on
 # deliveries(campaign_id, subscriber_id) backs that up, so nobody is mailed
 # the same broadcast twice.
+#
+# The team's marketing send gap (MarketingSendGap): anyone whose last
+# marketing email was too recent is skipped, not delayed. They get a
+# Delivery with status "skipped", which keeps a resume from mailing them
+# later and lets the postmortem count them (stats["gap_skipped"]).
 class SendCampaignJob < ApplicationJob
   BATCH_SIZE = 50
 
@@ -35,7 +40,9 @@ class SendCampaignJob < ApplicationJob
     failed_count = campaign.stats["failed"].to_i
     suppressed_count = campaign.stats["suppressed"].to_i
     duplicate_count = campaign.stats["duplicates"].to_i
+    gap_skipped_count = campaign.stats["gap_skipped"].to_i
     errors = Array(campaign.stats["errors"])
+    gap = MarketingSendGap.new(campaign.team)
 
     # One address, one send. A person can exist as multiple subscriber rows
     # (the sync keys on external_id, not email, so duplicate source records
@@ -63,14 +70,19 @@ class SendCampaignJob < ApplicationJob
       end
 
       if unique_batch.any?
-        result = SesSender.send_bulk(campaign: campaign, subscribers: unique_batch)
+        claim = gap.claim(unique_batch.map(&:id))
+        sendable, too_soon = unique_batch.partition { |subscriber| claim.claimed?(subscriber.id) }
+        gap_skipped_count += record_gap_skips(campaign, too_soon)
+
+        result = SesSender.send_bulk(campaign: campaign, subscribers: sendable)
         sent_count += result.message_ids.size
         failed_count += result.failed.size
         suppressed_count += result.suppressed.size
         duplicate_count += Array(result.already_delivered).size
         errors.concat(result.failed.map { |f| "#{f[:subscriber]&.email}: #{f[:error]}" })
 
-        bump_last_contacted!(unique_batch, result)
+        gap.release(claim, not_sent_ids(result))
+        bump_last_contacted!(sendable, result)
       end
 
       stats = campaign.stats.dup
@@ -78,6 +90,7 @@ class SendCampaignJob < ApplicationJob
       stats["failed"] = failed_count
       stats["suppressed"] = suppressed_count
       stats["duplicates"] = duplicate_count
+      stats["gap_skipped"] = gap_skipped_count
       stats["errors"] = errors
       campaign.update_column(:stats, stats)
     end
@@ -109,7 +122,7 @@ class SendCampaignJob < ApplicationJob
       else
         next false unless from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
 
-        campaign.update!(status: "sending", stats: campaign.stats.merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "errors" => []))
+        campaign.update!(status: "sending", stats: campaign.stats.merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
       end
       true
     end
@@ -143,6 +156,23 @@ class SendCampaignJob < ApplicationJob
     stats = campaign.stats.dup
     stats["errors"] = (stats["errors"] || []) + [message]
     campaign.update!(status: "failed", stats: stats)
+  end
+
+  # A "skipped" Delivery per subscriber inside the gap. Returns how many
+  # were recorded; one that already has a row was handled by another run.
+  def record_gap_skips(campaign, subscribers)
+    subscribers.count do |subscriber|
+      Delivery.create!(campaign: campaign, subscriber: subscriber, status: "skipped",
+        error_message: "inside the team's marketing send gap")
+      true
+    rescue ActiveRecord::RecordNotUnique
+      false
+    end
+  end
+
+  def not_sent_ids(result)
+    result.failed.map { |f| f[:subscriber]&.id }.compact +
+      result.suppressed.map(&:id) + Array(result.already_delivered).map(&:id)
   end
 
   # Stamp `last_contacted_at` + bump `times_contacted` for everyone in the
