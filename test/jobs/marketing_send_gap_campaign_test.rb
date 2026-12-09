@@ -105,6 +105,25 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
     assert_in_delta 3.days.ago, @rested.reload.last_marketing_sent_at, 5.seconds
   end
 
+  test "a send that blows up gives the slot back, so the resume mails them" do
+    @team.update!(marketing_send_gap_hours: 48)
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+    original = SesSender.method(:send_bulk)
+    SesSender.define_singleton_method(:send_bulk) { |**| raise "SES client blew up" }
+    begin
+      assert_raises(RuntimeError) { SendCampaignJob.perform_now(campaign.id) }
+    ensure
+      SesSender.define_singleton_method(:send_bulk, original)
+    end
+    assert_nil @fresh.reload.last_marketing_sent_at
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal [@rested.id, @fresh.id].sort, campaign.reload.deliveries.sent.pluck(:subscriber_id).sort
+  end
+
   private
 
   def send_campaign

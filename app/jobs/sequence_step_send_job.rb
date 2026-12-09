@@ -77,7 +77,12 @@ class SequenceStepSendJob < ApplicationJob
       end
     end
 
-    result = SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
+    result = begin
+      SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
+    rescue
+      gap.release(claim, [subscriber.id]) if claim
+      raise
+    end
 
     # The email is out whatever happened to the enrollment meanwhile.
     if result.suppressed.none? && result.failed.none?

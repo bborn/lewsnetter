@@ -103,6 +103,23 @@ class MarketingSendGapSequenceTest < ActiveJob::TestCase
     assert_equal 1, enrollment.reload.attempts
   end
 
+  test "a send that raises gives the gap back" do
+    @team.update!(marketing_send_gap_hours: 48)
+    earlier = 3.days.ago
+    @subscriber.update_columns(last_marketing_sent_at: earlier)
+    enrollment = enroll(step: 0)
+
+    original = SesSender.method(:send_bulk)
+    SesSender.define_singleton_method(:send_bulk) { |**| raise "SES client blew up" }
+    begin
+      assert_raises(RuntimeError) { run_step(enrollment) }
+    ensure
+      SesSender.define_singleton_method(:send_bulk, original)
+    end
+
+    assert_in_delta earlier, @subscriber.reload.last_marketing_sent_at, 1.second
+  end
+
   test "a transactional sequence sends inside the gap and leaves the gap clock alone" do
     @team.update!(marketing_send_gap_hours: 48)
     @sequence.update!(transactional: true)

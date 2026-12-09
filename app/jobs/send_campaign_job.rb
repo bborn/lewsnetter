@@ -74,7 +74,15 @@ class SendCampaignJob < ApplicationJob
         sendable, too_soon = unique_batch.partition { |subscriber| claim.claimed?(subscriber.id) }
         gap_skipped_count += record_gap_skips(campaign, too_soon)
 
-        result = SesSender.send_bulk(campaign: campaign, subscribers: sendable)
+        result = begin
+          SesSender.send_bulk(campaign: campaign, subscribers: sendable)
+        rescue
+          # Give back the slot of everyone this batch never reached, or the
+          # resume would skip them as emailed too recently.
+          reached = campaign.deliveries.where(subscriber_id: sendable.map(&:id)).pluck(:subscriber_id)
+          gap.release(claim, sendable.map(&:id) - reached)
+          raise
+        end
         sent_count += result.message_ids.size
         failed_count += result.failed.size
         suppressed_count += result.suppressed.size
