@@ -41,23 +41,34 @@ class MarketingSendGap
   # Stamps last_marketing_sent_at = at for every subscriber whose last
   # marketing email is at least the gap ago. With no gap, everyone is
   # claimed. Returns a Claim listing who may be sent to.
-  def claim(subscriber_ids, at: Time.current)
+  #
+  # A campaign claim also records the campaign in last_marketing_campaign_id,
+  # and a stamp that campaign already holds counts as free: a worker killed
+  # mid-batch never released it, and the resume needs it back. Callers only
+  # pass subscribers with no Delivery for the campaign. A sequence claim
+  # (no campaign) clears the column.
+  def claim(subscriber_ids, at: Time.current, campaign: nil)
     # The column keeps microseconds; release matches on this exact value.
     at = at.floor(6)
     ids = Array(subscriber_ids).uniq
-    previous = Subscriber.where(id: ids).pluck(:id, :last_marketing_sent_at).to_h
+    previous = Subscriber.where(id: ids)
+      .pluck(:id, :last_marketing_sent_at, :last_marketing_campaign_id)
+      .to_h { |id, sent_at, campaign_id| [id, [sent_at, campaign_id]] }
+    stamp = {last_marketing_sent_at: at, last_marketing_campaign_id: campaign&.id}
 
     unless enabled?
-      Subscriber.where(id: ids).update_all(last_marketing_sent_at: at)
+      Subscriber.where(id: ids).update_all(stamp)
       return Claim.new(at: at, claimed_ids: ids.to_set, previous: previous)
     end
 
     cutoff = at - gap
-    claimed = previous.filter_map do |id, last|
-      next if last && last > cutoff
+    free = "last_marketing_sent_at IS NULL OR last_marketing_sent_at <= :cutoff"
+    free += " OR last_marketing_campaign_id = :campaign_id" if campaign
+    claimed = previous.filter_map do |id, (last, holder)|
+      next if last && last > cutoff && !(campaign && holder == campaign.id)
       won = Subscriber.where(id: id)
-        .where("last_marketing_sent_at IS NULL OR last_marketing_sent_at <= ?", cutoff)
-        .update_all(last_marketing_sent_at: at)
+        .where(free, cutoff: cutoff, campaign_id: campaign&.id)
+        .update_all(stamp)
       id if won == 1
     end
     Claim.new(at: at, claimed_ids: claimed.to_set, previous: previous)
@@ -69,8 +80,9 @@ class MarketingSendGap
   def release(claim, subscriber_ids)
     Array(subscriber_ids).each do |id|
       next unless claim.claimed?(id)
+      sent_at, campaign_id = claim.previous[id]
       Subscriber.where(id: id, last_marketing_sent_at: claim.at)
-        .update_all(last_marketing_sent_at: claim.previous[id])
+        .update_all(last_marketing_sent_at: sent_at, last_marketing_campaign_id: campaign_id)
     end
   end
 end

@@ -124,6 +124,53 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
     assert_equal [@rested.id, @fresh.id].sort, campaign.reload.deliveries.sent.pluck(:subscriber_id).sort
   end
 
+  test "resuming a send whose worker was killed after the batch claim mails the rest of the batch" do
+    @team.update!(marketing_send_gap_hours: 48)
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+
+    # The worker claims the batch, then is killed (deploy restart, OOM)
+    # before SesSender mails anyone: no rescue runs, no Delivery exists.
+    MarketingSendGap.new(@team).claim([@rested.id, @fresh.id], campaign: campaign)
+    campaign.update_columns(status: "sending", updated_at: 1.hour.ago)
+    assert campaign.reload.resumable?
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal [@rested.id, @fresh.id].sort, campaign.reload.deliveries.sent.pluck(:subscriber_id).sort
+    assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @recent).status
+  end
+
+  test "a sequence email sent after the killed campaign started still blocks the resume" do
+    @team.update!(marketing_send_gap_hours: 48, sequences_enabled: true)
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+
+    # The campaign claims @rested, then the worker dies. Before the resume,
+    # a sequence email goes out to @fresh.
+    MarketingSendGap.new(@team).claim([@rested.id], campaign: campaign)
+    campaign.update_columns(status: "sending", updated_at: 1.hour.ago)
+    run_sequence_step(@fresh, transactional: false)
+    assert_nil @fresh.reload.last_marketing_campaign_id
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal "sent", campaign.deliveries.find_by!(subscriber: @rested).status
+    assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @fresh).status
+  end
+
+  test "another campaign's claim still blocks this one" do
+    @team.update!(marketing_send_gap_hours: 48)
+    other = send_campaign
+    assert_equal other.id, @fresh.reload.last_marketing_campaign_id
+
+    campaign = send_campaign
+
+    assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @fresh).status
+  end
+
   private
 
   def send_campaign
