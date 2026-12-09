@@ -51,12 +51,13 @@ class SequenceStepSendJob < ApplicationJob
 
     return if enrollment.resolve_pending_action!(at: now)
 
-    if step
-      # The column, not Mailkick's subscribed?(list) (opt-in, so always false here).
-      return enrollment.exit!("unsubscribed", at: now) unless subscriber[:subscribed]
-      if Suppression.for_team_emails(sequence.team, [subscriber.email.to_s.downcase]).any?
-        return enrollment.suppress!(at: now)
-      end
+    # These run on the finish tick too (no step left), so someone who
+    # unsubscribed or got suppressed during the finish wait leaves that way
+    # instead of completing.
+    # The column, not Mailkick's subscribed?(list) (opt-in, so always false here).
+    return enrollment.exit!("unsubscribed", at: now) unless subscriber[:subscribed]
+    if Suppression.for_team_emails(sequence.team, [subscriber.email.to_s.downcase]).any?
+      return enrollment.suppress!(at: now)
     end
     if sequence.exit_segment && sequence.subscriber_in_segment?(sequence.exit_segment, subscriber)
       return enrollment.exit!("exit_segment", at: now)

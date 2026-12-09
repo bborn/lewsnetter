@@ -217,8 +217,8 @@ class SequenceActionsFlowTest < Api::V1::Test
     assert_equal 1, subscriber.times_contacted
   end
 
-  test "the finish tick completes an unsubscribed reader when there is no email to send" do
-    @sequence.update!(finish_after_minutes: 10)
+  test "the finish tick exits a reader who unsubscribed during the finish wait" do
+    @sequence.update!(finish_after_minutes: 10, completed_tag: "Finished")
     subscriber = enroll!
     tick!
     travel 3.days + 1.minute do
@@ -229,8 +229,30 @@ class SequenceActionsFlowTest < Api::V1::Test
       tick!
     end
 
-    assert_equal "completed", @sequence.enrollments.find_by!(subscriber: subscriber).state
+    enrollment = @sequence.enrollments.find_by!(subscriber: subscriber)
+    assert_equal "exited", enrollment.state
+    assert_equal "unsubscribed", enrollment.exit_reason
+    assert_nil enrollment.completed_at
+    assert_not_includes subscriber.reload.tags, "Finished"
     assert_equal [@step1.id, @step2.id], sent_step_ids(subscriber)
+  end
+
+  test "the finish tick suppresses a reader who was suppressed during the finish wait" do
+    @sequence.update!(finish_after_minutes: 10, completed_tag: "Finished")
+    subscriber = enroll!
+    tick!
+    travel 3.days + 1.minute do
+      tick!
+      Suppression.create!(team: @team, email: subscriber.email, reason: "manual")
+    end
+    travel 3.days + 12.minutes do
+      tick!
+    end
+
+    enrollment = @sequence.enrollments.find_by!(subscriber: subscriber)
+    assert_equal "suppressed", enrollment.state
+    assert_nil enrollment.completed_at
+    assert_not_includes subscriber.reload.tags, "Finished"
   end
 
   test "a pending goal takes precedence over the exit segment during the finish wait" do
