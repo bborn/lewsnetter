@@ -23,7 +23,7 @@ The team has no sent campaigns yet. There's nothing to analyze. Suggest the user
 
 ## The flow
 
-1. **Pull the stats.** `campaigns_postmortem(id: ...)` returns a `stats` hash (sent, opened, clicked, bounced, complained, unsubscribed) and `top_links`.
+1. **Pull the stats.** `campaigns_postmortem(id: ...)` returns a `stats` hash (sent, opened, clicked, bounced, complained, unsubscribed) and `top_links`. If `engagement_tracked` is false the campaign was plain text: opens and clicks were not measured (the keys are left out), so don't report or try to improve an open or click rate.
 2. **Get LLM commentary.** `llm_analyze_send(campaign_id: ...)` returns markdown commentary: what worked, what didn't, and what to try next.
 3. **Cross-reference with subscribers.** If `bounced` is high, run `subscribers_list(query: ...)` to spot patterns. If `unsubscribed` is high, look at the subject + first paragraph; the user may want to revise tone.
 
