@@ -55,6 +55,31 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     assert_equal @fx.enrollments.size, css_select("[data-cohort-week] td[data-stat='n']").sum { |td| digits(td.text) }
   end
 
+  test "a plain-text step shows not tracked for opens and clicks; HTML steps keep their rates" do
+    plain = SequenceStep.create!(sequence: @fx.sequence, delay_minutes: 60, subject: "Plain", body_markdown: "Hi")
+    Delivery.create!(campaign: plain.campaign, subscriber: @fx.enrollments.first.subscriber, ses_message_id: "plain-1",
+      status: "delivered", sent_at: 1.day.ago, delivered_at: 1.day.ago)
+    get account_sequence_url(@fx.sequence)
+    assert_response :success
+
+    card = css_select("[data-path-step='#{plain.position}']").first
+    assert_equal %w[clicked opened], card.css("[data-untracked]").map { |n| n["data-untracked"] }.sort
+    assert_equal ["not tracked"], card.css("[data-untracked]").map { |n| n.text.strip }.uniq
+    assert_equal 2, css_select("tr[data-step-position='#{plain.position}'] td[data-untracked]").size
+    assert_empty css_select("[data-path-step='1'] [data-untracked]")
+    assert_includes css_select("[data-summary='click_rate']").first.text, "HTML steps only"
+  end
+
+  test "a sequence of only plain-text steps shows its click rate as not tracked" do
+    seq = Sequence.create!(team: @team, name: "Plain only", status: "active", sender_address: @sender,
+      trigger_type: "event", trigger_event_name: "x")
+    SequenceStep.create!(sequence: seq, subject: "A", body_markdown: "Hi")
+    get account_sequence_url(seq)
+    summary = css_select("[data-summary='click_rate']").first.text
+    assert_includes summary, "not tracked"
+    assert_includes summary, "every step is plain text"
+  end
+
   test "labels say what the numbers are, and are not" do
     get account_sequence_url(@fx.sequence)
     body = response.body

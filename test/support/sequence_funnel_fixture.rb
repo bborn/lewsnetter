@@ -1,7 +1,8 @@
 # A known-shape sequence for the analytics tests. Every number the pages show
 # can be derived by hand from this:
 #
-#   4 steps, delays 0 / 1d / 3d / 7d, no finish wait. Goal = event "upgraded";
+#   4 HTML steps (they use a template, so opens and clicks are tracked),
+#   delays 0 / 1d / 3d / 7d, no finish wait. Goal = event "upgraded";
 #   steps 2 and 3 (positions) exit on goal. Step 2 skips 4 people (counter).
 #
 #   group                           n   current_step  state       deliveries sent
@@ -38,8 +39,10 @@ module SequenceFunnelFixture
   def build_funnel_fixture(team, sender, now: Time.utc(2026, 12, 4, 12))
     seq = Sequence.create!(team: team, name: "Fixture funnel", status: "active", sender_address: sender,
       trigger_type: "event", trigger_event_name: "signed_up", goal_event_name: "upgraded")
+    template = team.email_templates.create!(name: "Fixture template",
+      mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{ body }}</mj-text></mj-column></mj-section></mj-body></mjml>")
     steps = DELAYS.each_with_index.map do |delay, i|
-      attrs = {sequence: seq, delay_minutes: delay, subject: "Email #{i + 1}", body_markdown: "Hello"}
+      attrs = {sequence: seq, delay_minutes: delay, subject: "Email #{i + 1}", body_markdown: "Hello", email_template: template}
       attrs.update(action_trigger: "goal", action_exit: true) if [1, 2].include?(i)
       SequenceStep.create!(attrs)
     end

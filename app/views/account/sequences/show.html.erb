@@ -58,8 +58,11 @@
       </div>
       <div class="px-6 py-5" data-summary="click_rate">
         <div class="<%= label %>">Click rate</div>
-        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= sequence_pct(a.click_rate) %></div>
-        <div class="mt-1 font-mono text-[12px] <%= muted %>">human clicks per delivered email</div>
+        <% all_plain = funnel.any? && a.untracked_steps == funnel.size %>
+        <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= all_plain ? "not tracked" : sequence_pct(a.click_rate) %></div>
+        <div class="mt-1 font-mono text-[12px] <%= muted %>">
+          <% if all_plain %>every step is plain text<% elsif a.untracked_steps.positive? %>human clicks per delivered email, HTML steps only<% else %>human clicks per delivered email<% end %>
+        </div>
       </div>
       <div class="px-6 py-5" data-summary="time_to_goal">
         <div class="<%= label %>">Median time to goal</div>
@@ -92,6 +95,7 @@
     <% if funnel.any? %>
       <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]">
         Reached means the email was sent or skipped by its rule. Continued is the share of people whose wait is over who got here; people who hit the goal are left out. Automated opens (Apple Mail Privacy Protection, link scanners) are excluded from opens, and a click counts as an open.
+        <% if a.untracked_steps.positive? %>Plain-text steps are sent without an open pixel or tracked links, so their opens and clicks read "not tracked".<% end %>
       </p>
       <% if a.funnel_drift_notable? %>
         <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]" data-funnel-note="inconsistent">
@@ -147,8 +151,12 @@
               <dl class="mt-3 grid grid-cols-5 gap-x-4 gap-y-2">
                 <div>
                   <dt class="<%= label %>">Clicked</dt>
-                  <dd class="mt-1 font-mono text-[15px] tabular-nums font-medium text-zinc-900 dark:text-zinc-50"><%= sequence_pct(row[:click_rate]) %>
-                    <% if row[:click_rate] %><span class="text-[12px] font-normal <%= muted %>"><%= sequence_count(row[:clicked]) %></span><% end %></dd>
+                  <% if row[:engagement_tracked] %>
+                    <dd class="mt-1 font-mono text-[15px] tabular-nums font-medium text-zinc-900 dark:text-zinc-50"><%= sequence_pct(row[:click_rate]) %>
+                      <% if row[:click_rate] %><span class="text-[12px] font-normal <%= muted %>"><%= sequence_count(row[:clicked]) %></span><% end %></dd>
+                  <% else %>
+                    <dd class="mt-1 font-mono text-[13px] <%= muted %>" data-untracked="clicked">not tracked</dd>
+                  <% end %>
                 </div>
                 <% if a.goal_tracked? %>
                   <div>
@@ -158,8 +166,12 @@
                 <% end %>
                 <div>
                   <dt class="<%= label %>">Opened</dt>
-                  <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_pct(row[:open_rate]) %>
-                    <% if row[:open_rate] %><span class="text-[12px] <%= muted %>"><%= sequence_count(row[:opened]) %></span><% end %></dd>
+                  <% if row[:engagement_tracked] %>
+                    <dd class="mt-1 font-mono text-[15px] tabular-nums text-zinc-900 dark:text-zinc-100"><%= sequence_pct(row[:open_rate]) %>
+                      <% if row[:open_rate] %><span class="text-[12px] <%= muted %>"><%= sequence_count(row[:opened]) %></span><% end %></dd>
+                  <% else %>
+                    <dd class="mt-1 font-mono text-[13px] <%= muted %>" data-untracked="opened">not tracked</dd>
+                  <% end %>
                 </div>
                 <div>
                   <dt class="<%= label %>">Bounced</dt>
@@ -206,7 +218,11 @@
                   <td class="px-4 py-3 font-mono text-[13px] <%= muted %>"><%= row[:position] %></td>
                   <td class="px-4 py-3 text-[14px] text-zinc-900 dark:text-zinc-100"><%= row[:step].subject %></td>
                   <% %i[waiting sent delivered opened clicked bounced unsubscribed skipped].each do |key| %>
-                    <td class="<%= num %>" data-stat="<%= key %>"><%= number_with_delimiter(row[key]) %></td>
+                    <% if !row[:engagement_tracked] && %i[opened clicked].include?(key) %>
+                      <td class="px-4 py-3 font-mono text-[13px] text-right <%= muted %>" data-stat="<%= key %>" data-untracked="<%= key %>">not tracked</td>
+                    <% else %>
+                      <td class="<%= num %>" data-stat="<%= key %>"><%= number_with_delimiter(row[key]) %></td>
+                    <% end %>
                   <% end %>
                 </tr>
               <% end %>
