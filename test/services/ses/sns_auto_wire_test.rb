@@ -31,6 +31,7 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
   end
 
   test "creates topics, subscriptions, config set, and event destinations on a fresh team" do
+    @team.ses_configuration.update!(configuration_set_name: " ")
     fake_ses = build_fake_ses(configuration_set_exists: false)
     fake_sns = build_fake_sns(existing_subscriptions_by_topic: Hash.new { |h, k| h[k] = [] })
     install_client_stubs(ses: fake_ses, sns: fake_sns)
@@ -48,6 +49,8 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     assert_equal 3, fake_ses[:calls].count { |c| c[:op] == :create_configuration_set_event_destination }
 
     config = @team.ses_configuration.reload
+    assert_equal "lewsnetter-default", config.configuration_set_name
+    assert_equal ["lewsnetter-default"], fake_ses[:calls].map { |call| call[:args][:configuration_set_name] }.uniq
     assert_match(/lewsnetter-ses-bounces$/, config.sns_bounce_topic_arn.to_s)
     assert_match(/lewsnetter-ses-complaints$/, config.sns_complaint_topic_arn.to_s)
     assert_match(/lewsnetter-ses-deliveries$/, config.sns_delivery_topic_arn.to_s)
@@ -74,7 +77,8 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     assert_empty unroutable
   end
 
-  test "is idempotent: re-running with everything in place produces no new resources" do
+  test "is idempotent on the team's custom configuration set" do
+    @team.ses_configuration.update!(configuration_set_name: "team-newsletters")
     # First run: fresh state. Build mutable subscription store so the
     # subscribe call writes back into it for the second run to see.
     subscriptions_by_topic = Hash.new { |h, k| h[k] = [] }
@@ -84,6 +88,9 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
 
     first = Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
     assert first.ok?
+    assert_equal ["team-newsletters"], fake_ses[:calls].map { |call| call[:args][:configuration_set_name] }.uniq
+    assert_equal "team-newsletters", first.summary[:configuration_set][:name]
+    assert_equal "team-newsletters", @team.ses_configuration.reload.configuration_set_name
     # Subscribe writes back into the store so the second run sees them.
     fake_sns[:subscribe_calls].each do |call|
       subscriptions_by_topic[call[:topic_arn]] << OpenStruct.new(
@@ -103,6 +110,7 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     second = Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
 
     assert second.ok?, "expected ok on re-run, got: #{second.error_message.inspect}"
+    assert_equal ["team-newsletters"], fake_ses2[:calls].map { |call| call[:args][:configuration_set_name] }.uniq
     # No new subscriptions.
     assert_equal 0, fake_sns2[:calls].count { |c| c[:op] == :subscribe }
     # No new CreateConfigurationSet (existed).

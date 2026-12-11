@@ -61,16 +61,18 @@ module Ses
     def call
       config = @team.ses_configuration
       return failure("Team has no SES configured") unless config&.configured?
+      configuration_set_name = config.configuration_set_name.presence || CONFIGURATION_SET_NAME
+      @summary[:configuration_set][:name] = configuration_set_name
       @summary[:region] = config.region
 
       @ses = Ses::ClientFor.call(@team)
       @sns = Ses::ClientFor.sns_client_for(@team)
 
-      ensure_configuration_set
+      ensure_configuration_set(configuration_set_name)
       ensure_topics
       persist_topic_arns
       ensure_subscriptions
-      ensure_event_destination
+      ensure_event_destination(configuration_set_name)
 
       Result.new(
         ok: @errors.empty?,
@@ -97,11 +99,11 @@ module Ses
     # as success. We also call DescribeConfigurationSet (SES v1) is *not*
     # part of SESv2; SESv2's GetConfigurationSet returns the set details
     # if present, NotFound if not. Use that for the "exists?" probe.
-    def ensure_configuration_set
-      @ses.get_configuration_set(configuration_set_name: CONFIGURATION_SET_NAME)
+    def ensure_configuration_set(configuration_set_name)
+      @ses.get_configuration_set(configuration_set_name: configuration_set_name)
       @summary[:configuration_set][:action] = :exists
     rescue Aws::SESV2::Errors::NotFoundException
-      @ses.create_configuration_set(configuration_set_name: CONFIGURATION_SET_NAME)
+      @ses.create_configuration_set(configuration_set_name: configuration_set_name)
       @summary[:configuration_set][:action] = :created
     rescue Aws::SESV2::Errors::ServiceError => e
       @errors << "configuration_set: #{e.message}"
@@ -224,7 +226,7 @@ module Ses
     # Create vs Update: CreateConfigurationSetEventDestination raises
     # AlreadyExists if the named destination is there; we then call
     # UpdateConfigurationSetEventDestination to keep it in sync.
-    def ensure_event_destination
+    def ensure_event_destination(configuration_set_name)
       results = {}
       TOPICS.each do |kind, meta|
         topic_arn = @summary.dig(:topics, kind, :arn)
@@ -239,7 +241,7 @@ module Ses
 
         begin
           @ses.create_configuration_set_event_destination(
-            configuration_set_name: CONFIGURATION_SET_NAME,
+            configuration_set_name: configuration_set_name,
             event_destination_name: destination_name,
             event_destination: destination_payload
           )
@@ -247,7 +249,7 @@ module Ses
         rescue Aws::SESV2::Errors::AlreadyExistsException
           begin
             @ses.update_configuration_set_event_destination(
-              configuration_set_name: CONFIGURATION_SET_NAME,
+              configuration_set_name: configuration_set_name,
               event_destination_name: destination_name,
               event_destination: destination_payload
             )
