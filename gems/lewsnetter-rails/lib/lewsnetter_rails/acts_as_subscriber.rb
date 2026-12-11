@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "active_support/core_ext/class/attribute"
+require "active_support/core_ext/module/delegation"
+
 module LewsnetterRails
   # Mixin for the source app's user-like model. Mirrors the intercom-rails
   # pattern: declare which mapper turns a record into a Lewsnetter payload,
@@ -35,10 +38,13 @@ module LewsnetterRails
   module ActsAsSubscriber
     extend ActiveSupport::Concern
 
+    included do
+      class_attribute :lewsnetter_mapper, :lewsnetter_only_if, instance_writer: false, instance_predicate: false
+      delegate :lewsnetter_mapper=, :lewsnetter_only_if=, to: :class
+    end
+
     class_methods do
       def acts_as_lewsnetter_subscriber(mapper:, only_if: nil)
-        cattr_accessor :lewsnetter_mapper
-        cattr_accessor :lewsnetter_only_if
         self.lewsnetter_mapper = mapper
         self.lewsnetter_only_if = only_if
 
