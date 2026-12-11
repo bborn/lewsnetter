@@ -205,6 +205,54 @@ module Account
       assert_equal "https://example.com/a", clicked[:url]
     end
 
+    test "limiting the timeline ranks deliveries by the click that is displayed" do
+      time = 1.day.ago.change(usec: 0)
+      delivery = Delivery.create!(campaign: make_campaign(subject: "Scanned then read"), subscriber: @subscriber,
+        sent_at: time - 1.hour, clicked_at: time)
+      ClickEvent.create!(delivery: delivery, clicked_at: time, automated: true)
+      ClickEvent.create!(delivery: delivery, clicked_at: time + 2.hours, url: "https://example.com/read")
+      ClickEvent.create!(delivery: delivery, clicked_at: time + 4.hours, url: "https://example.com/later")
+      Delivery.create!(campaign: make_campaign(subject: "More recent send"), subscriber: @subscriber,
+        sent_at: time + 1.hour)
+
+      newest = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 1).call.fetch(0)
+
+      assert_equal ["clicked", delivery.id, time + 2.hours, "https://example.com/read"], newest.values_at(:kind, :delivery_id, :at, :url)
+
+      later_send = Delivery.create!(campaign: make_campaign(subject: "After the first human click"), subscriber: @subscriber,
+        sent_at: time + 3.hours)
+      newest = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 1).call.fetch(0)
+      assert_equal ["campaign_sent", later_send.id], newest.values_at(:kind, :delivery_id)
+    end
+
+    test "a honeypot or a click without a raw click timestamp cannot displace a newer send" do
+      time = 1.day.ago.change(usec: 0)
+      legacy = Delivery.create!(campaign: make_campaign(subject: "Legacy click"), subscriber: @subscriber,
+        clicked_at: time, last_clicked_url: "https://example.com/legacy")
+      ClickEvent.create!(delivery: legacy, clicked_at: time + 3.hours, honeypot: true, automated: true)
+      no_click = Delivery.create!(campaign: make_campaign(subject: "No raw click"), subscriber: @subscriber, sent_at: time)
+      ClickEvent.create!(delivery: no_click, clicked_at: time + 2.hours)
+      sent = Delivery.create!(campaign: make_campaign(subject: "New send"), subscriber: @subscriber, sent_at: time + 1.hour)
+
+      entries = Account::SubscriberTimeline.new(subscriber: @subscriber).call
+      [1, 2, 3].each do |limit|
+        assert_equal entries.first(limit), Account::SubscriberTimeline.new(subscriber: @subscriber, limit: limit).call
+      end
+      assert_equal [sent.id, legacy.id, no_click.id], entries.first(3).map { |entry| entry[:delivery_id] }
+    end
+
+    test "ranking an automated-only delivery uses its first non-honeypot event" do
+      time = 1.day.ago.change(usec: 0)
+      scanned = Delivery.create!(campaign: make_campaign(subject: "Scanned"), subscriber: @subscriber, clicked_at: time)
+      ClickEvent.create!(delivery: scanned, clicked_at: time, honeypot: true, automated: true)
+      ClickEvent.create!(delivery: scanned, clicked_at: time + 2.hours, automated: true, url: "https://example.com/first")
+      Delivery.create!(campaign: make_campaign(subject: "Other send"), subscriber: @subscriber, sent_at: time + 1.hour)
+
+      newest = Account::SubscriberTimeline.new(subscriber: @subscriber, limit: 1).call.fetch(0)
+
+      assert_equal [scanned.id, time + 2.hours, "https://example.com/first"], newest.values_at(:delivery_id, :at, :url)
+    end
+
     test "bounce produces a bounced entry with subtype" do
       campaign = make_campaign(subject: "Hard bounce")
       Delivery.create!(
