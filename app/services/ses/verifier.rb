@@ -25,7 +25,7 @@ module Ses
       # in our local shape is `sending_enabled` (the boolean SES actually
       # gates send permission with). `verification_status` is the SUCCESS/
       # PENDING/FAILED enum from the verification flow.
-      identities = ses.list_email_identities.email_identities.map { |i|
+      identities = ses.list_email_identities.flat_map(&:email_identities).map { |i|
         {
           identity: i.identity_name,
           type: i.identity_type,
