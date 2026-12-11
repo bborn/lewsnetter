@@ -18,12 +18,21 @@ module Account
     DEFAULT_LIMIT = 100
 
     # SQLite's scalar MAX returns NULL if any of its arguments are NULL.
+    # Rank clicks by the same first human (or first automated) link as first_clicks.
     LATEST_DELIVERY_ACTIVITY = Arel.sql(<<~SQL.squish)
       MAX(
         COALESCE(deliveries.sent_at, ''),
         COALESCE(deliveries.delivered_at, ''),
         COALESCE(deliveries.opened_at, ''),
-        COALESCE(deliveries.clicked_at, ''),
+        COALESCE(
+          CASE WHEN deliveries.clicked_at IS NOT NULL THEN (
+            SELECT click_events.clicked_at FROM click_events
+            WHERE click_events.delivery_id = deliveries.id AND click_events.honeypot = 0
+            ORDER BY click_events.automated, click_events.clicked_at, click_events.id
+            LIMIT 1
+          ) END,
+          deliveries.clicked_at, ''
+        ),
         COALESCE(deliveries.bounced_at, ''),
         COALESCE(deliveries.complained_at, ''),
         COALESCE(deliveries.unsubscribed_at, '')
