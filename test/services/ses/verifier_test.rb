@@ -24,19 +24,12 @@ class Ses::VerifierTest < ActiveSupport::TestCase
   end
 
   test "returns verified status with quota + identities on success" do
-    account = Struct.new(:production_access_enabled, :send_quota).new(
-      true,
-      Struct.new(:max_24_hour_send, :sent_last_24_hours).new(50_000.0, 1234.0)
-    )
-    identities = [
-      Struct.new(:identity_name, :identity_type, :sending_enabled, :verification_status).new(
-        "newsletter@example.com", "EMAIL_ADDRESS", true, "SUCCESS"
-      )
-    ]
-    stub_ses_client(
-      get_account: account,
-      list_email_identities: Struct.new(:email_identities).new(identities)
-    )
+    client = stub_ses_client
+    client.stub_responses(:get_account, production_access_enabled: true,
+      send_quota: {max_24_hour_send: 50_000.0, sent_last_24_hours: 1234.0})
+    client.stub_responses(:list_email_identities, email_identities: [
+      {identity_name: "newsletter@example.com", identity_type: "EMAIL_ADDRESS", sending_enabled: true, verification_status: "SUCCESS"}
+    ])
 
     result = Ses::Verifier.new(team: @team).call
     assert_equal "verified", result.status
@@ -49,22 +42,49 @@ class Ses::VerifierTest < ActiveSupport::TestCase
   end
 
   test "reports sandbox when production access is disabled" do
-    account = Struct.new(:production_access_enabled, :send_quota).new(
-      false,
-      Struct.new(:max_24_hour_send, :sent_last_24_hours).new(200.0, 5.0)
-    )
-    stub_ses_client(
-      get_account: account,
-      list_email_identities: Struct.new(:email_identities).new([])
-    )
+    client = stub_ses_client
+    client.stub_responses(:get_account, production_access_enabled: false)
+    client.stub_responses(:list_email_identities, email_identities: [])
 
     result = Ses::Verifier.new(team: @team).call
     assert_equal true, result.sandbox
+    assert_empty result.identities
+  end
+
+  test "lists identities from every page including after an empty page" do
+    client = stub_ses_client
+    client.stub_responses(:list_email_identities,
+      {email_identities: [{identity_name: "example.com", identity_type: "DOMAIN", sending_enabled: true, verification_status: "SUCCESS"}], next_token: "second"},
+      {email_identities: [], next_token: "third"},
+      {email_identities: [{identity_name: "news@example.com", identity_type: "EMAIL_ADDRESS", sending_enabled: false, verification_status: "PENDING"}]})
+
+    result = Ses::Verifier.new(team: @team).call
+
+    assert_equal "verified", result.status
+    assert_equal [
+      {identity: "example.com", type: "DOMAIN", verified: true, verification_status: "SUCCESS"},
+      {identity: "news@example.com", type: "EMAIL_ADDRESS", verified: false, verification_status: "PENDING"}
+    ], result.identities
+    requests = client.api_requests.select { |request| request[:operation_name] == :list_email_identities }
+    assert_equal [nil, "second", "third"], requests.map { |request| request[:params][:next_token] }
+  end
+
+  test "an error on a later identity page fails verification" do
+    client = stub_ses_client
+    client.stub_responses(:list_email_identities,
+      {email_identities: [{identity_name: "example.com"}], next_token: "second"},
+      "BadRequestException")
+
+    result = Ses::Verifier.new(team: @team).call
+
+    assert_equal "failed", result.status
+    assert_predicate result.error, :present?
+    assert_empty result.identities
   end
 
   test "returns failed status with error message on SES error" do
     error = Aws::SESV2::Errors::ServiceError.new(nil, "Invalid credentials")
-    stub_ses_client_raising(error)
+    stub_ses_client.stub_responses(:get_account, error)
 
     result = Ses::Verifier.new(team: @team).call
     assert_equal "failed", result.status
@@ -84,24 +104,12 @@ class Ses::VerifierTest < ActiveSupport::TestCase
 
   private
 
-  def stub_ses_client(get_account:, list_email_identities:)
-    fake = Object.new
-    fake.define_singleton_method(:get_account) { get_account }
-    fake.define_singleton_method(:list_email_identities) { list_email_identities }
-    install_client_stub(fake)
-  end
-
-  def stub_ses_client_raising(error)
-    fake = Object.new
-    fake.define_singleton_method(:get_account) { raise error }
-    fake.define_singleton_method(:list_email_identities) { raise error }
-    install_client_stub(fake)
-  end
-
-  def install_client_stub(client)
+  def stub_ses_client
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     Ses::ClientFor.singleton_class.class_eval do
       alias_method :_orig_call, :call unless method_defined?(:_orig_call)
       define_method(:call) { |_team| client }
     end
+    client
   end
 end
