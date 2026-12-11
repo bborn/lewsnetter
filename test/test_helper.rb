@@ -87,4 +87,22 @@ end
 
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
+
+  # Writes `email` to a subscriber the way rows from before emails were
+  # lowercased are stored: with the capitals (or spaces) it was typed with.
+  # `Subscriber#email=` normalizes now, so the encrypted value goes straight
+  # to the column.
+  def store_legacy_email(subscriber, email)
+    type = Subscriber.type_for_attribute("email").cast_type
+    Subscriber.connection.update(
+      Subscriber.sanitize_sql(["UPDATE subscribers SET email = ?, email_domain = ? WHERE id = ?",
+        type.serialize(email), email.split("@", 2)[1].strip.downcase, subscriber.id])
+    )
+    subscriber.reload
+  end
+
+  def create_legacy_subscriber(team, email, **attributes)
+    subscriber = team.subscribers.create!(email: "placeholder-#{SecureRandom.hex(4)}@legacy.test", **attributes)
+    store_legacy_email(subscriber, email)
+  end
 end

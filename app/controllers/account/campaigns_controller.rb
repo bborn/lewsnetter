@@ -243,7 +243,7 @@ class Account::CampaignsController < Account::ApplicationController
   # you eyeball "how does this look for a paid brand customer" without
   # actually mailing them.
   #
-  # Lookup order: subscriber by exact email match, then by external_id.
+  # Lookup order: subscriber by email (any capitals), then by external_id.
   # If you pass `id`, that wins.
   def preview_as
     lookup = params[:preview_as].to_s.strip
@@ -251,7 +251,7 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to([:account, @campaign], alert: "Enter an email address or external ID to preview as.") and return
     end
 
-    target = @campaign.team.subscribers.find_by(email: lookup.downcase) ||
+    target = @campaign.team.subscribers.find_by_email(lookup) ||
       @campaign.team.subscribers.find_by(external_id: lookup)
 
     unless target

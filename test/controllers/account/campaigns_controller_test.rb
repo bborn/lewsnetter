@@ -465,6 +465,33 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/TEMPLATE CHROME/, response.body)
   end
 
+  test "preview_as finds a subscriber whatever the capitals, including legacy rows" do
+    lower = @team.subscribers.create!(email: "lower@acme.example", external_id: "lower")
+    legacy = create_legacy_subscriber(@team, "Legacy@Acme.example", external_id: "legacy")
+    create_legacy_subscriber(create(:team), "Other@Acme.example", external_id: "other")
+    @campaign.update!(subject: "Hi {{external_id}}", email_template: nil, plain_text_only: true,
+      body_markdown: "Hello {{unsubscribe_url}}", body_mjml: nil)
+
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
+    client.stub_responses(:send_email, message_id: "stub-preview-case")
+    original = Ses::ClientFor.method(:call)
+    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    begin
+      {"LOWER@acme.example" => lower, "legacy@acme.example" => legacy, "Legacy@Acme.example" => legacy}.each do |typed, expected|
+        post preview_as_account_campaign_url(@campaign), params: {preview_as: typed}
+        assert_redirected_to account_campaign_url(@campaign)
+        assert_match "sent to your inbox", flash[:notice], typed
+        subject = client.api_requests.rfind { |r| r[:operation_name] == :send_email }.dig(:params, :content, :simple, :subject, :data)
+        assert_equal "[PREVIEW AS #{expected.email}] Hi #{expected.external_id}", subject, typed
+      end
+
+      post preview_as_account_campaign_url(@campaign), params: {preview_as: "other@acme.example"}
+      assert_match(/No subscriber/i, flash[:alert].to_s)
+    ensure
+      Ses::ClientFor.define_singleton_method(:call, original)
+    end
+  end
+
   test "preview_as renders the selected subscriber and delivers only to the author" do
     company = @team.companies.create!(
       name: "Acme Corp",

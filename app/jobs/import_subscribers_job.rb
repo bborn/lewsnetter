@@ -124,7 +124,7 @@ class ImportSubscribersJob < ApplicationJob
       if external_id
         team.subscribers.find_or_initialize_by(external_id: external_id)
       elsif email
-        team.subscribers.find_or_initialize_by(email: email)
+        team.subscribers.find_by_email(email) || team.subscribers.new(email: email)
       else
         return {outcome: :error, email: nil, errors: ["missing external_id and email"]}
       end

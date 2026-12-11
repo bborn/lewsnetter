@@ -677,14 +677,15 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     post_sns("Type" => "Notification", "TopicArn" => @bounce_topic, "Message" => message.to_json)
   end
 
-  # Subscriber emails keep the case they were typed in.
+  # Rows from before emails were lowercased still hold the case they were typed in.
   test "a bounce, complaint or reject finds a subscriber stored with capitals" do
     {
       "Bounce" => {bounce: {bounceType: "Permanent", bouncedRecipients: [{emailAddress: "Victim@Example.com"}]}},
       "Complaint" => {complaint: {complainedRecipients: [{emailAddress: "Victim@Example.com"}]}},
       "Reject" => {reject: {reason: "Bad content"}, mail: {destination: ["Victim@Example.com"]}}
     }.each do |type, message|
-      @subscriber.update!(email: "Victim@Example.com", subscribed: true)
+      store_legacy_email(@subscriber, "Victim@Example.com")
+      @subscriber.update!(subscribed: true)
 
       post_event(message.merge(eventType: type))
 
@@ -696,7 +697,8 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     make_delivery(ses_message_id: "msg-case")
 
     ["Victim@Example.com", " Victim@Example.com "].each do |stored|
-      @subscriber.update!(email: stored, subscribed: true, complained_at: nil)
+      store_legacy_email(@subscriber, stored)
+      @subscriber.update!(subscribed: true, complained_at: nil)
 
       post_event(eventType: "Complaint", mail: {messageId: "msg-case"},
         complaint: {complainedRecipients: [{emailAddress: "victim@example.com"}]})
@@ -718,7 +720,7 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
   test "every row sharing the address is unsubscribed" do
     copies = [
       @team.subscribers.create!(email: "victim@example.com", external_id: "v2", subscribed: true),
-      @team.subscribers.create!(email: "Victim@Example.com", external_id: "v3", subscribed: true)
+      create_legacy_subscriber(@team, "Victim@Example.com", external_id: "v3", subscribed: true)
     ]
 
     post_event(eventType: "Bounce", bounce: {bounceType: "Permanent", bouncedRecipients: [{emailAddress: "Victim@Example.com"}]})
@@ -727,7 +729,7 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "repeated soft bounces suppress an address stored with capitals" do
-    @subscriber.update!(email: "Victim@Example.com")
+    store_legacy_email(@subscriber, "Victim@Example.com")
     3.times do |i|
       make_delivery(ses_message_id: "msg-cap-#{i}", sent_at: (3 - i).days.ago)
       post_sns(soft_bounce_payload("msg-cap-#{i}"))
@@ -738,7 +740,7 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
 
   test "a message id from another team's send doesn't reach that team's subscriber" do
     other_team = create(:team)
-    outsider = other_team.subscribers.create!(email: "Victim@Example.com", external_id: "o1", subscribed: true)
+    outsider = create_legacy_subscriber(other_team, "Victim@Example.com", external_id: "o1", subscribed: true)
     template = other_team.email_templates.create!(name: "T", mjml_body: "<mjml></mjml>")
     campaign = other_team.campaigns.create!(subject: "Other", email_template: template, status: "sent")
     Delivery.create!(campaign: campaign, subscriber: outsider, ses_message_id: "msg-theirs", status: "sent")

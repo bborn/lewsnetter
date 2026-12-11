@@ -24,6 +24,11 @@ module Mcp
           assert @team.subscribers.exists?(email: "new@ex.com")
         end
 
+        test "stores the email lowercase" do
+          result = Create.new.invoke(arguments: {"email" => " Typed@Ex.com "}, context: @ctx)
+          assert_equal "typed@ex.com", result[:subscriber][:email]
+        end
+
         test "upserts when external_id matches existing subscriber (upserted:true)" do
           existing = @team.subscribers.create!(email: "old@ex.com", external_id: "eid-1", subscribed: false)
           result = Create.new.invoke(

@@ -37,7 +37,7 @@ module Mcp
               context: @ctx
             )
             assert result[:sent]
-            assert_equal teammate.email.upcase, result[:recipient_email]
+            assert_equal teammate.email.downcase, result[:recipient_email]
             assert_equal ["mock-msg-1"], result[:message_ids]
             assert_empty result[:errors]
           end

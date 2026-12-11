@@ -86,6 +86,15 @@ class Api::V1::SubscribersControllerTest < Api::Test
     assert_response :not_found
   end
 
+  test "an email-only create stores the email lowercase" do
+    post "/api/v1/teams/#{@team.id}/subscribers",
+      params: {access_token: access_token, subscriber: {email: " Typed@Example.com "}}
+    assert_response :success
+
+    assert_equal "typed@example.com", response.parsed_body["email"]
+    assert @team.subscribers.with_email("TYPED@example.com").exists?
+  end
+
   %i[custom_attributes attributes].each do |key|
     test "create persists normalized subscriber #{key}" do
       attrs = {plan: "paid", profile: {region: "west"}, ids: [2, 3], feature_tags: "billing,crm"}
