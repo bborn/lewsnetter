@@ -68,6 +68,18 @@ module Mcp
           result = List.new.invoke(arguments: {"query" => "pro_"}, context: @ctx)
           assert_equal [match.id], result[:subscribers].map { |h| h[:id] }
         end
+
+        test "query matches an email whatever the capitals, including legacy rows" do
+          legacy = create_legacy_subscriber(@team, "Mixed@Ex.com", external_id: "legacy")
+          create_legacy_subscriber(@other_team, "Mixed@Ex.com", external_id: "theirs")
+
+          [@s1.email.upcase, "A@ex.com"].each do |typed|
+            result = List.new.invoke(arguments: {"query" => typed}, context: @ctx)
+            assert_equal [@s1.id], result[:subscribers].map { |h| h[:id] }, typed
+          end
+          result = List.new.invoke(arguments: {"query" => "mixed@ex.com"}, context: @ctx)
+          assert_equal [legacy.id], result[:subscribers].map { |h| h[:id] }
+        end
       end
     end
   end

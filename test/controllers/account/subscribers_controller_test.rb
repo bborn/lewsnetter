@@ -76,4 +76,16 @@ class Account::SubscribersControllerTest < ActionDispatch::IntegrationTest
     get search_account_team_subscribers_url(@team, q: "50%", format: :json)
     assert_equal ["percent@example.com"], JSON.parse(response.body).map { |s| s["email"] }
   end
+
+  test "search finds a subscriber by email whatever the capitals, including legacy rows" do
+    lower = @team.subscribers.create!(email: "lower@example.com")
+    legacy = create_legacy_subscriber(@team, "Legacy@Example.com")
+    create_legacy_subscriber(create(:team), "Legacy@Example.com")
+
+    get search_account_team_subscribers_url(@team, q: "LOWER@example.com", format: :json)
+    assert_equal [lower.id], JSON.parse(response.body).map { |s| s["id"] }
+
+    get search_account_team_subscribers_url(@team, q: "legacy@example.com", format: :json)
+    assert_equal [legacy.id], JSON.parse(response.body).map { |s| s["id"] }
+  end
 end

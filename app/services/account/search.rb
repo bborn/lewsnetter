@@ -141,7 +141,7 @@ module Account
     def subscriber_match_ids
       scope = team.subscribers
 
-      email_ids = scope.where(email: query).limit(PER_GROUP_LIMIT).pluck(:id)
+      email_ids = scope.with_email(query).limit(PER_GROUP_LIMIT).pluck(:id)
       name_ids = scope.where("LOWER(name) LIKE :n ESCAPE '\\'", n: like_needle).limit(PER_GROUP_LIMIT).pluck(:id)
       ext_ids = scope.where("LOWER(external_id) LIKE :n ESCAPE '\\'", n: like_needle).limit(PER_GROUP_LIMIT).pluck(:id)
 

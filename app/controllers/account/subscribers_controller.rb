@@ -33,7 +33,7 @@ class Account::SubscribersController < Account::ApplicationController
     # for name + external_id, then merge the id sets. See audit W2.
     like = "%#{ActiveRecord::Base.sanitize_sql_like(q.downcase)}%"
     scope = @team.subscribers
-    exact_email_ids = scope.where(email: q).pluck(:id)
+    exact_email_ids = scope.with_email(q).pluck(:id)
     name_ids = scope.where("LOWER(name) LIKE ? ESCAPE '\\'", like).pluck(:id)
     external_id_ids = scope.where("LOWER(external_id) LIKE ? ESCAPE '\\'", like).pluck(:id)
     results = scope

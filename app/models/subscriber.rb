@@ -21,6 +21,12 @@ class Subscriber < ApplicationRecord
   # plaintext rows from before the email encryption rollout.
   encrypts :email, deterministic: true, support_unencrypted_data: true
 
+  # Emails are stored stripped and lowercase, so the same address can't end up
+  # on two rows because of how it was typed. Declared after `encrypts` so the
+  # value is normalized before it is encrypted. Rows saved before this only
+  # carry their typed capitals until they are next saved; see `with_email`.
+  normalizes :email, with: ->(email) { email.strip.downcase }
+
   # 🚅 add attribute accessors above.
 
   belongs_to :team
@@ -39,6 +45,25 @@ class Subscriber < ApplicationRecord
 
   scope :subscribed, -> { where(subscribed: true) }
   scope :unsubscribed, -> { where(subscribed: false) }
+
+  # Subscribers whose email is any of `emails`, whatever the capitals.
+  #
+  # Use this instead of `where(email:)`/`find_by(email:)`. `normalizes` lowercases
+  # query values as well, so those only find rows stored in lowercase, and
+  # rows saved before emails were lowercased still hold their typed capitals
+  # (the column is deterministically encrypted, so a lookup is an exact match on
+  # ciphertext). Here each address is looked up in its lowercase form, as typed,
+  # and in the capitalizations people usually type (see `email_spellings`).
+  scope :with_email, ->(*emails) {
+    spellings = emails.flatten.flat_map { |email| email_spellings(email) }.uniq
+    next none if spellings.empty?
+
+    # Quoted nodes skip the attribute's own type, which would normalize the
+    # value (undoing the spelling) and encrypt it a second time.
+    type = type_for_attribute("email").cast_type
+    values = (spellings + spellings.map { |spelling| type.serialize(spelling) }).uniq
+    where(arel_table[:email].in(values.map { |value| Arel::Nodes::Quoted.new(value) }))
+  }
   # 🚅 add scopes above.
 
   validates :email, presence: true
@@ -59,6 +84,29 @@ class Subscriber < ApplicationRecord
     with_lock do
       update!(tags: tags | [name]) unless tags.include?(name)
     end
+  end
+
+  # The subscriber with this email (any capitals); the oldest if there are
+  # several, so a legacy row and a lowercase twin resolve the same way each time.
+  def self.find_by_email(email)
+    with_email(email).order(:id).first
+  end
+
+  # The spellings an address may be stored under: lowercase, as typed, upper
+  # case, and the capitalizations a person types (`Jane@Example.com`,
+  # `Jane.Doe@Example.com`). A row saved before emails were lowercased can only
+  # be matched on its exact spelling, and enumerating every mix of capitals is
+  # not possible, so an address stored like `jAnE@example.com` isn't found.
+  def self.email_spellings(email)
+    typed = email.to_s.strip
+    return [] if typed.empty?
+
+    local, domain = typed.downcase.split("@", 2)
+    return [typed, typed.downcase].uniq if domain.nil?
+
+    locals = [local, local.upcase, local.capitalize, local.gsub(/[a-z]+/, &:capitalize)]
+    domains = [domain, domain.upcase, domain.capitalize, domain.gsub(/[a-z]+/, &:capitalize)]
+    (locals.product(domains).map { |l, d| "#{l}@#{d}" } + [typed]).uniq
   end
 
   # 🚅 add methods above.

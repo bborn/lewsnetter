@@ -81,14 +81,14 @@ namespace :migrations do
         if dry_run
           # Just count the would-be result
           existing = team.subscribers.find_by(external_id: external_id) ||
-            team.subscribers.find_by(email: email)
+            team.subscribers.find_by_email(email)
           existing ? (updated += 1) : (created += 1)
           next
         end
 
         begin
           existing = team.subscribers.find_by(external_id: external_id) ||
-            team.subscribers.find_by(email: email)
+            team.subscribers.find_by_email(email)
 
           if existing
             existing.update!(attrs)

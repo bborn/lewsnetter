@@ -92,4 +92,67 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     assert_equal "failed", import.status
     assert_match(/No CSV attachment/, import.notes.to_s)
   end
+
+  def import_csv(csv, team: @team)
+    import = Subscribers::Import.new(team: team)
+    import.csv.attach(io: StringIO.new(csv), filename: "emails.csv", content_type: "text/csv")
+    import.save!
+    import
+  end
+
+  test "imported emails are stored lowercase" do
+    ImportSubscribersJob.perform_now(import_csv("email,name\n Jane@Example.com ,Jane\n").id)
+
+    assert_equal ["jane@example.com"], @team.subscribers.pluck(:email)
+  end
+
+  test "an import matches an existing lowercase subscriber whatever the capitals" do
+    existing = @team.subscribers.create!(email: "jane@example.com", name: "Old")
+    import = import_csv("email,name\nJane@Example.com,Jane\nJANE@EXAMPLE.COM,Jane Doe\n")
+
+    assert_no_difference -> { @team.subscribers.count } do
+      ImportSubscribersJob.perform_now(import.id)
+    end
+
+    assert_equal "Jane Doe", existing.reload.name
+    assert_equal 2, import.reload.updated_count
+    assert_equal 0, import.created_count
+  end
+
+  test "an import matches a legacy subscriber stored with capitals" do
+    legacy = create_legacy_subscriber(@team, "Jane@Example.com", name: "Old")
+
+    ["jane@example.com", "Jane@Example.com", "JANE@EXAMPLE.COM"].each do |typed|
+      assert_no_difference -> { @team.subscribers.count } do
+        ImportSubscribersJob.perform_now(import_csv("email,name\n#{typed},New\n").id)
+      end
+      assert_equal "New", legacy.reload.name, typed
+      legacy.update_columns(name: "Old")
+    end
+  end
+
+  test "an import updates the oldest of a legacy and a lowercase duplicate" do
+    legacy = create_legacy_subscriber(@team, "Jane@Example.com", name: "Old")
+    newer = @team.subscribers.create!(email: "jane@example.com", name: "Newer")
+
+    assert_no_difference -> { @team.subscribers.count } do
+      ImportSubscribersJob.perform_now(import_csv("email,name\njane@example.com,Updated\n").id)
+    end
+
+    assert_equal "Updated", legacy.reload.name
+    assert_equal "Newer", newer.reload.name
+    assert_equal "jane@example.com", legacy.email
+  end
+
+  test "an import doesn't match another team's subscriber" do
+    other = create(:team)
+    other_sub = other.subscribers.create!(email: "jane@example.com", name: "Theirs")
+    create_legacy_subscriber(other, "Joe@Example.com", name: "Theirs too")
+
+    assert_difference -> { @team.subscribers.count }, 2 do
+      ImportSubscribersJob.perform_now(import_csv("email,name\nJane@Example.com,Mine\njoe@example.com,Mine\n").id)
+    end
+
+    assert_equal "Theirs", other_sub.reload.name
+  end
 end

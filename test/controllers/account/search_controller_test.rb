@@ -50,6 +50,19 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     assert_includes urls, account_subscriber_path(target)
   end
 
+  test "search by subscriber email ignores capitals and finds legacy rows" do
+    lower = @team.subscribers.create!(email: "lower@example.com")
+    legacy = create_legacy_subscriber(@team, "Legacy@Example.com")
+    create_legacy_subscriber(create(:team), "Legacy@Example.com")
+
+    {"LOWER@example.com" => lower, "legacy@example.com" => legacy, "Legacy@Example.com" => legacy}.each do |q, expected|
+      get account_team_search_url(@team, q: q, format: :json)
+      sub_group = JSON.parse(response.body)["groups"].find { |g| g["type"] == "subscriber" }
+      refute_nil sub_group, q
+      assert_equal [account_subscriber_path(expected)], sub_group["items"].map { |i| i["url"] }, q
+    end
+  end
+
   test "search by external_id matches subscribers (plaintext column)" do
     target = @team.subscribers.create!(email: "a@example.com", external_id: "user-12345")
     @team.subscribers.create!(email: "b@example.com", external_id: "other-9")

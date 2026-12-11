@@ -316,16 +316,18 @@ class Webhooks::Ses::SnsController < ApplicationController
     Rails.logger.info("[SNS:delivery] team=#{team.id} message_id=#{message_id.inspect}")
   end
 
-  # The team's subscribers an event's address belongs to. Subscriber emails
-  # keep the case they were typed in and are encrypted, so a lookup only finds
-  # an exact spelling: the event's own, its lowercase form, and the one on the
-  # subscriber this message was sent to.
+  # The team's subscribers an event's address belongs to, whatever the capitals
+  # (see Subscriber.with_email). A row stored in some other spelling, or with
+  # stray spaces, is still found when it's the subscriber this message was
+  # sent to.
   def subscribers_for(team, address, message_id)
     address = address.to_s
+    matches = team.subscribers.with_email(address)
     recipient = delivery_for(team, message_id)&.subscriber
-    spellings = [address, address.downcase]
-    spellings << recipient.email if recipient && recipient.email.strip.casecmp?(address)
-    team.subscribers.where(email: spellings.uniq)
+    if recipient && recipient.email.strip.casecmp?(address)
+      matches = matches.or(team.subscribers.where(id: recipient.id))
+    end
+    matches
   end
 
   # Called once per recipient and again for the delivery update, so keep the
