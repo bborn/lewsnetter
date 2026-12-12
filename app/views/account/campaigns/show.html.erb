@@ -178,7 +178,8 @@
               Updated live as SES events arrive.
             </span>
           </header>
-          <% if attempts.zero? && stats[:skipped].to_i.zero? %>
+          <% suppressed = @campaign.deliveries.where(status: "suppressed").count %>
+          <% if attempts.zero? && stats[:skipped].to_i.zero? && suppressed.zero? %>
             <p class="campaign-show-stats__empty">
               No deliveries recorded yet. If this campaign just sent, stats may take a moment to populate.
             </p>
@@ -191,6 +192,9 @@
                   <p class="campaign-show-stats__sub">of <%= attempts %> attempted</p>
                 <% elsif attempts > 0 %>
                   <p class="campaign-show-stats__sub">all attempts</p>
+                <% end %>
+                <% if suppressed > 0 %>
+                  <p class="campaign-show-stats__sub">+ <%= suppressed %> suppressed, on the suppression list</p>
                 <% end %>
                 <% if stats[:skipped].to_i > 0 %>
                   <p class="campaign-show-stats__sub" title="Left out because they got another marketing email within the team's minimum hours between marketing emails.">
