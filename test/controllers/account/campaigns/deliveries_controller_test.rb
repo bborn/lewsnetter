@@ -57,6 +57,17 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
     end
   end
 
+  test "index sorts by the latest activity, including complaints, unsubscribes and later bounces" do
+    @campaign.deliveries.find_by!(subscriber: @plain).update!(status: "complained", complained_at: 10.minutes.ago)
+    @campaign.deliveries.find_by!(subscriber: @bouncer).update!(clicked_at: 35.minutes.ago, bounced_at: 5.minutes.ago)
+
+    get account_campaign_deliveries_url(@campaign)
+
+    assert_response :success
+    assert_equal [@bouncer, @plain, @unsub, @clicker, @opener].map(&:email),
+      css_select(".campaign-show-recipients__email").map(&:text)
+  end
+
   test "index filters to opened recipients" do
     get account_campaign_deliveries_url(@campaign, status: "opened")
     assert_response :success

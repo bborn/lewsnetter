@@ -30,8 +30,13 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     click_count
     last_clicked_url
   ].freeze
+  ACTIVITY_COLUMNS = %w[clicked_at opened_at bounced_at complained_at unsubscribed_at delivered_at sent_at].freeze
+  # Latest of the activity timestamps. SQLite's multi-argument MAX returns
+  # NULL if any argument is NULL, so blank them to '' (sorts below any
+  # timestamp) and fall back to created_at when none is set.
+  LATEST_ACTIVITY_SQL = "COALESCE(NULLIF(MAX(#{ACTIVITY_COLUMNS.map { |c| "COALESCE(#{c}, '')" }.join(", ")}), ''), created_at) DESC".freeze
 
-  # GET  /account/campaigns/:campaign_id/deliveries
+  # GET /account/campaigns/:campaign_id/deliveries
   # GET  /account/campaigns/:campaign_id/deliveries.csv
   #
   # HTML: paginated table of Deliveries for this campaign, with a status
@@ -48,7 +53,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
       format.html do
         scope = filtered_scope(@status)
           .includes(:subscriber)
-          .order(Arel.sql("COALESCE(clicked_at, opened_at, bounced_at, delivered_at, sent_at, created_at) DESC NULLS LAST"))
+          .order(Arel.sql(LATEST_ACTIVITY_SQL))
 
         @pagy, @deliveries = pagy(scope, limit: DEFAULT_PER_PAGE, page_param: :page)
         @status_counts = status_counts
