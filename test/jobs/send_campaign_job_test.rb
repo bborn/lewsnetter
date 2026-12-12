@@ -394,6 +394,36 @@ class SendCampaignJobTest < ActiveJob::TestCase
     assert_equal 2, @campaign.deliveries.count
   end
 
+  test "resume recovers the counts of a batch that was sent before its stats were saved" do
+    @team.suppressions.create!(email: "b@example.com", reason: "manual")
+    original = MarketingSendGap.instance_method(:release)
+    MarketingSendGap.define_method(:release) { |*| raise ActiveRecord::StatementTimeout, "database is locked" }
+    begin
+      assert_raises(ActiveRecord::StatementTimeout) { with_stub_ses { SendCampaignJob.perform_now(@campaign.id) } }
+    ensure
+      MarketingSendGap.define_method(:release, original)
+    end
+    assert_equal 0, @campaign.reload.stats["sent"]
+    assert_equal 1, @campaign.deliveries.sent.count
+
+    with_stub_ses { SendCampaignJob.perform_now(@campaign.id, resume: true) }
+
+    assert_equal "sent", @campaign.reload.status
+    assert_equal({"sent" => 1, "suppressed" => 1}, @campaign.stats.slice("sent", "suppressed"))
+  end
+
+  test "resume counts failed rows but not a claimed row SES never confirmed" do
+    d = @team.subscribers.create!(email: "d@example.com", external_id: "job-d", subscribed: true)
+    @campaign.update_columns(status: "failed", stats: {"sent" => 0, "failed" => 0})
+    @campaign.deliveries.create!(subscriber: subscriber("a@example.com"), status: "failed", error_message: "SES down")
+    @campaign.deliveries.create!(subscriber: subscriber("b@example.com"), status: "sent")
+
+    with_stub_ses { SendCampaignJob.perform_now(@campaign.id, resume: true) }
+
+    assert_equal [d.id], @campaign.reload.deliveries.sent.pluck(:subscriber_id)
+    assert_equal({"sent" => 1, "failed" => 1}, @campaign.stats.slice("sent", "failed"))
+  end
+
   test "resume leaves a campaign that is still actively sending alone" do
     @campaign.update!(status: "sending")
 
