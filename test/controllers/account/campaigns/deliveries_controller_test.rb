@@ -57,6 +57,32 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
     end
   end
 
+  test "index sorts by the latest activity including unsubscribes, complaints and bounces after clicks" do
+    @campaign.deliveries.find_by!(subscriber: @plain).update!(status: "complained", complained_at: 10.minutes.ago)
+    @campaign.deliveries.find_by!(subscriber: @bouncer).update!(clicked_at: 35.minutes.ago, bounced_at: 5.minutes.ago)
+
+    get account_campaign_deliveries_url(@campaign)
+
+    assert_response :success
+    assert_equal [@bouncer, @plain, @unsub, @clicker, @opener].map(&:email),
+      css_select(".campaign-show-recipients__email").map(&:text)
+  end
+
+  test "index falls back to creation for rows without activity and breaks ties by id" do
+    @campaign.deliveries.find_by!(subscriber: @plain).update!(delivered_at: 25.minutes.ago)
+    @campaign.deliveries.find_by!(subscriber: @bouncer).update!(status: "sent", bounced_at: nil, sent_at: 43.minutes.ago)
+    time = 15.minutes.ago
+    %w[skipped suppressed].each do |status|
+      subscriber = @team.subscribers.create!(email: "#{status}@example.com", external_id: status, name: status)
+      @campaign.deliveries.create!(subscriber: subscriber, status: status, created_at: time)
+    end
+
+    get account_campaign_deliveries_url(@campaign)
+
+    expected = %w[suppressed skipped unsub plain clicker opener bouncer]
+    assert_equal expected.map { |name| "#{name}@example.com" }, css_select(".campaign-show-recipients__email").map(&:text)
+  end
+
   test "index filters to opened recipients" do
     get account_campaign_deliveries_url(@campaign, status: "opened")
     assert_response :success

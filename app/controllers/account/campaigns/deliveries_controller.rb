@@ -31,6 +31,21 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     last_clicked_url
   ].freeze
 
+  # SQLite's scalar MAX returns NULL for any NULL argument. Fall back to
+  # creation only for rows without an event, such as skips and suppressions.
+  LATEST_ACTIVITY = Arel.sql(<<~SQL.squish)
+    COALESCE(NULLIF(MAX(
+      COALESCE(deliveries.sent_at, ''),
+      COALESCE(deliveries.delivered_at, ''),
+      COALESCE(deliveries.opened_at, ''),
+      COALESCE(deliveries.clicked_at, ''),
+      COALESCE(deliveries.bounced_at, ''),
+      COALESCE(deliveries.complained_at, ''),
+      COALESCE(deliveries.unsubscribed_at, '')
+    ), ''), deliveries.created_at)
+  SQL
+  private_constant :LATEST_ACTIVITY
+
   # GET  /account/campaigns/:campaign_id/deliveries
   # GET  /account/campaigns/:campaign_id/deliveries.csv
   #
@@ -48,7 +63,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
       format.html do
         scope = filtered_scope(@status)
           .includes(:subscriber)
-          .order(Arel.sql("COALESCE(clicked_at, opened_at, bounced_at, delivered_at, sent_at, created_at) DESC NULLS LAST"))
+          .order(LATEST_ACTIVITY.desc, id: :desc)
 
         @pagy, @deliveries = pagy(scope, limit: DEFAULT_PER_PAGE, page_param: :page)
         @status_counts = status_counts
