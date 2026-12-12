@@ -67,6 +67,44 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
 
     assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @recent).status
     assert_equal 2, campaign.reload.deliveries.sent.count
+    assert_equal 1, campaign.stats["gap_skipped"]
+  end
+
+  test "a resume reconciles a missed skip even when nobody is left to mail" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = send_campaign
+    campaign.update_columns(status: "failed", stats: campaign.stats.merge("gap_skipped" => 0))
+    assert_empty campaign.unsent_audience
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert campaign.reload.sent?
+    assert_equal 1, campaign.stats["gap_skipped"]
+    assert_equal 2, campaign.stats["sent"]
+  end
+
+  test "a resume counts earlier and new skips exactly once" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = @team.campaigns.create!(subject: "News", body_mjml: MJML, sender_address: @sender,
+      status: "failed", all_subscribers_confirmed: true, stats: {"gap_skipped" => 1})
+    [@recent, @rested].each { |subscriber| campaign.deliveries.create!(subscriber: subscriber, status: "skipped") }
+    @fresh.update_columns(last_marketing_sent_at: 1.hour.ago)
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal 3, campaign.deliveries.skipped.count
+    assert_equal 3, campaign.reload.stats["gap_skipped"]
+  end
+
+  test "a resume keeps skips already counted even if a subscriber was deleted" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = send_campaign
+    @recent.destroy!
+    campaign.update_columns(status: "failed")
+
+    SendCampaignJob.perform_now(campaign.id, resume: true)
+
+    assert_equal 1, campaign.reload.stats["gap_skipped"]
   end
 
   test "a sequence email inside the gap makes the campaign skip that subscriber" do
@@ -118,10 +156,15 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
       SesSender.define_singleton_method(:send_bulk, original)
     end
     assert_nil @fresh.reload.last_marketing_sent_at
+    assert campaign.reload.failed?
+    assert_equal [@recent.id], campaign.deliveries.skipped.pluck(:subscriber_id)
 
     SendCampaignJob.perform_now(campaign.id, resume: true)
 
-    assert_equal [@rested.id, @fresh.id].sort, campaign.reload.deliveries.sent.pluck(:subscriber_id).sort
+    assert campaign.reload.sent?
+    assert_equal [@rested.id, @fresh.id].sort, campaign.deliveries.sent.pluck(:subscriber_id).sort
+    assert_equal 1, campaign.delivery_stats[:skipped]
+    assert_equal 1, campaign.stats["gap_skipped"]
   end
 
   test "resuming a send whose worker was killed after the batch claim mails the rest of the batch" do

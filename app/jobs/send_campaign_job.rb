@@ -129,7 +129,7 @@ class SendCampaignJob < ApplicationJob
       if resume
         next false unless campaign.resumable?
 
-        campaign.update!(status: "sending", updated_at: Time.current)
+        campaign.update!(status: "sending", updated_at: Time.current, stats: campaign.stats.merge(recovered_counts(campaign)))
       else
         next false unless from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
 
@@ -137,6 +137,21 @@ class SendCampaignJob < ApplicationJob
       end
       true
     end
+  end
+
+  # A batch writes its Delivery rows before its counts, so an interrupted run
+  # can leave the counts behind, and a resume never visits those subscribers
+  # again. Raise each count to what the rows show. Never lower one: deleting
+  # a subscriber deletes their rows. `sent` needs a message id, so a row
+  # claimed but never confirmed by SES isn't counted as sent.
+  def recovered_counts(campaign)
+    rows = campaign.deliveries
+    {
+      "sent" => rows.sent,
+      "failed" => rows.failed,
+      "suppressed" => rows.where(status: "suppressed"),
+      "gap_skipped" => rows.skipped
+    }.to_h { |key, scope| [key, [campaign.stats[key].to_i, scope.count].max] }
   end
 
   # Jobs enqueued by ScheduledCampaignDispatchJob carry scheduling intent;
