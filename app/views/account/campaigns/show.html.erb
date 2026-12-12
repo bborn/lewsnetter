@@ -4,7 +4,15 @@
   audience_label = segment_name.present? ? "matching segment \"#{segment_name}\"" : "Everyone subscribed"
   preview_html = @campaign.preview_html
   preview_subscriber = @campaign.team.subscribers.subscribed.order(:id).first
-  sent_at_label = @campaign.sent_at&.strftime("%b %-d, %-l:%M %p")
+  if @campaign.sent?
+    stats = @campaign.delivery_stats
+    sent_count = @campaign.stats["sent"] if @campaign.stats.is_a?(Hash)
+    # A resume can leave the job count behind. Deleting a subscriber can
+    # remove a delivery, so the rows alone only give us a lower bound.
+    sent_label = "Sent"
+    sent_label += " to #{pluralize(sent_count, "recipient")}" if sent_count.is_a?(Integer) && sent_count >= stats[:sent]
+    sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
+  end
   scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p")
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
@@ -39,8 +47,8 @@
         </h2>
 
         <p class="campaign-show-hero__subhead">
-          <% if @campaign.sent? && sent_at_label %>
-            Sent to <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> on <%= sent_at_label %>
+          <% if @campaign.sent? %>
+            <%= sent_label %>
           <% elsif @campaign.scheduled? && scheduled_label %>
             Scheduled for <%= scheduled_label %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · from <%= sender_label %>
           <% else %>
@@ -161,8 +169,7 @@
           Engagement stats — only after first send
           ============================================================ %>
       <% if @campaign.sent? %>
-        <% stats = @campaign.delivery_stats
-           attempts = stats[:sent] + stats[:failed]
+        <% attempts = stats[:sent] + stats[:failed]
            pct = ->(n, base) { (base.to_i > 0) ? "#{((n.to_f / base) * 100).round(1)}%" : "—" } %>
         <section class="campaign-show-stats" aria-label="Campaign engagement stats">
           <header class="campaign-show-stats__header">

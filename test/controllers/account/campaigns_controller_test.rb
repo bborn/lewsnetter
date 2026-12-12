@@ -129,15 +129,61 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show renders Sent state copy when campaign is sent" do
-    @campaign.update!(status: "sent", sent_at: Time.utc(2026, 5, 12, 19, 15))
+    recipient = @team.subscribers.create!(email: "sent@example.com", external_id: "sent")
+    @campaign.deliveries.create!(subscriber: recipient, status: "sent", ses_message_id: "accepted")
+    @campaign.update!(status: "sent", sent_at: Time.utc(2026, 5, 12, 19, 15), stats: {"sent" => 1})
+    newcomer = @team.subscribers.create!(email: "later@example.com", external_id: "later")
 
     get account_campaign_url(@campaign)
 
     assert_response :success
-    assert_match(/Sent to/m, response.body)
-    assert_match(/on May 12, 7:15 PM/, response.body)
+    assert_select ".campaign-show-hero__subhead", text: "Sent to 1 recipient on May 12, 7:15 PM"
+
+    newcomer.update!(subscribed: false)
+    recipient.destroy!
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: "Sent to 1 recipient on May 12, 7:15 PM"
     # Sent campaigns should NOT show a Send button.
     refute_match(/action="#{Regexp.escape(send_now_account_campaign_path(@campaign))}"/, response.body)
+  end
+
+  test "the sent heading distinguishes zero accepted messages from missing stats" do
+    %w[failed skipped suppressed].each do |status|
+      subscriber = @team.subscribers.create!(email: "#{status}@example.com", external_id: status)
+      @campaign.deliveries.create!(subscriber: subscriber, status: status)
+    end
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago, stats: {"sent" => 0})
+
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: /Sent to 0 recipients on/
+
+    @campaign.update!(stats: {})
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: /\ASent on/
+  end
+
+  test "the sent heading omits a count contradicted by accepted deliveries" do
+    recipient = @team.subscribers.create!(email: "accepted@example.com", external_id: "accepted")
+    @campaign.deliveries.create!(subscriber: recipient, status: "sent", ses_message_id: "accepted")
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago, stats: {"sent" => 0})
+
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: /\ASent on/
+  end
+
+  test "a sent campaign without a timestamp does not fall back to its live audience" do
+    @campaign.update!(status: "sent", stats: {"sent" => 2})
+
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: "Sent to 2 recipients"
+  end
+
+  test "the scheduled heading still counts the current audience" do
+    @campaign.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    @team.subscribers.create!(email: "later@example.com", external_id: "later")
+
+    get account_campaign_url(@campaign)
+    assert_select ".campaign-show-hero__subhead", text: /Scheduled for .* · 1 recipient ·/
   end
 
   test "show counts skipped subscribers when the send gap skipped everyone" do
