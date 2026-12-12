@@ -48,6 +48,7 @@ class Delivery < ApplicationRecord
   scope :complained, -> { where.not(complained_at: nil).or(where(status: "complained")) }
   scope :failed, -> { where(status: "failed") }
   scope :skipped, -> { where(status: "skipped") }
+  scope :suppressed, -> { where(status: "suppressed") }
   # 🚅 add scopes above.
 
   validates :status, presence: true, inclusion: {in: STATUSES}

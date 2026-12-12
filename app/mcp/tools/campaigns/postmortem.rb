@@ -20,7 +20,10 @@ module Mcp
           subscriber) pair, written at send time and updated by SES SNS event
           webhooks (Bounce, Complaint, Delivery, Reject). The "failed" counter
           covers sends that errored locally (render failure) or were rejected by
-          SES before reaching the network. `opened`, `clicked` and `clicks_total`
+          SES before reaching the network. `suppressed` counts recipients who
+          were not mailed because their address is on the suppression list, and
+          `skipped` counts recipients left out by the team's marketing send gap;
+          neither is part of `sent` or `failed`. `opened`, `clicked` and `clicks_total`
           count HUMAN engagement only: link-scanner clicks (Safe Links,
           Proofpoint, Mimecast, near-instant clicks, honeypot hits) and Apple
           Mail Privacy Protection / scanner opens are excluded and reported in
