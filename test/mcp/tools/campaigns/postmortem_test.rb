@@ -103,6 +103,16 @@ module Mcp
             result[:top_links]
         end
 
+        test "reports suppressed recipients without counting them as sent or failed" do
+          make_delivery
+          make_delivery(ses_message_id: nil, sent_at: nil, status: "suppressed")
+
+          result = Postmortem.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+          assert_equal 1, result[:stats][:suppressed]
+          assert_equal 1, result[:stats][:sent]
+          assert_equal 0, result[:stats][:failed]
+        end
+
         test "returns analyzed_at as ISO8601 string" do
           result = Postmortem.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
           assert_match(/\d{4}-\d{2}-\d{2}T/, result[:analyzed_at])

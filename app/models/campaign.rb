@@ -271,7 +271,10 @@ class Campaign < ApplicationRecord
       failed: rel.failed.count,
       # Not sent because the subscriber got a marketing email too recently
       # (the team's marketing send gap).
-      skipped: rel.skipped.count
+      skipped: rel.skipped.count,
+      # Not sent because the address is on the team's suppression list.
+      # These rows have no message id, so they are not in `sent` or `failed`.
+      suppressed: rel.suppressed.count
     }
   end
 

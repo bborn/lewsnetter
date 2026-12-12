@@ -101,7 +101,7 @@ class CampaignTest < ActiveSupport::TestCase
   test "delivery_stats returns zero counts when there are no deliveries" do
     stats = @campaign.delivery_stats
     %i[sent delivered opened opened_automated opened_raw clicked clicks_total clicked_automated
-      clicked_raw clicks_total_raw bounced complained unsubscribed failed].each do |k|
+      clicked_raw clicks_total_raw bounced complained unsubscribed failed skipped suppressed].each do |k|
       assert_equal 0, stats[k], "expected #{k} = 0"
     end
   end
@@ -161,6 +161,19 @@ class CampaignTest < ActiveSupport::TestCase
     assert_equal 1, stats[:complained]
     assert_equal 1, stats[:unsubscribed]
     assert_equal 1, stats[:failed]
+  end
+
+  test "delivery_stats counts suppressed recipients apart from sent and failed" do
+    sent_to = @team.subscribers.create!(email: "ok@example.com", external_id: "ok", subscribed: true)
+    blocked = @team.subscribers.create!(email: "blocked@example.com", external_id: "blocked", subscribed: true)
+    Delivery.create!(campaign: @campaign, subscriber: sent_to, ses_message_id: "sup-1", sent_at: 1.hour.ago)
+    Delivery.create!(campaign: @campaign, subscriber: blocked, status: "suppressed")
+
+    stats = @campaign.delivery_stats
+    assert_equal 1, stats[:suppressed]
+    assert_equal 1, stats[:sent]
+    assert_equal 0, stats[:failed]
+    assert_equal 0, stats[:skipped]
   end
 
   test "delivery_stats reports human clicks/opens as the headline and machine traffic alongside" do
