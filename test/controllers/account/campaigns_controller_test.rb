@@ -152,6 +152,43 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/No deliveries recorded yet/, response.body)
   end
 
+  test "show explains a broadcast where every recipient was suppressed" do
+    subscriber = @team.subscribers.create!(email: "blocked@example.com", external_id: "blocked")
+    @campaign.deliveries.create!(subscriber: subscriber, status: "suppressed")
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago)
+
+    get account_campaign_url(@campaign)
+
+    assert_response :success
+    assert_select ".campaign-show-stats" do
+      assert_select ".campaign-show-stats__empty", count: 0
+      assert_select ".campaign-show-stats__cell:first-child dd", text: "0"
+      assert_select ".campaign-show-stats__sub", text: /1 suppressed/
+    end
+  end
+
+  test "show keeps suppressed recipients out of attempts and gap skips" do
+    %w[sent failed skipped suppressed].each do |status|
+      subscriber = @team.subscribers.create!(email: "#{status}@example.com", external_id: status)
+      @campaign.deliveries.create!(subscriber: subscriber, status: status, ses_message_id: ("accepted" if status == "sent"))
+    end
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago)
+
+    get account_campaign_url(@campaign)
+
+    assert_select ".campaign-show-stats__sub", text: "of 2 attempted"
+    assert_select ".campaign-show-stats__sub", text: /1 skipped/
+    assert_select ".campaign-show-stats__sub", text: /1 suppressed/
+  end
+
+  test "show keeps the empty engagement message when there are no deliveries" do
+    @campaign.update!(status: "sent", sent_at: 1.hour.ago)
+
+    get account_campaign_url(@campaign)
+
+    assert_select ".campaign-show-stats__empty", text: /No deliveries recorded yet/
+  end
+
   test "the resume callout counts skipped subscribers as handled" do
     fail_partway!
 
