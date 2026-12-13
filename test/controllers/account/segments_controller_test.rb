@@ -9,6 +9,21 @@ class Account::SegmentsControllerTest < ActionDispatch::IntegrationTest
     @team = @user.current_team
   end
 
+  test "a campaign prevents deletion through HTML and JSON" do
+    segment = FactoryBot.create(:segment, team: @team)
+    FactoryBot.create(:campaign, team: @team, segment: segment)
+
+    delete account_segment_url(segment)
+    assert_redirected_to account_segment_url(segment)
+    assert_not_empty flash[:alert]
+    assert_nil flash[:notice]
+
+    delete account_segment_url(segment, format: :json)
+    assert_response :unprocessable_entity
+    assert_not_empty response.parsed_body["base"]
+    assert Segment.exists?(segment.id)
+  end
+
   test "show renders the segment name, description, predicate, and audience count" do
     @team.subscribers.create!(email: "alice@example.com", name: "Alice", subscribed: true)
     @team.subscribers.create!(email: "bob@example.com", name: "Bob", subscribed: false)

@@ -111,6 +111,16 @@ class Api::V1::SegmentsControllerTest < Api::Test
     assert_response :not_found
   end
 
+  test "destroy reports campaign references" do
+    create(:campaign, team: @team, segment: @segment)
+
+    assert_no_difference("Segment.count") do
+      delete "/api/v1/segments/#{@segment.id}", params: {access_token: access_token}
+    end
+    assert_response :unprocessable_entity
+    assert_not_empty response.parsed_body["base"]
+  end
+
   test "destroy" do
     # Delete and ensure it actually went away.
     assert_difference("Segment.count", -1) do

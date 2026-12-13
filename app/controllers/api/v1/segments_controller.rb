@@ -34,7 +34,11 @@ if defined?(Api::V1::ApplicationController)
 
     # DELETE /api/v1/segments/:id
     def destroy
-      @segment.destroy
+      if @segment.destroy
+        head :no_content
+      else
+        render json: @segment.errors, status: :unprocessable_entity
+      end
     end
 
     private
