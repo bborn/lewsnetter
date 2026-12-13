@@ -5,6 +5,48 @@ class SegmentTest < ActiveSupport::TestCase
     @team = create(:team)
   end
 
+  test "a sequence needs its trigger segment until the trigger changes" do
+    segment = create(:segment, team: @team)
+    sequence = create(:sequence, team: @team, trigger_type: "segment", trigger_segment: segment)
+
+    assert_not segment.destroy
+    assert_not_empty segment.errors[:base]
+    assert_equal segment, sequence.reload.trigger_segment
+
+    sequence.update!(trigger_type: "event", trigger_event_name: "joined")
+    segment.reload.destroy!
+    assert_nil sequence.reload.trigger_segment_id
+  end
+
+  test "a team can be destroyed with a live segment trigger" do
+    segment = create(:segment, team: @team)
+    create(:sequence, :live, team: @team, trigger_type: "segment", trigger_segment: segment)
+
+    assert_not segment.destroy
+    assert_difference -> { Sequence.count }, -1 do
+      @team.destroy!
+    end
+  end
+
+  test "the database clears goal references when deletion skips callbacks" do
+    segment = create(:segment, team: @team)
+    sequence = create(:sequence, team: @team, goal_segment: segment)
+
+    segment.delete
+
+    assert_nil sequence.reload.goal_segment_id
+  end
+
+  test "destroying a goal segment clears it and leaves the sequence valid" do
+    segment = create(:segment, team: @team)
+    sequence = create(:sequence, team: @team, goal_segment: segment)
+
+    segment.destroy!
+
+    assert_nil sequence.reload.goal_segment_id
+    assert sequence.valid?
+  end
+
   test "applies_to with a predicate filters subscribers" do
     @team.subscribers.create!(email: "in@x.com", subscribed: true)
     @team.subscribers.create!(email: "out@x.com", subscribed: false)

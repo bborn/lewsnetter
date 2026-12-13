@@ -36,6 +36,13 @@ module Mcp
           assert_not_empty result[:error]
           assert @team.segments.exists?(@seg.id)
         end
+
+        test "returns error hash when a sequence enrolls from the segment" do
+          create(:sequence, team: @team, trigger_type: "segment", trigger_segment: @seg)
+          result = Delete.new.invoke(arguments: {"id" => @seg.id}, context: @ctx)
+          assert_not_empty result[:error]
+          assert @team.segments.exists?(@seg.id)
+        end
       end
     end
   end

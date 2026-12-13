@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_152107) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -996,6 +996,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_210000) do
   add_foreign_key "sequence_steps", "segments", column: "skip_segment_id", on_delete: :nullify
   add_foreign_key "sequence_steps", "sequences"
   add_foreign_key "sequences", "segments", column: "exit_segment_id", on_delete: :nullify
+  add_foreign_key "sequences", "segments", column: "goal_segment_id", on_delete: :nullify
   add_foreign_key "sequences", "segments", column: "trigger_segment_id", on_delete: :nullify
   add_foreign_key "sequences", "sender_addresses", on_delete: :nullify
   add_foreign_key "sequences", "teams"
