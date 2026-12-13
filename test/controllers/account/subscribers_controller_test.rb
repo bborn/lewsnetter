@@ -40,6 +40,20 @@ class Account::SubscribersControllerTest < ActionDispatch::IntegrationTest
     assert_equal({"feature_tags" => %w[billing crm]}, @subscriber.reload.custom_attributes)
   end
 
+  test "the external ID field can be left blank for more than one subscriber" do
+    %w[first second].each do |name|
+      post account_team_subscribers_url(@team), params: {subscriber: {email: "#{name}@example.com", external_id: ""}}
+      assert_response :redirect
+    end
+    created = @team.subscribers.where.not(id: @subscriber.id)
+    assert_equal [nil, nil], created.pluck(:external_id)
+
+    created.each do |subscriber|
+      patch account_subscriber_url(subscriber), params: {subscriber: {name: "Renamed", external_id: ""}}
+      assert_redirected_to account_subscriber_url(subscriber)
+    end
+  end
+
   test "subscribers show lists the subscriber's tags" do
     @subscriber.add_tag!("Connected Accts")
     get account_subscriber_url(@subscriber)

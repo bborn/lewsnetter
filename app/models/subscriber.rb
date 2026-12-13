@@ -70,6 +70,10 @@ class Subscriber < ApplicationRecord
   validates :external_id, uniqueness: {scope: :team_id, allow_nil: true}
   # 🚅 add validations above.
 
+  # Blank from a form or API call means "no external ID". Not `normalizes`,
+  # which also rewrites query values: a lookup by "" would become IS NULL and
+  # match any subscriber without an external ID.
+  before_validation { self.external_id = external_id.presence }
   before_save :set_email_domain
   # 🚅 add callbacks above.
 
