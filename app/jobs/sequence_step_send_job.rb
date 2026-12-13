@@ -73,7 +73,8 @@ class SequenceStepSendJob < ApplicationJob
     # reached this subscriber since the check above.
     if gap
       claim = gap.claim([subscriber.id], at: now)
-      if !claim.claimed?(subscriber.id) && (allowed_at = gap.next_allowed_at(subscriber.id, at: now))
+      unless claim.claimed?(subscriber.id)
+        allowed_at = gap.next_allowed_at(subscriber.id, at: now) || now
         return wait_for_gap!(enrollment_id, claimed_until, allowed_at)
       end
     end
