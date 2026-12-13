@@ -30,6 +30,19 @@ class Account::SequenceStepsControllerTest < ActionDispatch::IntegrationTest
     assert step.campaign.plain_text_only?
   end
 
+  test "zero-padded delay amounts are decimal on create and update" do
+    post account_sequence_sequence_steps_url(@sequence), params: {sequence_step: {
+      subject: "Welcome", body_markdown: "Hello", delay_amount: "010", delay_unit: "days"
+    }}
+    assert_redirected_to account_sequence_url(@sequence)
+    step = @sequence.steps.last
+    assert_equal 10 * 1440, step.delay_minutes
+
+    patch account_sequence_step_url(step), params: {sequence_step: {delay_amount: "08", delay_unit: "hours"}}
+    assert_redirected_to account_sequence_url(@sequence)
+    assert_equal 8 * 60, step.reload.delay_minutes
+  end
+
   test "a delay past 100 years re-renders the form instead of raising" do
     assert_no_difference -> { @sequence.steps.count } do
       post account_sequence_sequence_steps_url(@sequence), params: {sequence_step: {
