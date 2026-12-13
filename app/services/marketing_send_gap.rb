@@ -11,7 +11,7 @@
 # The column is stamped even when the team has no gap set, so turning the
 # gap on later is measured from real history.
 class MarketingSendGap
-  Claim = Struct.new(:at, :claimed_ids, :previous, keyword_init: true) do
+  Claim = Struct.new(:at, :campaign_id, :claimed_ids, :previous, keyword_init: true) do
     def claimed?(id) = claimed_ids.include?(id)
   end
 
@@ -58,7 +58,7 @@ class MarketingSendGap
 
     unless enabled?
       Subscriber.where(id: ids).update_all(stamp)
-      return Claim.new(at: at, claimed_ids: ids.to_set, previous: previous)
+      return Claim.new(at: at, campaign_id: campaign&.id, claimed_ids: ids.to_set, previous: previous)
     end
 
     cutoff = at - gap
@@ -71,16 +71,23 @@ class MarketingSendGap
         .update_all(stamp)
       id if won == 1
     end
-    Claim.new(at: at, claimed_ids: claimed.to_set, previous: previous)
+    Claim.new(at: at, campaign_id: campaign&.id, claimed_ids: claimed.to_set, previous: previous)
   end
 
   # Gives the slot back for subscribers who were claimed but not mailed
   # (failed, suppressed, already delivered). Leaves the row alone if another
   # send has stamped it since.
-  def release(claim, subscriber_ids)
+  #
+  # A stamp this campaign already held is a claim its killed run left, with no
+  # email behind it, so it is cleared instead of put back. Not so with
+  # already_delivered: there another run of the campaign did reach them.
+  def release(claim, subscriber_ids, already_delivered: false)
     Array(subscriber_ids).each do |id|
       next unless claim.claimed?(id)
       sent_at, campaign_id = claim.previous[id]
+      if campaign_id && campaign_id == claim.campaign_id && !already_delivered
+        sent_at = campaign_id = nil
+      end
       Subscriber.where(id: id, last_marketing_sent_at: claim.at)
         .update_all(last_marketing_sent_at: sent_at, last_marketing_campaign_id: campaign_id)
     end
