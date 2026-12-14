@@ -62,6 +62,42 @@ class Account::TeamsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @team.reload.marketing_send_gap_hours
   end
 
+  test "deleting a team that can't be deleted reports the error and keeps the team" do
+    other_team = create(:team)
+    create(:membership, team: other_team, user: @user, role_ids: [Role.admin.id])
+    blocker = ->(team) do
+      if team.id == other_team.id
+        team.errors.add(:base, "Team is still in use")
+        throw :abort
+      end
+    end
+    Team.set_callback(:destroy, :before, blocker)
+
+    assert_no_difference("Team.count") do
+      delete account_team_url(other_team)
+    end
+    assert_redirected_to edit_account_team_url(other_team)
+    assert_equal "Team is still in use", flash[:alert]
+
+    assert_no_difference("Team.count") do
+      delete account_team_url(other_team, format: :json)
+    end
+    assert_response :unprocessable_entity
+    assert_equal ["Team is still in use"], response.parsed_body["base"]
+  ensure
+    Team.skip_callback(:destroy, :before, blocker)
+  end
+
+  test "deleting a team redirects to the team list" do
+    other_team = create(:team)
+    create(:membership, team: other_team, user: @user, role_ids: [Role.admin.id])
+
+    assert_difference("Team.count", -1) do
+      delete account_team_url(other_team)
+    end
+    assert_redirected_to account_teams_url
+  end
+
   test "a negative marketing send gap is refused" do
     patch account_team_url(@team), params: {team: {marketing_send_gap_hours: "-5"}}
     assert_response :unprocessable_entity
