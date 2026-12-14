@@ -77,7 +77,7 @@ Production runs Kamal 2 on a single Hetzner CPX21 in Ashburn (`178.156.185.100`)
 ```sh
 git push origin master       # triggers .github/workflows/deploy.yml
 # OR manually:
-eval "$(mise activate bash)" && secrets-run .kamal/deploy.env.tpl -- bundle exec kamal deploy   # secrets from 1Password
+eval "$(mise activate bash)" && OP_ACCOUNT=bbornsztein.1password.com SECRETS_RUN_DESKTOP=1 secrets-run .kamal/deploy.env.tpl -- bundle exec kamal deploy   # secrets from 1Password; live Stripe key needs Bruno's Touch ID
 ```
 
 Deploys take 6–7 minutes. Tail with `gh run list --workflow Deploy --branch master --limit 1`.
