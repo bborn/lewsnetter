@@ -185,6 +185,52 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
     assert_equal "skipped", campaign.deliveries.find_by!(subscriber: @recent).status
   end
 
+  test "a resume that fails to send clears the killed run's claim" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = killed_campaign(claimed: [@fresh], at: 1.hour.ago)
+    rested_stamp = @rested.reload.last_marketing_sent_at
+
+    with_send_bulk(->(**) { raise "SES client blew up" }) do
+      assert_raises(RuntimeError) { SendCampaignJob.perform_now(campaign.id, resume: true) }
+    end
+
+    assert_nil @fresh.reload.last_marketing_sent_at
+    assert_nil @fresh.last_marketing_campaign_id
+    assert_equal rested_stamp, @rested.reload.last_marketing_sent_at
+  end
+
+  test "a resume whose emails SES rejects clears the killed run's claim" do
+    @team.update!(marketing_send_gap_hours: 48)
+    campaign = killed_campaign(claimed: [@fresh], at: 1.hour.ago)
+
+    rejected = lambda do |subscribers:, **|
+      SesSender::Result.new(message_ids: [], suppressed: [], already_delivered: [],
+        failed: subscribers.map { |subscriber| {subscriber: subscriber, error: "Throttled"} })
+    end
+    with_send_bulk(rejected) { SendCampaignJob.perform_now(campaign.id, resume: true) }
+
+    assert_nil @fresh.reload.last_marketing_sent_at
+    assert_equal "sent", send_campaign.deliveries.find_by!(subscriber: @fresh).status
+  end
+
+  test "a resume keeps the claim of a run that woke up and mailed them" do
+    @team.update!(marketing_send_gap_hours: 48)
+    claimed_at = 20.minutes.ago.floor(6)
+    campaign = killed_campaign(claimed: [@fresh], at: claimed_at)
+
+    fresh = @fresh
+    send_bulk = SesSender.method(:send_bulk)
+    other_run_first = lambda do |campaign:, subscribers:, **|
+      Delivery.create!(campaign: campaign, subscriber: fresh, status: "sent", ses_message_id: "other-run", sent_at: Time.current)
+      send_bulk.call(campaign: campaign, subscribers: subscribers)
+    end
+    with_send_bulk(other_run_first) { SendCampaignJob.perform_now(campaign.id, resume: true) }
+
+    assert_equal "other-run", campaign.deliveries.find_by!(subscriber: @fresh).ses_message_id
+    assert_equal claimed_at, @fresh.reload.last_marketing_sent_at
+    assert_equal campaign.id, @fresh.last_marketing_campaign_id
+  end
+
   test "a sequence email sent after the killed campaign started still blocks the resume" do
     @team.update!(marketing_send_gap_hours: 48, sequences_enabled: true)
     template = @team.email_templates.create!(name: "T", mjml_body: MJML)
@@ -215,6 +261,25 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
   end
 
   private
+
+  # A campaign whose worker claimed these subscribers, then died before
+  # mailing anyone.
+  def killed_campaign(claimed:, at:)
+    template = @team.email_templates.create!(name: "T", mjml_body: MJML)
+    campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: MJML, sender_address: @sender,
+      status: "draft", all_subscribers_confirmed: true)
+    MarketingSendGap.new(@team).claim(claimed.map(&:id), campaign: campaign, at: at)
+    campaign.update_columns(status: "sending", updated_at: at)
+    campaign
+  end
+
+  def with_send_bulk(replacement)
+    original = SesSender.method(:send_bulk)
+    SesSender.define_singleton_method(:send_bulk, &replacement)
+    yield
+  ensure
+    SesSender.define_singleton_method(:send_bulk, original)
+  end
 
   def send_campaign
     template = @team.email_templates.create!(name: "T", mjml_body: MJML)

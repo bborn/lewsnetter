@@ -93,6 +93,7 @@ class SendCampaignJob < ApplicationJob
         errors.concat(result.failed.map { |f| "#{f[:subscriber]&.email}: #{f[:error]}" })
 
         gap.release(claim, not_sent_ids(result))
+        gap.release(claim, Array(result.already_delivered).map(&:id), already_delivered: true)
         bump_last_contacted!(sendable, result)
       end
 
@@ -197,8 +198,7 @@ class SendCampaignJob < ApplicationJob
   end
 
   def not_sent_ids(result)
-    result.failed.map { |f| f[:subscriber]&.id }.compact +
-      result.suppressed.map(&:id) + Array(result.already_delivered).map(&:id)
+    result.failed.map { |f| f[:subscriber]&.id }.compact + result.suppressed.map(&:id)
   end
 
   # Stamp `last_contacted_at` + bump `times_contacted` for everyone in the
