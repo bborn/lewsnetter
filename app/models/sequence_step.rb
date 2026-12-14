@@ -157,7 +157,7 @@ class SequenceStep < ApplicationRecord
   def apply_delay_amount
     return if @delay_amount.nil? || @delay_amount.to_s.strip.empty?
     unit = DELAY_UNITS.fetch(delay_unit, 1)
-    self.delay_minutes = Integer(@delay_amount.to_s, exception: false)&.*(unit) || -1
+    self.delay_minutes = Integer(@delay_amount.to_s, 10, exception: false)&.*(unit) || -1
   end
 
   def assign_position
