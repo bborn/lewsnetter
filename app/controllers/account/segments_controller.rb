@@ -52,10 +52,14 @@ class Account::SegmentsController < Account::ApplicationController
   # DELETE /account/segments/:id
   # DELETE /account/segments/:id.json
   def destroy
-    @segment.destroy
     respond_to do |format|
-      format.html { redirect_to [:account, @team, :segments], notice: I18n.t("segments.notifications.destroyed") }
-      format.json { head :no_content }
+      if @segment.destroy
+        format.html { redirect_to [:account, @team, :segments], notice: I18n.t("segments.notifications.destroyed") }
+        format.json { head :no_content }
+      else
+        format.html { redirect_to [:account, @segment], alert: @segment.errors.full_messages.to_sentence }
+        format.json { render json: @segment.errors, status: :unprocessable_entity }
+      end
     end
   end
 
