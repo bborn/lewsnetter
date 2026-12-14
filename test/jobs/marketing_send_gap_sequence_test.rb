@@ -49,6 +49,36 @@ class MarketingSendGapSequenceTest < ActiveJob::TestCase
     assert_in_delta last_sent, @subscriber.reload.last_marketing_sent_at, 1.second
   end
 
+  test "a lost claim defers even if the other sender releases before the next read" do
+    @team.update!(marketing_send_gap_hours: 48)
+    enrollment = enroll(step: 0)
+    gap = MarketingSendGap.new(@team)
+    other = MarketingSendGap.new(@team)
+    claim = gap.method(:claim)
+    gap.define_singleton_method(:claim) do |ids, at:|
+      winner = other.claim(ids, at: at)
+      result = claim.call(ids, at: at)
+      other.release(winner, ids)
+      result
+    end
+
+    freeze_time do
+      original = MarketingSendGap.method(:new)
+      MarketingSendGap.define_singleton_method(:new) { |team| gap }
+      begin
+        run_step(enrollment)
+      ensure
+        MarketingSendGap.define_singleton_method(:new, original)
+      end
+      assert_equal 0, step_deliveries(0).count
+      assert_equal [0, 0, Time.current], enrollment.reload.values_at(:current_step, :attempts, :next_send_at)
+
+      run_step(enrollment)
+      assert_equal 1, step_deliveries(0).count
+      assert_equal Time.current, @subscriber.reload.last_marketing_sent_at
+    end
+  end
+
   test "the waiting step sends once the gap has passed, then moves on to the next step" do
     @team.update!(marketing_send_gap_hours: 48)
     @subscriber.update_columns(last_marketing_sent_at: 10.hours.ago)
