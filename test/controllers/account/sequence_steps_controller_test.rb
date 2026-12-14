@@ -39,6 +39,19 @@ class Account::SequenceStepsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "a delay with a leading zero is read as decimal" do
+    post account_sequence_sequence_steps_url(@sequence), params: {sequence_step: {
+      subject: "Welcome", body_markdown: "Hello", delay_amount: "010", delay_unit: "days"
+    }}
+    assert_equal 10 * 1440, @sequence.steps.last.delay_minutes
+
+    post account_sequence_sequence_steps_url(@sequence), params: {sequence_step: {
+      subject: "Again", body_markdown: "Hello", delay_amount: "08", delay_unit: "days"
+    }}
+    assert_redirected_to account_sequence_url(@sequence)
+    assert_equal 8 * 1440, @sequence.steps.last.delay_minutes
+  end
+
   test "edit shows the delay in its largest even unit" do
     step = FactoryBot.create(:sequence_step, sequence: @sequence, delay_minutes: 120)
     get edit_account_sequence_step_url(step)
