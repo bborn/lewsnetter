@@ -15,8 +15,9 @@ class Account::TeamsController < Account::ApplicationController
         format.json { render json: @team.errors, status: :unprocessable_entity }
       end
     rescue RemovingLastTeamException
-      format.html { redirect_to edit_account_team_url(@team), alert: t("account.teams.notifications.cannot_delete_last_team") }
-      format.json { head :no_content }
+      message = t("account.teams.notifications.cannot_delete_last_team")
+      format.html { redirect_to edit_account_team_url(@team), alert: message }
+      format.json { render json: {base: [message]}, status: :unprocessable_entity }
     end
   end
 

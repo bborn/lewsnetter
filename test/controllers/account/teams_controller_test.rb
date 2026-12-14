@@ -88,6 +88,14 @@ class Account::TeamsControllerTest < ActionDispatch::IntegrationTest
     Team.skip_callback(:destroy, :before, blocker)
   end
 
+  test "deleting your only team over JSON is refused" do
+    assert_no_difference("Team.count") do
+      delete account_team_url(@team, format: :json)
+    end
+    assert_response :unprocessable_entity
+    assert_equal [I18n.t("account.teams.notifications.cannot_delete_last_team")], response.parsed_body["base"]
+  end
+
   test "deleting a team redirects to the team list" do
     other_team = create(:team)
     create(:membership, team: other_team, user: @user, role_ids: [Role.admin.id])
