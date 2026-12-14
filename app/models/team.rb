@@ -11,9 +11,10 @@ class Team < ApplicationRecord
   has_many :subscribers, dependent: :destroy
   has_many :companies, dependent: :destroy
   has_many :events, dependent: :destroy
+  # Before segments: a segment can't be destroyed while a campaign uses it.
+  has_many :campaigns, dependent: :destroy
   has_many :segments, dependent: :destroy
   has_many :email_templates, dependent: :destroy
-  has_many :campaigns, dependent: :destroy
   has_many :sender_addresses, dependent: :destroy
   has_many :subscriber_imports, class_name: "Subscribers::Import", dependent: :destroy
   has_many :chats, dependent: :destroy
