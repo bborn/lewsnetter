@@ -10,7 +10,7 @@ module Mcp
 
         requires_ability :destroy, ::Segment
         requires_approval
-        description "Deletes a segment by id from the calling team. Returns an error if the segment has campaigns that reference it."
+        description "Deletes a segment by id from the calling team. Returns an error if a campaign uses the segment or a sequence enrolls from it."
         arguments_schema(
           type: "object",
           additionalProperties: false,
