@@ -5,6 +5,24 @@ class SubscriberTest < ActiveSupport::TestCase
     @team = create(:team)
   end
 
+  test "blank external IDs do not collide within a team" do
+    ["", "", "  "].each_with_index do |value, index|
+      subscriber = @team.subscribers.create!(email: "reader#{index}@example.com", external_id: value)
+      assert_nil subscriber.reload.external_id
+    end
+    @team.subscribers.create!(email: "first@example.com", external_id: "customer")
+    duplicate = @team.subscribers.build(email: "other@example.com", external_id: "customer")
+    assert_not duplicate.valid?
+    assert duplicate.errors.added?(:external_id, :taken, value: "customer")
+  end
+
+  test "a blank external ID lookup doesn't match a subscriber without one" do
+    @team.subscribers.create!(email: "reader@example.com")
+
+    assert_nil @team.subscribers.find_by(external_id: "")
+    assert_nil @team.subscribers.find_by(external_id: " ")
+  end
+
   test "company is optional" do
     sub = @team.subscribers.create!(email: "a@b.com")
     assert_nil sub.company
