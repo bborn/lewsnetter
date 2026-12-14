@@ -282,11 +282,17 @@ module Segments
     end
 
     def sql_days_ago(raw_value)
-      "datetime('now', '-#{Integer(raw_value)} days')"
+      "datetime('now', '-#{day_count(raw_value)} days')"
     end
 
     def sql_unix_days_ago(raw_value)
-      "CAST(strftime('%s', 'now', '-#{Integer(raw_value)} days') AS INTEGER)"
+      "CAST(strftime('%s', 'now', '-#{day_count(raw_value)} days') AS INTEGER)"
+    end
+
+    # Read a typed count in base ten: Integer("010") is octal 8 and
+    # Integer("08") raises.
+    def day_count(raw_value)
+      raw_value.is_a?(String) ? Integer(raw_value, 10) : Integer(raw_value)
     end
 
     def sanitize(template, *args)

@@ -128,6 +128,17 @@ module Segments
         "CAST(strftime('%s', 'now', '-21 days') AS INTEGER))", sql
     end
 
+    # A typed "010" means ten days. Integer() without a base reads a leading
+    # zero as octal ("010" -> 8) and rejects "08".
+    test "day counts with a leading zero are read in base ten" do
+      assert_equal "(subscribers.created_at >= datetime('now', '-10 days'))",
+        rule("subscribers.created_at", "within_last_days", "010")
+      assert_equal "(subscribers.created_at < datetime('now', '-8 days'))",
+        rule("subscribers.created_at", "more_than_days_ago", "08")
+      assert_includes rule("custom_attributes.last_active_at", "within_last_days", "09", value_type: "unix_time"),
+        "'-9 days'"
+    end
+
     test "boolean equals coerces true/false correctly" do
       assert_equal "(subscribers.subscribed = 1)", rule("subscribers.subscribed", "equals", true)
       assert_equal "(subscribers.subscribed = 0)", rule("subscribers.subscribed", "equals", false)
