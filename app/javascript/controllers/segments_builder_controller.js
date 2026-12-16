@@ -182,10 +182,12 @@ export default class extends Controller {
   schedulePreview() {
     if (!this.hasPreviewTarget || !this.previewUrlValue) return
     clearTimeout(this._previewTimer)
-    this._previewTimer = setTimeout(() => this.fetchPreview(), 400)
+    // Responses can arrive out of order; only the latest request may render.
+    const request = this._previewRequest = (this._previewRequest || 0) + 1
+    this._previewTimer = setTimeout(() => this.fetchPreview(request), 400)
   }
 
-  async fetchPreview() {
+  async fetchPreview(request) {
     this.previewTarget.innerHTML = `<div class="text-xs text-zinc-500 font-mono">previewing…</div>`
     try {
       const res = await fetch(this.previewUrlValue, {
@@ -198,12 +200,14 @@ export default class extends Controller {
         body: `rules=${encodeURIComponent(JSON.stringify(this._tree))}`
       })
       const data = await res.json()
+      if (request !== this._previewRequest) return
       if (!res.ok) {
         this.previewTarget.innerHTML = `<div class="text-rose-600 text-sm">${this.escape(data.error || "preview failed")}</div>`
         return
       }
       this.renderPreview(data)
     } catch (e) {
+      if (request !== this._previewRequest) return
       this.previewTarget.innerHTML = `<div class="text-rose-600 text-sm">${this.escape(e.message)}</div>`
     }
   }
