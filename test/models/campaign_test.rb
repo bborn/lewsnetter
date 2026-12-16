@@ -519,4 +519,37 @@ class CampaignTest < ActiveSupport::TestCase
     assert campaign.update(status: "sent", sent_at: Time.current, stats: {"sent" => 1})
     assert campaign.update(stats: {"sent" => 2})
   end
+
+  test "display_subject renders a Liquid logic subject to its generic wording" do
+    @campaign.subject = '{% assign n = 0 %}{% case external_id %}{% when "584","1063" %}{% assign n = 2 %}{% endcase %}' \
+      "{% if n > 1 %}Two of your posts{% else %}Which old posts{% endif %} to update before they peak"
+
+    assert_equal "Which old posts to update before they peak", @campaign.display_subject
+  end
+
+  test "display_subject keeps output tags as written" do
+    @campaign.subject = "{% if plan %}Upgrade{% else %}Hi{% endif %} {{ first_name | default: \"there\" }}"
+
+    assert_equal "Hi {{ first_name | default: \"there\" }}", @campaign.display_subject
+  end
+
+  test "display_subject returns plain and merge-tag-only subjects unchanged" do
+    @campaign.subject = "Hello {{first_name}}"
+    assert_equal "Hello {{first_name}}", @campaign.display_subject
+  end
+
+  test "display_subject falls back to the raw subject when the template renders empty or breaks" do
+    @campaign.subject = "{% if nothing %}only for some{% endif %}"
+    assert_equal @campaign.subject, @campaign.display_subject
+
+    @campaign.subject = "{% if %}broken"
+    assert_equal @campaign.subject, @campaign.display_subject
+  end
+
+  test "label_string uses the readable subject for breadcrumbs" do
+    @campaign.update!(subject: "{% if vip %}VIP news{% else %}News{% endif %}")
+    @campaign.subject = "unsaved edit"
+
+    assert_equal "News", @campaign.label_string
+  end
 end

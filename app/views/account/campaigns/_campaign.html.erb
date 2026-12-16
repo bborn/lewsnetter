@@ -29,7 +29,7 @@
 <% with_attribute_settings object: campaign do %>
   <tr data-id="<%= campaign.id %>" class="group">
     <%= render "shared/tables/checkbox", object: campaign %>
-    <td><%= render 'shared/attributes/text', attribute: :subject, url: [:account, campaign] %></td>
+    <td><%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %></td>
     <td><%= status_pill(campaign.status) %></td>
     <td class="font-mono tabular-nums text-sm text-zinc-700 dark:text-zinc-300"><%= count_display %></td>
     <td>

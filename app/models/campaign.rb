@@ -85,6 +85,29 @@ class Campaign < ApplicationRecord
     define_method("#{s}?") { status == s }
   end
 
+  # The subject as a person would read it, for titles, lists and
+  # breadcrumbs. A subject with Liquid logic tags ({% if %}, {% case %},
+  # {% assign %}) is rendered with no recipient data, which gives its
+  # generic wording. Output tags like {{ first_name }} stay as written so
+  # the reader can see where personalisation goes. Plain subjects come
+  # back unchanged.
+  def display_subject(source = subject)
+    raw = source.to_s
+    return raw unless raw.include?("{%")
+
+    protected_outputs = raw.gsub(/\{\{.*?\}\}/m) { |tag| "{% raw %}#{tag}{% endraw %}" }
+    rendered = Liquid::Template.parse(protected_outputs, error_mode: :lax).render({}).squish
+    (rendered.blank? || rendered.include?("Liquid error")) ? raw : rendered
+  rescue Liquid::Error
+    raw
+  end
+
+  # Breadcrumbs use label_string. BulletTrain reads the saved value
+  # (subject_was) so an unsaved edit can't relabel the page.
+  def label_string
+    display_subject(subject_was || subject).presence || super
+  end
+
   # Can this campaign be sent now? Only draft and scheduled campaigns are
   # sendable — anything that is already in flight, completed, or failed should
   # require an explicit re-draft or duplication step before going out again.

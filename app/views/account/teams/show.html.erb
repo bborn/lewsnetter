@@ -45,7 +45,7 @@
         </div>
         <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 truncate">
           <% if last_sent %>
-            <%= truncate(last_sent.subject || "—", length: 40) %>
+            <%= truncate(last_sent.display_subject.presence || "—", length: 40) %>
           <% else %>
             send your first campaign
           <% end %>
@@ -62,7 +62,7 @@
         </div>
         <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 truncate">
           <% if next_scheduled %>
-            <%= truncate(next_scheduled.subject || "—", length: 40) %>
+            <%= truncate(next_scheduled.display_subject.presence || "—", length: 40) %>
           <% else %>
             queue a campaign to see it here
           <% end %>
@@ -90,7 +90,7 @@
             <% recent_campaigns.each do |c| %>
               <tr class="border-t border-zinc-200 dark:border-zinc-800">
                 <td class="px-6 py-4">
-                  <%= link_to (c.subject.presence || "(untitled)"), [:account, c], class: "text-zinc-900 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400 font-medium" %>
+                  <%= link_to (c.display_subject.presence || "(untitled)"), [:account, c], class: "text-zinc-900 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400 font-medium" %>
                 </td>
                 <td class="px-6 py-4"><%= status_pill(c.status) %></td>
                 <td class="px-6 py-4 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">

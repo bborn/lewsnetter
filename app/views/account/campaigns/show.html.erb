@@ -28,7 +28,7 @@
   <%# Visually-hidden page title: the hero block IS the visual title for this
       surface. We keep the H1 for screen readers + document outline so the
       breadcrumb-anchored title partial still has a proper landmark. %>
-  <% page.title content_tag(:span, "Campaign overview: #{@campaign.subject.presence || 'untitled draft'}", class: "sr-only") %>
+  <% page.title content_tag(:span, "Campaign overview: #{@campaign.display_subject.presence || 'untitled draft'}", class: "sr-only") %>
   <% page.body do %>
     <%= cable_ready_updates_for @campaign do %>
 
@@ -43,7 +43,7 @@
         </div>
 
         <h2 id="campaign-subject" class="campaign-show-hero__title">
-          <%= @campaign.subject.presence || "(no subject yet)" %>
+          <%= @campaign.display_subject.presence || "(no subject yet)" %>
         </h2>
 
         <p class="campaign-show-hero__subhead">
@@ -92,7 +92,7 @@
                     method: :post,
                     class: "btn-editorial btn-editorial--secondary",
                     form: { class: "inline", data: { turbo: false } },
-                    data: { turbo_confirm: "Send a test of \"#{@campaign.subject}\" to #{current_user.email}?" } %>
+                    data: { turbo_confirm: "Send a test of \"#{@campaign.display_subject}\" to #{current_user.email}?" } %>
 
               <div class="campaign-show-hero__preview-as"
                    data-controller="subscriber-search"
@@ -364,7 +364,7 @@
                   method: :post,
                   class: "btn-editorial btn-editorial--ghost",
                   form: { class: "inline", data: { turbo: false } },
-                  data: { turbo_confirm: "Send a test of \"#{@campaign.subject}\" to #{current_user.email}?" } %>
+                  data: { turbo_confirm: "Send a test of \"#{@campaign.display_subject}\" to #{current_user.email}?" } %>
           <% end %>
         </header>
         <div class="campaign-show-preview__frame">

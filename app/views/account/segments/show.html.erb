@@ -158,7 +158,7 @@
             <ul class="text-sm space-y-1">
               <% related_campaigns.each do |campaign| %>
                 <li>
-                  <%= link_to campaign.subject.presence || "Untitled campaign",
+                  <%= link_to campaign.display_subject.presence || "Untitled campaign",
                         [:account, campaign],
                         class: "text-blue-600 hover:underline" %>
                   <% if campaign.respond_to?(:status) %>

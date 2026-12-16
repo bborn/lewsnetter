@@ -19,7 +19,7 @@
   <%# Standalone full-page request — wrap with the page chrome so the
       breadcrumb + title bar render correctly. %>
   <%= render 'account/shared/page' do |page| %>
-    <% page.title "Recipients · #{@campaign.subject}" %>
+    <% page.title "Recipients · #{@campaign.display_subject}" %>
     <% page.body do %>
       <%= render partial: "account/campaigns/deliveries/index_frame",
                  locals: {
