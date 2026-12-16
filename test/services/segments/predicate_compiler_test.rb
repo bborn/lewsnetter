@@ -139,6 +139,19 @@ module Segments
         "'-9 days'"
     end
 
+    # Switching a rule from "before" to "in the last N days" in the builder
+    # can carry the date over as the day count.
+    test "a day window without a whole day count is an invalid tree" do
+      ["2026-12-10T12:30", "", nil].each do |value|
+        assert_raises(PredicateCompiler::InvalidTree, value.inspect) do
+          rule("subscribers.created_at", "within_last_days", value)
+        end
+      end
+      assert_raises(PredicateCompiler::InvalidTree) do
+        rule("custom_attributes.last_active_at", "more_than_days_ago", "2026-12-10T12:30", value_type: "unix_time")
+      end
+    end
+
     test "boolean equals coerces true/false correctly" do
       assert_equal "(subscribers.subscribed = 1)", rule("subscribers.subscribed", "equals", true)
       assert_equal "(subscribers.subscribed = 0)", rule("subscribers.subscribed", "equals", false)

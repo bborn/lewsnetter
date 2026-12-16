@@ -21,6 +21,10 @@ import TomSelect from "tom-select"
 // Tree shape (recursive):
 //   {type:"group", combinator:"and"|"or", rules:[Rule|Group]}
 //   {type:"rule",  field:"subscribers.email", operator:"contains", value:"@x"}
+
+// Operators whose value is a day count rather than a date.
+const DAY_COUNT_OPERATORS = ["within_last_days", "more_than_days_ago"]
+
 export default class extends Controller {
   static targets = ["tree", "preview", "hiddenInput"]
   static values = {
@@ -156,6 +160,11 @@ export default class extends Controller {
   changeOperator(event) {
     const path = this.parsePath(event.params.path)
     const rule = this.nodeAt(path)
+    // A date and a day count don't convert into each other, so clear the
+    // value when the operator switches between them.
+    if (DAY_COUNT_OPERATORS.includes(rule.operator) !== DAY_COUNT_OPERATORS.includes(event.target.value)) {
+      rule.value = this.defaultValueFor(rule.value_type)
+    }
     rule.operator = event.target.value
     this.commit()
   }
@@ -418,7 +427,7 @@ export default class extends Controller {
         </select>`
     }
     if (type === "datetime" || type === "unix_time") {
-      if (["within_last_days", "more_than_days_ago"].includes(rule.operator)) {
+      if (DAY_COUNT_OPERATORS.includes(rule.operator)) {
         return `<input type="number" min="1" placeholder="days" value="${this.escape(rule.value || "")}" ${common}>`
       }
       return `<input type="datetime-local" value="${this.escape(rule.value || "")}" ${common}>`
