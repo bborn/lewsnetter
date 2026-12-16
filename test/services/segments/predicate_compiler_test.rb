@@ -175,7 +175,7 @@ module Segments
       sql = typed_rule("custom_attributes.tabs_enabled", :array, "contains", "brand")
       assert_includes sql, "EXISTS (SELECT 1 FROM json_each("
       assert_includes sql, "json_extract(subscribers.custom_attributes, '$.tabs_enabled')"
-      assert_includes sql, "WHERE value = 'brand')"
+      assert_includes sql, "ELSE value END = 'brand')"
     end
 
     test "array not_contains is NULL-permissive + uses NOT EXISTS" do
@@ -407,6 +407,32 @@ module Segments
       assert_equal %w[other@example.com empty@example.com none@example.com], matching.call("not_contains", "brand")
       assert_equal %w[list@example.com single@example.com other@example.com], matching.call("is_set")
       assert_equal %w[empty@example.com none@example.com], matching.call("is_not_set")
+    end
+
+    # The builder offers list members as text (FieldRegistry#sample_values),
+    # but an imported list can hold JSON numbers, so 7 and "7" must both
+    # match the offered "7".
+    test "array rules match numeric list members by the value the builder offers" do
+      @team.subscribers.create!(email: "number@example.com", custom_attributes: {"product_ids" => [7, 12]})
+      @team.subscribers.create!(email: "text@example.com", custom_attributes: {"product_ids" => ["7"]})
+      @team.subscribers.create!(email: "padded@example.com", custom_attributes: {"product_ids" => ["07"]})
+      @team.subscribers.create!(email: "decimal@example.com", custom_attributes: {"product_ids" => [2.5]})
+      @team.subscribers.create!(email: "flag@example.com", custom_attributes: {"product_ids" => [true]})
+      @team.subscribers.create!(email: "none@example.com", custom_attributes: {})
+
+      offered = FieldRegistry.new(team: @team).call.values.flatten.find { |f| f[:key] == "custom_attributes.product_ids" }
+      assert_equal :array, offered[:type]
+      assert_includes offered[:samples], "7"
+
+      matching = ->(op, value) {
+        sql = typed_rule("custom_attributes.product_ids", :array, op, value)
+        assert_empty Segment.validate_predicate(sql), "the send path re-validates stored predicates"
+        @team.subscribers.where(sql).order(:id).pluck(:email)
+      }
+      assert_equal %w[number@example.com text@example.com], matching.call("contains", "7")
+      assert_equal %w[padded@example.com decimal@example.com flag@example.com none@example.com], matching.call("not_contains", "7")
+      assert_equal %w[decimal@example.com], matching.call("contains", "2.5")
+      assert_empty matching.call("contains", "1"), "a true list member is not the number 1"
     end
 
     private
