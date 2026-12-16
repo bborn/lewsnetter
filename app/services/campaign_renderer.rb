@@ -122,7 +122,14 @@ class CampaignRenderer
     doc.css("a[href]").each do |a|
       href = a["href"].to_s
       next unless trackable_link?(href)
+      # One bad link must not cost the whole email its open pixel: leave it
+      # untracked and carry on.
       a["href"] = click_tracking_url_for(href)
+    rescue => e
+      Rails.logger.warn(
+        "[CampaignRenderer] click tracking skipped for delivery=#{@delivery&.id} " \
+        "url=#{href.truncate(120)}: #{e.class}: #{e.message.truncate(200)}"
+      )
     end
   end
 

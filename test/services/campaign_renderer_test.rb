@@ -484,6 +484,38 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_match(/<img[^>]+src="[^"]+\/track\/o\/[^"]+\.gif"[^>]+width="1"[^>]+height="1"/, result.html)
   end
 
+  test "a click token containing a slash still gets a tracked link and the open pixel" do
+    delivery = Delivery.create!(
+      campaign: @campaign, subscriber: @subscriber, ses_message_id: "track-slash-1", sent_at: Time.current
+    )
+    # Find a URL whose signed token has "/" in it (standard base64).
+    url = (1..200).map { |i| "https://example.com/p/?utm_content=#{i}&x=?>>" }
+      .find { |u| delivery.signed_click_token(url: u).include?("/") }
+    assert url, "expected to find a URL with a slash in its token"
+    @campaign.update!(body_mjml: <<~MJML)
+      <mjml><mj-body><mj-section><mj-column>
+        <mj-text><a href="#{url.gsub("&", "&amp;")}">go</a></mj-text>
+      </mj-column></mj-section></mj-body></mjml>
+    MJML
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery).call
+
+    assert_includes result.html, "/track/o/#{delivery.tracking_token}.gif"
+    assert_match(%r{href="https://[^"]+/track/c/[^"]+/[^"]*"}, result.html)
+  end
+
+  test "a link that cannot be tracked does not drop the open pixel" do
+    delivery = Delivery.create!(
+      campaign: @campaign, subscriber: @subscriber, ses_message_id: "track-rescue-1", sent_at: Time.current
+    )
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery)
+    renderer.define_singleton_method(:click_tracking_url_for) { |_| raise "boom" }
+
+    result = renderer.call
+
+    assert_includes result.html, "/track/o/#{delivery.tracking_token}.gif"
+  end
+
   test "rewrites <a href> links to go through the click tracker" do
     @campaign.update!(body_mjml: <<~MJML)
       <mjml>

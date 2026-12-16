@@ -44,7 +44,10 @@ Rails.application.routes.draw do
   # convention (some image-blocking heuristics + MTAs treat a `.gif` URL
   # differently from an extension-less endpoint).
   get "/track/o/:token.gif", to: "tracking/opens#show", as: :tracking_open, format: false, constraints: {token: /[^\/]+/}
-  get "/track/c/:token", to: "tracking/clicks#show", as: :tracking_click, constraints: {token: /[^\/]+/}
+  # The click token is standard base64 from MessageVerifier, so it can contain
+  # "/". A segment constraint of [^/]+ made URL generation raise for any link
+  # whose token had one, so the glob lets slashes through.
+  get "/track/c/*token", to: "tracking/clicks#show", as: :tracking_click, format: false, constraints: {token: /.+/}
 
   # Email image redirect — permanent, branded URL for an EmailImage. No auth,
   # signed-id token. Lives outside Account:: so an email in any inbox can hit
