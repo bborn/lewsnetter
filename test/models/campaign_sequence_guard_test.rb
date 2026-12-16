@@ -42,9 +42,8 @@ class CampaignSequenceGuardTest < ActiveSupport::TestCase
   end
 
   test "campaigns_delete can't delete a step's campaign" do
-    assert_raises(ActiveRecord::RecordNotDestroyed) do
-      Mcp::Tools::Campaigns::Delete.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
-    end
+    result = Mcp::Tools::Campaigns::Delete.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+    assert_match(/remove the step instead/, result[:error])
     assert Campaign.exists?(@campaign.id)
     assert_equal @campaign.id, @step.reload.campaign_id
   end
