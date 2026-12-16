@@ -67,6 +67,21 @@ module Mcp
           campaign = Campaign.find(result[:campaign][:id])
           assert_equal @team.id, campaign.team_id
         end
+
+        test "rejects a scheduled_for that isn't a datetime as invalid arguments" do
+          tool = Create.new
+          ["not-a-date", ""].each do |value|
+            error = assert_raises(Mcp::Tool::ArgumentError, value.inspect) do
+              tool.invoke(arguments: {"subject" => "Hi", "body_markdown" => "Body", "scheduled_for" => value}, context: @ctx)
+            end
+            assert_equal "scheduled_for must be ISO8601", error.message
+          end
+          assert_equal 0, @team.campaigns.where(subject: "Hi").count
+
+          result = Chats::ToolAdapter.adapt(Create, context: @ctx).new
+            .call("subject" => "Hi", "body_markdown" => "Body", "scheduled_for" => "not-a-date")
+          assert_equal({error: "Invalid arguments: scheduled_for must be ISO8601"}, result)
+        end
       end
     end
   end

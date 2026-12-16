@@ -81,6 +81,15 @@ module Mcp
           )
           assert @team.events.exists?(name: "signup")
         end
+
+        test "rejects an occurred_at that isn't a datetime as invalid arguments" do
+          tool = Track.new
+          error = assert_raises(Mcp::Tool::ArgumentError) do
+            tool.invoke(arguments: {"external_subscriber_id" => "ext-alice", "name" => "click", "occurred_at" => "not-a-date"}, context: @ctx)
+          end
+          assert_equal "occurred_at must be ISO8601", error.message
+          assert_not @sub.events.exists?(name: "click")
+        end
       end
     end
   end

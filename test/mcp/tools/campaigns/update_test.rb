@@ -83,6 +83,17 @@ module Mcp
             Update.new.invoke(arguments: {"id" => @campaign.id, "subject" => ""}, context: @ctx)
           end
         end
+
+        test "rejects a scheduled_for that isn't a datetime as invalid arguments" do
+          tool = Update.new
+          ["not-a-date", ""].each do |value|
+            error = assert_raises(Mcp::Tool::ArgumentError, value.inspect) do
+              tool.invoke(arguments: {"id" => @campaign.id, "subject" => "Changed", "scheduled_for" => value}, context: @ctx)
+            end
+            assert_equal "scheduled_for must be ISO8601", error.message
+          end
+          assert_equal "Original", @campaign.reload.subject
+        end
       end
     end
   end
