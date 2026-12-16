@@ -118,6 +118,28 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     assert_equal "Okay, I left it.", last_reply
   end
 
+  test "a new message that declines the pending call is the one the panel shows" do
+    ask_to_delete_campaign
+    stub_replies "Okay, I left it."
+    perform :send_message, content: "actually, never mind"
+
+    user_events = events("message_full").select { |e| e["role"] == "user" }
+    assert_equal @chat.messages.where(role: "user").order(:id).pluck(:id), user_events.map { |e| e["message_id"] }
+    assert_includes user_events.last["html"], "actually, never mind"
+  end
+
+  test "a new message after reconnecting declines the pending call and shows once" do
+    ask_to_delete_campaign
+    unsubscribe
+    subscribe chat_id: @chat.id
+    stub_replies "Okay, I left it."
+    perform :send_message, content: "actually, never mind"
+
+    user_events = events("message_full").select { |e| e["role"] == "user" }
+    assert_equal @chat.messages.where(role: "user").order(:id).pluck(:id), user_events.map { |e| e["message_id"] }
+    assert_includes tool_results.sole, ChatChannel::MOVED_ON_NOTE
+  end
+
   test "someone who has left the team can't approve" do
     ask_to_delete_campaign
     @membership.nullify_user
