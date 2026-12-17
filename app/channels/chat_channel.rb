@@ -182,7 +182,12 @@ class ChatChannel < ApplicationCable::Channel
       @chat.decline(question, note)
       broadcast(type: "approval_decided", tool_call_id: question.id, approved: false)
     end
+    # Saving the refusals fires before_message while the newest user message
+    # is still the previous one. Leave that broadcast to the message ask saves.
+    user_message_broadcast = @user_message_broadcast
+    @user_message_broadcast = true
     @chat.run_tools
+    @user_message_broadcast = user_message_broadcast
   end
 
   def tool_context
@@ -194,10 +199,10 @@ class ChatChannel < ApplicationCable::Channel
   # keeps its RubyLLM::Chat for the life of this subscription, so register
   # them once; per-turn state lives in instance variables reset each turn.
   #
-  # before_message fires when an assistant reply starts (the user message is
-  # already saved). after_message fires once ruby_llm has saved a finished
-  # assistant or tool message. before_tool_call/after_tool_result bracket
-  # each tool invocation.
+  # before_message fires when ruby_llm starts saving a reply: an assistant
+  # reply, or the refusals run_tools saves for declined calls. after_message
+  # fires once ruby_llm has saved a finished assistant or tool message.
+  # before_tool_call/after_tool_result bracket each tool invocation.
   def register_broadcast_callbacks
     return if @broadcast_callbacks_registered
     @broadcast_callbacks_registered = true
