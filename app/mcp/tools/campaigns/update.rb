@@ -41,7 +41,11 @@ module Mcp
           campaign = context.team.campaigns.find_by!(id: arguments["id"])
           attrs = arguments.slice(*PERMITTED)
           if (sf = attrs.delete("scheduled_for"))
-            attrs["scheduled_for"] = Time.parse(sf)
+            attrs["scheduled_for"] = begin
+              Time.parse(sf)
+            rescue ArgumentError
+              raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
+            end
           end
           campaign.update!(attrs)
           {campaign: serialize_campaign(campaign)}

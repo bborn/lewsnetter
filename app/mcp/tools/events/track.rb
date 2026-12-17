@@ -26,7 +26,11 @@ module Mcp
           sub = context.team.subscribers.find_by!(external_id: arguments["external_subscriber_id"])
 
           occurred_at = if arguments["occurred_at"].present?
-            Time.parse(arguments["occurred_at"])
+            begin
+              Time.parse(arguments["occurred_at"])
+            rescue ArgumentError
+              raise Mcp::Tool::ArgumentError, "occurred_at must be ISO8601"
+            end
           else
             Time.current
           end
