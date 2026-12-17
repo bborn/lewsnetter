@@ -250,13 +250,13 @@ module Segments
       # ── array (element-wise via json_each) ───────────────────────────────
       when [:array, "contains"]
         sanitize(
-          "EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE value = ?)",
+          "EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE #{JSON_EACH_TEXT_VALUE} = ?)",
           raw_value.to_s
         )
       when [:array, "not_contains"]
         # NULL-permissive — a missing array trivially doesn't contain X.
         sanitize(
-          "(#{field} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE value = ?))",
+          "(#{field} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE #{JSON_EACH_TEXT_VALUE} = ?))",
           raw_value.to_s
         )
       when [:array, "is_set"]
@@ -280,6 +280,12 @@ module Segments
       "(CASE WHEN json_valid(#{field}) AND json_type(#{field}) = 'array' " \
         "THEN #{field} ELSE json_array(#{field}) END)"
     end
+
+    # The builder offers list members as text, but an imported list can hold
+    # JSON numbers, and SQLite never finds the integer 7 equal to the text
+    # '7'. Compare numbers by their text; leave text, booleans and nulls as
+    # they are.
+    JSON_EACH_TEXT_VALUE = "CASE WHEN type IN ('integer', 'real') THEN CAST(value AS TEXT) ELSE value END"
 
     def sql_days_ago(raw_value)
       "datetime('now', '-#{day_count(raw_value)} days')"
