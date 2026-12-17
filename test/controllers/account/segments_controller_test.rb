@@ -194,6 +194,30 @@ class Account::SegmentsControllerTest < ActionDispatch::IntegrationTest
     assert_includes segment.reload.predicate, "'vip'"
   end
 
+  test "a day window holding a date gets a 422 until it holds a day count" do
+    segment = @team.segments.create!(name: "Recent", rules: {"type" => "group", "combinator" => "and", "rules" => [
+      {"type" => "rule", "field" => "subscribers.created_at", "value_type" => "datetime", "operator" => "before", "value" => "2026-12-10T12:30"}
+    ]})
+    switched = ->(value) {
+      {"type" => "group", "combinator" => "and", "rules" => [
+        {"type" => "rule", "field" => "subscribers.created_at", "value_type" => "datetime", "operator" => "within_last_days", "value" => value}
+      ]}.to_json
+    }
+
+    post preview_account_team_segments_url(@team), params: {rules: switched.call("2026-12-10T12:30")}, as: :json
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["error"], "2026-12-10T12:30"
+
+    patch account_segment_url(segment), params: {segment: {rules: switched.call("2026-12-10T12:30")}}
+    assert_response :unprocessable_entity
+    assert_includes segment.reload.predicate, "subscribers.created_at <"
+
+    post preview_account_team_segments_url(@team), params: {rules: switched.call("10")}, as: :json
+    assert_response :success
+    patch account_segment_url(segment), params: {segment: {rules: switched.call("10")}}
+    assert_equal "(subscribers.created_at >= datetime('now', '-10 days'))", segment.reload.predicate
+  end
+
   test "update can change the predicate" do
     segment = @team.segments.create!(
       name: "S", natural_language_source: "x",

@@ -299,6 +299,8 @@ module Segments
     # Integer("08") raises.
     def day_count(raw_value)
       raw_value.is_a?(String) ? Integer(raw_value, 10) : Integer(raw_value)
+    rescue ArgumentError, TypeError
+      raise InvalidTree, "bad day count #{raw_value.inspect}"
     end
 
     def sanitize(template, *args)
