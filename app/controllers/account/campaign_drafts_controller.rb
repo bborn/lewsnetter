@@ -28,7 +28,16 @@ class Account::CampaignDraftsController < Account::ApplicationController
     ).call
 
     respond_to do |format|
-      format.json { render json: draft_as_json(@draft) }
+      format.json do
+        # A failed LLM call comes back as stub copy plus errors. The live
+        # editor applies any 2xx answer over the author's fields, so report
+        # the failure instead.
+        if @draft.errors.present?
+          render json: {error: @draft.errors.join(" "), errors: @draft.errors}, status: :unprocessable_entity
+        else
+          render json: draft_as_json(@draft)
+        end
+      end
       format.html { render partial: "account/campaigns/draft", locals: {draft: @draft, campaign: @campaign} }
       format.turbo_stream { render partial: "account/campaigns/draft", formats: [:html], locals: {draft: @draft, campaign: @campaign} }
     end

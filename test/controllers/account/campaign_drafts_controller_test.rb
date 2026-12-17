@@ -77,4 +77,40 @@ class Account::CampaignDraftsControllerTest < ActionDispatch::IntegrationTest
     assert payload["subjects"].any?, "stub draft must produce at least one subject candidate"
     assert_includes [true, false], payload["stub"]
   end
+
+  # The live editor applies whatever a 2xx JSON answer holds, so a failed
+  # LLM call must not answer with the stub copy it falls back to.
+  test "a failed LLM draft answers JSON with an error instead of stub copy" do
+    with_failed_llm_draft do
+      post draft_account_campaign_url(@campaign), params: {brief: "- launch"}, as: :json
+    end
+
+    assert_response :unprocessable_entity
+    payload = JSON.parse(response.body)
+    assert_equal "LLM did not return a draft", payload["error"]
+    assert_equal ["LLM did not return a draft"], payload["errors"]
+    assert_nil payload["body_markdown"]
+    assert_nil payload["subjects"]
+  end
+
+  test "a failed LLM draft still renders the draft panel with its error for HTML" do
+    with_failed_llm_draft do
+      post draft_account_campaign_url(@campaign), params: {brief: "- launch"}
+    end
+
+    assert_response :success
+    assert_includes response.body, "LLM did not return a draft"
+  end
+
+  private
+
+  # The drafter takes the LLM path and the call returns nothing, as when the
+  # provider times out or errors.
+  def with_failed_llm_draft
+    AI::CampaignDrafter.define_method(:stub_mode?) { false }
+    AI::CampaignDrafter.define_method(:ask_llm) { |**| nil }
+    yield
+  ensure
+    AI::CampaignDrafter.remove_method(:stub_mode?, :ask_llm)
+  end
 end
