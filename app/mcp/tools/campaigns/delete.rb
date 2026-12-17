@@ -10,7 +10,7 @@ module Mcp
 
         requires_ability :destroy, ::Campaign
         requires_approval
-        description "Deletes a campaign by id. Raises RecordNotFound if the campaign does not belong to the calling team."
+        description "Deletes a campaign by id. Raises RecordNotFound if the campaign does not belong to the calling team. Returns an error for the email a sequence step sends; remove the step instead."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -27,8 +27,11 @@ module Mcp
         def call(arguments:, context:)
           campaign = context.team.campaigns.find_by!(id: arguments["id"])
           id = campaign.id
-          campaign.destroy!
-          {deleted: true, id: id}
+          if campaign.destroy
+            {deleted: true, id: id}
+          else
+            {error: campaign.errors.full_messages.join(", ")}
+          end
         end
       end
     end

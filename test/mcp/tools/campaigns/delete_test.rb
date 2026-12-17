@@ -36,6 +36,20 @@ module Mcp
             Delete.new.invoke(arguments: {"id" => 999_999_999}, context: @ctx)
           end
         end
+
+        test "refuses to delete the email a sequence step sends and says why" do
+          step = create(:sequence, team: @team).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step copy")
+
+          result = Delete.new.invoke(arguments: {"id" => step.campaign_id}, context: @ctx)
+
+          assert_match(/remove the step instead/, result[:error])
+          assert_nil result[:deleted]
+          assert @team.campaigns.exists?(step.campaign_id)
+          assert SequenceStep.exists?(step.id)
+
+          agent_result = Chats::ToolAdapter.adapt(Delete, context: @ctx).new.call("id" => step.campaign_id)
+          assert_match(/remove the step instead/, agent_result[:error])
+        end
       end
     end
   end
