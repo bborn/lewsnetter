@@ -283,9 +283,11 @@ module Segments
 
     # The builder offers list members as text, but an imported list can hold
     # JSON numbers, and SQLite never finds the integer 7 equal to the text
-    # '7'. Compare numbers by their text; leave text, booleans and nulls as
-    # they are.
-    JSON_EACH_TEXT_VALUE = "CASE WHEN type IN ('integer', 'real') THEN CAST(value AS TEXT) ELSE value END"
+    # '7'. Compare numbers by their text. json_each reports a boolean as 1 or
+    # 0 with type 'true' or 'false', so compare a boolean by its type name:
+    # true matches "true" and never "1". Text and nulls stay as they are.
+    JSON_EACH_TEXT_VALUE = "CASE WHEN type IN ('integer', 'real') THEN CAST(value AS TEXT) " \
+      "WHEN type IN ('true', 'false') THEN type ELSE value END"
 
     def sql_days_ago(raw_value)
       "datetime('now', '-#{day_count(raw_value)} days')"

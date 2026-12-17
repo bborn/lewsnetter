@@ -461,6 +461,25 @@ module Segments
       assert_empty matching.call("contains", "1"), "a true list member is not the number 1"
     end
 
+    # The builder offers a boolean member as "true" (FieldRegistry#sample_values),
+    # but json_each reports true as the integer 1 with type 'true' (#270).
+    test "array rules match boolean list members by true and false" do
+      @team.subscribers.create!(email: "true@example.com", custom_attributes: {"flags" => [true]})
+      @team.subscribers.create!(email: "false@example.com", custom_attributes: {"flags" => [false]})
+      @team.subscribers.create!(email: "text@example.com", custom_attributes: {"flags" => ["true"]})
+      @team.subscribers.create!(email: "one@example.com", custom_attributes: {"flags" => [1]})
+
+      matching = ->(op, value) {
+        sql = typed_rule("custom_attributes.flags", :array, op, value)
+        assert_empty Segment.validate_predicate(sql), "the send path re-validates stored predicates"
+        @team.subscribers.where(sql).order(:id).pluck(:email)
+      }
+      assert_equal %w[true@example.com text@example.com], matching.call("contains", "true")
+      assert_equal %w[false@example.com], matching.call("contains", "false")
+      assert_equal %w[false@example.com one@example.com], matching.call("not_contains", "true")
+      assert_equal %w[one@example.com], matching.call("contains", "1")
+    end
+
     private
 
     def compile(tree)
