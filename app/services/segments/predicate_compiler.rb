@@ -296,9 +296,12 @@ module Segments
     end
 
     # Read a typed count in base ten: Integer("010") is octal 8 and
-    # Integer("08") raises.
+    # Integer("08") raises. A count below one would compile to a modifier
+    # like '--5 days', which SQLite evaluates to NULL, matching nobody.
     def day_count(raw_value)
-      raw_value.is_a?(String) ? Integer(raw_value, 10) : Integer(raw_value)
+      count = raw_value.is_a?(String) ? Integer(raw_value, 10) : Integer(raw_value)
+      raise InvalidTree, "day count must be at least 1, got #{raw_value.inspect}" if count < 1
+      count
     rescue ArgumentError, TypeError
       raise InvalidTree, "bad day count #{raw_value.inspect}"
     end
