@@ -152,6 +152,19 @@ module Segments
       end
     end
 
+    # "-5" would compile to datetime('now', '--5 days'), which SQLite reads
+    # as NULL, so the rule would silently match nobody.
+    test "day counts below one are rejected" do
+      ["-5", -5, "0", 0].each do |count|
+        assert_raises(PredicateCompiler::InvalidTree, "count #{count.inspect}") do
+          rule("subscribers.created_at", "within_last_days", count)
+        end
+        assert_raises(PredicateCompiler::InvalidTree, "count #{count.inspect}") do
+          rule("custom_attributes.last_active_at", "more_than_days_ago", count, value_type: "unix_time")
+        end
+      end
+    end
+
     test "boolean equals coerces true/false correctly" do
       assert_equal "(subscribers.subscribed = 1)", rule("subscribers.subscribed", "equals", true)
       assert_equal "(subscribers.subscribed = 0)", rule("subscribers.subscribed", "equals", false)
