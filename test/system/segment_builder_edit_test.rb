@@ -53,4 +53,46 @@ class SegmentBuilderEditTest < ApplicationSystemTestCase
     assert_text "Segment was successfully updated"
     assert_equal "(subscribers.created_at >= datetime('now', '-10 days'))", segment.reload.predicate
   end
+
+  test "an older preview answering last doesn't replace the newer count" do
+    @team.subscribers.create!(email: "new@example.com")
+    @team.subscribers.create!(email: "older@example.com").update_columns(created_at: 5.days.ago)
+    segment = @team.segments.create!(name: "Recent", rules: {"type" => "group", "combinator" => "and", "rules" => [
+      {"type" => "rule", "field" => "subscribers.created_at", "value_type" => "datetime", "operator" => "within_last_days", "value" => "30"}
+    ]})
+    count = "[data-segments-builder-target='preview'] .text-6xl"
+
+    visit edit_account_segment_path(segment)
+    assert_selector count, exact_text: "2"
+
+    # Hold each preview request until the test releases it, and mark the page
+    # once the builder has read a released answer.
+    page.execute_script(<<~JS)
+      const realFetch = window.fetch
+      const mark = (name) => document.body.insertAdjacentHTML("beforeend", `<div class="${name}" hidden></div>`)
+      window.heldPreviews = []
+      window.fetch = (url, options) => new Promise((resolve, reject) => {
+        window.heldPreviews.push(() => realFetch(url, options).then((response) => {
+          const json = response.json.bind(response)
+          response.json = () => json().finally(() => setTimeout(() => mark("answered-preview")))
+          resolve(response)
+        }, reject))
+        mark("held-preview")
+      })
+    JS
+    days = find("[data-segments-builder-target='tree'] input[type='number']")
+    type_days = ->(value) { page.execute_script("arguments[0].value = arguments[1]; arguments[0].dispatchEvent(new Event('input', {bubbles: true}))", days, value) }
+
+    type_days.call("1")
+    assert_selector ".held-preview", count: 1, visible: :all
+    type_days.call("10")
+    assert_selector ".held-preview", count: 2, visible: :all
+
+    page.execute_script("window.heldPreviews[1]()")
+    assert_selector count, exact_text: "2"
+    page.execute_script("window.heldPreviews[0]()")
+    assert_selector ".answered-preview", count: 2, visible: :all
+
+    assert_selector count, exact_text: "2"
+  end
 end
