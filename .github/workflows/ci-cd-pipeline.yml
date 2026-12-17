@@ -76,6 +76,17 @@ jobs:
       - name: Brakeman
         run: bundle exec brakeman --no-pager --quiet -w1
 
+      # The lewsnetter-rails gem has its own Gemfile and tests, which the app
+      # suite never loads. Its lockfile is gitignored (library convention), so
+      # this resolves fresh against the gemspec, like a user's install would.
+      - name: lewsnetter-rails gem tests
+        working-directory: gems/lewsnetter-rails
+        env:
+          BUNDLE_GEMFILE: ${{ github.workspace }}/gems/lewsnetter-rails/Gemfile
+        run: |
+          bundle install
+          bundle exec rake test
+
       # `cache: yarn` would run before corepack and choke on yarn 4, so no cache.
       - name: Set up Node
         uses: actions/setup-node@v4
