@@ -79,6 +79,12 @@ module Segments
 
     SAFE_KEY = /\A[A-Za-z0-9_-]+\z/
 
+    # A json_each member as text. The builder offers list members as text
+    # (FieldRegistry#sample_values), but SQLite never treats the integer 7
+    # as equal to '7', so numbers are compared by their text form. Booleans
+    # keep their own value, so true never matches "1".
+    ARRAY_MEMBER_TEXT = "(CASE WHEN type IN ('integer', 'real') THEN CAST(value AS TEXT) ELSE value END)"
+
     def initialize(tree, team:)
       @tree = tree.is_a?(String) ? JSON.parse(tree) : tree
       @team = team
@@ -250,13 +256,13 @@ module Segments
       # ── array (element-wise via json_each) ───────────────────────────────
       when [:array, "contains"]
         sanitize(
-          "EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE value = ?)",
+          "EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE #{ARRAY_MEMBER_TEXT} = ?)",
           raw_value.to_s
         )
       when [:array, "not_contains"]
         # NULL-permissive — a missing array trivially doesn't contain X.
         sanitize(
-          "(#{field} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE value = ?))",
+          "(#{field} IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(#{as_json_array(field)}) WHERE #{ARRAY_MEMBER_TEXT} = ?))",
           raw_value.to_s
         )
       when [:array, "is_set"]

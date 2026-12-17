@@ -175,7 +175,7 @@ module Segments
       sql = typed_rule("custom_attributes.tabs_enabled", :array, "contains", "brand")
       assert_includes sql, "EXISTS (SELECT 1 FROM json_each("
       assert_includes sql, "json_extract(subscribers.custom_attributes, '$.tabs_enabled')"
-      assert_includes sql, "WHERE value = 'brand')"
+      assert_includes sql, "ELSE value END) = 'brand')"
     end
 
     test "array not_contains is NULL-permissive + uses NOT EXISTS" do
@@ -407,6 +407,26 @@ module Segments
       assert_equal %w[other@example.com empty@example.com none@example.com], matching.call("not_contains", "brand")
       assert_equal %w[list@example.com single@example.com other@example.com], matching.call("is_set")
       assert_equal %w[empty@example.com none@example.com], matching.call("is_not_set")
+    end
+
+    # The builder offers list members as text (FieldRegistry#sample_values),
+    # so [7, 12] shows up as "7" and must match like ["7"] does (#254).
+    test "array rules match numeric list members by their text form" do
+      @team.subscribers.create!(email: "number@example.com", custom_attributes: {"product_ids" => [7, 12]})
+      @team.subscribers.create!(email: "text@example.com", custom_attributes: {"product_ids" => ["7"]})
+      @team.subscribers.create!(email: "float@example.com", custom_attributes: {"product_ids" => [7.5]})
+      @team.subscribers.create!(email: "padded@example.com", custom_attributes: {"product_ids" => ["07"]})
+      @team.subscribers.create!(email: "bool@example.com", custom_attributes: {"product_ids" => [true]})
+
+      matching = ->(op, value) {
+        sql = typed_rule("custom_attributes.product_ids", :array, op, value)
+        assert_empty Segment.validate_predicate(sql), "the send path re-validates stored predicates"
+        @team.subscribers.where(sql).order(:id).pluck(:email)
+      }
+      assert_equal %w[number@example.com text@example.com], matching.call("contains", "7")
+      assert_equal %w[float@example.com padded@example.com bool@example.com], matching.call("not_contains", "7")
+      assert_equal %w[float@example.com], matching.call("contains", "7.5")
+      assert_equal [], matching.call("contains", "1")
     end
 
     private
