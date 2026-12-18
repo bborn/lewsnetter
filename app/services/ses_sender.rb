@@ -65,7 +65,7 @@ class SesSender
       end
 
       client, stub_mode = resolve_client(team)
-      from_address = build_from_address(campaign)
+      from_address = campaign.sender_address&.formatted_from_address
       configuration_set_name = resolve_configuration_set_name(team)
 
       # Pre-compute the suppression set for this batch BEFORE iterating, so
@@ -313,14 +313,6 @@ class SesSender
     def resolve_configuration_set_name(team)
       configured = team.ses_configuration&.configuration_set_name.presence
       configured || "lewsnetter-default"
-    end
-
-    def build_from_address(campaign)
-      if campaign.sender_address&.name.present?
-        %("#{campaign.sender_address.name}" <#{campaign.sender_address.email}>)
-      else
-        campaign.sender_address&.email
-      end
     end
   end
 end

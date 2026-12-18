@@ -269,6 +269,16 @@ class SesSenderTest < ActiveSupport::TestCase
     captured
   end
 
+  test "quotes the sender display name in the From address" do
+    @sender.update!(name: "June \"J\" \\ Team\r\nNews")
+    assert_equal "\"June \\\"J\\\" \\\\ Team News\" <#{@sender.email}>", capture_send_args([@s1]).first[:from_email_address]
+  end
+
+  test "uses the bare email when the sender has no display name" do
+    @sender.update!(name: " ")
+    assert_equal @sender.email, capture_send_args([@s1]).first[:from_email_address]
+  end
+
   test "campaign send sets Reply-To when the sender address has one" do
     @sender.update!(reply_to: "support@example.com")
     args = capture_send_args([@s1, @s2])

@@ -21,7 +21,7 @@ module Ses
 
     def call
       client = Ses::ClientFor.call(@team)
-      from = build_from_address
+      from = @sender_address.formatted_from_address
       send_args = {
         from_email_address: from,
         destination: {to_addresses: [@to_email]},
@@ -43,14 +43,6 @@ module Ses
     end
 
     private
-
-    def build_from_address
-      if @sender_address.name.present?
-        %("#{@sender_address.name}" <#{@sender_address.email}>)
-      else
-        @sender_address.email
-      end
-    end
 
     def html_body
       <<~HTML
