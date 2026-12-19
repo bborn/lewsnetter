@@ -103,8 +103,17 @@ module Ses
       @ses.get_configuration_set(configuration_set_name: configuration_set_name)
       @summary[:configuration_set][:action] = :exists
     rescue Aws::SESV2::Errors::NotFoundException
-      @ses.create_configuration_set(configuration_set_name: configuration_set_name)
-      @summary[:configuration_set][:action] = :created
+      # Errors raised inside a rescue clause skip this method's other rescue
+      # clauses, so the create needs its own.
+      begin
+        @ses.create_configuration_set(configuration_set_name: configuration_set_name)
+        @summary[:configuration_set][:action] = :created
+      rescue Aws::SESV2::Errors::AlreadyExistsException
+        @summary[:configuration_set][:action] = :exists
+      rescue Aws::SESV2::Errors::ServiceError => e
+        @errors << "configuration_set: #{e.message}"
+        @summary[:configuration_set][:error] = e.message
+      end
     rescue Aws::SESV2::Errors::ServiceError => e
       @errors << "configuration_set: #{e.message}"
       @summary[:configuration_set][:error] = e.message
