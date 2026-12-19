@@ -92,6 +92,33 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     assert_equal "123 Sand Hill Road, Menlo Park, CA 94025", @team.ses_configuration.physical_postal_address
   end
 
+  test "a failed domain registration can be retried after reloading setup" do
+    with_ses_client do |client|
+      client.stub_responses(:create_email_identity, "LimitExceededException")
+      post account_team_setup_domain_email_sending_path(@team), params: {team_ses_domain: {domain: "hey.example.com"}}
+      assert_response :unprocessable_entity
+
+      get account_team_setup_email_sending_path(@team)
+      assert_response :success
+      assert_select 'input[name="team_ses_domain[domain]"][value="hey.example.com"]'
+    end
+  end
+
+  test "a domain SES no longer knows can be submitted again" do
+    with_ses_client do |client|
+      domain = @team.create_ses_domain!(domain: "hey.example.com", status: "pending")
+      domain.update!(dkim_token_list: %w[a b c])
+      client.stub_responses(:get_email_identity, "NotFoundException")
+
+      get account_team_setup_domain_status_email_sending_path(@team)
+      assert_equal "unverified", JSON.parse(@response.body)["state"]
+
+      get account_team_setup_email_sending_path(@team)
+      assert_response :success
+      assert_select 'input[name="team_ses_domain[domain]"][value="hey.example.com"]'
+    end
+  end
+
   test "submit_domain stores postal address even when domain is blank" do
     @team.create_ses_configuration!(region: "us-east-1",
       encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s",
