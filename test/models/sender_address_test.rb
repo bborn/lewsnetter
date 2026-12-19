@@ -27,6 +27,12 @@ class SenderAddressTest < ActiveSupport::TestCase
     assert_includes sender.errors[:email], "must be a valid email address"
   end
 
+  test "formats an ordinary display name without changing the saved address" do
+    sender = SenderAddress.new(team: @team, email: "news@example.com", name: "Daily News")
+    assert_equal '"Daily News" <news@example.com>', sender.formatted_from_address
+    assert_equal "Daily News", sender.name
+  end
+
   test "reply_to is optional" do
     assert SenderAddress.new(team: @team, email: "a@example.com").valid?
     assert SenderAddress.new(team: @team, email: "a@example.com", reply_to: "").valid?

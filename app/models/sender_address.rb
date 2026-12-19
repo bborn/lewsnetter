@@ -28,6 +28,15 @@ class SenderAddress < ApplicationRecord
 
   # 🚅 add delegations above.
 
+  # The From address for SES sends. The name goes inside a quoted string,
+  # so a quote or backslash in it is escaped and a line break becomes a space.
+  def formatted_from_address
+    return email if name.blank?
+
+    display_name = name.gsub(/[\r\n]+/, " ").gsub(/["\\]/) { |character| "\\#{character}" }
+    %("#{display_name}" <#{email}>)
+  end
+
   # Addresses for the SES `reply_to_addresses` argument. Empty when no
   # Reply-To is set, so callers can splat it in only when present.
   def reply_to_addresses
