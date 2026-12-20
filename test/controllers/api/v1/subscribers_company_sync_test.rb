@@ -18,6 +18,27 @@ class Api::V1::SubscribersCompanySyncTest < Api::V1::Test
       headers: {"CONTENT_TYPE" => "application/x-ndjson", "Authorization" => "Bearer #{access_token}"}
   end
 
+  test "bulk upsert rejects non-object attributes and keeps stored ones" do
+    existing = @team.subscribers.create!(external_id: "existing", email: "existing@example.test", custom_attributes: {"plan" => "paid"})
+    post_bulk(
+      {external_id: "existing", attributes: {plan: "free"}.to_json},
+      {external_id: "existing", attributes: ["invalid"]},
+      {external_id: "existing", attributes: nil},
+      {external_id: "new", email: "new@example.test", custom_attributes: nil}
+    )
+
+    errors = response.parsed_body["errors"]
+    assert_equal [1, 2, 3, 4], errors.map { |error| error["line"] }
+    assert_equal ["attributes must be an object"], errors.map { |error| error["error"] }.uniq
+    assert_equal 0, response.parsed_body["created"] + response.parsed_body["updated"]
+    assert_equal({"plan" => "paid"}, existing.reload.custom_attributes)
+    assert_nil @team.subscribers.find_by(external_id: "new")
+
+    post_bulk(external_id: "existing", attributes: {})
+    assert_empty response.parsed_body["errors"]
+    assert_equal({}, existing.reload.custom_attributes)
+  end
+
   test "bulk upsert creates and links a company from the inline company block" do
     assert_difference -> { @team.companies.count }, 1 do
       post_bulk(

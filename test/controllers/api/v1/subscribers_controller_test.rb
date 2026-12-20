@@ -127,6 +127,27 @@ class Api::V1::SubscribersControllerTest < Api::Test
     end
   end
 
+  test "non-object attributes are refused and stored attributes are kept" do
+    @subscriber.update!(external_id: "returning", custom_attributes: {"plan" => "paid"})
+    name = @subscriber.name
+
+    [nil, "invalid", ["invalid"]].each do |value|
+      patch "/api/v1/subscribers/#{@subscriber.id}", params: {
+        access_token: access_token, subscriber: {name: "Updated", attributes: value}
+      }, as: :json
+      assert_response :bad_request
+      assert_equal name, @subscriber.reload.name
+      assert_equal({"plan" => "paid"}, @subscriber.custom_attributes)
+    end
+
+    assert_no_difference -> { @team.subscribers.count } do
+      post "/api/v1/teams/#{@team.id}/subscribers", params: {
+        access_token: access_token, subscriber: {email: "new@example.test", external_id: "new", attributes: nil}
+      }, as: :json
+    end
+    assert_response :bad_request
+  end
+
   test "omitted attributes are preserved and an explicit empty alias clears them" do
     @subscriber.update!(custom_attributes: {"plan" => "paid"})
     path = "/api/v1/subscribers/#{@subscriber.id}"
