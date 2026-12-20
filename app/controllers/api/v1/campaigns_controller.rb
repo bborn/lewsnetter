@@ -34,7 +34,11 @@ if defined?(Api::V1::ApplicationController)
 
     # DELETE /api/v1/campaigns/:id
     def destroy
-      @campaign.destroy
+      if @campaign.destroy
+        head :no_content
+      else
+        render json: @campaign.errors, status: :unprocessable_entity
+      end
     end
 
     private

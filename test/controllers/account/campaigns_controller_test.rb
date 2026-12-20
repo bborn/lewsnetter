@@ -510,6 +510,31 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/No file/i, body["error"])
   end
 
+  test "destroy explains why a sequence campaign is kept" do
+    step = FactoryBot.create(:sequence, team: @team).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step")
+    campaign = step.campaign
+
+    assert_no_difference "Campaign.count" do
+      delete account_campaign_path(campaign)
+    end
+    assert_redirected_to account_campaign_path(campaign)
+    assert_match(/remove the step instead/, flash[:alert])
+    assert_nil flash[:notice]
+
+    delete account_campaign_path(campaign), as: :json
+    assert_response :unprocessable_entity
+    assert_match(/remove the step instead/, response.parsed_body.fetch("base").first)
+    assert_equal campaign.id, step.reload.campaign_id
+  end
+
+  test "destroy redirects to the campaign list for a draft" do
+    assert_difference "Campaign.count", -1 do
+      delete account_campaign_path(@campaign)
+    end
+    assert_redirected_to account_team_campaigns_path(@team)
+    assert_equal I18n.t("campaigns.notifications.destroyed"), flash[:notice]
+  end
+
   test "destroy_asset purges the campaign attachment" do
     @campaign.assets.attach(
       io: File.open(Rails.root.join("test/fixtures/files/test-logo.png")),

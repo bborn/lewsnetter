@@ -1,6 +1,26 @@
 require "controllers/api/v1/test"
 
 class Api::V1::CampaignsControllerTest < Api::V1::Test
+  test "destroy reports a blocked sequence campaign" do
+    step = create(:sequence, team: @team).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Step")
+
+    assert_no_difference "Campaign.count" do
+      delete "/api/v1/campaigns/#{step.campaign_id}", params: {access_token: access_token}, as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/remove the step instead/, response.parsed_body.fetch("base").first)
+    assert step.reload.campaign
+  end
+
+  test "destroy removes a draft campaign" do
+    campaign = create(:campaign, team: @team)
+    assert_difference "Campaign.count", -1 do
+      delete "/api/v1/campaigns/#{campaign.id}", params: {access_token: access_token}, as: :json
+    end
+    assert_response :no_content
+  end
+
   test "campaign pages and cursors exclude sequence campaigns" do
     create(:campaign, team: @team, status: "sequence")
     page_size = Pagy::DEFAULT.fetch(:limit)
