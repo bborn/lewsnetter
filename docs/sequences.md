@@ -69,6 +69,26 @@ stamped even with no gap set, so turning the gap on later is measured from
 real history. Set it from the team's settings page, the teams API
 (`marketing_send_gap_hours`), Avo, or MCP `team_update_settings`.
 
+## Send window
+
+A team can limit when sequence steps go out (off by default). Settings on the
+team: `send_window_enabled`, `send_window_days` (0 = Sunday .. 6 = Saturday,
+default Monday to Friday), `send_window_start_hour` (default 8),
+`send_window_end_hour` (default 18, exclusive) and `send_window_time_zone`.
+Set them through the teams API, Avo, or MCP `team_update_settings`;
+`team_get_current` reads them.
+
+- **Time zone.** The recipient's: a subscriber custom attribute named
+  `timezone` or `time_zone` holding a valid zone. Otherwise the team's
+  `send_window_time_zone`, then the team's own time zone, then UTC.
+- **When due times are set,** a step that would land outside the window is
+  pushed to the next allowed slot (for example Monday 08:00 local).
+- **At send time** the step is checked again. Outside the window it goes back
+  to wait for the next slot without sending, so steps already due over a
+  weekend hold. `current_step` stays put and later steps keep their delays,
+  counted from when this one goes out.
+- **Transactional sequences** ignore the window. Campaigns aren't affected.
+
 ## Goals, tags and step actions
 
 - **Tags** live on the subscriber (`subscribers.tags`), separate from

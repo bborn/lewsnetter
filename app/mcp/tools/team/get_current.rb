@@ -9,13 +9,23 @@ module Mcp
         requires_ability :read, ::Team
         description "Returns the id, name, and slug of the team that owns the calling token, " \
           "plus marketing_send_gap_hours (minimum hours between marketing emails to one " \
-          "subscriber; null means no gap)."
+          "subscriber; null means no gap), and the send window settings (send_window_enabled, " \
+          "send_window_days, send_window_start_hour, send_window_end_hour, send_window_time_zone)."
         arguments_schema(type: "object", properties: {}, additionalProperties: false)
 
         def call(arguments:, context:)
           team = context.team
-          {id: team.id, name: team.name, slug: team.slug,
-           marketing_send_gap_hours: team.marketing_send_gap_hours}
+          {id: team.id, name: team.name, slug: team.slug}.merge(self.class.settings(team))
+        end
+
+        # The sending settings team_update_settings can change.
+        def self.settings(team)
+          {marketing_send_gap_hours: team.marketing_send_gap_hours,
+           send_window_enabled: team.send_window_enabled,
+           send_window_days: team.send_window_days,
+           send_window_start_hour: team.send_window_start_hour,
+           send_window_end_hour: team.send_window_end_hour,
+           send_window_time_zone: team.send_window_time_zone}
         end
       end
     end

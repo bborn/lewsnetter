@@ -122,12 +122,19 @@ class Sequence < ApplicationRecord
     enrollments.create!(
       subscriber: subscriber,
       current_step: 0,
-      next_send_at: at + first.delay_minutes.minutes,
+      next_send_at: within_send_window(subscriber, at + first.delay_minutes.minutes),
       state: "active",
       enrolled_at: at
     )
   rescue ActiveRecord::RecordNotUnique
     nil
+  end
+
+  # Pushes a step's due time to the next allowed slot when the team has a
+  # send window on (see SendWindow). Transactional sequences are exempt.
+  def within_send_window(subscriber, time)
+    return time if transactional?
+    SendWindow.new(team).next_allowed_at(subscriber, at: time)
   end
 
   def enrollable?(subscriber, at: Time.current)

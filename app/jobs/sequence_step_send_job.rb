@@ -10,6 +10,10 @@
 # the step is neither skipped nor sent twice, and the steps after it keep
 # their delays, counted from when this one actually goes out. Transactional
 # sequences don't wait and don't count toward the gap.
+#
+# The team's send window (SendWindow) works the same way: a step claimed
+# outside the allowed weekdays/hours, in the recipient's time zone, goes back
+# to wait for the next allowed slot without sending.
 class SequenceStepSendJob < ApplicationJob
   queue_as :default
 
@@ -41,6 +45,14 @@ class SequenceStepSendJob < ApplicationJob
     end
 
     step = sequence.steps[step_index]
+
+    # Outside the team's send window (weekend, night): hold the step until
+    # the next allowed slot. Covers rows queued before the window was set.
+    if step && !sequence.transactional? &&
+        (window_at = SendWindow.new(sequence.team).next_allowed_at(subscriber, at: now)) > now
+      return wait_for_gap!(enrollment_id, claimed_until, window_at)
+    end
+
     gap = MarketingSendGap.new(sequence.team) unless sequence.transactional?
 
     # Checked before the previous step's action is resolved, so that action
