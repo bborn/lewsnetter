@@ -150,7 +150,7 @@ class Account::EmailSendingSetupController < Account::ApplicationController
   # to show. Recomputed after every mutation so the wizard auto-advances.
   def current_step
     return :credentials unless @ses_configuration.persisted? && @ses_configuration.verified?
-    return :domain if @ses_domain.nil?
+    return :domain if @ses_domain.nil? || @ses_domain.unverified?
     return :verify_domain unless @ses_domain.verified?
     return :done if @ses_configuration.last_test_sent_at.present?
     :test
