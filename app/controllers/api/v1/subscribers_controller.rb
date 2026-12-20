@@ -78,7 +78,10 @@ if defined?(Api::V1::ApplicationController)
         begin
           row = JSON.parse(line).deep_symbolize_keys
           row[:custom_attributes] = row.delete(:attributes) if row.key?(:attributes)
-          row[:custom_attributes] = ::Subscribers::AttributeNormalizer.call(row[:custom_attributes]) if row[:custom_attributes].present?
+          if row.key?(:custom_attributes)
+            raise ArgumentError, "attributes must be an object" unless row[:custom_attributes].is_a?(Hash)
+            row[:custom_attributes] = ::Subscribers::AttributeNormalizer.call(row[:custom_attributes])
+          end
 
           outcome = Subscriber.transaction(requires_new: true) do
             company = upsert_company(row.delete(:company))
@@ -173,7 +176,9 @@ if defined?(Api::V1::ApplicationController)
         # store it as `custom_attributes` because ActiveRecord reserves
         # `attributes` as an instance method name.
         attributes = if params[:subscriber].respond_to?(:key?) && params[:subscriber].key?(:attributes)
-          params[:subscriber][:attributes].permit!.to_h
+          value = params[:subscriber][:attributes]
+          raise ActionController::BadRequest, "attributes must be an object" unless value.is_a?(ActionController::Parameters)
+          value.permit!.to_h
         else
           strong_params[:custom_attributes]&.to_h
         end
