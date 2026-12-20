@@ -872,7 +872,7 @@ __metadata:
     stimulus-scroll-reveal: "npm:^3.2.0"
     tailwindcss: "npm:^3.4.17"
     tom-select: "npm:^2.6.1"
-    trix: "npm:^2.1.18"
+    trix: "npm:^2.1.21"
     yalc: "npm:^1.0.0-pre.53"
   languageName: unknown
   linkType: soft
@@ -1573,15 +1573,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dompurify@npm:^3.4.17":
-  version: 3.4.18
-  resolution: "dompurify@npm:3.4.18"
+"dompurify@npm:^3.5.0":
+  version: 3.5.2
+  resolution: "dompurify@npm:3.5.2"
   dependencies:
     "@types/trusted-types": "npm:^2.0.7"
   dependenciesMeta:
     "@types/trusted-types":
       optional: true
-  checksum: 10c0/03c96d4e04ce6588014d008c09bb80e97dc1f905acc28d0be0cf14ea6974f788f5706cac409a5b7b7a73831dbce15ac7ca68c6fe08b2e1522254f06ce6647e87
+  checksum: 10c0/58f591f15cda318f66917d35844ec119b99e00d03b0f3d1de28caf9f36baa36462fdc70199e1bdad321b7a6cce91db6197f7ea50d58292f9cf76de0ecc0c816c
   languageName: node
   linkType: hard
 
@@ -4474,12 +4474,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"trix@npm:^2.0.1, trix@npm:^2.1.18":
-  version: 2.1.18
-  resolution: "trix@npm:2.1.18"
+"trix@npm:^2.0.1, trix@npm:^2.1.21":
+  version: 2.1.21
+  resolution: "trix@npm:2.1.21"
   dependencies:
     dompurify: "npm:^3.2.5"
-  checksum: 10c0/1e6e4c6e993943e2bcfff36dee9a0ca652f2799a19e14f89278e9fa08b84fa96682928cda6c911ddf700208cb37f7b8483248d8eed0422887a588c2663bf22cf
+  checksum: 10c0/2004df9193cf373bf87520400ccc8f0d6d186e670dbaf26079734535c2224785c90b99482b5fb79515d47ebb6a69ea4f7e39d10ccb85be688f225d89ee25adcd
   languageName: node
   linkType: hard
 

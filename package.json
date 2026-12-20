@@ -35,7 +35,7 @@
     "stimulus-scroll-reveal": "^3.2.0",
     "tailwindcss": "^3.4.17",
     "tom-select": "^2.6.1",
-    "trix": "^2.1.18"
+    "trix": "^2.1.21"
   },
   "scripts": {
     "heroku-postbuild": "echo 'This step prevents Heroku from trying to run `yarn build` before ruby and bundler are available. The asset pipeline will call it as part of asset precompilation.'",
@@ -47,7 +47,7 @@
   "packageManager": "yarn@4.2.2",
   "resolutions": {
     "daterangepicker/jquery": "^3.7.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "ws": "^7.5.11",
     "undici": "^6.29.1",
     "yaml": "^2.8.3",
