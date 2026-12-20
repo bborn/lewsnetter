@@ -61,6 +61,38 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     assert_equal :created, result.summary[:subscriptions][:bounce][:action]
   end
 
+  test "a configuration set created between lookup and creation is reused" do
+    ses = build_fake_ses
+    ses[:fake].define_singleton_method(:create_configuration_set) do |_args|
+      raise Aws::SESV2::Errors::AlreadyExistsException.new(nil, "already exists")
+    end
+    sns = build_fake_sns(existing_subscriptions_by_topic: {})
+    install_client_stubs(ses: ses, sns: sns)
+
+    result = Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
+
+    assert result.ok?, result.error_message
+    assert_equal :exists, result.summary[:configuration_set][:action]
+    assert_equal 3, ses[:calls].count { |call| call[:op] == :create_configuration_set_event_destination }
+  end
+
+  test "a configuration set creation error is reported without skipping the topics" do
+    ses = build_fake_ses
+    ses[:fake].define_singleton_method(:create_configuration_set) do |_args|
+      raise Aws::SESV2::Errors::ServiceError.new(nil, "creation denied")
+    end
+    sns = build_fake_sns(existing_subscriptions_by_topic: {})
+    install_client_stubs(ses: ses, sns: sns)
+
+    result = Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
+
+    refute result.ok?
+    assert_includes result.error_message, "configuration_set: creation denied"
+    assert_equal "creation denied", result.summary[:configuration_set][:error]
+    assert_equal 3, sns[:subscribe_calls].size
+    assert_predicate @team.ses_configuration.reload.sns_bounce_topic_arn, :present?
+  end
+
   test "each topic is routable when SNS receives its subscription request" do
     unroutable = []
     fake_sns = build_fake_sns(existing_subscriptions_by_topic: {}) do |arn|
