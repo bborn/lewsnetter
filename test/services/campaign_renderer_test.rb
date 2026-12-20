@@ -817,4 +817,35 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert html.index("The real body") < html.index("AFTER"), "campaign body moved"
     assert_equal 1, html.scan("{{body}}").size
   end
+
+  # Campaign MJML and template MJML are team-authored. A stylesheet <link> in
+  # them must never make the renderer read a file off the server's disk.
+  test "does not read local files named by a stylesheet link in campaign MJML" do
+    Dir.mktmpdir do |dir|
+      css = File.join(dir, "outside.css")
+      File.write(css, ".probe { color: #a1b2c3; }")
+      mjml = <<~MJML
+        <mjml>
+          <mj-head>
+            <mj-raw><link rel="stylesheet" href="#{css}"></mj-raw>
+          </mj-head>
+          <mj-body>
+            <mj-raw><link rel="stylesheet" href="#{css}"></mj-raw>
+            <mj-raw><p class="probe">probe</p></mj-raw>
+          </mj-body>
+        </mjml>
+      MJML
+
+      @campaign.update!(body_mjml: mjml)
+      html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+      assert_includes html, "probe"
+      refute_match(/a1b2c3/i, html)
+
+      @template.update!(mjml_body: mjml.sub("<mj-raw><p", "<mj-section><mj-column><mj-text>{{body}}</mj-text></mj-column></mj-section><mj-raw><p"))
+      @campaign.update!(body_mjml: nil, body_markdown: "Hello")
+      html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+      assert_includes html, "probe"
+      refute_match(/a1b2c3/i, html)
+    end
+  end
 end
