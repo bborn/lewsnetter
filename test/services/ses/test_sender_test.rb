@@ -22,6 +22,16 @@ class Ses::TestSenderTest < ActiveSupport::TestCase
     client.api_requests.find { |r| r[:operation_name] == :send_email }[:params]
   end
 
+  test "quotes the sender display name in the From address" do
+    @sender.update!(name: "June \"J\" \\ Team\r\nNews")
+    assert_equal "\"June \\\"J\\\" \\\\ Team News\" <#{@sender.email}>", sent_params[:from_email_address]
+  end
+
+  test "uses the bare email when the sender has no display name" do
+    @sender.update!(name: " ")
+    assert_equal @sender.email, sent_params[:from_email_address]
+  end
+
   test "sets Reply-To when the sender address has one" do
     @sender.update!(reply_to: "support@example.com")
     assert_equal ["support@example.com"], sent_params[:reply_to_addresses]
