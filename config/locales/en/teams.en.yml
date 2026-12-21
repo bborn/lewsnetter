@@ -13,10 +13,40 @@ en:
         heading: *marketing_send_gap_hours
         placeholder: No minimum
         help: "The fewest hours between two marketing emails to one subscriber, counting campaigns and sequences together. Anyone emailed more recently is left out of a campaign, and their next sequence email is sent once the time has passed. Transactional sequences are always sent right away. Leave blank for no minimum."
+      send_window_enabled:
+        _: &send_window_enabled Send window
+        label: *send_window_enabled
+        heading: *send_window_enabled
+        help: "Only send sequence steps on the allowed days and hours, in the recipient's time zone."
+      send_window_days:
+        _: &send_window_days Send window days
+        label: *send_window_days
+        heading: *send_window_days
+        help: "Allowed weekdays, 0 (Sunday) to 6 (Saturday)."
+      send_window_start_hour:
+        _: &send_window_start_hour Send window start hour
+        label: *send_window_start_hour
+        heading: *send_window_start_hour
+        help: "First allowed hour of the day, 0 to 23."
+      send_window_end_hour:
+        _: &send_window_end_hour Send window end hour
+        label: *send_window_end_hour
+        heading: *send_window_end_hour
+        help: "Hour the window closes (exclusive), 1 to 24."
+      send_window_time_zone:
+        _: &send_window_time_zone Send window time zone
+        label: *send_window_time_zone
+        heading: *send_window_time_zone
+        help: "Zone used when a subscriber has no valid \"timezone\" or \"time_zone\" attribute."
       # 🚅 super scaffolding will insert new fields above this line.
   activerecord:
     attributes:
       team:
         _:
         marketing_send_gap_hours: *marketing_send_gap_hours
+        send_window_enabled: *send_window_enabled
+        send_window_days: *send_window_days
+        send_window_start_hour: *send_window_start_hour
+        send_window_end_hour: *send_window_end_hour
+        send_window_time_zone: *send_window_time_zone
         # 🚅 super scaffolding will insert new activerecord attributes above this line.

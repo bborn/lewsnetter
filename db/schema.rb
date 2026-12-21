@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_152107) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -812,6 +812,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_152107) do
     t.string "stripe_customer_id"
     t.boolean "sequences_enabled", default: false, null: false
     t.integer "marketing_send_gap_hours"
+    t.boolean "send_window_enabled", default: false, null: false
+    t.json "send_window_days", default: [1, 2, 3, 4, 5], null: false
+    t.integer "send_window_start_hour", default: 8, null: false
+    t.integer "send_window_end_hour", default: 18, null: false
+    t.string "send_window_time_zone"
   end
 
   create_table "users", force: :cascade do |t|

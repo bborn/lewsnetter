@@ -44,11 +44,22 @@ class Team < ApplicationRecord
   # Minimum hours between two marketing emails to one subscriber (see
   # MarketingSendGap). Nil means no gap. Capped at a year.
   validates :marketing_send_gap_hours, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 24 * 365}, allow_nil: true
+  validates :send_window_start_hour, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 23}
+  validates :send_window_end_hour, numericality: {only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 24}
+  validate :send_window_is_coherent
   # 🚅 add validations above.
 
   # Blank or 0 from a form or API call means "no gap".
   before_validation do
     self.marketing_send_gap_hours = nil if marketing_send_gap_hours_before_type_cast.to_s.strip.in?(["", "0"])
+  end
+  # Form-encoded API calls send weekdays as strings ("1"); store integers, sorted.
+  before_validation do
+    if send_window_days.is_a?(Array)
+      self.send_window_days = send_window_days
+        .map { |d| (d.is_a?(String) && d.strip.match?(/\A\d+\z/)) ? d.to_i : d }
+        .then { |days| days.all?(Integer) ? days.uniq.sort : days }
+    end
   end
   # Seed every brand-new team with sample subscribers + a draft campaign
   # so the first thing a user sees isn't an empty dashboard. Idempotent;
@@ -78,6 +89,21 @@ class Team < ApplicationRecord
     patterns = entries.map { |e| e.start_with?("@") ? "%#{e}" : e }
     clause = (["LOWER(email) LIKE ?"] * patterns.length).join(" OR ")
     users.where(clause, *patterns).exists?
+  end
+
+  def send_window_is_coherent
+    days = send_window_days
+    if !days.is_a?(Array) || !days.all? { |d| d.is_a?(Integer) && d.between?(0, 6) }
+      errors.add(:send_window_days, "must be weekday numbers 0 (Sunday) to 6 (Saturday)")
+    elsif send_window_enabled? && days.empty?
+      errors.add(:send_window_days, "can't be empty while the send window is on")
+    end
+    if send_window_start_hour && send_window_end_hour && send_window_start_hour >= send_window_end_hour
+      errors.add(:send_window_end_hour, "must be after the start hour")
+    end
+    if send_window_time_zone.present? && SendWindow.find_zone(send_window_time_zone).nil?
+      errors.add(:send_window_time_zone, "isn't a valid time zone")
+    end
   end
   # 🚅 add methods above.
 end

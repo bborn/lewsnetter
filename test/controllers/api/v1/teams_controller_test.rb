@@ -61,6 +61,9 @@ class Api::V1::TeamsControllerTest < Api::Test
         time_zone: "Pacific Time (US & Canada)",
         locale: "Alternative String Value",
         marketing_send_gap_hours: 48,
+        send_window_enabled: true,
+        send_window_days: [1, 2],
+        send_window_time_zone: "America/Chicago",
         # 🚅 super scaffolding will also insert new fields above this line.
       }
     }
@@ -77,6 +80,8 @@ class Api::V1::TeamsControllerTest < Api::Test
     assert_equal @team.locale, "Alternative String Value"
     assert_equal 48, @team.marketing_send_gap_hours
     assert_equal 48, response.parsed_body["marketing_send_gap_hours"]
+    assert @team.send_window_enabled
+    assert_equal [1, 2], response.parsed_body["send_window_days"]
     # 🚅 super scaffolding will additionally insert new fields above this line.
 
     # Also ensure we can't do that same action as another user.

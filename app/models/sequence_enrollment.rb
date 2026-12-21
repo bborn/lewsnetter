@@ -33,7 +33,7 @@ class SequenceEnrollment < ApplicationRecord
     step_count = sequence.steps.size
     if (next_step = sequence.steps[next_index])
       update!(current_step: next_index, attempts: 0,
-        next_send_at: at + next_step.delay_minutes.minutes)
+        next_send_at: sequence.within_send_window(subscriber, at + next_step.delay_minutes.minutes))
     elsif next_index == step_count && sequence.finish_after_minutes.positive?
       update!(current_step: next_index, attempts: 0,
         next_send_at: at + sequence.finish_after_minutes.minutes)
