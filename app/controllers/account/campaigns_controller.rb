@@ -61,10 +61,14 @@ class Account::CampaignsController < Account::ApplicationController
   # DELETE /account/campaigns/:id
   # DELETE /account/campaigns/:id.json
   def destroy
-    @campaign.destroy
     respond_to do |format|
-      format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
-      format.json { head :no_content }
+      if @campaign.destroy
+        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
+        format.json { head :no_content }
+      else
+        format.html { redirect_to [:account, @campaign], alert: @campaign.errors.full_messages.to_sentence }
+        format.json { render json: @campaign.errors, status: :unprocessable_entity }
+      end
     end
   end
 
