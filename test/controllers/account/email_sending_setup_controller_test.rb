@@ -253,16 +253,68 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a campaign can be sent once the wizard's test send succeeds" do
+    with_ses_client(configuration_sets: []) do |client|
+      submit_verified_domain
+      assert_test_sent_from(client, "noreply@hey.example.com")
+
+      campaign = @team.campaigns.create!(sender_address: @team.sender_addresses.first, subject: "Hello",
+        body_markdown: "Hi", plain_text_only: true)
+      subscriber = @team.subscribers.create!(email: "reader@example.com", subscribed: true)
+      result = SesSender.send_bulk(campaign: campaign, subscribers: [subscriber])
+
+      assert_empty result.failed.map { |failure| failure[:error] }
+      assert_equal 1, result.message_ids.size
+    end
+  end
+
+  test "the test step reports a configuration set the credentials may not create" do
+    with_ses_client(configuration_sets: []) do |client|
+      submit_verified_domain
+      client.stub_responses(:create_configuration_set,
+        Aws::SESV2::Errors::AccessDeniedException.new(nil, "not authorized to perform: ses:CreateConfigurationSet"))
+
+      post account_team_setup_test_email_sending_path(@team)
+
+      assert_response :unprocessable_entity
+      assert_match "not authorized to perform: ses:CreateConfigurationSet", response.body
+      assert_nil @team.ses_configuration.reload.last_test_sent_at
+    end
+  end
+
+  test "the credentials step shows the IAM policy from the SES docs" do
+    documented = Rails.root.join("docs/setup-ses.md").read[/```json\n(.*?)```/m, 1]
+
+    get account_team_setup_email_sending_path(@team)
+
+    assert_equal policy_actions(documented), policy_actions(css_select("pre").first.text)
+  end
+
   private
 
-  def with_ses_client(verification_status: "SUCCESS")
+  def policy_actions(json)
+    JSON.parse(json).fetch("Statement").flat_map { |statement| statement.fetch("Action") }.sort
+  end
+
+  # `configuration_sets` are the sets the account has. Like SES, the client
+  # refuses to look up or send through any other.
+  def with_ses_client(verification_status: "SUCCESS", configuration_sets: ["lewsnetter-default"])
     @team.create_ses_configuration!(region: "us-east-1",
       encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s", status: "verified")
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     client.stub_responses(:create_email_identity, "AlreadyExistsException")
     client.stub_responses(:get_email_identity, verification_status: verification_status,
       dkim_attributes: {status: verification_status, tokens: %w[a b c]})
-    client.stub_responses(:send_email, message_id: "msg-test-1")
+    require_set = ->(name, response) {
+      next response if name.nil? || configuration_sets.include?(name)
+      Aws::SESV2::Errors::NotFoundException.new(nil, "Configuration set <#{name}> does not exist.")
+    }
+    client.stub_responses(:get_configuration_set, ->(context) { require_set.call(context.params[:configuration_set_name], {}) })
+    client.stub_responses(:create_configuration_set, ->(context) {
+      configuration_sets << context.params[:configuration_set_name]
+      {}
+    })
+    client.stub_responses(:send_email, ->(context) { require_set.call(context.params[:configuration_set_name], {message_id: "msg-test-1"}) })
     original = Ses::ClientFor.method(:call)
     Ses::ClientFor.define_singleton_method(:call) { |_team| client }
     begin

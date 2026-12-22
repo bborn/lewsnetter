@@ -85,7 +85,7 @@ In the app, navigate to **Email Sending → Setup** (route: `account_team_setup_
    ```
 
    The wizard polls `Ses::DomainIdentityChecker` every few seconds. When all three CNAMEs propagate and SES verifies them, the domain flips to `verified` and Lewsnetter auto-provisions `noreply@yourbrand.com` as your first sender address.
-4. **Test send.** Lewsnetter sends a real, signed test email through your SES to the inbox of your choice via `Ses::TestSender`. If you receive it, you're done.
+4. **Test send.** Lewsnetter creates your configuration set (`lewsnetter-default` unless you picked another name) if SES doesn't have it yet, then sends a real, signed test email through it to your own inbox via `Ses::TestSender`. If you receive it, you're done.
 
 DNS propagation usually completes in minutes if you're on Cloudflare/Route53, but can take up to 48 hours on slower registrars. The wizard keeps polling — you can close the tab and come back.
 
@@ -135,7 +135,7 @@ For richer per-campaign stats (delivered counts, not just bounce/complaint), hav
 
 Cleanest. One SNS topic receives everything for all sends from this configuration set.
 
-1. In SES → **Configuration sets**, open `lewsnetter-default` (created automatically the first time you connect; you can rename it in the Email Sending settings).
+1. In SES → **Configuration sets**, open `lewsnetter-default` (created by the setup wizard's test send; you can choose another name in the Email Sending settings).
 2. Add an **Event destination** of type **SNS**.
 3. Pick (or create) an SNS topic — e.g. `lewsnetter-ses-events`.
 4. Check the events you care about. For Lewsnetter, enable at minimum:

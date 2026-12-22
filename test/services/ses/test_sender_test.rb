@@ -40,4 +40,9 @@ class Ses::TestSenderTest < ActiveSupport::TestCase
   test "omits Reply-To when the sender address has none" do
     refute sent_params.key?(:reply_to_addresses)
   end
+
+  test "sends through the team's own configuration set" do
+    @team.create_ses_configuration!(region: "us-east-1", configuration_set_name: "team-newsletters")
+    assert_equal "team-newsletters", sent_params[:configuration_set_name]
+  end
 end
