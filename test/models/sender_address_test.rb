@@ -33,6 +33,20 @@ class SenderAddressTest < ActiveSupport::TestCase
     assert_equal "Daily News", sender.name
   end
 
+  test "sends a name with other characters as encoded words, outside quotes" do
+    sender = SenderAddress.new(team: @team, email: "news@example.com", name: "Zoë \"Z\"\r\nNews")
+    assert_equal "=?UTF-8?B?Wm/DqyAiWiIgTmV3cw==?= <news@example.com>", sender.formatted_from_address
+  end
+
+  test "splits a long name into encoded words that mail clients join again" do
+    name = "ニュースレター編集部からのお知らせ" * 3
+    from = SenderAddress.new(team: @team, email: "news@example.com", name: name).formatted_from_address
+
+    assert_equal name, Mail::Encodings.value_decode(Mail::Address.new(from).display_name)
+    # RFC 2047 allows at most 75 characters in one encoded word.
+    assert_operator from.scan(/=\?\S+\?=/).map(&:size).max, :<=, 75
+  end
+
   test "reply_to is optional" do
     assert SenderAddress.new(team: @team, email: "a@example.com").valid?
     assert SenderAddress.new(team: @team, email: "a@example.com", reply_to: "").valid?

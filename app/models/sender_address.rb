@@ -28,13 +28,17 @@ class SenderAddress < ApplicationRecord
 
   # 🚅 add delegations above.
 
-  # The From address for SES sends. The name goes inside a quoted string,
-  # so a quote or backslash in it is escaped and a line break becomes a space.
+  # The From address for SES sends. SES accepts only ASCII here, so any other
+  # name is sent as RFC 2047 encoded words, which mail clients decode. An ASCII
+  # name goes inside a quoted string, so a quote or backslash in it is escaped.
+  # A line break becomes a space.
   def formatted_from_address
     return email if name.blank?
 
-    display_name = name.gsub(/[\r\n]+/, " ").gsub(/["\\]/) { |character| "\\#{character}" }
-    %("#{display_name}" <#{email}>)
+    display_name = name.gsub(/[\r\n]+/, " ")
+    return "#{Mail::Encodings.b_value_encode(display_name, "UTF-8")} <#{email}>" unless display_name.ascii_only?
+
+    %("#{display_name.gsub(/["\\]/) { |character| "\\#{character}" }}" <#{email}>)
   end
 
   # Addresses for the SES `reply_to_addresses` argument. Empty when no
