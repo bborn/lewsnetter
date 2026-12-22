@@ -259,13 +259,16 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
       submit_verified_domain
       assert_test_sent_from(client, "noreply@hey.example.com")
 
+      @team.ses_configuration.update!(physical_postal_address: "123 Main St, Austin, TX 78701")
       campaign = @team.campaigns.create!(sender_address: @team.sender_addresses.first, subject: "Hello",
-        body_markdown: "Hi", plain_text_only: true)
+        body_markdown: "Hi#{EMAIL_FOOTER}", plain_text_only: true)
       subscriber = @team.subscribers.create!(email: "reader@example.com", subscribed: true)
       result = SesSender.send_bulk(campaign: campaign, subscribers: [subscriber])
 
+      assert_nil result.refusal
       assert_empty result.failed.map { |failure| failure[:error] }
       assert_equal 1, result.message_ids.size
+      assert_equal 1, client.api_requests.count { |request| request[:operation_name] == :get_configuration_set }
     end
   end
 
@@ -317,7 +320,7 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     })
     client.stub_responses(:send_email, ->(context) { require_set.call(context.params[:configuration_set_name], {message_id: "msg-test-1"}) })
     original = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
     begin
       yield client
     ensure

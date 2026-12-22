@@ -18,6 +18,11 @@ class Team::SesConfiguration < ApplicationRecord
   # The form ends the sentence.
   ANOTHER_TEAMS_HOST = "is another team's link host. Use another one, or contact support if this one is yours"
 
+  # Together these decide which SES configuration set a send uses.
+  CONFIGURATION_SET_ATTRIBUTES = %w[
+    encrypted_access_key_id encrypted_secret_access_key region configuration_set_name
+  ].freeze
+
   scope :verified, -> { where(status: "verified") }
   # 🚅 add scopes above.
 
@@ -53,6 +58,10 @@ class Team::SesConfiguration < ApplicationRecord
     throw :abort
   end
   after_save(if: :saved_change_to_unsubscribe_host?) { SignupForm.published.where(team_id: team_id).find_each(&:close_without_address!) }
+
+  # Another account, region or name can mean another configuration set, so the
+  # next send has to look it up again (see SesSender.ensure_configuration_set).
+  before_save { self.configuration_set_checked_at = nil if (changed & CONFIGURATION_SET_ATTRIBUTES).any? }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
