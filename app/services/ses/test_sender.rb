@@ -4,7 +4,8 @@ module Ses
   # Sends a hardcoded "you're wired up" test email through the team's own
   # SES configuration. Used as the final step of the SES setup wizard so
   # the user closes the loop with a real, verified send before building a
-  # campaign.
+  # campaign. It goes through the team's configuration set, creating the set
+  # if needed, because campaign sends name that set and fail without it.
   #
   # Returns a Result with ok:, message_id:, and an error_message: on
   # failure. Never raises — the wizard surfaces failures inline.
@@ -21,9 +22,12 @@ module Ses
 
     def call
       client = Ses::ClientFor.call(@team)
+      configuration_set_name = @team.ses_configuration&.configuration_set_name.presence || SnsAutoWire::CONFIGURATION_SET_NAME
+      ConfigurationSet.find_or_create(client: client, name: configuration_set_name)
       from = @sender_address.formatted_from_address
       send_args = {
         from_email_address: from,
+        configuration_set_name: configuration_set_name,
         destination: {to_addresses: [@to_email]},
         content: {
           simple: {

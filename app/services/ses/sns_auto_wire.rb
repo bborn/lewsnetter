@@ -94,26 +94,11 @@ module Ses
       Result.new(ok: false, summary: @summary, error_message: message)
     end
 
-    # SESv2 CreateConfigurationSet is idempotent only in the sense that a
-    # second call with the same name raises AlreadyExists — which we treat
-    # as success. We also call DescribeConfigurationSet (SES v1) is *not*
-    # part of SESv2; SESv2's GetConfigurationSet returns the set details
-    # if present, NotFound if not. Use that for the "exists?" probe.
     def ensure_configuration_set(configuration_set_name)
-      @summary[:configuration_set][:action] = find_or_create_configuration_set(configuration_set_name)
-    rescue Aws::SESV2::Errors::AlreadyExistsException
-      @summary[:configuration_set][:action] = :exists
+      @summary[:configuration_set][:action] = Ses::ConfigurationSet.find_or_create(client: @ses, name: configuration_set_name)
     rescue Aws::SESV2::Errors::ServiceError => e
       @errors << "configuration_set: #{e.message}"
       @summary[:configuration_set][:error] = e.message
-    end
-
-    def find_or_create_configuration_set(name)
-      @ses.get_configuration_set(configuration_set_name: name)
-      :exists
-    rescue Aws::SESV2::Errors::NotFoundException
-      @ses.create_configuration_set(configuration_set_name: name)
-      :created
     end
 
     # SNS CreateTopic is genuinely idempotent — re-creating with the same
