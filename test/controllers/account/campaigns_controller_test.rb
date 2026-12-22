@@ -115,6 +115,28 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'input[type="checkbox"][name="campaign[plain_text_only]"]', false
   end
 
+  test "a sequence step's email page links to its step in place of Delete" do
+    @team.update!(sequences_enabled: true)
+    sequence = FactoryBot.create(:sequence, team: @team, name: "Welcome series")
+    step = FactoryBot.create(:sequence_step, sequence: sequence)
+    campaign = step.reload.campaign
+    assert_equal "sequence", campaign.status
+
+    get account_campaign_url(campaign)
+
+    assert_response :success
+    assert_select "footer.campaign-show-footer form[action=?]", account_campaign_path(campaign), count: 0
+    assert_select "footer.campaign-show-footer a[href=?]", edit_account_sequence_step_path(step),
+      text: "Edit or remove this step in Welcome series"
+  end
+
+  test "a draft campaign page still offers Delete" do
+    get account_campaign_url(@campaign)
+
+    assert_response :success
+    assert_select "footer.campaign-show-footer form[action=?]", account_campaign_path(@campaign), count: 1
+  end
+
   test "show disables send when recipient_count is 0" do
     # No subscribers on the team, no segment — recipient_count resolves to 0.
     assert_equal 0, @campaign.recipient_count

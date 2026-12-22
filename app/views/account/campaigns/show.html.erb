@@ -400,7 +400,15 @@
           ============================================================ %>
       <footer class="campaign-show-footer">
         <%= link_to t('global.buttons.back'), [:account, @team, :campaigns], class: "campaign-show-footer__link" %>
-        <% if can? :destroy, @campaign %>
+        <%# A sequence step's email can only go away with its step
+            (Campaign#keep_while_step_exists), so point there instead. %>
+        <% if @campaign.sequence? && (step = @campaign.sequence_step) %>
+          <% if @campaign.team.sequences_enabled? && can?(:manage, @campaign.team) %>
+            <%= link_to "Edit or remove this step in #{step.sequence.name}",
+                  edit_account_sequence_step_path(step),
+                  class: "campaign-show-footer__link" %>
+          <% end %>
+        <% elsif can? :destroy, @campaign %>
           <%= button_to t('.buttons.destroy'),
                 [:account, @campaign],
                 method: :delete,
