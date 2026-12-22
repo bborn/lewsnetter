@@ -42,13 +42,13 @@ module Mcp
 
           result = Delete.new.invoke(arguments: {"id" => step.campaign_id}, context: @ctx)
 
-          assert_match(/remove the step instead/, result[:error])
+          assert_match(/Remove the step instead/, result[:error])
           assert_nil result[:deleted]
           assert @team.campaigns.exists?(step.campaign_id)
           assert SequenceStep.exists?(step.id)
 
           agent_result = Chats::ToolAdapter.adapt(Delete, context: @ctx).new.call("id" => step.campaign_id)
-          assert_match(/remove the step instead/, agent_result[:error])
+          assert_match(/Remove the step instead/, agent_result[:error])
         end
       end
     end

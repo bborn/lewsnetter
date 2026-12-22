@@ -448,7 +448,7 @@ class Campaign < ApplicationRecord
   def keep_while_step_exists
     return if destroyed_by_association
     return unless status == "sequence" && SequenceStep.exists?(campaign_id: id)
-    errors.add(:base, "belongs to a sequence step; remove the step instead")
+    errors.add(:base, "This email belongs to a sequence step. Remove the step instead.")
     throw :abort
   end
 

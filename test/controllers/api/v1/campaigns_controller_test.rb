@@ -9,7 +9,7 @@ class Api::V1::CampaignsControllerTest < Api::V1::Test
     end
 
     assert_response :unprocessable_entity
-    assert_match(/remove the step instead/, response.parsed_body.fetch("base").first)
+    assert_match(/Remove the step instead/, response.parsed_body.fetch("base").first)
     assert step.reload.campaign
   end
 

@@ -540,12 +540,12 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
       delete account_campaign_path(campaign)
     end
     assert_redirected_to account_campaign_path(campaign)
-    assert_match(/remove the step instead/, flash[:alert])
+    assert_match(/Remove the step instead/, flash[:alert])
     assert_nil flash[:notice]
 
     delete account_campaign_path(campaign), as: :json
     assert_response :unprocessable_entity
-    assert_match(/remove the step instead/, response.parsed_body.fetch("base").first)
+    assert_match(/Remove the step instead/, response.parsed_body.fetch("base").first)
     assert_equal campaign.id, step.reload.campaign_id
   end
 
