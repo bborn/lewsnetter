@@ -326,7 +326,7 @@ gem "mjml-rails"
 # Markdown → HTML for the campaign body authoring path. The body markdown is
 # rendered with SAFE options (no raw HTML) and substituted into the email
 # template's `{{body}}` placeholder before MJML compilation.
-gem "commonmarker"
+gem "commonmarker", "~> 2.10" # 3.x changes rendering defaults; upgrade deliberately
 
 # `premailer-rails` is already included in Bullet Train's bundle above —
 # no need to duplicate here.
