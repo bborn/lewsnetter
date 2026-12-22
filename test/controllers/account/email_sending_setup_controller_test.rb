@@ -265,6 +265,7 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
 
       assert_empty result.failed.map { |failure| failure[:error] }
       assert_equal 1, result.message_ids.size
+      assert_equal 1, client.api_requests.count { |request| request[:operation_name] == :get_configuration_set }
     end
   end
 

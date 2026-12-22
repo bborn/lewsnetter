@@ -13,6 +13,11 @@ class Team::SesConfiguration < ApplicationRecord
 
   STATUSES = %w[unconfigured verifying verified failed].freeze
 
+  # Together these decide which SES configuration set a send uses.
+  CONFIGURATION_SET_ATTRIBUTES = %w[
+    encrypted_access_key_id encrypted_secret_access_key region configuration_set_name
+  ].freeze
+
   scope :verified, -> { where(status: "verified") }
   # 🚅 add scopes above.
 
@@ -27,6 +32,9 @@ class Team::SesConfiguration < ApplicationRecord
   validates :physical_postal_address, length: {maximum: 500}, allow_blank: true
   # 🚅 add validations above.
 
+  # Another account, region or name can mean another configuration set, so the
+  # next send has to look it up again (see SesSender.ensure_configuration_set).
+  before_save { self.configuration_set_checked_at = nil if (changed & CONFIGURATION_SET_ATTRIBUTES).any? }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.

@@ -135,7 +135,7 @@ For richer per-campaign stats (delivered counts, not just bounce/complaint), hav
 
 Cleanest. One SNS topic receives everything for all sends from this configuration set.
 
-1. In SES → **Configuration sets**, open `lewsnetter-default` (created by the setup wizard's test send; you can choose another name in the Email Sending settings).
+1. In SES → **Configuration sets**, open `lewsnetter-default` (created by the setup wizard's test send, or by your first campaign or sequence send if you skipped the wizard; you can choose another name in the Email Sending settings).
 2. Add an **Event destination** of type **SNS**.
 3. Pick (or create) an SNS topic — e.g. `lewsnetter-ses-events`.
 4. Check the events you care about. For Lewsnetter, enable at minimum:

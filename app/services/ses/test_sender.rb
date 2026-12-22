@@ -38,7 +38,9 @@ module Ses
       }
       send_args[:reply_to_addresses] = @sender_address.reply_to_addresses if @sender_address.reply_to.present?
       response = client.send_email(**send_args)
-      @team.ses_configuration&.update_column(:last_test_sent_at, Time.current)
+      # The send went through the set, so the first campaign needn't look it up.
+      now = Time.current
+      @team.ses_configuration&.update_columns(last_test_sent_at: now, configuration_set_checked_at: now)
       Result.new(ok: true, message_id: response.message_id)
     rescue Ses::ClientFor::NotConfigured => e
       Result.new(ok: false, error_message: "SES credentials aren't configured yet (#{e.message}).")
