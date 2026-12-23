@@ -155,4 +155,14 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
 
     assert_equal "Theirs", other_sub.reload.name
   end
+
+  test "a new row for an address that unsubscribed starts unsubscribed" do
+    @team.subscribers.create!(email: "jane@example.com", subscribed: false, unsubscribed_at: 1.day.ago)
+
+    assert_difference -> { @team.subscribers.count }, 1 do
+      ImportSubscribersJob.perform_now(import_csv("external_id,email,subscribed\napp-1,Jane@Example.com,true\n").id)
+    end
+
+    assert_not @team.subscribers.find_by(external_id: "app-1")[:subscribed]
+  end
 end
