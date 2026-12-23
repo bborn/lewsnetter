@@ -99,4 +99,97 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
   ensure
     ENV["LEWSNETTER_ABUSE_EMAIL"] = original
   end
+
+  test "GET unsubscribes every row of the team that has the address" do
+    imported = @team.subscribers.create!(email: "u@example.com", subscribed: true)
+    legacy = create_legacy_subscriber(@team, "U@Example.com", external_id: "u-legacy", subscribed: true)
+    [@subscriber, imported, legacy].each { |row| row.subscribe("newsletter") }
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    [@subscriber, imported, legacy].each do |row|
+      assert_not row.reload.subscribed
+      assert_not_nil row.unsubscribed_at
+      assert_equal @subscriber.unsubscribed_at, row.unsubscribed_at
+      assert_not row.subscribed?("newsletter")
+    end
+  end
+
+  test "POST one-click unsubscribes every row of the team that has the address" do
+    imported = @team.subscribers.create!(email: "u@example.com", subscribed: true)
+    legacy = create_legacy_subscriber(@team, "U@Example.com", external_id: "u-legacy", subscribed: true)
+
+    post "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    [@subscriber, imported, legacy].each do |row|
+      assert_not row.reload.subscribed
+      assert_not_nil row.unsubscribed_at
+    end
+  end
+
+  test "GET through a row stored with spaces around the address unsubscribes that row too" do
+    legacy = create_legacy_subscriber(@team, " u@example.com ", external_id: "u-legacy", subscribed: true)
+    [@subscriber, legacy].each { |row| row.subscribe("newsletter") }
+
+    get "/unsubscribe/#{legacy.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    [@subscriber, legacy].each do |row|
+      assert_not row.reload.subscribed
+      assert_not row.subscribed?("newsletter")
+    end
+  end
+
+  test "the next campaign does not mail an address that unsubscribed through another row" do
+    @team.subscribers.create!(email: "u@example.com", subscribed: true)
+    @team.subscribers.create!(email: "reader@example.com", subscribed: true)
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+    assert_response :success
+
+    campaign = create(
+      :campaign,
+      team: @team,
+      status: "draft",
+      all_subscribers_confirmed: true,
+      body_markdown: "Hi",
+      plain_text_only: true
+    )
+
+    original = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+    begin
+      SendCampaignJob.perform_now(campaign.id)
+    ensure
+      Rails.application.config.ses_client = original
+    end
+
+    assert_equal ["reader@example.com"], campaign.deliveries.sent.map { |delivery| delivery.subscriber.email }
+  end
+
+  test "another team's subscriber with the same address stays subscribed" do
+    other_team_subscriber = create(:team).subscribers.create!(email: "u@example.com", subscribed: true)
+    other_team_subscriber.subscribe("newsletter")
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    assert other_team_subscriber.reload.subscribed
+    assert_nil other_team_subscriber.unsubscribed_at
+    assert other_team_subscriber.subscribed?("newsletter")
+  end
+
+  test "an already-unsubscribed duplicate row keeps its earlier unsubscribed_at" do
+    earlier = @team.subscribers.create!(email: "u@example.com", subscribed: true)
+    earlier.update_columns(subscribed: false, unsubscribed_at: 3.days.ago.floor)
+
+    assert_no_changes -> { earlier.reload.unsubscribed_at } do
+      get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+    end
+
+    assert_response :success
+    assert_not earlier.reload.subscribed
+  end
 end

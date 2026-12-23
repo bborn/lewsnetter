@@ -28,20 +28,28 @@ class UnsubscribeController < ApplicationController
     end
 
     list = "newsletter"
+    matching = subscriber.team.subscribers.with_email(subscriber.email)
     # Mailkick's has_subscriptions macro defines a positional-arg unsubscribe.
     # We guard with respond_to? so the controller still works if mailkick is
     # removed later.
     if subscriber.respond_to?(:unsubscribe)
-      begin
-        subscriber.unsubscribe(list)
+      ([subscriber] | matching.to_a).each do |row|
+        row.unsubscribe(list)
       rescue ArgumentError
         # Fall through; we still flip the legacy boolean below.
       end
     end
 
+    unsubscribed_at = Time.current
     subscriber.update_columns(
       subscribed: false,
-      unsubscribed_at: Time.current
+      unsubscribed_at: unsubscribed_at
+    )
+    # One person can have several rows (an import by email and a sync by
+    # external_id), and a campaign mails any of them that is still subscribed.
+    matching.subscribed.update_all(
+      subscribed: false,
+      unsubscribed_at: unsubscribed_at
     )
 
     @subscriber = subscriber
