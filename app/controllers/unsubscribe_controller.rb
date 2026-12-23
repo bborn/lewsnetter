@@ -27,22 +27,14 @@ class UnsubscribeController < ApplicationController
       return
     end
 
-    list = "newsletter"
-    # Mailkick's has_subscriptions macro defines a positional-arg unsubscribe.
-    # We guard with respond_to? so the controller still works if mailkick is
-    # removed later.
-    if subscriber.respond_to?(:unsubscribe)
-      begin
-        subscriber.unsubscribe(list)
-      rescue ArgumentError
-        # Fall through; we still flip the legacy boolean below.
-      end
-    end
+    # A person can be several rows in the team sharing one address (an import
+    # by email plus a sync by external_id). Unsubscribe all of them, as bounces
+    # and complaints do, so the next campaign can't pick the other row.
+    rows = subscriber.team.subscribers.with_email(subscriber.email)
+      .or(Subscriber.where(id: subscriber.id))
+    rows.each { |row| unsubscribe_row(row) }
 
-    subscriber.update_columns(
-      subscribed: false,
-      unsubscribed_at: Time.current
-    )
+    subscriber.reload
 
     @subscriber = subscriber
     @team = subscriber.team
@@ -53,6 +45,24 @@ class UnsubscribeController < ApplicationController
   end
 
   private
+
+  def unsubscribe_row(subscriber)
+    # Mailkick's has_subscriptions macro defines a positional-arg unsubscribe.
+    # We guard with respond_to? so the controller still works if mailkick is
+    # removed later.
+    if subscriber.respond_to?(:unsubscribe)
+      begin
+        subscriber.unsubscribe("newsletter")
+      rescue ArgumentError
+        # Fall through; we still flip the legacy boolean below.
+      end
+    end
+
+    subscriber.update_columns(
+      subscribed: false,
+      unsubscribed_at: Time.current
+    )
+  end
 
   # Where a re-subscribe request should go: the sender the subscriber last
   # heard from (its Reply-To if set), else any of the team's senders,

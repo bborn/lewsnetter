@@ -23,6 +23,22 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     assert_not @subscriber.reload.subscribed
   end
 
+  # #296: a person can be several rows sharing one address (an import by email
+  # plus a sync by external_id). Unsubscribing through one row's link must stop
+  # mail to all of them, the same way bounces and complaints do.
+  test "unsubscribes every row in the team with the same address" do
+    twin = @team.subscribers.create!(email: "u@example.com", subscribed: true)
+    other_team_row = create(:team).subscribers.create!(email: "u@example.com", subscribed: true)
+
+    get "/unsubscribe/#{@subscriber.to_signed_global_id(for: "unsubscribe")}"
+
+    assert_response :success
+    assert_not @subscriber.reload.subscribed
+    assert_not twin.reload.subscribed
+    assert_not_nil twin.unsubscribed_at
+    assert other_team_row.reload.subscribed, "another team's row must not change"
+  end
+
   test "invalid token renders the invalid-link page (200) and does not mutate any subscriber" do
     get "/unsubscribe/not-a-real-token"
     assert_response :success
