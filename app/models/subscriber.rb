@@ -75,6 +75,7 @@ class Subscriber < ApplicationRecord
   # match any subscriber without an external ID.
   before_validation { self.external_id = external_id.presence }
   before_save :set_email_domain
+  before_create :keep_address_unsubscribed
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -124,5 +125,26 @@ class Subscriber < ApplicationRecord
   # so it tracks email changes.
   def set_email_domain
     self.email_domain = email.to_s.split("@", 2)[1]&.downcase
+  end
+
+  # A new row for an address the team already holds as unsubscribed starts
+  # unsubscribed too, even when the caller sent `subscribed: true`. One person
+  # can end up with several rows (a CSV import by email, then a source-app sync
+  # by external_id), and campaigns mail any row that is subscribed, so a fresh
+  # row would otherwise undo their unsubscribe. Resubscribing means setting
+  # `subscribed: true` on an existing row, which this leaves alone.
+  #
+  # Read from the existing rows rather than a separate opt-out list, so the
+  # fact goes away if every unsubscribed row for the address is deleted.
+  def keep_address_unsubscribed
+    # The column, not Mailkick's subscribed?(list).
+    return unless self[:subscribed]
+    return if team_id.nil? || email.blank?
+
+    opted_out = Subscriber.where(team_id: team_id).with_email(email).unsubscribed
+    return unless opted_out.exists?
+
+    self.subscribed = false
+    self.unsubscribed_at ||= opted_out.minimum(:unsubscribed_at)
   end
 end

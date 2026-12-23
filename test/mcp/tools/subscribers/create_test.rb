@@ -54,6 +54,16 @@ module Mcp
           assert_equal 1, @team.subscribers.count
         end
 
+        test "a new row for an address that unsubscribed starts unsubscribed" do
+          @team.subscribers.create!(email: "jane@ex.com", subscribed: false, unsubscribed_at: 1.day.ago)
+          result = Create.new.invoke(
+            arguments: {"email" => "Jane@Ex.com", "external_id" => "app-1", "subscribed" => true},
+            context: @ctx
+          )
+          assert_equal false, result[:upserted]
+          assert_equal false, result[:subscriber][:subscribed]
+        end
+
         test "raises on missing required email" do
           assert_raises(Mcp::Tool::ArgumentError) do
             Create.new.invoke(arguments: {"name" => "No Email"}, context: @ctx)

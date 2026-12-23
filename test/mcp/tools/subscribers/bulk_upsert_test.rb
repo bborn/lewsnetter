@@ -73,6 +73,16 @@ module Mcp
           assert_equal 0, other_team.subscribers.count
           assert_equal 1, @team.subscribers.count
         end
+
+        test "a new row for an address that unsubscribed starts unsubscribed" do
+          @team.subscribers.create!(email: "jane@ex.com", subscribed: false, unsubscribed_at: 1.day.ago)
+          result = BulkUpsert.new.invoke(
+            arguments: {"records" => [{"email" => "jane@ex.com", "external_id" => "app-1", "subscribed" => true}]},
+            context: @ctx
+          )
+          assert_equal 1, result[:created]
+          assert_not @team.subscribers.find_by(external_id: "app-1")[:subscribed]
+        end
       end
     end
   end
