@@ -453,6 +453,19 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_equal "Welcome to Growth", result.subject
   end
 
+  test "a blank built-in field is false in conditions and still prints as empty" do
+    @subscriber.update!(name: nil, external_id: nil)
+    subject_for = ->(source) {
+      @campaign.update!(subject: source)
+      CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber.reload).call.subject
+    }
+
+    assert_equal "Hi there", subject_for.call("{% if first_name %}Hi {{first_name}}{% else %}Hi there{% endif %}")
+    assert_equal "no last", subject_for.call("{% unless last_name %}no last{% endunless %}")
+    assert_equal "no id", subject_for.call("{% if external_id %}id{% else %}no id{% endif %}")
+    assert_equal "Hi , there", subject_for.call('Hi {{first_name}}{{last_name}}, {{ first_name | default: "there" }}')
+  end
+
   test "Liquid syntax error in body falls back to original source instead of crashing" do
     @campaign.update!(subject: "Broken {% if missing_endif")
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call

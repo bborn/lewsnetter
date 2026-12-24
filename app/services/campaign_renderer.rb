@@ -409,11 +409,14 @@ class CampaignRenderer
     first, last = name.split(/\s+/, 2)
     identity = @preview_identity || @subscriber
 
+    # Blank fields are nil, not "": Liquid treats "" as true in conditions,
+    # so `{% if first_name %}` would pass for a nameless subscriber. nil
+    # still prints as empty.
     base = {
-      first_name: first.to_s,
-      last_name: last.to_s,
+      first_name: first.presence,
+      last_name: last.presence,
       email: identity.email.to_s,
-      external_id: identity.external_id.to_s,
+      external_id: identity.external_id.presence,
       unsubscribe_url: unsubscribe_url_for(@subscriber)
     }
 
@@ -429,7 +432,7 @@ class CampaignRenderer
     namespaced = {
       custom_data: (@subscriber.custom_attributes || {}).to_h,
       company: {
-        "name" => company&.name.to_s,
+        "name" => company&.name.presence,
         "custom_data" => (company&.custom_attributes || {}).to_h
       }
     }
