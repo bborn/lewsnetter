@@ -370,15 +370,21 @@ class CampaignRenderer
       .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
   end
 
+  # Prints as its own `{{name}}` tag, but counts as missing in conditions and
+  # in the default filter.
+  class UnknownVariable < String
+    def to_liquid_value = nil
+  end
+
   # Liquid renders unknown variables as empty by default. Lewsnetter's
   # convention is to leave them as `{{name}}` so the author notices.
   # Walk the parsed template's variable references; for any name that
   # isn't already in `vars` (and isn't a Liquid built-in like `forloop`),
-  # set vars[name] = "{{name}}" so it round-trips.
+  # set vars[name] to an UnknownVariable so it round-trips.
   def fill_unknown_vars_with_literals!(vars, template)
     return unless template.root.respond_to?(:nodelist)
     referenced_names(template.root).each do |name|
-      vars[name] = "{{#{name}}}" unless vars.key?(name)
+      vars[name] = UnknownVariable.new("{{#{name}}}") unless vars.key?(name)
     end
   end
 
