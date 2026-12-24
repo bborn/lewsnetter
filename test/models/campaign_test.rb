@@ -448,7 +448,7 @@ class CampaignTest < ActiveSupport::TestCase
       campaign = Campaign.find(step.campaign_id)
 
       refute campaign.update(name => value), name
-      assert_includes campaign.errors[:base], "belongs to a sequence step; edit the step instead"
+      assert_includes campaign.errors[:base], "This email belongs to a sequence step. Edit the step instead."
       assert_equal [step.campaign_content[name]], [campaign.reload[name]], name
     end
 
