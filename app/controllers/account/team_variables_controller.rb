@@ -2,7 +2,7 @@ class Account::TeamVariablesController < Account::ApplicationController
   # GET /account/teams/:team_id/variables.json
   #
   # Returns the list of interpolation variables available to campaigns on this
-  # team — built-ins ({first_name, last_name, email, external_id,
+  # team — built-ins ({name, first_name, last_name, email, external_id,
   # unsubscribe_url}) plus any custom_attribute keys observed across the team's
   # subscribers. Used by the variable_picker Stimulus controller on the
   # campaign edit page.
@@ -17,6 +17,7 @@ class Account::TeamVariablesController < Account::ApplicationController
     sample_sub = @team.subscribers.first
 
     built_ins = [
+      {name: "name", category: "built-in", sample: sample_sub&.name.presence},
       {name: "first_name", category: "built-in", sample: built_in_sample(sample_sub, :first_name)},
       {name: "last_name", category: "built-in", sample: built_in_sample(sample_sub, :last_name)},
       {name: "email", category: "built-in", sample: sample_sub&.email},
