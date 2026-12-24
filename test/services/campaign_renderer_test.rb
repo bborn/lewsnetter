@@ -453,6 +453,19 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_equal "Welcome to Growth", result.subject
   end
 
+  test "an attribute the subscriber lacks is missing to conditions and default even when it is also printed" do
+    @subscriber.update!(custom_attributes: {})
+    subject_for = ->(source) {
+      @campaign.update!(subject: source)
+      CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.subject
+    }
+
+    assert_equal "Pick a plan", subject_for.call("{% if plan %}You are on {{plan}}{% else %}Pick a plan{% endif %}")
+    assert_equal "Pick a plan", subject_for.call("{% unless plan %}Pick a plan{% else %}You are on {{plan}}{% endunless %}")
+    assert_equal "{{plan}}, free", subject_for.call('{{plan}}, {{ plan | default: "free" }}')
+    assert_equal " {{stars}} stars", subject_for.call("{% for i in (1..stars) %}*{% endfor %} {{stars}} stars")
+  end
+
   test "Liquid syntax error in body falls back to original source instead of crashing" do
     @campaign.update!(subject: "Broken {% if missing_endif")
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
