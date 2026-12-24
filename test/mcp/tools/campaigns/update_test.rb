@@ -74,7 +74,7 @@ module Mcp
             Update.new.invoke(arguments: {"id" => step.campaign_id, "body_markdown" => "Changed"}, context: @ctx)
           end
 
-          assert_match(/edit the step instead/, error.message)
+          assert_match(/Edit the step instead/, error.message)
           assert_equal "Step copy", step.campaign.reload.body_markdown
         end
 

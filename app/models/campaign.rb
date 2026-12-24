@@ -409,7 +409,7 @@ class Campaign < ApplicationRecord
     return if step.nil?
 
     differs = step.campaign_content.any? { |name, value| attribute_changed?(name.to_s) && self[name] != value }
-    errors.add(:base, "belongs to a sequence step; edit the step instead") if differs
+    errors.add(:base, "This email belongs to a sequence step. Edit the step instead.") if differs
   end
 
   def send_status_cannot_be_reopened
