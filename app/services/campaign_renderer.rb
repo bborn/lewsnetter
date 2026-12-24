@@ -14,7 +14,7 @@
 #
 # After body resolution the pipeline is the same in both paths:
 #
-#   - Substitute {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
+#   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
 #     {{unsubscribe_url}} and any top-level key from subscriber.custom_attributes.
 #   - Compile MJML → HTML via mjml-rails.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
@@ -419,6 +419,7 @@ class CampaignRenderer
     # so `{% if first_name %}` would pass for a nameless subscriber. nil
     # still prints as empty.
     base = {
+      name: name.presence,
       first_name: first.presence,
       last_name: last.presence,
       email: identity.email.to_s,

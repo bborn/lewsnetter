@@ -173,6 +173,14 @@ class CampaignRendererTest < ActiveSupport::TestCase
     end
   end
 
+  test "{{name}} is the subscriber's full name, unless they have an attribute called name" do
+    @campaign.update!(subject: "Hi {{name}}")
+    assert_equal "Hi Alice Smith", CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.subject
+
+    @subscriber.update!(custom_attributes: {"name" => "Al"})
+    assert_equal "Hi Al", CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.subject
+  end
+
   test "handles single-name subscribers without exploding" do
     @subscriber.update!(name: "Cher")
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
@@ -474,6 +482,7 @@ class CampaignRendererTest < ActiveSupport::TestCase
     }
 
     assert_equal "Hi there", subject_for.call("{% if first_name %}Hi {{first_name}}{% else %}Hi there{% endif %}")
+    assert_equal "Hi there", subject_for.call("{% if name %}Hi {{name}}{% else %}Hi there{% endif %}")
     assert_equal "no last", subject_for.call("{% unless last_name %}no last{% endunless %}")
     assert_equal "no id", subject_for.call("{% if external_id %}id{% else %}no id{% endif %}")
     assert_equal "Hi , there", subject_for.call('Hi {{first_name}}{{last_name}}, {{ first_name | default: "there" }}')
