@@ -2,8 +2,7 @@
 # Advisories we have reviewed and cannot fix by updating today. Each entry
 # needs a reason. Delete the entry when the fix ships.
 ignore:
-  # avo 3.34.1: the advisories list only 3.33.x and 4.3.x as patched. Avo is
-  # mounted at /admin/avo and reachable only by DEVELOPER_EMAILS. Moving to
-  # avo 4.3.4+ clears these.
-  - GHSA-h7x6-9mqf-vgmx
-  - GHSA-x65r-p6hf-94hv
+  # css_parser 3.4.0 (CVE-2026-152881): no patched release exists; 3.6.0 is also
+  # affected. Reachable only as a CPU stall of the submitter's own campaign
+  # render (Premailer in CampaignRenderer). Remove when css_parser ships a fix.
+  - GHSA-6ggc-xqfj-9wpf
