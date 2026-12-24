@@ -277,12 +277,12 @@ module Segments
 
     test "custom_attributes resolves via json_extract" do
       sql = rule("custom_attributes.plan", "equals", "growth")
-      assert_includes sql, "json_extract(subscribers.custom_attributes, '$.plan') = 'growth'"
+      assert_includes sql, "CAST(json_extract(subscribers.custom_attributes, '$.plan') AS TEXT) END) = 'growth'"
     end
 
     test "company_attributes resolves via json_extract on companies" do
       sql = rule("company_attributes.tenant_type", "equals", "brand")
-      assert_includes sql, "json_extract(companies.custom_attributes, '$.tenant_type') = 'brand'"
+      assert_includes sql, "CAST(json_extract(companies.custom_attributes, '$.tenant_type') AS TEXT) END) = 'brand'"
     end
 
     test "custom_attributes with hyphen in key is allowed (safe)" do
@@ -478,6 +478,53 @@ module Segments
       assert_equal %w[false@example.com], matching.call("contains", "false")
       assert_equal %w[false@example.com one@example.com], matching.call("not_contains", "true")
       assert_equal %w[one@example.com], matching.call("contains", "1")
+    end
+
+    # An imported CSV stores "12" and the API stores 12 under the same key. The
+    # builder offers both as "12", so text rules must treat them alike.
+    test "text rules match numbers and booleans by the value the builder offers" do
+      {"text" => "12", "integer" => 12, "decimal" => 12.5, "true" => true, "true-text" => "true", "false" => false, "one" => 1}.each do |name, value|
+        @team.subscribers.create!(email: "#{name}@example.com", custom_attributes: {"seats" => value})
+      end
+      @team.subscribers.create!(email: "none@example.com", custom_attributes: {})
+
+      offered = FieldRegistry.new(team: @team).call.values.flatten.find { |f| f[:key] == "custom_attributes.seats" }
+      assert_equal :string, offered[:type]
+      assert_equal %w[1 12 12.5 false true], offered[:samples]
+
+      matching = ->(op, value = nil) {
+        sql = typed_rule("custom_attributes.seats", :string, op, value)
+        assert_empty Segment.validate_predicate(sql), "the send path re-validates stored predicates"
+        @team.subscribers.where(sql).order(:id).pluck(:email).map { |email| email.delete_suffix("@example.com") }
+      }
+      assert_equal %w[text integer], matching.call("equals", "12")
+      assert_equal %w[decimal], matching.call("equals", "12.5")
+      assert_equal %w[true true-text], matching.call("equals", "true")
+      assert_equal %w[one], matching.call("equals", "1")
+      assert_equal %w[decimal true true-text false one none], matching.call("not_equals", "12")
+      assert_equal %w[text integer decimal false one none], matching.call("not_equals", "true")
+      assert_equal %w[text integer false], matching.call("in", %w[12 false])
+      assert_equal %w[true true-text], matching.call("contains", "ru")
+      assert_equal %w[text integer decimal one none], matching.call("not_contains", "e")
+      assert_equal %w[true true-text], matching.call("starts_with", "tr")
+      assert_equal %w[true true-text false], matching.call("ends_with", "e")
+      assert_equal %w[none], matching.call("is_not_set")
+    end
+
+    test "company text rules match numbers and booleans by their text" do
+      {"text" => "12", "integer" => 12, "true" => true}.each do |name, value|
+        company = @team.companies.create!(name: name, custom_attributes: {"tier" => value})
+        @team.subscribers.create!(email: "#{name}@example.com", company: company)
+      end
+
+      matching = ->(op, value) {
+        sql = typed_rule("company_attributes.tier", :string, op, value)
+        assert_empty Segment.validate_predicate(sql), "the send path re-validates stored predicates"
+        @team.subscribers.joins(:company).where(sql).order(:id).pluck(:email)
+      }
+      assert_equal %w[text@example.com integer@example.com], matching.call("equals", "12")
+      assert_equal %w[true@example.com], matching.call("not_equals", "12")
+      assert_equal %w[true@example.com], matching.call("equals", "true")
     end
 
     private
