@@ -152,19 +152,19 @@ module Segments
       case [type, op]
       # ── string ───────────────────────────────────────────────────────────
       when [:string, "equals"]
-        sanitize("#{field} = ?", raw_value.to_s)
+        sanitize("#{as_text(field)} = ?", raw_value.to_s)
       when [:string, "not_equals"]
         # NULL-permissive: rows where the column is NULL also "don't equal" X.
-        sanitize("(#{field} IS NULL OR #{field} != ?)", raw_value.to_s)
+        sanitize("(#{field} IS NULL OR #{as_text(field)} != ?)", raw_value.to_s)
       when [:string, "contains"]
-        sanitize("#{field} LIKE ? ESCAPE '\\'", "%#{escape_like(raw_value.to_s)}%")
+        sanitize("#{as_text(field)} LIKE ? ESCAPE '\\'", "%#{escape_like(raw_value.to_s)}%")
       when [:string, "not_contains"]
         # NULL-permissive — a missing JSON key trivially doesn't contain X.
-        sanitize("(#{field} IS NULL OR #{field} NOT LIKE ? ESCAPE '\\')", "%#{escape_like(raw_value.to_s)}%")
+        sanitize("(#{field} IS NULL OR #{as_text(field)} NOT LIKE ? ESCAPE '\\')", "%#{escape_like(raw_value.to_s)}%")
       when [:string, "starts_with"]
-        sanitize("#{field} LIKE ? ESCAPE '\\'", "#{escape_like(raw_value.to_s)}%")
+        sanitize("#{as_text(field)} LIKE ? ESCAPE '\\'", "#{escape_like(raw_value.to_s)}%")
       when [:string, "ends_with"]
-        sanitize("#{field} LIKE ? ESCAPE '\\'", "%#{escape_like(raw_value.to_s)}")
+        sanitize("#{as_text(field)} LIKE ? ESCAPE '\\'", "%#{escape_like(raw_value.to_s)}")
       when [:string, "is_set"]
         "(#{field} IS NOT NULL AND #{field} != '')"
       when [:string, "is_not_set"]
@@ -172,7 +172,7 @@ module Segments
       when [:string, "in"]
         values = Array(raw_value).reject(&:blank?).map(&:to_s)
         return nil if values.empty?
-        sanitize("#{field} IN (?)", values)
+        sanitize("#{as_text(field)} IN (?)", values)
 
       # ── boolean ──────────────────────────────────────────────────────────
       when [:boolean, "equals"]
@@ -270,6 +270,17 @@ module Segments
       end
     end
     # rubocop:enable Metrics/CyclomaticComplexity, Metrics/MethodLength
+
+    # The builder offers every value of a text attribute as text, but
+    # json_extract returns a stored number as a number and a boolean as 1 or
+    # 0, and SQLite never finds the integer 12 equal to the text '12'. Read a
+    # number by its text and a boolean as 'true' or 'false', like
+    # JSON_EACH_TEXT_VALUE does for list members. Columns are text already.
+    def as_text(field)
+      return field unless field.start_with?("json_extract(")
+      type = field.sub("json_extract", "json_type")
+      "(CASE WHEN #{type} IN ('true', 'false') THEN #{type} ELSE CAST(#{field} AS TEXT) END)"
+    end
 
     # json_extract returns a stored array as JSON text but a stored string
     # as bare text, which json_each and json_array_length reject as
