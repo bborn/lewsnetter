@@ -148,3 +148,7 @@ For billing:
 - Solid Cable WebSocket auth is BulletTrain-default; agents using MCP don't need it but human chat panel does
 - SQLite WAL contention is theoretically possible at very high write volume; we haven't hit it
 - No CSP headers configured beyond Rails defaults
+
+## Template variables and escaping
+
+`CampaignRenderer` prints every `{{ ... }}` value HTML-escaped, and in Markdown bodies also neutralises link and image syntax (`[`, `]`, `\`) and auto-linkable text (`://`, `www.`, `@`). Subscriber `custom_attributes`, company `custom_attributes` and name fields are data, not markup. To insert HTML you trust on purpose in an MJML body or template, use the `raw` filter: `{{ custom_data.bio_html | raw }}`. A tag that already ends in `| escape` is not escaped twice. Subject, preheader and plain-text-only bodies are not escaped. After compiling, hrefs with a scheme other than http, https, mailto, tel or sms (such as `javascript:`) are replaced with `#`.

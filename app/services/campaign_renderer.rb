@@ -21,6 +21,30 @@
 #   - Add the hidden preheader and build a plain-text alternative.
 #   - Return html + text + the personalized subject + preheader.
 #
+# Escaping. Values substituted into the email are data, not markup: every
+# `{{ ... }}` output is HTML-escaped by default, and in a Markdown body the
+# characters that could start a link or image (`[`, `]`, `\`, and `://`, `www.`
+# and `@`, which the Markdown renderer would auto-link) are backslash-escaped too, so "[x](https://evil.example)"
+# in a subscriber's attribute prints as typed instead of becoming a link.
+# Ordinary values ("AT&T", "O'Brien", "Acme (UK)", "Smith [London]") read the
+# same as typed. Escaping runs as a last filter on each output tag, after the
+# author's own filters. Exceptions:
+#
+#   - `{{ x | raw }}` opts out for a value that holds trusted HTML on purpose
+#     (e.g. `{{ custom_data.bio_html | raw }}`). In a Markdown body raw HTML is
+#     dropped by the Markdown renderer anyway, so use it in MJML bodies and
+#     templates.
+#   - A tag that already ends in `| escape` / `| h` / `| escape_once` is not
+#     escaped a second time (Markdown link characters are still neutralised).
+#   - Our own values (unsubscribe_url) and the `{{name}}` placeholder printed
+#     for a missing attribute are never escaped.
+#   - Subject, preheader and plain-text-only bodies are not HTML, so they get
+#     no escaping (the preheader is escaped when it is written into the HTML).
+#
+# Links: after compiling, any href whose scheme is not http, https, mailto,
+# tel or sms (e.g. `javascript:`, `data:`, `vbscript:`) is replaced with `#`.
+# Relative and fragment links are kept.
+#
 # Unknown variables (e.g. {{foo}} where the subscriber has no `foo` attribute)
 # are intentionally left in place so a user sending a test to themselves
 # notices the template is broken and fixes it.
@@ -51,13 +75,13 @@ class CampaignRenderer
     html = render_html
     # Built before tracking so the text part shows the real link targets.
     text = html_to_text(html)
-    preheader = substitute(@campaign.preheader.to_s)
+    preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
     Result.new(
       html: html,
       text: text,
-      subject: substitute(@campaign.subject.to_s),
+      subject: substitute(@campaign.subject.to_s, escape: nil),
       preheader: preheader
     )
   end
@@ -73,9 +97,9 @@ class CampaignRenderer
   def plain_text_result
     Result.new(
       html: nil,
-      text: substitute(@campaign.body_markdown.to_s),
-      subject: substitute(@campaign.subject.to_s),
-      preheader: substitute(@campaign.preheader.to_s)
+      text: substitute(@campaign.body_markdown.to_s, escape: nil),
+      subject: substitute(@campaign.subject.to_s, escape: nil),
+      preheader: substitute(@campaign.preheader.to_s, escape: nil)
     )
   end
 
@@ -84,11 +108,31 @@ class CampaignRenderer
       raw_html = Mjml::Parser.new(nil, resolved_mjml).render
       # mjml-rails swallows compile errors outside development and returns "".
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
-      Premailer.new(
+      html = Premailer.new(
         raw_html,
         with_html_string: true,
         warn_level: Premailer::Warnings::SAFE
       ).to_inline_css
+      neutralize_unsafe_hrefs(html)
+    end
+  end
+
+  SAFE_HREF_SCHEMES = %w[http https mailto tel sms].freeze
+  HREF_ATTRIBUTE = /(\shref\s*=\s*)(["'])(.*?)\2/mi
+
+  # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". The
+  # value is decoded and stripped of whitespace/control characters first,
+  # because browsers ignore those inside a scheme ("java&#9;script:").
+  def neutralize_unsafe_hrefs(html)
+    html.gsub(HREF_ATTRIBUTE) do
+      prefix, quote, value = $1, $2, $3
+      decoded = CGI.unescapeHTML(value).gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")
+      scheme = decoded[/\A([a-z][a-z0-9+.-]*):/i, 1]
+      if scheme && !SAFE_HREF_SCHEMES.include?(scheme.downcase)
+        "#{prefix}#{quote}##{quote}"
+      else
+        "#{prefix}#{quote}#{value}#{quote}"
+      end
     end
   end
 
@@ -247,10 +291,10 @@ class CampaignRenderer
       # whole pass fail and leave the template's {{unsubscribe_url}} raw.
       # The marker is random so a subscriber value printed by the template
       # (say a name of "{{body}}") can't stand in for the real placeholder.
-      substituted_markdown = substitute(@campaign.body_markdown)
+      substituted_markdown = substitute(@campaign.body_markdown, escape: :markdown)
       body_mj_section = markdown_to_mj_section(substituted_markdown)
       marker = "lewsnetter-body-#{SecureRandom.hex(16)}"
-      inject_body(substitute(source, "body" => marker), body_mj_section, marker: marker)
+      inject_body(substitute(source, {"body" => marker}), body_mj_section, marker: marker)
     else
       raise "Campaign #{@campaign.id} has no body_markdown, no body_mjml and no email_template body" if source.blank?
       substitute(source)
@@ -285,7 +329,9 @@ class CampaignRenderer
     # extra `<a>` inside headings breaks Premailer's style inlining for headers.
     Commonmarker.to_html(markdown.to_s, options: {
       parse: {smart: true},
-      render: {hardbreaks: false, unsafe: false},
+      # escaped_char_spans: false keeps a backslash-escaped character (see
+      # OutputEscaping) as plain text instead of wrapping it in a <span>.
+      render: {hardbreaks: false, unsafe: false, escaped_char_spans: false},
       extension: {header_ids: nil}
     })
   end
@@ -327,14 +373,15 @@ class CampaignRenderer
   # so the user notices the broken template. Liquid's default is to
   # render unknowns as empty — we pre-fill missing vars with their own
   # `{{name}}` literal so the output round-trips.
-  def substitute(string, overrides = {})
+  def substitute(string, overrides = {}, escape: :html)
     return string if string.blank?
 
     source = rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
     fill_unknown_vars_with_literals!(vars, template)
-    template.render(vars, filters: [MissingAttributeFilters])
+    add_escaping_filters!(template.root) if escape
+    template.render(vars, filters: [MissingAttributeFilters, OutputEscaping], registers: {lewsnetter_escape: escape})
   rescue Liquid::SyntaxError => e
     Rails.logger.warn("[CampaignRenderer] Liquid parse failed: #{e.message} — leaving source unchanged")
     string
@@ -393,6 +440,72 @@ class CampaignRenderer
   module MissingAttributeFilters
     def split(input, pattern)
       input.is_a?(UnknownVariable) ? [] : super
+    end
+  end
+
+  # A value that is already safe to print as is (our own URLs).
+  class SafeText < String; end
+
+  # Liquid filters behind the escape-by-default output. `lewsnetter_escape`
+  # and `lewsnetter_neutralize_markdown` are added to each output tag by
+  # #add_escaping_filters!; `raw` is the author-facing opt-out and does
+  # nothing itself (its presence stops the escape filter being added).
+  module OutputEscaping
+    # Link/image syntax (`[`, `]`, and `\` so a value can't cancel our own
+    # escape) plus the three things the GFM autolink extension turns into a
+    # link on its own: `://`, `www.` and `@`.
+    MARKDOWN_SPECIALS = /[\\\[\]@]|:(?=\/\/)|(?<=www)\./i
+
+    def raw(input) = input
+
+    def lewsnetter_escape(input)
+      escape_output(input) do |string|
+        if @context.registers[:lewsnetter_escape] == :markdown
+          neutralize_markdown(string.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;"))
+        else
+          CGI.escapeHTML(string)
+        end
+      end
+    end
+
+    def lewsnetter_neutralize_markdown(input)
+      return input unless @context.registers[:lewsnetter_escape] == :markdown
+      escape_output(input) { |string| neutralize_markdown(string) }
+    end
+
+    private
+
+    def neutralize_markdown(string) = string.gsub(MARKDOWN_SPECIALS) { |c| "\\#{c}" }
+
+    # Strings are escaped; the `{{name}}` placeholder and SafeText pass
+    # through; arrays (Liquid prints them joined) are escaped per element.
+    def escape_output(input, &block)
+      case input
+      when CampaignRenderer::SafeText, CampaignRenderer::UnknownVariable then input
+      when String then yield(input)
+      when Array then input.map { |item| escape_output(item, &block) }
+      when Hash then yield(input.to_s)
+      else input
+      end
+    end
+  end
+
+  ESCAPING_FILTERS = %w[escape h escape_once].freeze
+
+  # Appends the escaping filter to every `{{ ... }}` output tag in the parsed
+  # template, unless the tag opts out with `| raw`.
+  def add_escaping_filters!(node)
+    if node.is_a?(Liquid::Variable)
+      names = Array(node.filters).map { |f| Array(f).first.to_s }
+      if names.include?("raw")
+        # opted out: leave as is
+      elsif (names & ESCAPING_FILTERS).any?
+        node.filters << ["lewsnetter_neutralize_markdown", []]
+      else
+        node.filters << ["lewsnetter_escape", []]
+      end
+    elsif node.respond_to?(:nodelist) && node.nodelist
+      node.nodelist.each { |child| add_escaping_filters!(child) }
     end
   end
 
@@ -465,7 +578,7 @@ class CampaignRenderer
 
     # The opt-out link goes last: lists exported from another email provider
     # can have an "unsubscribe_url" column, and it must not replace ours.
-    base.merge(namespaced).merge(custom).merge(unsubscribe_url: unsubscribe_url_for(@subscriber))
+    base.merge(namespaced).merge(custom).merge(unsubscribe_url: SafeText.new(unsubscribe_url_for(@subscriber)))
   end
 
   # Resolves the unsubscribe URL for a subscriber. For persisted subscribers

@@ -15,7 +15,7 @@ class Account::EmailTemplatesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "preview_frame opened on its own is sandboxed without scripts" do
-    @template.update!(mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{plan}}</mj-text></mj-column></mj-section>{{body}}</mj-body></mjml>")
+    @template.update!(mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{ plan | raw }}</mj-text></mj-column></mj-section>{{body}}</mj-body></mjml>")
     @team.subscribers.create!(external_id: "u1", email: "a@example.com", custom_attributes: {"plan" => "<img src=x onerror=alert(1)>"})
 
     get preview_frame_account_email_template_url(@template)

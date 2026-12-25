@@ -458,6 +458,8 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "preview_frame opened on its own is sandboxed without scripts" do
+    # `| raw` opts out of escaping, so live markup reaches the frame and the CSP is what contains it.
+    @campaign.update!(body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>{{ name | raw }}</mj-text></mj-column></mj-section></mj-body></mjml>")
     @team.subscribers.create!(external_id: "u1", email: "a@example.com", name: "<img/src='x'onerror='alert(1)'>", subscribed: true)
 
     get preview_frame_account_campaign_url(@campaign)

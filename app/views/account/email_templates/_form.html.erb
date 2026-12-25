@@ -55,6 +55,10 @@
               Any key from a subscriber's <code class="font-mono text-zinc-900 dark:text-zinc-100">custom_attributes</code> is also available —
               e.g. <code class="font-mono text-zinc-900 dark:text-zinc-100">{{plan}}</code>, <code class="font-mono text-zinc-900 dark:text-zinc-100">{{signup_source}}</code>.
             </li>
+            <li>
+              Values are escaped, so HTML or Markdown link syntax in a value prints as typed. To insert HTML you trust on purpose, add the
+              <code class="font-mono text-zinc-900 dark:text-zinc-100">raw</code> filter: <code class="font-mono text-zinc-900 dark:text-zinc-100">{{ bio_html | raw }}</code>.
+            </li>
           </ul>
         </details>
         <p>

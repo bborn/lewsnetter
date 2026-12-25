@@ -974,4 +974,154 @@ class CampaignRendererTest < ActiveSupport::TestCase
       refute_match(/a1b2c3/i, html)
     end
   end
+
+  # ── Escaping of substituted values ────────────────────────────────────
+  EVIL_LINK = "[Sign in](https://evil.example) ![i](https://evil.example/p.png) <a href=\"https://evil.example\">x</a> <https://evil.example/a>".freeze
+
+  # Real links/images/other elements pointing at evil.example, as a browser
+  # would see them (literal text that merely looks like markup doesn't count).
+  def live_evil_nodes(html)
+    Nokogiri::HTML5(html).css("a[href], img[src], script, iframe").select { |n| (n["href"] || n["src"] || n.name).to_s.include?("evil") || %w[script iframe].include?(n.name) }
+  end
+
+  def render_mjml_body(inner, subscriber: @subscriber)
+    @campaign.update!(body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>#{inner}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber).call
+  end
+
+  def render_markdown_body(markdown, subscriber: @subscriber)
+    @campaign.update!(body_markdown: markdown, body_mjml: nil)
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber).call
+  end
+
+  test "HTML and Markdown link payloads in subscriber attributes, name and company data stay text in an MJML body" do
+    company = @team.companies.create!(name: "Acme", custom_attributes: {"bio" => EVIL_LINK})
+    @subscriber.update!(name: EVIL_LINK, company: company, custom_attributes: {"plan" => EVIL_LINK})
+    result = render_mjml_body("{{plan}} {{name}} {{first_name}} {{custom_data.plan}} {{company.custom_data.bio}}")
+    assert_empty live_evil_nodes(result.html)
+    assert_includes Nokogiri::HTML5(result.html).text, "[Sign in](https://evil.example)"
+  end
+
+  test "HTML and Markdown link payloads stay text in a Markdown body" do
+    company = @team.companies.create!(name: "Acme", custom_attributes: {"bio" => EVIL_LINK})
+    @subscriber.update!(name: EVIL_LINK, company: company, custom_attributes: {"plan" => EVIL_LINK})
+    result = render_markdown_body("{{plan}} / {{name}} / {{company.custom_data.bio}} / [Hi {{plan}}](https://ok.example)")
+    assert_empty live_evil_nodes(result.html)
+    assert_includes Nokogiri::HTML5(result.html).text, "[Sign in](https://evil.example)"
+    assert_includes result.html, "https://ok.example"
+  end
+
+  test "a backslash in a value cannot undo the Markdown escaping" do
+    @subscriber.update!(custom_attributes: {"plan" => "\\[x\\](https://evil.example)"})
+    result = render_markdown_body("{{plan}}")
+    assert_empty live_evil_nodes(result.html)
+  end
+
+  test "bare URLs, www. names and email addresses in a value are not auto-linked in a Markdown body" do
+    @subscriber.update!(custom_attributes: {"plan" => "https://evil.example/x www.evil.example a@evil.example"})
+    result = render_markdown_body("{{plan}}")
+    assert_empty live_evil_nodes(result.html)
+    assert_nil Nokogiri::HTML5(result.html).at_css("a[href^=mailto]")
+    assert_includes Nokogiri::HTML5(result.html).text, "https://evil.example/x www.evil.example a@evil.example"
+  end
+
+  test "ordinary values render as typed in MJML and Markdown bodies" do
+    values = ["AT&T", "O'Brien", "Acme (UK)", "Smith [London]", "https://example.com/a?b=1&c=2", "Zoë 🎉", "C:\\Users\\me", "5 < 6 > 4"]
+    values.each do |value|
+      @subscriber.update!(custom_attributes: {"plan" => value})
+      [render_mjml_body("<b>{{plan}}</b>"), render_markdown_body("**{{plan}}**")].each do |result|
+        text = Nokogiri::HTML5(result.html).at_css("body").text
+        assert_includes text, value, "#{value.inspect} did not render as typed"
+        assert_includes result.text, value, "#{value.inspect} missing from the text part"
+      end
+    end
+  end
+
+  test "raw opts a value out of escaping in an MJML body" do
+    @subscriber.update!(custom_attributes: {"bio_html" => "<b>bold</b> <a href=\"https://ok.example\">ok</a>"})
+    result = render_mjml_body("{{ bio_html | raw }} / {{ bio_html }}")
+    assert_includes result.html, "<b>bold</b>"
+    assert_includes result.html, "https://ok.example"
+    assert_includes result.html, "&lt;b&gt;bold&lt;/b&gt;"
+  end
+
+  test "an explicit escape filter is not applied twice" do
+    @subscriber.update!(custom_attributes: {"plan" => "AT&T <b>"})
+    result = render_mjml_body("{{ plan | escape }}")
+    assert_includes result.html, "AT&amp;T &lt;b&gt;"
+    refute_includes result.html, "&amp;amp;"
+    md = render_markdown_body("{{ plan | escape }} {{ nick | escape }}")
+    refute_includes md.html, "&amp;amp;"
+    @subscriber.update!(custom_attributes: {"plan" => EVIL_LINK})
+    assert_empty live_evil_nodes(render_markdown_body("{{ plan | escape }}").html)
+  end
+
+  test "unsubscribe_url, tracking links and the preheader are not escaped wrongly" do
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, ses_message_id: "esc-1", sent_at: Time.current)
+    @subscriber.update!(name: "A&B <Co>")
+    @campaign.update!(
+      subject: "{{name}} news", preheader: "For {{name}}",
+      body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text><a href=\"{{unsubscribe_url}}\">Unsub</a></mj-text></mj-column></mj-section></mj-body></mjml>"
+    )
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery).call
+    assert_equal "A&B <Co> news", result.subject
+    assert_equal "For A&B <Co>", result.preheader
+    assert_includes result.html, "For A&amp;B &lt;Co&gt;"
+    refute_includes result.html, "&amp;amp;"
+    assert_match %r{/unsubscribe/}, result.text
+    assert_includes result.html, "/unsubscribe/"
+  end
+
+  test "plain-text-only bodies are not HTML-escaped" do
+    @subscriber.update!(name: "AT&T <Co>")
+    @campaign.update!(plain_text_only: true, body_markdown: "Hi {{name}}")
+    assert_equal "Hi AT&T <Co>", CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.text
+  end
+
+  test "href attributes: quotes cannot break out, javascript: is neutralised, http(s) and mailto work" do
+    {
+      %(https://ok.example/a?x=1&y=2) => true,
+      "mailto:hi@ok.example" => true,
+      "tel:+15551234" => true,
+      "/relative/path" => true,
+      "javascript:alert(1)" => false,
+      " JaVaScRiPt:alert(1)" => false,
+      "java\tscript:alert(1)" => false,
+      "&#106;avascript:alert(1)" => false,
+      "data:text/html;base64,AAAA" => false,
+      "vbscript:x" => false
+    }.each do |value, ok|
+      @subscriber.update!(custom_attributes: {"site" => value})
+      html = render_mjml_body(%(<a href="{{site}}">go</a>)).html
+      hrefs = Nokogiri::HTML5(html).css("a").map { |a| a["href"] }.compact
+      if ok
+        assert hrefs.any? { |h| h.start_with?(value.split(/[?&]/).first) }, "#{value.inspect} should stay a link, got #{hrefs}"
+      else
+        refute hrefs.any? { |h| h.downcase.gsub(/\s/, "").match?(/\A(javascript|data|vbscript):/) }, "#{value.inspect} rendered as a live href: #{hrefs}"
+      end
+    end
+    @subscriber.update!(custom_attributes: {"site" => %(x" onclick="alert(1)" data-x=")})
+    html = render_mjml_body(%(<a href="{{site}}">go</a>)).html
+    assert_nil Nokogiri::HTML5(html).at_css("a[onclick]")
+    @subscriber.update!(custom_attributes: {"site" => "javascript:alert(1)"})
+    assert_nil Nokogiri::HTML5(render_markdown_body("[go]({{site}})").html).at_css("a[href^=javascript]")
+  end
+
+  test "the missing-attribute placeholder prints unescaped and still behaves as missing" do
+    result = render_mjml_body("{{ nope }} [{{ nope | default: 'fb' }}] {% if nope %}YES{% else %}NO{% endif %} {{ nope | size }} {{ nope | split: ',' | size }} {{ nope | upcase }}")
+    assert_includes result.html, "{{nope}}"
+    assert_includes result.html, "[fb]"
+    assert_includes result.html, "NO"
+    refute_includes result.html, "YES"
+    assert_includes result.html, "{{NOPE}}"
+    md = render_markdown_body("{{ nope }} {{ nope.first }}|{% for t in nope %}x{% endfor %}")
+    assert_includes md.html, "{{nope}}"
+    refute_includes md.html, "\\{"
+  end
+
+  test "split on a real attribute is escaped per element" do
+    @subscriber.update!(custom_attributes: {"tags" => "a&b,<i>c</i>"})
+    result = render_mjml_body("{% assign l = tags | split: ',' %}{% for t in l %}[{{t}}]{% endfor %}")
+    assert_includes result.html, "[a&amp;b][&lt;i&gt;c&lt;/i&gt;]"
+  end
 end
