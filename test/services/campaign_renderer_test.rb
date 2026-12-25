@@ -857,6 +857,26 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert html.include?("/unsubscribe/"), "no unsubscribe link in the email"
   end
 
+  test "a subscriber attribute named unsubscribe_url does not overwrite {{unsubscribe_url}}" do
+    @campaign.update!(
+      plain_text_only: true,
+      email_template: nil,
+      body_markdown: "Opt out: {{unsubscribe_url}} (raw: {{custom_data.unsubscribe_url}})"
+    )
+
+    @subscriber.update!(custom_attributes: {"unsubscribe_url" => "https://other.example/optout"})
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    match = result.text.match(%r{\AOpt out: https://[^/]+/unsubscribe/(\S+) \(raw: https://other\.example/optout\)\z})
+    assert match, "expected signed unsubscribe URL, got: #{result.text.inspect}"
+    assert_equal @subscriber, GlobalID::Locator.locate_signed(match[1], for: "unsubscribe")
+
+    @subscriber.update!(custom_attributes: {"unsubscribe_url" => ""})
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    match = result.text.match(%r{\AOpt out: https://[^/]+/unsubscribe/(\S+) \(raw: \)\z})
+    assert match, "expected signed unsubscribe URL, got: #{result.text.inspect}"
+    assert_equal @subscriber, GlobalID::Locator.locate_signed(match[1], for: "unsubscribe")
+  end
+
   test "a subscriber attribute named body does not replace the body placeholder" do
     template = @team.email_templates.create!(
       name: "Body",
