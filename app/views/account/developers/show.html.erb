@@ -120,7 +120,7 @@
 <pre class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded p-3 text-[12px] font-mono text-zinc-800 dark:text-zinc-200 overflow-x-auto">LewsnetterRails.configure do |c|
   c.base_url  = "<%= base_url %>"
   c.api_token = ENV["LEWSNETTER_API_TOKEN"]    # paste your token into this env var
-  c.team_slug = "<%= @team.slug %>"
+  c.team_slug = "<%= @team.to_param %>"
   c.enabled   = !Rails.env.test?
 end</pre>
           </div>
