@@ -106,6 +106,20 @@ class Account::TeamsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to account_teams_url
   end
 
+  test "deleting a team that has a sync app also deletes the app and its agent user" do
+    create(:membership, team: create(:team), user: @user, role_ids: [Role.admin.id])
+    post account_team_create_sync_app_developers_url(@team)
+    app = Platform::Application.find_by!(team_id: @team.id)
+    agent = app.user
+
+    assert_difference("Team.count", -1) do
+      delete account_team_url(@team)
+    end
+    assert_redirected_to account_teams_url
+    refute Platform::Application.exists?(app.id)
+    refute User.exists?(agent.id)
+  end
+
   test "a negative marketing send gap is refused" do
     patch account_team_url(@team), params: {team: {marketing_send_gap_hours: "-5"}}
     assert_response :unprocessable_entity

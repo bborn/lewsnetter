@@ -83,5 +83,112 @@ module Oauth
         assert_response :created, uri
       end
     end
+
+    test "dynamic registration does not create a platform agent user or phantom access token" do
+      assert_no_difference -> { User.count } do
+        assert_no_difference -> { Doorkeeper::AccessToken.count } do
+          post "/oauth/register",
+            params: {redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Claude Desktop"}.to_json,
+            headers: {"Content-Type" => "application/json"}
+        end
+      end
+
+      assert_response :created
+      app = Platform::Application.find_by!(uid: response.parsed_body["client_id"])
+      assert_nil app.user
+      assert_nil app.membership
+      assert_empty app.access_tokens
+    end
+
+    test "a dynamically registered application can be bound, renamed, and destroyed" do
+      user = FactoryBot.create(:onboarded_user)
+      team = user.current_team
+
+      post "/oauth/register",
+        params: {redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Claude Desktop"}.to_json,
+        headers: {"Content-Type" => "application/json"}
+      assert_response :created
+
+      app = Platform::Application.find_by!(uid: response.parsed_body["client_id"])
+      Oauth::ApplicationTeamBinder.bind(application: app, resource_owner: user)
+      app.reload.update!(name: "Claude Renamed")
+
+      assert_difference -> { Platform::Application.count }, -1 do
+        app.reload.destroy!
+      end
+      assert_equal team, Team.find(team.id)
+    end
+
+    test "a team with a bound dynamically registered application can be destroyed" do
+      user = FactoryBot.create(:onboarded_user)
+      team = user.current_team
+
+      post "/oauth/register",
+        params: {redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Claude Desktop"}.to_json,
+        headers: {"Content-Type" => "application/json"}
+      assert_response :created
+
+      app = Platform::Application.find_by!(uid: response.parsed_body["client_id"])
+      Oauth::ApplicationTeamBinder.bind(application: app, resource_owner: user)
+
+      assert_difference -> { Team.count }, -1 do
+        team.reload.destroy!
+      end
+      assert_nil Platform::Application.find_by(id: app.id)
+    end
+
+    test "destroying a legacy dynamic application with an orphan agent user and no membership cleans up cleanly" do
+      user = FactoryBot.create(:onboarded_user)
+      team = user.current_team
+
+      post "/oauth/register",
+        params: {redirect_uris: ["https://claude.ai/api/mcp/auth_callback"], client_name: "Legacy MCP"}.to_json,
+        headers: {"Content-Type" => "application/json"}
+      assert_response :created
+
+      app = Platform::Application.find_by!(uid: response.parsed_body["client_id"])
+      Oauth::ApplicationTeamBinder.bind(application: app, resource_owner: user)
+
+      # What registration left behind before this fix: an agent user with no
+      # membership.
+      password = "Legacy-#{SecureRandom.hex(12)}!9Z"
+      orphan_user = app.reload.user || User.create!(
+        email: "noreply+#{SecureRandom.hex}@bullettrain.co",
+        password: password,
+        password_confirmation: password,
+        first_name: app.name,
+        platform_agent_of_id: app.id
+      )
+
+      assert_nil app.reload.membership
+      assert_equal orphan_user, app.user
+
+      assert_difference -> { Team.count }, -1 do
+        team.reload.destroy!
+      end
+      assert_nil Platform::Application.find_by(id: app.id)
+      assert_nil User.find_by(id: orphan_user.id)
+    end
+
+    test "team-scoped Platform::Application still provisions and cleans up its platform agent" do
+      user = FactoryBot.create(:onboarded_user)
+      team = user.current_team
+
+      app = Platform::Application.create!(
+        team: team,
+        name: "Team Sync App",
+        redirect_uri: "urn:ietf:wg:oauth:2.0:oob",
+        scopes: "read write delete"
+      )
+
+      assert_predicate app.user, :present?
+      assert_predicate app.membership, :persisted?
+      assert_equal 1, app.access_tokens.where(provisioned: true).count
+
+      agent_user_id = app.user.id
+      app.reload.destroy!
+
+      assert_nil User.find_by(id: agent_user_id)
+    end
   end
 end
