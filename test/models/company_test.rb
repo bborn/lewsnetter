@@ -79,6 +79,26 @@ class CompanyTest < ActiveSupport::TestCase
     assert_equal "Acme alert(1)", @team.companies.create!(name: "Acme <script>alert(1)</script>").name
   end
 
+  test "reduces Markdown links, images and autolinks to their text" do
+    {
+      "[Sign in](https://evil.example)" => "Sign in",
+      "Acme ![logo](https://evil.example/p.png) Co" => "Acme logo Co",
+      "![](https://evil.example/p.png)Acme" => "Acme",
+      "[Sign in](https://evil.example \"title\")" => "Sign in",
+      "[[nested](https://e.x)](https://evil.example)" => "nested",
+      "Acme <https://evil.example/a>" => "Acme",
+      "Acme [x](javascript:alert(1))" => "Acme x"
+    }.each do |input, expected|
+      assert_equal expected, @team.companies.create!(name: input).name, input
+    end
+  end
+
+  test "keeps ordinary names with brackets and parentheses" do
+    ["AT&T", "Acme (UK)", "Smith [London]", "Smith [London] (UK)", "Foo [1] & Bar (2)"].each do |name|
+      assert_equal name, @team.companies.create!(name: name).name
+    end
+  end
+
   test "a name that is only markup is rejected as blank" do
     company = @team.companies.build(name: "<b></b>")
     refute company.valid?

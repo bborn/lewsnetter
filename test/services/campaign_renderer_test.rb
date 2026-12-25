@@ -51,6 +51,16 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_includes result.html, "Welcome, Acme Sign in!"
   end
 
+  test "a company name with Markdown link syntax cannot inject a link into a Markdown body" do
+    company = @team.companies.create!(name: "[Sign in](https://evil.example) ![i](https://evil.example/p.png) <https://evil.example/a>")
+    @subscriber.update!(company: company)
+    @campaign.update!(body_markdown: "Welcome, {{company.name}}!", body_mjml: nil)
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    refute_includes result.html, "evil.example"
+    assert_includes result.html, "Welcome, Sign in i!"
+  end
+
   test "substitutes variables in subject and preheader" do
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
     assert_equal "Hi Alice", result.subject
