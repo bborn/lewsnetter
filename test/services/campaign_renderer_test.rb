@@ -498,6 +498,31 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_equal " {{stars}} stars", subject_for.call("{% for i in (1..stars) %}*{% endfor %} {{stars}} stars")
   end
 
+  test "an attribute the subscriber lacks is missing to lookups inside it, the size filter and loops" do
+    subject_for = ->(source) {
+      @campaign.update!(subject: source, plain_text_only: true, body_markdown: "Hi")
+      CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.subject
+    }
+    size = "{% if tags.size > 0 %}You have {{tags.size}} tags{% else %}No tags{% endif %}"
+    list = '{% if tags.size > 0 %}Tags: {{ tags | join: ", " }}{% else %}No tags{% endif %}'
+    filter = "{% assign n = tags | size %}{% if n > 0 %}{{n}} tags{% else %}No tags{% endif %} {{tags}}"
+    loop = "{% for tag in tags %}<{{tag}}>{% endfor %} {{tags}}"
+
+    @subscriber.update!(custom_attributes: {})
+    assert_equal "No tags", subject_for.call(size)
+    assert_equal "No tags", subject_for.call(list)
+    assert_equal "Hi there", subject_for.call("{% if user.first %}Hi {{user.first}}{% else %}Hi there{% endif %}")
+    assert_equal "First: ", subject_for.call("First: {{ tags | first }}")
+    assert_equal "No tags {{tags}}", subject_for.call(filter)
+    assert_equal " {{tags}}", subject_for.call(loop)
+    # Unchanged: a missing attribute's own fields print as empty.
+    assert_equal "Greetings to !", subject_for.call("Greetings to {{address.city}}!")
+
+    @subscriber.update!(custom_attributes: {"tags" => %w[a b]})
+    assert_equal "You have 2 tags", subject_for.call(size)
+    assert_equal "Tags: a, b", subject_for.call(list)
+  end
+
   test "a blank built-in field is false in conditions and still prints as empty" do
     @subscriber.update!(name: nil, external_id: nil)
     subject_for = ->(source) {
