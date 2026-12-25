@@ -423,8 +423,7 @@ class CampaignRenderer
       first_name: first.presence,
       last_name: last.presence,
       email: identity.email.to_s,
-      external_id: identity.external_id.presence,
-      unsubscribe_url: unsubscribe_url_for(@subscriber)
+      external_id: identity.external_id.presence
     }
 
     custom = (@subscriber.custom_attributes || {}).each_with_object({}) do |(k, v), h|
@@ -444,7 +443,9 @@ class CampaignRenderer
       }
     }
 
-    base.merge(namespaced).merge(custom)
+    # The opt-out link goes last: lists exported from another email provider
+    # can have an "unsubscribe_url" column, and it must not replace ours.
+    base.merge(namespaced).merge(custom).merge(unsubscribe_url: unsubscribe_url_for(@subscriber))
   end
 
   # Resolves the unsubscribe URL for a subscriber. For persisted subscribers
