@@ -1,5 +1,11 @@
 class Company < ApplicationRecord
+  include StripsHtml
+
   # 🚅 add concerns above.
+
+  # `name` is printed into campaign bodies as {{company.name}}, so it is kept
+  # free of HTML. external_id / intercom_id are identifiers, never printed.
+  strips_html :name
 
   # 🚅 add attribute accessors above.
 

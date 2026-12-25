@@ -37,6 +37,20 @@ class CampaignRendererTest < ActiveSupport::TestCase
     )
   end
 
+  test "a company name carrying HTML cannot inject a link into the email" do
+    company = @team.companies.create!(name: %(Acme <a href="https://evil.example">Sign in</a>))
+    @subscriber.update!(company: company)
+    @campaign.update!(body_mjml: <<~MJML)
+      <mjml><mj-body><mj-section><mj-column>
+        <mj-text>Welcome, {{company.name}}!</mj-text>
+      </mj-column></mj-section></mj-body></mjml>
+    MJML
+
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    refute_includes result.html, "evil.example"
+    assert_includes result.html, "Welcome, Acme Sign in!"
+  end
+
   test "substitutes variables in subject and preheader" do
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
     assert_equal "Hi Alice", result.subject

@@ -127,4 +127,15 @@ class Api::V1::SubscribersCompanySyncTest < Api::V1::Test
     assert_equal [3, 2, 0], response.parsed_body.values_at("processed", "created", "updated")
     assert_equal [2], response.parsed_body.fetch("errors").pluck("line")
   end
+
+  test "bulk company block strips HTML from the company name on create and update" do
+    post_bulk(external_id: "u1", email: "u1@example.test",
+      company: {external_id: "co1", name: %(Acme <a href="https://evil.example">Sign in</a>)})
+    assert_empty response.parsed_body["errors"]
+    assert_equal "Acme Sign in", @team.companies.find_by!(external_id: "co1").name
+
+    post_bulk(external_id: "u1", email: "u1@example.test",
+      company: {external_id: "co1", name: "<img src=x onerror=alert(1)>Acme 2"})
+    assert_equal "Acme 2", @team.companies.find_by!(external_id: "co1").name
+  end
 end

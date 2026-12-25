@@ -59,4 +59,56 @@ class CompanyTest < ActiveSupport::TestCase
     company.destroy!
     assert_nil sub.reload.company_id
   end
+
+  INJECTED = %(Acme <a href="https://evil.example">Sign in</a>)
+
+  test "strips HTML tags from the name on create" do
+    company = @team.companies.create!(name: INJECTED)
+    assert_equal "Acme Sign in", company.name
+  end
+
+  test "strips HTML on update, including the Avo and rake update! paths" do
+    company = @team.companies.create!(name: "Acme")
+    company.update!(name: INJECTED)
+    assert_equal "Acme Sign in", company.reload.name
+  end
+
+  test "drops tags hidden behind entities and keeps ordinary text" do
+    assert_equal "a href=xhi", @team.companies.create!(name: "&lt;a href=x&gt;hi").name
+    assert_equal "AT&T Wireless", @team.companies.create!(name: "AT&T Wireless").name
+    assert_equal "Acme alert(1)", @team.companies.create!(name: "Acme <script>alert(1)</script>").name
+  end
+
+  test "a name that is only markup is rejected as blank" do
+    company = @team.companies.build(name: "<b></b>")
+    refute company.valid?
+    assert_includes company.errors[:name], "can't be blank"
+  end
+
+  test "leaves custom_attributes and identifiers untouched" do
+    company = @team.companies.create!(name: "Acme", external_id: "t<1>", custom_attributes: {"blurb" => "<b>hi</b>"})
+    assert_equal "t<1>", company.external_id
+    assert_equal({"blurb" => "<b>hi</b>"}, company.custom_attributes)
+  end
+
+  test "companies:strip_html cleans existing rows and defaults to a dry run" do
+    Rails.application.load_tasks unless Rake::Task.task_defined?("companies:strip_html")
+    dirty = @team.companies.create!(name: "Acme")
+    dirty.update_columns(name: INJECTED)
+    markup_only = @team.companies.create!(name: "Other", external_id: "ext-1")
+    markup_only.update_columns(name: "<b></b>")
+
+    task = Rake::Task["companies:strip_html"]
+    capture_io { task.execute }
+    assert_equal INJECTED, dirty.reload.name
+
+    ENV["DRY_RUN"] = "false"
+    begin
+      capture_io { task.execute }
+    ensure
+      ENV.delete("DRY_RUN")
+    end
+    assert_equal "Acme Sign in", dirty.reload.name
+    assert_equal "ext-1", markup_only.reload.name
+  end
 end
