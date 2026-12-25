@@ -370,10 +370,20 @@ class CampaignRenderer
       .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
   end
 
-  # Prints as its own `{{name}}` tag, but counts as missing in conditions and
-  # in the default filter.
+  # Prints as its own `{{name}}` tag, but counts as missing everywhere else:
+  # in conditions, the default filter, lookups inside it ({{tags.size}},
+  # {{user.first}}), the size filter and loops. Without these methods Liquid
+  # would read the tag's own characters.
   class UnknownVariable < String
     def to_liquid_value = nil
+
+    def key?(_key) = true
+
+    def [](*) = nil
+
+    def size = 0
+
+    def empty? = true
   end
 
   # Liquid renders unknown variables as empty by default. Lewsnetter's
