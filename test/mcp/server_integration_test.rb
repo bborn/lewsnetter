@@ -7,7 +7,6 @@ module Mcp
     setup do
       @user = create(:onboarded_user)
       @team = @user.current_team
-      @team.update!(slug: "test-team-slug") unless @team.slug?
       @platform_application = create(:platform_application, team: @team)
       @token = Doorkeeper::AccessToken.create!(
         resource_owner_id: @user.id,
@@ -84,7 +83,7 @@ module Mcp
       parsed = JSON.parse(text)
       assert_equal @team.id, parsed["id"]
       assert_equal @team.name, parsed["name"]
-      assert_equal @team.slug, parsed["slug"]
+      assert_equal @team.to_param, parsed["slug"]
     end
 
     # Regression: arguments came in as **symbol-keyed kwargs from FastMcp, but
