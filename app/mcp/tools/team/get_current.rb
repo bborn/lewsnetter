@@ -7,7 +7,8 @@ module Mcp
         tool_name "team_get_current"
         read_only
         requires_ability :read, ::Team
-        description "Returns the id, name, and slug of the team that owns the calling token, " \
+        description "Returns the id, name, and slug of the team that owns the calling token " \
+          "(slug is the team identifier the REST API accepts, the value for lewsnetter-rails team_slug), " \
           "plus marketing_send_gap_hours (minimum hours between marketing emails to one " \
           "subscriber; null means no gap), and the send window settings (send_window_enabled, " \
           "send_window_days, send_window_start_hour, send_window_end_hour, send_window_time_zone)."
@@ -15,7 +16,7 @@ module Mcp
 
         def call(arguments:, context:)
           team = context.team
-          {id: team.id, name: team.name, slug: team.slug}.merge(self.class.settings(team))
+          {id: team.id, name: team.name, slug: team.to_param}.merge(self.class.settings(team))
         end
 
         # The sending settings team_update_settings can change.
