@@ -84,7 +84,7 @@
 
                   <% if item[:subtitle].present? %>
                     <div class="text-[12px] text-zinc-500 dark:text-zinc-400 mt-0.5 break-all">
-                      <% if item[:kind] == "clicked" && item[:url].present? %>
+                      <% if item[:kind] == "clicked" && item[:url] == item[:subtitle] %>
                         <%= link_to item[:subtitle], item[:url], class: "hover:text-orange-600 dark:hover:text-orange-400", target: "_blank", rel: "noopener" %>
                       <% else %>
                         <%= item[:subtitle] %>

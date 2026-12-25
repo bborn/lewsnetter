@@ -55,6 +55,9 @@ class Account::EmailTemplatesController < Account::ApplicationController
         HTML
       end
 
+    # Same sandbox as the iframe, for when this URL is opened on its own: the
+    # sample subscriber's values could carry scripts.
+    response.headers["Content-Security-Policy"] = "sandbox allow-same-origin; frame-ancestors 'self'"
     render html: html.html_safe, layout: false # rubocop:disable Rails/OutputSafety
   end
 

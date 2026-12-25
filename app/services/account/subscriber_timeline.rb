@@ -163,7 +163,7 @@ module Account
           kind: "clicked",
           title: "Clicked: #{subject}",
           subtitle: clicked_url,
-          url: clicked_url || campaign_url,
+          url: ClickEvent.linkable_url?(clicked_url) ? clicked_url : campaign_url,
           delivery_id: delivery_id
         }
       end

@@ -190,7 +190,9 @@ class Account::CampaignsController < Account::ApplicationController
   # 500ing or going blank.
   def preview_frame
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    # The iframe's sandbox doesn't apply when this URL is opened on its own, so
+    # send the same sandbox: subscriber values in the email could carry scripts.
+    response.headers["Content-Security-Policy"] = "sandbox allow-same-origin; frame-ancestors 'self'"
 
     html = if request.post?
       preview_html_for_in_memory_changes

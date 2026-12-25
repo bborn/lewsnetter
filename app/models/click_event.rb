@@ -36,6 +36,13 @@ class ClickEvent < ApplicationRecord
   validates :clicked_at, presence: true
   validates :automated_reason, inclusion: {in: REASONS}, allow_nil: true
 
+  # Whether the app may link to a clicked URL. The URL comes from the email, so
+  # it can be a subscriber's own attribute, and a javascript: one would run in
+  # the session of the person who clicks it here.
+  def self.linkable_url?(url)
+    url.to_s.match?(%r{\Ahttps?://}i)
+  end
+
   # Records + classifies one hit. Returns the saved event, or nil when the
   # delivery is already at MachineTraffic::MAX_EVENTS_PER_DELIVERY.
   def self.record!(delivery:, url:, user_agent:, ip:, http_method:, honeypot: false, at: Time.current)

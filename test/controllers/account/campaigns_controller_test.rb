@@ -457,6 +457,16 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_equal original_body, @campaign.body_markdown
   end
 
+  test "preview_frame opened on its own is sandboxed without scripts" do
+    @team.subscribers.create!(external_id: "u1", email: "a@example.com", name: "<img/src='x'onerror='alert(1)'>", subscribed: true)
+
+    get preview_frame_account_campaign_url(@campaign)
+
+    assert_response :success
+    assert_match(/<img[^>]* onerror="alert\(1\)"/, response.body)
+    assert_equal "sandbox allow-same-origin; frame-ancestors 'self'", response.headers["Content-Security-Policy"]
+  end
+
   test "preview_frame POST refuses another team's template as the delivery format" do
     other_template = create(:team).email_templates.create!(
       name: "Other",
@@ -470,6 +480,22 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     refute_includes response.body, "OTHER TEAM TEMPLATE"
     assert_equal @template.id, @campaign.reload.email_template_id
+  end
+
+  test "top links link a clicked web page but not a clicked javascript: URL" do
+    subscriber = @team.subscribers.create!(external_id: "u1", email: "a@example.com", subscribed: true)
+    @campaign.update_columns(status: "sent", sent_at: 1.hour.ago)
+    delivery = @campaign.deliveries.create!(subscriber: subscriber, sent_at: 1.hour.ago, status: "sent")
+    ["https://example.com/a", "javascript:alert(1)"].each do |url|
+      delivery.click_events.create!(clicked_at: 1.minute.ago, url: url)
+    end
+
+    get account_campaign_url(@campaign)
+
+    assert_select ".campaign-show-links__url", count: 2
+    assert_select ".campaign-show-links__url a", count: 1
+    assert_select ".campaign-show-links__url a[href=?]", "https://example.com/a"
+    assert_select ".campaign-show-links__url", text: "javascript:alert(1)"
   end
 
   test "update attaches an image asset to the campaign" do

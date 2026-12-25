@@ -32,7 +32,8 @@
           <% links.each do |row| %>
             <tr>
               <td class="campaign-show-links__url" title="<%= row[:url] %>">
-                <%= link_to truncate(row[:url], length: 80, omission: "…"),
+                <%= link_to_if ClickEvent.linkable_url?(row[:url]),
+                            truncate(row[:url], length: 80, omission: "…"),
                             row[:url],
                             target: "_blank",
                             rel: "noopener nofollow",

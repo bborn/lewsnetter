@@ -54,6 +54,21 @@ class Account::SubscribersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the timeline links a clicked web page but not a clicked javascript: URL" do
+    campaign = @team.campaigns.create!(subject: "Hello", body_mjml: "<mjml></mjml>", status: "sent")
+    delivery = campaign.deliveries.create!(subscriber: @subscriber, sent_at: 1.hour.ago, clicked_at: 1.minute.ago, status: "sent")
+    click = delivery.click_events.create!(clicked_at: 1.minute.ago, url: "https://example.com/a")
+
+    get account_subscriber_url(@subscriber)
+    assert_select "a[href=?]", "https://example.com/a", count: 2
+
+    click.update!(url: "javascript:alert(1)")
+    get account_subscriber_url(@subscriber)
+    assert_select "a[href^=?]", "javascript:", count: 0
+    assert_select "a[href=?]", account_campaign_path(campaign), text: "Clicked: Hello"
+    assert_includes response.body, "javascript:alert(1)"
+  end
+
   test "subscribers show lists the subscriber's tags" do
     @subscriber.add_tag!("Connected Accts")
     get account_subscriber_url(@subscriber)
