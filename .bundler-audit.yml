@@ -6,3 +6,7 @@ ignore:
   # affected. Reachable only as a CPU stall of the submitter's own campaign
   # render (Premailer in CampaignRenderer). Remove when css_parser ships a fix.
   - GHSA-6ggc-xqfj-9wpf
+  # simplecov 0.22.0: test-only coverage tool, it only reads the resultset files
+  # our own test runs produce, never untrusted input. The fix needs a major
+  # version bump. Remove when we move to a patched simplecov.
+  - GHSA-v34c-wjr3-v6v9
