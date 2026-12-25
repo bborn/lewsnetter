@@ -49,4 +49,28 @@ class Team::SesConfigurationTest < ActiveSupport::TestCase
     assert_equal "app.example.com",
       @config.resolved_unsubscribe_host(default: "app.example.com")
   end
+
+  test "a new key, region or set name needs a new configuration set check" do
+    @config.update!(encrypted_access_key_id: "AKIA1", encrypted_secret_access_key: "s1")
+
+    {
+      encrypted_access_key_id: "AKIA2",
+      encrypted_secret_access_key: "s2",
+      region: "eu-west-1",
+      configuration_set_name: "newsletters"
+    }.each do |attribute, value|
+      @config.update_column(:configuration_set_checked_at, Time.current)
+      @config.update!(attribute => value)
+      assert_nil @config.reload.configuration_set_checked_at, "#{attribute} changed"
+    end
+  end
+
+  test "other changes keep the configuration set check" do
+    @config.update!(encrypted_access_key_id: "AKIA1", encrypted_secret_access_key: "s1")
+    @config.update_column(:configuration_set_checked_at, Time.current)
+
+    @config.reload.update!(encrypted_access_key_id: "AKIA1", status: "verified", quota_sent_last_24h: 5)
+
+    assert @config.reload.configuration_set_checked_at?
+  end
 end

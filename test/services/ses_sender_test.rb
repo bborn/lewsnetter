@@ -342,4 +342,103 @@ class SesSenderTest < ActiveSupport::TestCase
       Rails.application.config.ses_client = original
     end
   end
+
+  # An SES account that has these configuration sets. Like SES, it refuses to
+  # look up or send through any other. The IAM policy doesn't allow `denied`.
+  def ses_account(sets: [], denied: [])
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true, retry_limit: 0)
+    %i[get_configuration_set create_configuration_set send_email].each do |operation|
+      client.stub_responses(operation, ->(context) {
+        name = context.params[:configuration_set_name]
+        if denied.include?(operation)
+          next Aws::SESV2::Errors::AccessDeniedException.new(nil, "not authorized to perform: #{operation}")
+        end
+        sets << name if operation == :create_configuration_set
+        if sets.exclude?(name)
+          next Aws::SESV2::Errors::NotFoundException.new(nil, "Configuration set <#{name}> does not exist.")
+        end
+        (operation == :send_email) ? {message_id: SecureRandom.uuid} : {}
+      })
+    end
+    client
+  end
+
+  # Sends to one subscriber the way a job does, with freshly loaded records,
+  # and returns the errors.
+  def send_errors(client, subscriber)
+    with_fake_ses_client(client) do
+      SesSender.send_bulk(campaign: Campaign.find(@campaign.id), subscribers: [subscriber]).failed.map { |failure| failure[:error] }
+    end
+  end
+
+  def ses_operations(client)
+    client.api_requests.map { |request| request[:operation_name] }
+  end
+
+  def capture_log
+    io = StringIO.new
+    original = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    yield
+    io.string
+  ensure
+    Rails.logger = original
+  end
+
+  test "the first send creates a missing configuration set and later sends don't look it up" do
+    @team.create_ses_configuration!(region: "us-east-1", configuration_set_name: "team-newsletters")
+    client = ses_account
+
+    assert_empty send_errors(client, @s1)
+    assert_empty send_errors(client, @s2)
+
+    assert_equal %i[get_configuration_set create_configuration_set send_email send_email], ses_operations(client)
+    assert_equal ["team-newsletters"], client.api_requests.map { |request| request[:params][:configuration_set_name] }.uniq
+  end
+
+  test "stub mode doesn't check the configuration set" do
+    @team.create_ses_configuration!(region: "us-east-1")
+    original = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+
+    log = capture_log { SesSender.send_bulk(campaign: @campaign, subscribers: [@s1]) }
+
+    refute_match "configuration set", log
+    refute @team.ses_configuration.reload.configuration_set_checked_at?
+  ensure
+    Rails.application.config.ses_client = original
+  end
+
+  test "a send goes ahead when the credentials may not look up the configuration set" do
+    @team.create_ses_configuration!(region: "us-east-1")
+    client = ses_account(sets: ["lewsnetter-default"], denied: [:get_configuration_set])
+
+    log = capture_log { assert_empty send_errors(client, @s1) }
+    assert_empty send_errors(client, @s2)
+
+    assert_match "can't check configuration set lewsnetter-default, sending anyway: not authorized", log
+    assert_equal %i[get_configuration_set send_email send_email], ses_operations(client)
+  end
+
+  test "the configuration set is looked up again once SES says it is missing" do
+    @team.create_ses_configuration!(region: "us-east-1")
+    denied = [:get_configuration_set]
+    client = ses_account(denied: denied)
+
+    assert_equal ["Configuration set <lewsnetter-default> does not exist."], send_errors(client, @s1)
+    denied.clear # the team updates its IAM policy and keeps its keys
+
+    assert_empty send_errors(client, @s2)
+  end
+
+  test "a throttled configuration set lookup doesn't stop the send and is tried again" do
+    @team.create_ses_configuration!(region: "us-east-1")
+    client = ses_account(sets: ["lewsnetter-default"])
+    client.stub_responses(:get_configuration_set, "TooManyRequestsException")
+
+    assert_empty send_errors(client, @s1)
+    assert_empty send_errors(client, @s2)
+
+    assert_equal %i[get_configuration_set send_email] * 2, ses_operations(client)
+  end
 end

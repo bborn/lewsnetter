@@ -67,6 +67,7 @@ class SesSender
       client, stub_mode = resolve_client(team)
       from_address = campaign.sender_address&.formatted_from_address
       configuration_set_name = resolve_configuration_set_name(team)
+      ensure_configuration_set(team, client, configuration_set_name) unless stub_mode
 
       # Pre-compute the suppression set for this batch BEFORE iterating, so
       # we never hand a known-bad address to SES. One indexed query per batch
@@ -195,6 +196,8 @@ class SesSender
           )
           failed << {subscriber: subscriber, error: e.message}
           mark_delivery_failed(delivery, e.message)
+          # The only thing a send names that SES can fail to find is the set.
+          forget_configuration_set_check(team) if e.is_a?(Aws::SESV2::Errors::NotFoundException)
         end
       end
 
@@ -313,6 +316,37 @@ class SesSender
     def resolve_configuration_set_name(team)
       configured = team.ses_configuration&.configuration_set_name.presence
       configured || "lewsnetter-default"
+    end
+
+    # SES rejects a send that names a configuration set the account doesn't
+    # have, so create it if it's missing. SES allows one lookup per second and
+    # a sequence step is a batch of one, so the check is recorded and not
+    # repeated for every batch. Team::SesConfiguration drops the record when
+    # the keys, region or set name change.
+    #
+    # This never stops a send. The set can exist even if the IAM policy
+    # doesn't allow looking it up, so a refusal is recorded too. If the set is
+    # missing after all, forget_configuration_set_check makes the next batch
+    # check again.
+    def ensure_configuration_set(team, client, name)
+      config = team.ses_configuration
+      return if config.configuration_set_checked_at?
+
+      begin
+        Ses::ConfigurationSet.find_or_create(client: client, name: name)
+      rescue Aws::SESV2::Errors::AccessDeniedException => e
+        Rails.logger.warn("[SesSender] team #{team.id} can't check configuration set #{name}, sending anyway: #{e.message}")
+      end
+      config.update_column(:configuration_set_checked_at, Time.current)
+    rescue => e
+      Rails.logger.warn("[SesSender] configuration set check failed for team #{team.id}, sending anyway: #{e.class}: #{e.message}")
+    end
+
+    def forget_configuration_set_check(team)
+      config = team.ses_configuration
+      config.update_column(:configuration_set_checked_at, nil) if config.configuration_set_checked_at?
+    rescue => e
+      Rails.logger.warn("[SesSender] failed to clear the configuration set check for team #{team.id}: #{e.class}: #{e.message}")
     end
   end
 end
