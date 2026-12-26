@@ -334,7 +334,7 @@ class CampaignRenderer
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
     fill_unknown_vars_with_literals!(vars, template)
-    template.render(vars)
+    template.render(vars, filters: [MissingAttributeFilters])
   rescue Liquid::SyntaxError => e
     Rails.logger.warn("[CampaignRenderer] Liquid parse failed: #{e.message} — leaving source unchanged")
     string
@@ -370,10 +370,11 @@ class CampaignRenderer
       .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
   end
 
-  # Prints as its own `{{name}}` tag, but counts as missing everywhere else:
-  # in conditions, the default filter, lookups inside it ({{tags.size}},
-  # {{user.first}}), the size filter and loops. Without these methods Liquid
-  # would read the tag's own characters.
+  # Prints as its own `{{name}}` tag, but counts as missing in conditions,
+  # the default filter, lookups inside it ({{tags.size}}, {{user.first}}),
+  # the size filter, loops and split (see MissingAttributeFilters). Text
+  # filters such as truncate, slice, strip and upcase still work on the tag
+  # text, so the author keeps seeing the marker.
   class UnknownVariable < String
     def to_liquid_value = nil
 
@@ -384,6 +385,15 @@ class CampaignRenderer
     def size = 0
 
     def empty? = true
+  end
+
+  # Filters that treat a missing attribute as empty rather than as its
+  # `{{name}}` text. split gives an empty list, so `| size` is 0 and a loop
+  # over it runs zero times.
+  module MissingAttributeFilters
+    def split(input, pattern)
+      input.is_a?(UnknownVariable) ? [] : super
+    end
   end
 
   # Liquid renders unknown variables as empty by default. Lewsnetter's

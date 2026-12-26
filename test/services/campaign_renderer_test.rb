@@ -523,6 +523,28 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_equal "Tags: a, b", subject_for.call(list)
   end
 
+  test "split on an attribute the subscriber lacks is an empty list; text filters keep the marker" do
+    subject_for = ->(source) {
+      @campaign.update!(subject: source, plain_text_only: true, body_markdown: "Hi")
+      CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.subject
+    }
+    count = '{{tags}} {{ tags | split: "," | size }}'
+    # Liquid's for tag ignores filters on its collection, so split goes
+    # through assign first.
+    loop = '{{tags}} {% assign list = tags | split: "," %}{% for t in list %}<{{t}}>{% endfor %}'
+
+    @subscriber.update!(custom_attributes: {})
+    assert_equal "{{tags}} 0", subject_for.call(count)
+    assert_equal "{{tags}} ", subject_for.call(loop)
+    # Text filters still show the marker so the author notices.
+    assert_equal "{{tags}}", subject_for.call("{{ tags | truncate: 20 }}")
+    assert_equal "{{TAGS}}", subject_for.call("{{ tags | upcase }}")
+
+    @subscriber.update!(custom_attributes: {"tags" => "a,b"})
+    assert_equal "a,b 2", subject_for.call(count)
+    assert_equal "a,b <a><b>", subject_for.call(loop)
+  end
+
   test "a blank built-in field is false in conditions and still prints as empty" do
     @subscriber.update!(name: nil, external_id: nil)
     subject_for = ->(source) {
