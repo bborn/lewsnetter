@@ -8,7 +8,7 @@ en:
       icon: ti ti-cloud-upload
     buttons: &buttons
       verify: Verify Credentials
-      update: Save Credentials
+      update: Save Settings
       import: Import as Sender Address
       docs: View setup docs
     fields: &fields
@@ -98,7 +98,7 @@ en:
       "yes": Sandbox
       "no": Production
     notifications:
-      updated: Credentials saved.
+      updated: Settings saved.
       verified: SES credentials verified.
       failed: "Verification failed: %{error}"
       unconfigured: Add AWS credentials before verifying.

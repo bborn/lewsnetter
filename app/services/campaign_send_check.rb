@@ -12,11 +12,10 @@
 class CampaignSendCheck
   NO_SES = "Email sending isn't set up for this team, so nothing can be sent. " \
     "Connect Amazon SES under Email Sending, then send again."
-  NO_UNSUBSCRIBE_LINK = "This email has no unsubscribe link. Add one to the template or the body. " \
-    "Markdown: [Unsubscribe]({{unsubscribe_url}}). MJML: <a href=\"{{unsubscribe_url}}\">Unsubscribe</a>. " \
-    "Plain text: {{unsubscribe_url}}."
-  NO_POSTAL_ADDRESS = "This email has no postal address, which US law (CAN-SPAM) requires. " \
-    "Save your address under Email Sending and it will be added to every marketing email."
+  NO_UNSUBSCRIBE_LINK = "This email has no unsubscribe link. Add a link to {{unsubscribe_url}} in the template's " \
+    "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
+  NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
+    "Email Sending and it will be added to every marketing email."
 
   class << self
     # Without SES, SesSender only pretends to send. That is for development
