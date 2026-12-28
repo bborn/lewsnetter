@@ -2,7 +2,7 @@
 <%= render "chrome", title: "Data Processing Agreement", eyebrow: "Legal" do %>
 
 <p>
-  This Data Processing Agreement ("DPA") is part of the agreement between <%= @company_name %> ("Processor," "we") and you ("Controller," "Customer") governing your use of Lewsnetter. It describes how we process subscriber personal data on your behalf in compliance with GDPR, the UK GDPR, and equivalent regimes.
+  This Data Processing Agreement ("DPA") is part of the agreement between <%= @legal_entity %> ("Processor," "we") and you ("Controller," "Customer") governing your use of Lewsnetter. It describes how we process subscriber personal data on your behalf in compliance with GDPR, the UK GDPR, and equivalent regimes.
 </p>
 <p>
   By using Lewsnetter, you accept this DPA. If your organization requires a signed copy, email <a href="mailto:<%= @contact_email %>"><%= @contact_email %></a> — we'll counter-sign your template or provide ours.
@@ -54,7 +54,7 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, R2 backup storage<%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry for deployment images</td><td>USA</td></tr>
 <%= render "legal/optional_subprocessors" %>
   </tbody>
@@ -101,6 +101,9 @@
 <h2>13. Contact</h2>
 <p>
   Data Protection inquiries: <a href="mailto:<%= @contact_email %>"><%= @contact_email %></a>.
+<% if @legal_address %>
+  <br><%= @legal_entity %>, <%= @legal_address %>
+<% end %>
 </p>
 
 <% end %>

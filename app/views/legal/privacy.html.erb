@@ -2,7 +2,10 @@
 <%= render "chrome", title: "Privacy Policy", eyebrow: "Legal" do %>
 
 <p>
-  This Privacy Policy describes what data <%= @company_name %> ("we," "us") collects when you use our email-marketing service ("Lewsnetter"), why we collect it, how it's stored, and what rights you have over it. It applies to both account holders ("you," "customers") and your end recipients ("subscribers").
+  This Privacy Policy describes what data <%= @legal_entity %> ("we," "us") collects when you use our email-marketing service ("Lewsnetter"), why we collect it, how it's stored, and what rights you have over it. It applies to both account holders ("you," "customers") and your end recipients ("subscribers").
+<% if @legal_entity != @company_name %>
+  <%= @legal_entity %> runs <%= @company_name %>.
+<% end %>
 </p>
 
 <h2>1. Roles under data-protection law</h2>
@@ -65,6 +68,9 @@
   <li><strong>Primary database</strong>: SQLite on a Hetzner Cloud server (CPX21 in Ashburn, VA, USA).</li>
   <li><strong>Backups</strong>: Litestream streams SQLite WAL segments to Cloudflare R2, encrypted in transit (TLS) and at rest (R2 server-side encryption).</li>
   <li><strong>Outbound mail</strong>: When you configure SES credentials, the actual send happens from your own Amazon SES account in the AWS region you specify. <strong>Lewsnetter does not retain a copy of the rendered email after dispatch.</strong> AWS is your sub-processor for delivery, not ours.</li>
+<% if @uploads_on_r2 %>
+  <li><strong>Uploaded files</strong>: images, profile photos and subscriber import files are stored in Cloudflare R2.</li>
+<% end %>
 </ul>
 
 <h2>4. Sub-processors</h2>
@@ -72,7 +78,7 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, R2 backup storage<%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry (GHCR) for deploy images</td><td>USA</td></tr>
     <tr><td>Stripe, Inc.</td><td>Payments for the paid plan, including your billing details</td><td>USA</td></tr>
 <%= render "legal/optional_subprocessors" %>
@@ -83,6 +89,9 @@
 </table>
 <p>
   When you configure your own AWS SES credentials, <strong>Amazon Web Services</strong> becomes your sub-processor (not ours) for the outbound email leg.
+</p>
+<p>
+  When you view our pages, your browser also loads fonts from Google Fonts and rsms.me, which see your IP address. If you or your team has no photo, your browser asks ui-avatars.com for a picture made from initials.
 </p>
 <% if @error_tracking_location %>
 <p>
@@ -99,6 +108,8 @@
   <li>Agent conversations: until you delete the conversation or the team. Deleting a subscriber does not remove them from a past conversation.</li>
 <% end %>
   <li>Backup snapshots: 7 days of WAL history on R2.</li>
+  <li>Subscriber import files: until you delete the team. Deleting a subscriber does not remove them from an import file.</li>
+  <li>Images you put in emails: kept, even after you delete the campaign or the team, because emails already sent still show them.</li>
 </ul>
 
 <h2>6. Your rights (and your subscribers' rights)</h2>
@@ -139,6 +150,9 @@
 <p>
   Privacy questions, deletion requests, sub-processor concerns: <a href="mailto:<%= @contact_email %>"><%= @contact_email %></a>.<br>
   Abuse / spam reports: <a href="mailto:<%= @abuse_email %>"><%= @abuse_email %></a>.
+<% if @legal_address %>
+  <br><%= @legal_entity %>, <%= @legal_address %>
+<% end %>
 </p>
 
 <% end %>

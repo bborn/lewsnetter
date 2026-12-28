@@ -2,7 +2,7 @@
 <%= render "chrome", title: "Terms of Service", eyebrow: "Legal" do %>
 
 <p>
-  These Terms govern your use of Lewsnetter ("the Service"). By creating an account or using the Service you agree to them. If you don't agree, don't use the Service.
+  These Terms are an agreement between you and <%= @legal_entity %>, and govern your use of Lewsnetter ("the Service"). By creating an account or using the Service you agree to them. If you don't agree, don't use the Service.
 </p>
 
 <h2>1. The Service</h2>
@@ -62,7 +62,7 @@
 
 <h2>9. Intellectual property</h2>
 <p>
-  Lewsnetter is open source under the MIT license — see the public repository for terms. The hosted Service, brand, and infrastructure remain the property of <%= @company_name %>.
+  Lewsnetter is open source under the MIT license — see the public repository for terms. The hosted Service, brand, and infrastructure remain the property of <%= @legal_entity %>.
 </p>
 
 <h2>10. Termination</h2>
@@ -72,12 +72,12 @@
 
 <h2>11. Warranties + liability</h2>
 <p>
-  THE SERVICE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED. To the maximum extent permitted by law, <%= @company_name %>'s aggregate liability for any claim arising from your use of the Service is limited to the fees you've paid us in the prior 12 months. We're not liable for indirect, consequential, or incidental damages including lost revenue or data.
+  THE SERVICE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED. To the maximum extent permitted by law, <%= @legal_entity %>'s aggregate liability for any claim arising from your use of the Service is limited to the fees you've paid us in the prior 12 months. We're not liable for indirect, consequential, or incidental damages including lost revenue or data.
 </p>
 
 <h2>12. Indemnification</h2>
 <p>
-  You agree to indemnify and hold <%= @company_name %> harmless from any claim arising out of (a) your violation of these Terms or the AUP, (b) your violation of any third-party right including data-protection law, or (c) content you sent via the Service.
+  You agree to indemnify and hold <%= @legal_entity %> harmless from any claim arising out of (a) your violation of these Terms or the AUP, (b) your violation of any third-party right including data-protection law, or (c) content you sent via the Service.
 </p>
 
 <h2>13. Governing law + disputes</h2>
@@ -93,6 +93,9 @@
 <h2>15. Contact</h2>
 <p>
   Legal: <a href="mailto:<%= @contact_email %>"><%= @contact_email %></a>.
+<% if @legal_address %>
+  <br><%= @legal_entity %>, <%= @legal_address %>
+<% end %>
 </p>
 
 <% end %>
