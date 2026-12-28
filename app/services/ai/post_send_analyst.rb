@@ -62,7 +62,8 @@ module AI
     end
 
     def user_prompt
-      current_stats = stats.inspect
+      # Numbers only: stats also holds send errors, which name subscribers.
+      current_stats = stats.select { |_, value| value.is_a?(Numeric) }.inspect
       current_stats += "\n#{UNTRACKED_ENGAGEMENT} Do not infer engagement rates." if @campaign.plain_text_only?
 
       <<~PROMPT
@@ -79,6 +80,7 @@ module AI
     end
 
     def body_excerpt
+      return EmailBlocks.plain_text(@campaign.body_blocks)[0, 800] if @campaign.body_blocks?
       return @campaign.body_markdown.strip[0, 800] if @campaign.markdown_body?
 
       mjml = @campaign.body_mjml.presence || @campaign.email_template&.mjml_body

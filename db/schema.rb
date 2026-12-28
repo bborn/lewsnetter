@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_210000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -137,6 +137,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_150000) do
     t.boolean "plain_text_only", default: false, null: false
     t.boolean "all_subscribers_confirmed", default: false, null: false
     t.text "unscheduled_reason"
+    t.json "body_blocks"
     t.index ["email_template_id"], name: "index_campaigns_on_email_template_id"
     t.index ["segment_id"], name: "index_campaigns_on_segment_id"
     t.index ["sender_address_id"], name: "index_campaigns_on_sender_address_id"

@@ -12,11 +12,30 @@
 # copies across UnsubscribeUrlHelper / CampaignRenderer / ApplicationMailer)
 # means a team's branded email subdomain is decided in exactly one place.
 #
-# Token format mirrors what UnsubscribeController#find_subscriber expects:
-# a Rails signed GlobalID with purpose "unsubscribe". It never expires: people
-# unsubscribe from old emails too, and a mail app that posts to the
-# List-Unsubscribe link tells its user it worked whatever we answer.
+# The token is a Rails signed GlobalID with purpose "unsubscribe". It never
+# expires: people open old emails, the law wants the link to work for at least
+# 30 days (60 in Canada), and a mail app that posts to it tells its user it
+# worked whatever we answer. All it can do is unsubscribe that one person.
 module UnsubscribeUrlHelper
+  # Links sent before this change carry a 30-day expiry. The verifier reads
+  # tokens through this, which drops it. The signature is checked first.
+  module IgnoreExpiry
+    def self.dump(value) = JSON.generate(value)
+
+    def self.load(json)
+      JSON.parse(json).tap { |token| token["_rails"].delete("exp") if token["_rails"].is_a?(Hash) }
+    end
+  end
+
+  # The subscriber a link was made for, nil when the token isn't one of ours.
+  def self.find_subscriber(token)
+    key = Rails.application.key_generator.generate_key("signed_global_ids")
+    verifier = GlobalID::Verifier.new(key, serializer: IgnoreExpiry)
+    GlobalID::Locator.locate_signed(token.to_s, for: "unsubscribe", only: Subscriber, verifier: verifier)
+  rescue
+    nil
+  end
+
   # Resolves the hostname all of this team's outbound email links should use.
   #
   # If the team has configured a branded unsubscribe subdomain (a CNAME to the

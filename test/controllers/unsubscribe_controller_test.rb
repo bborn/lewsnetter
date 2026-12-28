@@ -33,6 +33,32 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a link sent with the old 30-day expiry works after it has run out" do
+    token = @subscriber.to_sgid(for: "unsubscribe", expires_in: 30.days).to_s
+    travel 90.days do
+      assert_nil GlobalID::Locator.locate_signed(token, for: "unsubscribe")
+      post "/unsubscribe/#{token}"
+      assert_not @subscriber.reload.subscribed
+    end
+  end
+
+  test "a token that was changed, or signed for something else, is refused" do
+    payload, signature = @subscriber.to_sgid(for: "unsubscribe").to_s.split("--")
+    other = @team.subscribers.create!(email: "other@example.com", external_id: "u-2", subscribed: true)
+    [
+      "#{other.to_sgid(for: "unsubscribe").to_s.split("--").first}--#{signature}",
+      payload,
+      "#{payload}--",
+      @subscriber.to_sgid(for: "something_else").to_s,
+      @subscriber.to_sgid.to_s,
+      @team.to_sgid(for: "unsubscribe").to_s
+    ].each do |token|
+      get "/unsubscribe/#{token}"
+      assert_match(/invalid or expired/i, response.body)
+    end
+    assert_equal [true, true], [@subscriber, other].map { it.reload.subscribed }
+  end
+
   test "invalid token renders the invalid-link page (200) and does not mutate any subscriber" do
     get "/unsubscribe/not-a-real-token"
     assert_response :success

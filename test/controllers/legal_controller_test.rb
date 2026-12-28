@@ -1,0 +1,75 @@
+require "test_helper"
+
+class LegalControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @original_env = ENV.to_h.slice("STRIPE_SECRET_KEY", "SENTRY_DSN")
+    @current = Llm::Configuration.singleton_class.instance_method(:current)
+  end
+
+  teardown do
+    ["STRIPE_SECRET_KEY", "SENTRY_DSN"].each { |key| ENV[key] = @original_env[key] }
+    Llm::Configuration.singleton_class.define_method(:current, @current)
+  end
+
+  test "privacy and DPA list the AI provider and gateway when configured" do
+    configure_llm(api_key: "sk-ant-test", base_url: "https://gateway.ai.cloudflare.com/v1/a/g/anthropic")
+
+    ["/privacy", "/dpa"].each do |path|
+      get path
+
+      assert_match "Anthropic, PBC", response.body
+      assert_match "AI Gateway", response.body
+    end
+  end
+
+  test "privacy and DPA name no AI provider or error tracker when neither is configured" do
+    configure_llm({})
+    ENV.delete("SENTRY_DSN")
+
+    ["/privacy", "/dpa"].each do |path|
+      get path
+
+      assert_no_match(/Anthropic|AI Gateway|Sentry/, response.body)
+    end
+  end
+
+  test "the error tracker's region follows the DSN" do
+    ENV["SENTRY_DSN"] = "https://key@o1.ingest.de.sentry.io/2"
+
+    get "/privacy"
+
+    assert_match(/Sentry\)<\/td><td>[^<]+<\/td><td>European Union/, response.body)
+  end
+
+  test "privacy and DPA do not claim subscriber names are encrypted" do
+    ["/privacy", "/dpa"].each do |path|
+      get path
+
+      assert_response :ok
+      assert_no_match(/email \+ name|name \(encrypted|Name<\/strong> — encrypted/, response.body)
+    end
+  end
+
+  test "terms describe the paid plan when billing is configured" do
+    ENV["STRIPE_SECRET_KEY"] = "sk_test_placeholder"
+
+    get "/terms"
+
+    assert_match "The hosted Service is a paid service", response.body
+    assert_no_match(/free during a public beta|free beta/, response.body)
+  end
+
+  test "terms do not claim a charge when billing is off" do
+    ENV.delete("STRIPE_SECRET_KEY")
+
+    get "/terms"
+
+    assert_match "This instance does not charge", response.body
+  end
+
+  private
+
+  def configure_llm(llm)
+    Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {llm: llm}, env: {}) }
+  end
+end

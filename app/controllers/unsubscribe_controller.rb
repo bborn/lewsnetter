@@ -74,16 +74,11 @@ class UnsubscribeController < ApplicationController
   end
 
   def find_subscriber
-    token = params[:token].to_s
-    return nil if token.blank?
-
     # Tokens MUST be signed global IDs. We previously fell back to
     # `Subscriber.find_by(id: token)` for "legacy / manual links" — that path
     # let any unauthenticated attacker iterate /unsubscribe/1, /unsubscribe/2,
     # etc., and mass-unsubscribe every team's subscribers. The signed token is
     # now the only acceptable credential. See docs/security/2026-05-19-data-isolation-audit.md (C1).
-    GlobalID::Locator.locate_signed(token, for: "unsubscribe")
-  rescue
-    nil
+    UnsubscribeUrlHelper.find_subscriber(params[:token])
   end
 end

@@ -7,7 +7,8 @@
 # email, last-updated date, and any future per-environment values without
 # regenerating files.
 class LegalController < Public::ApplicationController
-  LAST_UPDATED = "May 16, 2026".freeze
+  LAST_UPDATED = "December 28, 2026".freeze
+  AUP_LAST_UPDATED = "May 16, 2026".freeze
 
   def privacy
     render_legal_page
@@ -22,18 +23,48 @@ class LegalController < Public::ApplicationController
   end
 
   def acceptable_use
-    render_legal_page
+    render_legal_page(last_updated: AUP_LAST_UPDATED)
   end
 
   private
 
-  def render_legal_page
-    @last_updated = LAST_UPDATED
+  def render_legal_page(last_updated: LAST_UPDATED)
+    @last_updated = last_updated
     # Operator must set these env vars per-deployment — the legal pages
     # need a real, working mailbox for GDPR / DMCA / abuse reports.
     # Defaults are the hosted-Lewsnetter values; self-hosters override.
     @contact_email = ENV.fetch("LEWSNETTER_LEGAL_EMAIL", "legal@lewsnetter.dev")
     @abuse_email = ENV.fetch("LEWSNETTER_ABUSE_EMAIL", "abuse@lewsnetter.dev")
     @company_name = ENV.fetch("LEWSNETTER_COMPANY", "Lewsnetter")
+    load_optional_processors
+  end
+
+  # The pages list an outside service only when this instance is set up to
+  # send it something.
+  def load_optional_processors
+    llm = Llm::Configuration.current
+    @ai_features = llm.anthropic?
+    @ai_gateway = @ai_features && llm.cloudflare_gateway?
+    @error_tracking_location = sentry_location
+    @account_mail_location = ses_location
+  end
+
+  # nil unless errors go to Sentry's own service. The DSN's host says which
+  # region stores them.
+  def sentry_location
+    host = URI.parse(ENV["SENTRY_DSN"].to_s).host.to_s
+    return unless host.end_with?(".sentry.io")
+
+    host.end_with?(".de.sentry.io") ? "European Union" : "USA"
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # nil unless our own account mail goes through Amazon SES.
+  def ses_location
+    return unless ActionMailer::Base.delivery_method == :ses_v2
+
+    region = ActionMailer::Base.ses_v2_settings[:region].to_s
+    region.start_with?("us-") ? "USA" : "AWS #{region}"
   end
 end

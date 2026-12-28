@@ -16,6 +16,7 @@ class CampaignSendCheck
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
+  COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
     # Without SES, SesSender only pretends to send. That is for development
@@ -27,6 +28,20 @@ class CampaignSendCheck
     def team_problem(team)
       return if pretend_sends_allowed? || team.ses_configuration&.configured?
       NO_SES
+    end
+
+    # Blocks are compiled once for everyone, so if that fails nobody can get
+    # the email. SesSender asks before each batch, so a send stops and can be
+    # resumed instead of failing for each person.
+    def blocks_problem(campaign)
+      return unless campaign.body_blocks?
+      EmailBlocks.compile(campaign)
+      nil
+    rescue EmailBlocks::Worker::Unavailable => e
+      Rails.logger.error("[CampaignSendCheck] campaign=#{campaign.id}: #{e.message}")
+      COMPILER_DOWN
+    rescue EmailBlocks::Error => e
+      "This email's blocks have a problem: #{e.message}"
     end
 
     # `rendered` is a CampaignRenderer::Result. Its text part holds every
@@ -51,7 +66,8 @@ class CampaignSendCheck
 
   # Messages saying what to fix. Empty when the campaign can go out.
   def problems
-    [self.class.team_problem(@campaign.team), *content_problems].compact
+    blocks_problem = self.class.blocks_problem(@campaign)
+    [self.class.team_problem(@campaign.team), blocks_problem, *(content_problems unless blocks_problem)].compact
   end
 
   # Nil when the campaign can go out.

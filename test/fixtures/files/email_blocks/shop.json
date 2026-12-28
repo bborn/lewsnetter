@@ -1,0 +1,304 @@
+{
+  "v": 1,
+  "theme": {},
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "logo",
+      "props": {
+        "href": "https://northlightpottery.example"
+      },
+      "style": {},
+      "mobile": {}
+    },
+    {
+      "id": "b2",
+      "type": "image",
+      "props": {
+        "src": "https://images.example.com/bowls-blue.jpg",
+        "alt": "A stack of blue and white bowls on a dark table",
+        "href": ""
+      },
+      "style": {
+        "bleed": true,
+        "padTop": 0,
+        "padBottom": 0
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b3",
+      "type": "heading",
+      "props": {
+        "text": "The blue bowls are back",
+        "level": 1
+      },
+      "style": {
+        "padTop": 40
+      },
+      "mobile": {
+        "size": 33,
+        "padTop": 28
+      }
+    },
+    {
+      "id": "b4",
+      "type": "text",
+      "props": {
+        "text": "<p>Hi {{ first_name | default: \"there\" }}, we opened the kiln on Friday and forty-two pieces came out whole. Most of them are the blue and white bowls you kept asking about.</p><p>They go on the shelf Saturday at 9. When they sell, the next firing is in March.</p>"
+      },
+      "style": {
+        "size": 17
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b5",
+      "type": "button",
+      "props": {
+        "text": "Shop the new shelf",
+        "href": "https://northlightpottery.example/shop"
+      },
+      "style": {
+        "padBottom": 40
+      },
+      "mobile": {
+        "full": true
+      }
+    },
+    {
+      "id": "b6",
+      "type": "divider",
+      "props": {},
+      "style": {
+        "padTop": 0,
+        "padBottom": 0
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b7",
+      "type": "heading",
+      "props": {
+        "text": "Also out of the kiln",
+        "level": 2
+      },
+      "style": {
+        "padTop": 36,
+        "padBottom": 12
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b8",
+      "type": "columns",
+      "props": {},
+      "style": {
+        "gap": 16,
+        "padTop": 4,
+        "padBottom": 40
+      },
+      "mobile": {},
+      "columns": [
+        [
+          {
+            "id": "b9",
+            "type": "image",
+            "props": {
+              "src": "https://images.example.com/bowls-pattern.jpg",
+              "alt": "Three patterned bowls, nested",
+              "href": "https://northlightpottery.example/shop/pattern-bowls"
+            },
+            "style": {},
+            "mobile": {}
+          },
+          {
+            "id": "b10",
+            "type": "text",
+            "props": {
+              "text": "<p><strong>Pattern bowls</strong><br>$84 for three</p>"
+            },
+            "style": {
+              "size": 15,
+              "lineHeight": 1.45
+            },
+            "mobile": {}
+          }
+        ],
+        [
+          {
+            "id": "b11",
+            "type": "image",
+            "props": {
+              "src": "https://images.example.com/cup-speckled.jpg",
+              "alt": "",
+              "href": "https://northlightpottery.example/shop/speckled-cup"
+            },
+            "style": {},
+            "mobile": {}
+          },
+          {
+            "id": "b12",
+            "type": "text",
+            "props": {
+              "text": "<p><strong>Speckled cup</strong><br>$38 with saucer</p>"
+            },
+            "style": {
+              "size": 15,
+              "lineHeight": 1.45
+            },
+            "mobile": {}
+          }
+        ],
+        [
+          {
+            "id": "b13",
+            "type": "image",
+            "props": {
+              "src": "https://images.example.com/cup-elephant.jpg",
+              "alt": "A white cup with a blue elephant painted on it",
+              "href": "https://northlightpottery.example/shop/elephant-cup"
+            },
+            "style": {},
+            "mobile": {}
+          },
+          {
+            "id": "b14",
+            "type": "text",
+            "props": {
+              "text": "<p><strong>Elephant cup</strong><br>$34</p>"
+            },
+            "style": {
+              "size": 15,
+              "lineHeight": 1.45
+            },
+            "mobile": {}
+          }
+        ]
+      ]
+    },
+    {
+      "id": "b15",
+      "type": "columns",
+      "props": {},
+      "style": {
+        "bg": "tint",
+        "padTop": 40,
+        "padBottom": 40,
+        "gap": 32,
+        "valign": "middle"
+      },
+      "mobile": {},
+      "columns": [
+        [
+          {
+            "id": "b16",
+            "type": "image",
+            "props": {
+              "src": "https://images.example.com/studio-shelves.jpg",
+              "alt": "Studio shelves full of unglazed pots",
+              "href": ""
+            },
+            "style": {},
+            "mobile": {}
+          }
+        ],
+        [
+          {
+            "id": "b17",
+            "type": "heading",
+            "props": {
+              "text": "Two spots left on the wheel",
+              "level": 3
+            },
+            "style": {},
+            "mobile": {}
+          },
+          {
+            "id": "b18",
+            "type": "text",
+            "props": {
+              "text": "<p>Saturday, January 16, 10 to 12:30. Clay, glaze and firing are included, and you take home what you make.</p>"
+            },
+            "style": {
+              "size": 15
+            },
+            "mobile": {}
+          },
+          {
+            "id": "b19",
+            "type": "button",
+            "props": {
+              "text": "Save a spot",
+              "href": ""
+            },
+            "style": {
+              "variant": "outline",
+              "padV": 10,
+              "padH": 18,
+              "size": 15
+            },
+            "mobile": {}
+          }
+        ]
+      ]
+    },
+    {
+      "id": "b20",
+      "type": "quote",
+      "props": {
+        "text": "<p>I eat cereal out of mine every day. It has survived two moves and a toddler.</p>",
+        "by": "Dana R., has three of them"
+      },
+      "style": {
+        "bg": "primary",
+        "padTop": 48,
+        "padBottom": 48
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b21",
+      "type": "text",
+      "props": {
+        "text": "<p>See you Saturday,</p><p>Ruth and Eli</p>"
+      },
+      "style": {
+        "padTop": 36,
+        "padBottom": 8
+      },
+      "mobile": {}
+    },
+    {
+      "id": "b22",
+      "type": "social",
+      "props": {
+        "links": [
+          [
+            "Instagram",
+            "https://instagram.com/northlight.example"
+          ],
+          [
+            "Pinterest",
+            "https://pinterest.com/northlight.example"
+          ],
+          [
+            "Shop",
+            "https://northlightpottery.example/shop"
+          ]
+        ]
+      },
+      "style": {},
+      "mobile": {}
+    },
+    {
+      "id": "b23",
+      "type": "footer",
+      "props": {
+        "reason": "You signed up at the studio or on our site."
+      },
+      "style": {},
+      "mobile": {}
+    }
+  ]
+}

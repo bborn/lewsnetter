@@ -16,13 +16,13 @@
 
 <h2>2. Subject matter + duration</h2>
 <p>
-  We process your subscriber data for the purpose of providing the email-marketing Service: storing audience records, rendering campaigns, dispatching email through your own AWS SES account, and tracking delivery + engagement metrics. Processing lasts for the duration of your account.
+  We process your subscriber data for the purpose of providing the email-marketing Service: storing audience records, rendering campaigns, dispatching email through your own AWS SES account, and tracking delivery + engagement metrics<% if @ai_features %>, and, when you use them, the AI features described in section 2.4 of the <a href="/privacy">Privacy Policy</a><% end %>. Processing lasts for the duration of your account.
 </p>
 
 <h2>3. Nature + categories of data</h2>
 <ul>
   <li><strong>Data subjects</strong>: the end recipients of your campaigns (your subscribers).</li>
-  <li><strong>Categories of personal data</strong>: email address (encrypted at rest), name (encrypted at rest), external ID, custom attributes you choose to push, subscription state, opt-in/opt-out timestamps, bounce/complaint timestamps, send + engagement counters.</li>
+  <li><strong>Categories of personal data</strong>: email address (encrypted at rest), name, external ID, custom attributes you choose to push, subscription state, opt-in/opt-out timestamps, bounce/complaint timestamps, send + engagement counters.</li>
   <li><strong>Special categories</strong>: none, unless you choose to push them via custom_attributes — which you should not do without explicit consent + a lawful basis.</li>
 </ul>
 
@@ -54,8 +54,9 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, R2 backup storage</td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, R2 backup storage<%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry for deployment images</td><td>USA</td></tr>
+<%= render "legal/optional_subprocessors" %>
   </tbody>
 </table>
 <p>
@@ -65,7 +66,7 @@
 <h2>7. Security measures</h2>
 <ul>
   <li><strong>Encryption in transit</strong>: TLS 1.2+ on all connections, end-to-end via Cloudflare Full Strict mode.</li>
-  <li><strong>Encryption at rest</strong>: subscriber email + name encrypted with AES-GCM (Rails ActiveRecord Encryption); customer SES credentials encrypted with the same scheme; backups encrypted at rest in Cloudflare R2.</li>
+  <li><strong>Encryption at rest</strong>: subscriber email addresses encrypted with AES-GCM (Rails ActiveRecord Encryption); customer SES credentials encrypted with the same scheme; backups encrypted at rest in Cloudflare R2.</li>
   <li><strong>Access control</strong>: production access limited to maintainers; SSH key-based; multi-factor on the cloud control planes.</li>
   <li><strong>Logging</strong>: request logs retained 30 days; access logs for incident investigation.</li>
   <li><strong>Vulnerability monitoring</strong>: GitHub Dependabot scans for known CVEs in dependencies.</li>

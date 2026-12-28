@@ -1,0 +1,130 @@
+// The rules and the compiler for block emails, without Rails.
+// Run by test/services/email_blocks_test.rb, or: node --test "test/javascript/*.test.mjs"
+import test from "node:test"
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import mjmlModule from "mjml"
+import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javascript/email_blocks/document.js"
+import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
+import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
+import {check} from "../../app/javascript/email_blocks/checks.js"
+import {clean, plain} from "../../app/javascript/email_blocks/markup.js"
+import {PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+
+const mjml = mjmlModule.default || mjmlModule
+const shop = () => JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url)))
+const kit = {...PLAIN, name: "Northlight", address: "118 Quay Street, Duluth, MN 55802"}
+const render = (doc, opts) => toHtml(mjml, {meta: {subject: "Hi"}, ...doc}, kit, opts)
+const block = (type, props, style, mobile) => ({v: 1, blocks: [make(type, props, style, mobile)]})
+const wrong = (doc) => validate(doc).map((e) => `${e.path}: ${e.message}`).join("\n")
+
+test("a full email is valid MJML, small, with live text, alt text and a way out", async () => {
+  const doc = shop(); assert.deepEqual(validate(doc), [])
+  const {html, errors} = await render(doc)
+  assert.deepEqual(errors, []); assert.ok(bytes(html) < CLIP * 0.6)
+  assert.match(html, /\{\{ unsubscribe_url \}\}/); assert.ok(html.includes(kit.address))
+  const words = plain(html.replace(/<head[\s\S]*?<\/head>/, "").replace(/<!--[\s\S]*?-->/g, ""))
+  for (const {block: b} of walk(doc.blocks)) if (b.props.text) assert.ok(words.includes(plain(b.props.text)), b.id)
+  for (const [img] of html.matchAll(/<img[^>]*>/g)) assert.match(img, /\balt="/)
+})
+
+test("every block type renders on its own", async () => {
+  for (const type of Object.keys(BLOCKS)) {
+    const doc = type === "columns" ? block(type, {columns: [[make("text")], [make("text")]]}) : block(type, type === "image" ? {src: "https://a.example/a.jpg", alt: "a"} : {})
+    assert.deepEqual(validate(doc), [], type); assert.deepEqual((await render(doc)).errors, [], type)
+  }
+})
+
+test("anything that is not a document is refused with a reason, and never throws", () => {
+  for (const doc of [null, [], "x", 3, {}, {v: 2, blocks: []}, {v: 1, blocks: {}}, {v: 1, blocks: [null]}, {v: 1, blocks: [{id: "ab", type: "text"}]}, {v: 1, blocks: [{id: "ab", type: "constructor", props: {}, style: {}}]},
+    {v: 1, blocks: [{...make("text"), columns: [[make("text")]]}]}, {v: 1, blocks: [make("columns", {columns: [[make("columns")], []]})]}, {v: 1, blocks: [], extra: 1}, {v: 1, blocks: Array.from({length: 301}, () => make("divider"))},
+    {v: 1, blocks: [], theme: {colors: {primary: "red"}}}, {v: 1, blocks: [], theme: {fonts: {body: "x;}"}}}, {v: 1, blocks: [], theme: {address: "x"}}]) assert.ok(wrong(doc), JSON.stringify(doc)?.slice(0, 80))
+})
+
+test("values that could break out of the email are refused", () => {
+  const bad = [["button", {href: "javascript:alert(1)"}], ["image", {src: "http://a.example/x.jpg"}], ["image", {src: "https://a.example/x\" onerror=\"y"}], ["image", {src: "data:image/png;base64,x"}], ["social", {links: [["a", "javascript:x"]]}], ["button", {href: ["https://a"]}], ["heading", {level: 9}], ["text", {constructor: "x"}]]
+  for (const [type, props] of bad) assert.ok(wrong(block(type, props)), JSON.stringify(props))
+  for (const style of [{bg: "red;}"}, {size: "12"}, {size: 900}, {toString: 1}]) assert.ok(wrong(block("text", {}, style)), JSON.stringify(style))
+  assert.ok(wrong({v: 1, blocks: [{...make("text"), id: "a}b{"}]}))
+  assert.ok(wrong(block("text", {}, {}, {color: "primary"})))
+  const two = make("text"); assert.match(wrong({v: 1, blocks: [two, two]}), /used twice/)
+})
+
+test("text keeps formatting tags only, even when it is broken on purpose", () => {
+  assert.equal(clean('<p onclick="x()">Hi <b>you</b><script>bad()</script><img src=x onerror=y> <a href="javascript:x" style="z">go</a></p>'), '<p>Hi <strong>you</strong> <a href="#">go</a></p>')
+  for (const text of ["<img src=x onerror=alert(1) ", "<<script>script>alert(1)</script>", '<a href="x><img src=y onerror=z>', "<scr<script></script>ipt>x", '<a title=">" href="https://a.example" onclick=x>a</a>', "<svg/onload=x>", "<img\nsrc=x\nonerror=y>"]) {
+    const out = clean(text)
+    assert.doesNotMatch(out, /<(?!\/?(p|br|strong|em|u|a|ul|ol|li)\b)/i, out); assert.doesNotMatch(out.replace(/<a href="[^"]*">/g, ""), /<[^>]*\son\w+=/i, out)
+  }
+  assert.equal(clean("2 < 3 & <em>ok</em>"), "2 &lt; 3 & <em>ok</em>")
+})
+
+test("edits are all or nothing, and undo is exact", () => {
+  const h = new History(shop()), was = JSON.stringify(h.doc), id = h.doc.blocks[2].id
+  assert.throws(() => apply(h.doc, [{op: "update", id, props: {text: "New"}}, {op: "update", id, style: {size: 900}}]), InvalidEdit)
+  for (let i = 0; i < 60; i++) h.commit([[{op: "update", id, props: {text: `T${i}`}}], [{op: "move", id, to: {index: i % 5}}], [{op: "insert", block: make("divider"), to: {index: i % 4}}]][i % 3])
+  const end = JSON.stringify(h.doc)
+  while (h.canUndo) h.undo(); assert.equal(JSON.stringify(h.doc), was)
+  while (h.canRedo) h.redo(); assert.equal(JSON.stringify(h.doc), end)
+})
+
+test("undoing an agent's run keeps what the person changed since", () => {
+  const h = new History(shop()), [x, y] = [h.doc.blocks[2].id, h.doc.blocks[3].id], was = find(h.doc, x).block.props.text
+  h.commit([{op: "update", id: x, props: {text: "Agent"}}], {by: "agent", run: "r"}); h.commit([{op: "update", id: y, props: {text: "<p>Mine</p>"}}])
+  assert.deepEqual(h.undoRun("r").kept, []); assert.equal(find(h.doc, x).block.props.text, was); assert.equal(find(h.doc, y).block.props.text, "<p>Mine</p>")
+})
+
+test("undoing a run never takes out the person's own work", () => {
+  const h = new History({v: 1, blocks: [make("text")]}), run = {by: "agent", run: "r"}
+  const cols = make("columns", {columns: [[make("text")], [make("text")]]}), mine = make("heading", {text: "Mine"})
+  h.commit([{op: "insert", block: cols}], run); h.commit([{op: "insert", block: mine, to: {parent: cols.id, column: 0}}])
+  assert.deepEqual(h.undoRun("r").kept, [cols.id]); assert.equal(find(h.doc, mine.id).block.props.text, "Mine")
+})
+
+test("undoing a run puts the number of columns back", () => {
+  const cols = make("columns", {columns: [[make("text")], [make("text")]]}), h = new History({v: 1, blocks: [cols]}), was = JSON.stringify(h.doc)
+  const three = structuredClone(cols); three.columns.push([make("text")])
+  h.commit([{op: "set", id: cols.id, block: three}], {by: "agent", run: "r"}); h.commit([{op: "insert", block: make("divider")}])
+  h.undoRun("r"); h.commit([{op: "remove", id: h.doc.blocks[1].id}]); assert.equal(JSON.stringify(h.doc), was)
+})
+
+test("moves can't lose a block, and bad operations are refused", () => {
+  const cols = make("columns", {columns: [[make("text")], []]}), doc = {v: 1, blocks: [cols, make("text"), make("divider")]}, [, second, last] = doc.blocks
+  for (const to of [{parent: cols.id, column: 0}, {after: cols.columns[0][0].id}]) assert.throws(() => apply(doc, [{op: "move", id: cols.id, to}]), /inside itself/)
+  assert.deepEqual(apply(doc, [{op: "move", id: second.id, to: {}}]).blocks.map((b) => b.id), [cols.id, last.id, second.id])
+  assert.throws(() => apply(doc, [{op: "toString"}]), InvalidEdit); assert.throws(() => apply(doc, [null]), InvalidEdit)
+  assert.equal(apply(doc, [{op: "meta", patch: {subject: "Hi"}}]).meta.subject, "Hi")
+})
+
+test("whatever passes the rules compiles, with as little as they allow", async () => {
+  for (const [type, def] of Object.entries(BLOCKS)) {
+    const needs = Object.fromEntries(Object.entries(def.content).filter(([, f]) => f.required).map(([k]) => [k, def.defaults.props[k]]))
+    const b = {id: "least", type, props: needs, style: {}, ...(type === "columns" ? {columns: [[], []]} : {})}
+    if (type === "image") b.props.src = "https://a.example/a.jpg"
+    assert.deepEqual(validate({v: 1, blocks: [b]}), [], type); assert.deepEqual((await render({v: 1, blocks: [b]})).errors, [], type)
+    for (const k of Object.keys(needs)) assert.match(wrong({v: 1, blocks: [{...b, props: {...needs, [k]: undefined}}]}), /can't be empty/)
+  }
+  assert.match(wrong({v: 1, blocks: [{id: "hh", type: "heading", props: {text: "x"}, style: {}}]}), /level: is missing/)
+  assert.ok(wrong(block("text", {}, {size: null}))); assert.ok(wrong(block("social", {links: null})))
+})
+
+test("no text can make the rules slow", () => {
+  const started = performance.now()
+  for (const bit of ["<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
+    const text = bit.repeat(49_000 / bit.length) + end
+    clean(text); plain(text); validate(block("text", {text}))
+  }
+  assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`)
+  assert.match(wrong(block("text", {text: "x".repeat(50_001)})), /under 50 KB/)
+})
+
+test("text on every brand color is readable, light and dark", () => {
+  for (const fill of ["primary", "accent", "ink", "muted", "paper", "tint", "canvas"]) for (const dark of [false, true])
+    assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
+})
+
+test("phone settings stay inside the phone rule, and problems are reported", () => {
+  const doc = block("heading", {text: "Hi", level: 1}, {}, {size: 20}), out = compile({...doc, meta: {}}, kit)
+  assert.match(out.split('@media (prefers-color-scheme:dark)')[0], /@media \(max-width:479px\)\{.*font-size:20px!important\}\}$/)
+  const titles = check({...doc, meta: {subject: "Hi"}}, kit).map((i) => i.title); assert.ok(titles.includes("No unsubscribe link"))
+})

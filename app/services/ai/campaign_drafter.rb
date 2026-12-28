@@ -124,7 +124,9 @@ module AI
       @team.campaigns.where(status: "sent").order(sent_at: :desc).limit(10).map { |c|
         # Prefer the markdown source if available, fall back to the MJML
         # stripped down to its text content for legacy campaigns.
-        excerpt = if c.body_markdown.present?
+        excerpt = if c.body_blocks?
+          EmailBlocks.plain_text(c.body_blocks)
+        elsif c.body_markdown.present?
           c.body_markdown.to_s
         else
           c.body_mjml.to_s.gsub(/<[^>]+>/, " ").squish
