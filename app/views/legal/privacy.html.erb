@@ -36,6 +36,30 @@
   Subject lines, MJML/HTML/Markdown body, attachments. Stored alongside your team's data and rendered per-recipient at send time. We do not retain a copy of the rendered message after handoff to your SES account.
 </p>
 
+<% if @ai_features %>
+<h3>2.4 AI features</h3>
+<p>
+  The in-app agent, campaign drafting and post-send analysis use an AI model from Anthropic. When you use them, we send Anthropic the following:
+</p>
+<ul>
+  <li><strong>Agent</strong>: the conversation, your email address, your team name, and whatever the agent looks up to answer you. That can include subscriber email addresses, names, custom attributes and events, and your campaigns.</li>
+  <li><strong>Campaign drafting</strong>: your brief and tone, your team name, a description of the target segment, and the subject and first 200 characters of your last 10 sent campaigns.</li>
+  <li><strong>Post-send analysis</strong>: the campaign's subject, preheader and first 800 characters, its statistics, and your team's averages.</li>
+</ul>
+<p>
+  Nothing goes to Anthropic unless you, or a tool you connected, use one of these features. Anthropic's <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">API terms</a> say it does not train its models on this data by default, and it <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">deletes it within 30 days</a>, with exceptions for legal and usage-policy reasons.
+  <% if @ai_gateway %>
+    Requests pass through Cloudflare AI Gateway, which records the time, model, size and cost of each one. We tell it not to store the content.
+  <% end %>
+</p>
+<p>
+  Agent conversations, including what the agent looked up, are stored with your team until you delete the conversation or the team.
+</p>
+<p>
+  If you connect your own AI client over MCP, what it reads goes to that client's provider under your agreement with them.
+</p>
+<% end %>
+
 <h2>3. Where data lives</h2>
 <ul>
   <li><strong>Primary database</strong>: SQLite on a Hetzner Cloud server (CPX21 in Ashburn, VA, USA).</li>
@@ -48,20 +72,32 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, R2 backup storage</td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, R2 backup storage<%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry (GHCR) for deploy images</td><td>USA</td></tr>
     <tr><td>Stripe, Inc.</td><td>Payments for the paid plan, including your billing details</td><td>USA</td></tr>
+<%= render "legal/optional_subprocessors" %>
+<% if @account_mail_location %>
+    <tr><td>Amazon Web Services</td><td>Sends our account email, such as password resets and invitations</td><td><%= @account_mail_location %></td></tr>
+<% end %>
   </tbody>
 </table>
 <p>
   When you configure your own AWS SES credentials, <strong>Amazon Web Services</strong> becomes your sub-processor (not ours) for the outbound email leg.
 </p>
+<% if @error_tracking_location %>
+<p>
+  An error report can include personal data, such as an email address that appears in an error message.
+</p>
+<% end %>
 
 <h2>5. How long we keep data</h2>
 <ul>
   <li>Subscribers: retained indefinitely while you keep them in your audience. Deleted permanently when you call <code>DELETE /api/v1/teams/:slug/subscribers/by_external_id/:id</code>, when you delete the team, or when you cancel your account.</li>
   <li>Campaign records + send statistics: retained for the lifetime of your account.</li>
   <li>Request logs: 30 days, then purged.</li>
+<% if @ai_features %>
+  <li>Agent conversations: until you delete the conversation or the team. Deleting a subscriber does not remove them from a past conversation.</li>
+<% end %>
   <li>Backup snapshots: 7 days of WAL history on R2.</li>
 </ul>
 
