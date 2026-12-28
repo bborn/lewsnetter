@@ -37,6 +37,10 @@ en:
         label: *unsubscribe_host
         heading: *unsubscribe_host
         help: "Optional. A branded subdomain for your unsubscribe and tracking links."
+      physical_postal_address:
+        _: &physical_postal_address Postal Address
+        label: *physical_postal_address
+        heading: *physical_postal_address
       status:
         _: &status SES Status
         label: *status
@@ -71,6 +75,9 @@ en:
         unsubscribe:
           header: Unsubscribe Host (optional)
           description: "Optional. CNAME this hostname to %{cname_target} for branded unsubscribe and tracking URLs that share organizational identity with your From domain — better deliverability."
+        postal_address:
+          header: Postal Address
+          description: "US law (CAN-SPAM) requires your postal address in marketing emails: a street address, a registered PO box or a registered private mailbox. We add this one at the end of any marketing email that doesn't already show it. To place it yourself, use %{variable} in your template."
         identities:
           header: Verified Sending Identities
           description: Tick an identity to add it as a Sender Address for this team.
@@ -110,6 +117,7 @@ en:
         sns_bounce_topic_arn: *sns_bounce
         sns_complaint_topic_arn: *sns_complaint
         unsubscribe_host: *unsubscribe_host
+        physical_postal_address: *physical_postal_address
         status: *status
         sandbox: *sandbox
         last_verified_at: *last_verified_at

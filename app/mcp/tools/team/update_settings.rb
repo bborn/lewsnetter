@@ -4,7 +4,8 @@ module Mcp
   module Tools
     module Team
       # Edits the calling team's sending settings: the marketing send gap
-      # (see MarketingSendGap) and the send window (see SendWindow).
+      # (see MarketingSendGap), the send window (see SendWindow) and the postal
+      # address in marketing emails (see PostalAddress).
       class UpdateSettings < Mcp::Tool::Base
         SETTINGS = %w[
           marketing_send_gap_hours send_window_enabled send_window_days
@@ -27,7 +28,10 @@ module Mcp
           "(1-24, default 18, exclusive) in the recipient's time zone; send_window_time_zone is " \
           "the IANA zone used when a subscriber has no valid \"timezone\" or \"time_zone\" custom " \
           "attribute (null falls back to the team's time zone, then UTC). A step due outside the " \
-          "window waits for the next allowed slot. Transactional sequences are exempt."
+          "window waits for the next allowed slot. Transactional sequences are exempt. " \
+          "physical_postal_address: the sender's real postal address (street, PO box or registered " \
+          "private mailbox), added to every marketing email that doesn't already show it. Get it " \
+          "from the user, never make one up. null clears it."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -38,7 +42,8 @@ module Mcp
             send_window_days: {type: "array", items: {type: "integer", minimum: 0, maximum: 6}, uniqueItems: true},
             send_window_start_hour: {type: "integer", minimum: 0, maximum: 23},
             send_window_end_hour: {type: "integer", minimum: 1, maximum: 24},
-            send_window_time_zone: {type: ["string", "null"]}
+            send_window_time_zone: {type: ["string", "null"]},
+            physical_postal_address: {type: ["string", "null"], maxLength: 500}
           }
         )
 
@@ -58,12 +63,22 @@ module Mcp
           if (arguments.keys & %w[send_window_days send_window_start_hour send_window_end_hour send_window_time_zone]).any?
             parts << "Change the send window times"
           end
+          if arguments.key?("physical_postal_address")
+            address = PostalAddress.one_line(arguments["physical_postal_address"])
+            parts << (address ? "Set the postal address in marketing emails to \"#{address}\"" : "Remove the saved postal address")
+          end
           parts.to_sentence
         end
 
         def call(arguments:, context:)
           team = context.team
-          team.update!(arguments.slice(*SETTINGS))
+          team.transaction do
+            team.update!(arguments.slice(*SETTINGS))
+            if arguments.key?("physical_postal_address")
+              config = team.ses_configuration || team.build_ses_configuration
+              config.update!(physical_postal_address: arguments["physical_postal_address"].presence)
+            end
+          end
           Team::GetCurrent.settings(team)
         rescue ActiveRecord::RecordInvalid => e
           raise Mcp::Tool::ArgumentError, e.record.errors.full_messages.to_sentence

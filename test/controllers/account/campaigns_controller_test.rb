@@ -13,7 +13,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     )
     @template = @team.email_templates.create!(
       name: "T",
-      mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{first_name}}</mj-text></mj-column></mj-section></mj-body></mjml>"
+      mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{first_name}}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
     )
     @campaign = @team.campaigns.create!(
       email_template: @template,
@@ -337,7 +337,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     get account_campaign_url(@campaign)
 
     assert_response :success
-    assert_match(/Not sent at the scheduled time/, response.body)
+    assert_match(/<strong>Not sent./, response.body)
     assert_match(/without a segment/, response.body)
   end
 
@@ -697,7 +697,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     content = params.dig(:content, :simple)
     expected_subject = "[PREVIEW AS #{subscriber.email}] Hello Alice (source-alice)"
     expected_body = "Email=#{subscriber.email} ID=source-alice Company=Acme Corp " \
-      "Plan=enterprise Region=west #preview-unsubscribe"
+      "Plan=enterprise Region=west https://#{UnsubscribeUrlHelper.host_for(team: @team)}/unsubscribe/preview-only"
     assert_equal [expected_subject, expected_body],
       [content.dig(:subject, :data), content.dig(:body, :text, :data)]
     assert_equal "Hello {{first_name}} ({{external_id}})", @campaign.reload.subject

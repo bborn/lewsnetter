@@ -3,7 +3,7 @@ require "test_helper"
 # The team's marketing send gap as a campaign sees it: anyone who got a
 # marketing email too recently is skipped, and the skip is recorded.
 class MarketingSendGapCampaignTest < ActiveJob::TestCase
-  MJML = "<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>"
+  MJML = "<mjml><mj-body><mj-section><mj-column><mj-text>Hi#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
 
   setup do
     @team = create(:team)
@@ -292,7 +292,7 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
   def run_sequence_step(subscriber, transactional:)
     sequence = @team.sequences.create!(name: "Seq #{transactional}", status: "active", trigger_type: "event",
       trigger_event_name: "x", sender_address: @sender, transactional: transactional)
-    sequence.steps.create!(delay_minutes: 0, subject: "Step", body_markdown: "Step")
+    sequence.steps.create!(delay_minutes: 0, subject: "Step", body_markdown: "Step#{EMAIL_FOOTER}")
     enrollment = sequence.enrollments.create!(subscriber: subscriber, state: "active", current_step: 0,
       enrolled_at: 1.hour.ago, next_send_at: 1.minute.ago)
     SequenceStepSendJob.perform_now(enrollment.id, 0)

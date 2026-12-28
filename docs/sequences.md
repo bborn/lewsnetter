@@ -148,6 +148,13 @@ clicks, bounces, complaints and unsubscribe links all work as they do for
 campaigns, and every `Delivery` carries `sequence_step_id`. A failed send is
 retried hourly up to 3 times, then the enrollment exits with `send_failed`.
 
+A marketing step needs an unsubscribe link and a postal address (see
+[setup-ses.md](setup-ses.md#what-every-marketing-email-must-have)). Activating
+a sequence checks every step. If a step loses them later, or the team has no
+SES, people wait on that step and it's tried again every hour, without using up
+the 3 attempts. The sequence page and `sequences_list` (`sending_blocked_reason`)
+say why. Sequences marked transactional are exempt from the link and address.
+
 Pausing a sequence holds enrollments where they are; activating it again
 resumes them. A sequence needs a sender address and at least one step to
 activate.

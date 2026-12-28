@@ -10,7 +10,14 @@
 # tenant) we log a preview and return synthetic message ids so the rest of
 # the pipeline (job, stats, status transitions) runs end-to-end. The
 # `Rails.application.config.ses_client = :stub` override is also honored for
-# tests that want to force stub behavior even when a config exists.
+# tests that want to force stub behavior even when a config exists. Outside
+# development and test there is no stub: the send is refused, so nobody is
+# told an email went out when it didn't.
+#
+# Refused emails: every marketing email needs an unsubscribe link and a postal
+# address (CampaignSendCheck). One that comes out without them isn't sent, and
+# neither is anyone after it in the batch. They're returned in `refused` with
+# no Delivery row, so they can still get the email once it's fixed.
 #
 # Delivery records: every per-recipient attempt — success, failure, or stub —
 # writes a `Delivery` row. The row's `ses_message_id` is the join key SNS
@@ -20,7 +27,13 @@
 class SesSender
   # `already_delivered`: subscribers skipped because a Delivery row for this
   # campaign already existed (another run got there first). Nothing was sent.
-  Result = Struct.new(:message_ids, :failed, :suppressed, :delivery_write_errors, :already_delivered, keyword_init: true)
+  # `refused`: subscribers not mailed because the team has something to fix
+  # first; `refusal` says what.
+  Result = Struct.new(:message_ids, :failed, :suppressed, :delivery_write_errors, :already_delivered,
+    :refused, :refusal, keyword_init: true)
+
+  # The value RFC 8058 fixes for List-Unsubscribe-Post.
+  ONE_CLICK = "List-Unsubscribe=One-Click"
 
   # Raised by build_delivery when the unique index on
   # deliveries(campaign_id, subscriber_id) says this subscriber already has
@@ -44,7 +57,7 @@ class SesSender
       subscribers = Array(subscribers)
       check_preview_identity!(campaign, subscribers, preview_identity) if preview_identity
       if subscribers.empty?
-        return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [])
+        return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [], refused: [])
       end
 
       team = campaign.team
@@ -60,7 +73,15 @@ class SesSender
         return Result.new(
           message_ids: [],
           failed: subscribers.map { |s| {subscriber: s, error: "sender address belongs to another team"} },
-          suppressed: [], delivery_write_errors: 0, already_delivered: []
+          suppressed: [], delivery_write_errors: 0, already_delivered: [], refused: []
+        )
+      end
+
+      if (refusal = CampaignSendCheck.team_problem(team))
+        Rails.logger.error("[SesSender] refused campaign=#{campaign.id} team=#{team.id}: #{refusal}")
+        return Result.new(
+          message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [],
+          refused: subscribers, refusal: refusal
         )
       end
 
@@ -80,8 +101,11 @@ class SesSender
       suppressed = []
       already_delivered = []
       delivery_write_errors = 0
+      refused = []
+      refusal = nil
+      marketing = campaign.marketing?
 
-      subscribers.each do |subscriber|
+      subscribers.each_with_index do |subscriber, index|
         # A campaign only ever mails its own team's subscribers. The audience
         # query already scopes by team; this is the last check before SES, so
         # a scoping bug upstream can't mail another tenant's list.
@@ -150,6 +174,16 @@ class SesSender
             next
           end
 
+        # Test sends and previews go to the author, who may still be writing
+        # the footer, so only a real recipient's email is held to this.
+        if subscriber.persisted? && (problems = CampaignSendCheck.content_problems(campaign, rendered)).any?
+          refusal = problems.join(" ")
+          refused = subscribers.drop(index)
+          Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{refusal}")
+          delivery&.destroy!
+          break
+        end
+
         if stub_mode
           Rails.logger.info(
             %([SES STUB] to=#{subscriber.email} subject=#{rendered.subject.inspect} ) +
@@ -179,6 +213,7 @@ class SesSender
             }
           }
           # Reply-To comes from the sender address; omitted when blank.
+          send_args[:content][:simple][:headers] = unsubscribe_headers(rendered.unsubscribe_url) if marketing
           reply_to_addresses = campaign.sender_address&.reply_to_addresses
           send_args[:reply_to_addresses] = reply_to_addresses if reply_to_addresses.present?
           # Attaching the configuration set is what makes SES publish bounce/
@@ -203,11 +238,22 @@ class SesSender
         failed: failed,
         suppressed: suppressed,
         delivery_write_errors: delivery_write_errors,
-        already_delivered: already_delivered
+        already_delivered: already_delivered,
+        refused: refused,
+        refusal: refusal
       )
     end
 
     private
+
+    # The inbox's own unsubscribe button. The link is the one in the email;
+    # UnsubscribeController takes the POST without a login.
+    def unsubscribe_headers(url)
+      [
+        {name: "List-Unsubscribe", value: "<#{url}>"},
+        {name: "List-Unsubscribe-Post", value: ONE_CLICK}
+      ]
+    end
 
     # Phase 2: split row creation from row finalization so the renderer can
     # see the persisted Delivery (and use its id in the tracking token) BEFORE

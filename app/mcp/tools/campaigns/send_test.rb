@@ -13,7 +13,8 @@ module Mcp
           Sends a test copy of the campaign to a team member's email (defaults to the
           calling user's email). Other addresses are refused. Mirrors the test_send controller action: uses the same
           render pipeline, prefixes the subject with [TEST], and never changes campaign
-          status or records stats.
+          status or records stats. blocking_real_send lists what the email still needs
+          (an unsubscribe link, a postal address) before it can go to subscribers.
         DESC
         arguments_schema(
           type: "object",
@@ -49,6 +50,7 @@ module Mcp
           begin
             result = SesSender.send_bulk(campaign: campaign, subscribers: [fake])
             errors = result.failed.map { |f| f[:error].to_s.sub(/\A(?:render_failed|send_failed):\s*/, "") }
+            errors << result.refusal if result.refusal
             errors << "Recipient is on this team's suppression list." if result.suppressed.any?
             sent = errors.empty? && result.message_ids.any?(&:present?)
             errors << "Test send did not return a message ID." if !sent && errors.empty?
@@ -57,7 +59,8 @@ module Mcp
               sent: sent,
               recipient_email: fake.email,
               message_ids: result.message_ids,
-              errors: errors
+              errors: errors,
+              blocking_real_send: CampaignSendCheck.new(campaign).content_problems
             }
           ensure
             campaign.subject = original_subject

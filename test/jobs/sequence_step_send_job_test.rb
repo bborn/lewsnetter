@@ -12,7 +12,7 @@ class SequenceStepSendJobTest < ActiveJob::TestCase
       sender_address: sender, completed_tag: "done"
     )
     @steps = 3.times.map do |i|
-      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}",
+      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}#{EMAIL_FOOTER}",
         action_trigger: "click", action_tag: "clicked-#{i}", sent_tag: "sent-#{i}")
     end
     @subscriber = @team.subscribers.create!(email: "reader@example.com", external_id: "reader")

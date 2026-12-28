@@ -58,8 +58,10 @@ class Sequence < ApplicationRecord
   validate :excluded_sequences_belong_to_team
   validates :sender_address, scope: true
   validate :sender_address_required_to_activate
+  validate :emails_can_be_sent_to_activate, if: -> { active? && will_save_change_to_status? }
   # 🚅 add validations above.
 
+  before_save(if: :will_save_change_to_status?) { self.sending_blocked_reason = nil }
   after_update :sync_step_senders, if: :saved_change_to_sender_address_id?
   before_validation :normalize_excluded_sequence_ids
   after_destroy :remove_from_sequence_exclusions
@@ -241,5 +243,21 @@ class Sequence < ApplicationRecord
   def sender_address_required_to_activate
     return unless active?
     errors.add(:sender_address, "is required to activate a sequence") if sender_address.nil?
+  end
+
+  # Stops at the first email with something to fix. Steps edited later are
+  # still checked one by one when they're sent (SesSender).
+  def emails_can_be_sent_to_activate
+    if (problem = CampaignSendCheck.team_problem(team))
+      return errors.add(:base, problem)
+    end
+    return if transactional?
+
+    steps.each do |step|
+      next if step.campaign.nil?
+
+      problems = CampaignSendCheck.new(step.campaign).content_problems
+      return errors.add(:base, "\"#{step.subject}\": #{problems.join(" ")}") if problems.any?
+    end
   end
 end

@@ -8,7 +8,7 @@ class CampaignTest < ActiveSupport::TestCase
     )
     @template = @team.email_templates.create!(
       name: "T",
-      mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{first_name}}</mj-text></mj-column></mj-section></mj-body></mjml>"
+      mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{first_name}}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
     )
     @campaign = @team.campaigns.create!(
       email_template: @template,

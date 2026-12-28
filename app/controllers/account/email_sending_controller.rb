@@ -165,7 +165,8 @@ class Account::EmailSendingController < Account::ApplicationController
       :configuration_set_name,
       :sns_bounce_topic_arn,
       :sns_complaint_topic_arn,
-      :unsubscribe_host
+      :unsubscribe_host,
+      :physical_postal_address
     )
     # Blank credential fields mean "keep the existing value" — the form hides
     # the saved key behind a masked placeholder so an empty submit shouldn't

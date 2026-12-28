@@ -3,7 +3,7 @@ class Account::TeamVariablesController < Account::ApplicationController
   #
   # Returns the list of interpolation variables available to campaigns on this
   # team — built-ins ({name, first_name, last_name, email, external_id,
-  # unsubscribe_url}) plus any custom_attribute keys observed across the team's
+  # unsubscribe_url, sender_postal_address}) plus any custom_attribute keys observed across the team's
   # subscribers. Used by the variable_picker Stimulus controller on the
   # campaign edit page.
   #
@@ -22,7 +22,9 @@ class Account::TeamVariablesController < Account::ApplicationController
       {name: "last_name", category: "built-in", sample: built_in_sample(sample_sub, :last_name)},
       {name: "email", category: "built-in", sample: sample_sub&.email},
       {name: "external_id", category: "built-in", sample: sample_sub&.external_id},
-      {name: "unsubscribe_url", category: "built-in", sample: nil}
+      {name: "unsubscribe_url", category: "built-in", sample: nil},
+      {name: "sender_postal_address", category: "built-in",
+       sample: PostalAddress.one_line(@team.ses_configuration&.physical_postal_address)}
     ]
 
     custom = custom_variables(@team)

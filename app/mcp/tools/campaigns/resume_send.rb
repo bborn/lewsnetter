@@ -42,8 +42,12 @@ module Mcp
             }
           end
 
+          require_audience!(campaign, arguments) unless campaign.audience_confirmed?
+          if (problem = CampaignSendCheck.new(campaign).problem)
+            return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
+          end
+
           unless campaign.audience_confirmed?
-            require_audience!(campaign, arguments)
             campaign.update_column(:all_subscribers_confirmed, true)
           end
 

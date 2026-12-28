@@ -154,7 +154,7 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
       team: @team,
       status: "draft",
       all_subscribers_confirmed: true,
-      body_markdown: "Hi",
+      body_markdown: "Hi#{EMAIL_FOOTER}",
       plain_text_only: true
     )
 

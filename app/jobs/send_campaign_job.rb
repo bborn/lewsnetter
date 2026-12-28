@@ -11,6 +11,13 @@
 # deliveries(campaign_id, subscriber_id) backs that up, so nobody is mailed
 # the same broadcast twice.
 #
+# Something to fix first (CampaignSendCheck: no SES, no unsubscribe link, no
+# postal address) stops the send before anyone is mailed. A fresh or scheduled
+# campaign goes back to draft with the reason in unscheduled_reason. A resume
+# stays failed, with the reason in stats["blocked_reason"]. So does a send
+# where a later recipient's email comes out without them: it stops there, and
+# a resume carries on once the email is fixed.
+#
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
 # Delivery with status "skipped", which keeps a resume from mailing them
@@ -25,6 +32,11 @@ class SendCampaignJob < ApplicationJob
 
   def perform(campaign_id, resume: false, from_scheduler: false)
     campaign = Campaign.find(campaign_id)
+
+    if claimable?(campaign, resume: resume, from_scheduler: from_scheduler) &&
+        (problem = CampaignSendCheck.new(campaign).problem)
+      return refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
+    end
 
     unless claim_campaign(campaign, resume: resume, from_scheduler: from_scheduler)
       Rails.logger.warn("[SendCampaignJob] Campaign #{campaign.id} not claimed (status=#{campaign.status}, audience_confirmed=#{campaign.audience_confirmed?}); skipping.")
@@ -62,6 +74,7 @@ class SendCampaignJob < ApplicationJob
 
     each_recipient_batch(campaign) do |batch|
       unique_batch = []
+      result = nil
       batch.each do |subscriber|
         key = subscriber.email.to_s.strip.downcase
         next if key.blank?
@@ -104,7 +117,9 @@ class SendCampaignJob < ApplicationJob
       stats["duplicates"] = duplicate_count
       stats["gap_skipped"] = gap_skipped_count
       stats["errors"] = errors
+      stats["blocked_reason"] = result.refusal if result&.refusal
       campaign.update_column(:stats, stats)
+      return campaign.update!(status: "failed") if result&.refusal
     end
 
     campaign.update!(status: "sent", sent_at: Time.current)
@@ -125,19 +140,39 @@ class SendCampaignJob < ApplicationJob
   # which keeps a second resume out until this run goes quiet again.
   def claim_campaign(campaign, resume:, from_scheduler:)
     campaign.with_lock do
-      next false unless campaign.audience_confirmed?
+      next false unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
       if resume
-        next false unless campaign.resumable?
-
-        campaign.update!(status: "sending", updated_at: Time.current, stats: campaign.stats.merge(recovered_counts(campaign)))
+        campaign.update!(status: "sending", updated_at: Time.current, stats: campaign.stats.except("blocked_reason").merge(recovered_counts(campaign)))
       else
-        next false unless from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
-
-        campaign.update!(status: "sending", stats: campaign.stats.merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
+        campaign.update!(status: "sending", stats: campaign.stats.except("blocked_reason").merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
       end
       true
     end
+  end
+
+  def claimable?(campaign, resume:, from_scheduler:)
+    return false unless campaign.audience_confirmed?
+    return campaign.resumable? if resume
+
+    from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
+  end
+
+  # Nobody has been mailed by this run, so the campaign goes back to a state
+  # its author can edit and send again.
+  def refuse_send(campaign, problem, resume:, from_scheduler:)
+    Rails.logger.warn("[SendCampaignJob] Campaign #{campaign.id} not sent: #{problem}")
+    campaign.with_lock do
+      next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
+
+      if resume
+        campaign.update!(status: "failed", stats: campaign.stats.merge("blocked_reason" => problem))
+      else
+        campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
+      end
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    Rails.logger.error("[SendCampaignJob] Couldn't record why campaign #{campaign.id} wasn't sent: #{e.message}")
   end
 
   # A batch writes its Delivery rows before its counts, so an interrupted run
@@ -198,7 +233,7 @@ class SendCampaignJob < ApplicationJob
   end
 
   def not_sent_ids(result)
-    result.failed.map { |f| f[:subscriber]&.id }.compact + result.suppressed.map(&:id)
+    result.failed.map { |f| f[:subscriber]&.id }.compact + (result.suppressed + Array(result.refused)).map(&:id)
   end
 
   # Stamp `last_contacted_at` + bump `times_contacted` for everyone in the
@@ -213,7 +248,8 @@ class SendCampaignJob < ApplicationJob
     # someone who's been on the blocklist the whole time.
     suppressed_ids = result.suppressed.map(&:id).to_set
     already_delivered_ids = Array(result.already_delivered).map(&:id).to_set
-    skip_ids = failed_ids | suppressed_ids | already_delivered_ids
+    refused_ids = Array(result.refused).map(&:id).to_set
+    skip_ids = failed_ids | suppressed_ids | already_delivered_ids | refused_ids
     succeeded_ids = batch.map(&:id).reject { |id| skip_ids.include?(id) }
     return if succeeded_ids.empty?
 

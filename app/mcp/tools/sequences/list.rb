@@ -50,6 +50,7 @@ module Mcp
             completed_tag: s.completed_tag,
             transactional: s.transactional,
             sender_address_id: s.sender_address_id,
+            sending_blocked_reason: s.sending_blocked_reason,
             steps_count: s.steps.size,
             enrollments: s.enrollment_counts,
             created_at: s.created_at.iso8601,

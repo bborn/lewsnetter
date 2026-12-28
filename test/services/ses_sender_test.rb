@@ -7,7 +7,7 @@ class SesSenderTest < ActiveSupport::TestCase
       email: "from@example.com", name: "Sender", verified: true, ses_status: "verified"
     )
     @template = @team.email_templates.create!(
-      name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>"
+      name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
     )
     @campaign = @team.campaigns.create!(
       email_template: @template,
@@ -306,7 +306,7 @@ class SesSenderTest < ActiveSupport::TestCase
   end
 
   test "plain_text_only campaign sends a text-only SES body with no HTML part" do
-    @campaign.update!(plain_text_only: true, body_markdown: "Just text", body_mjml: nil, email_template: nil)
+    @campaign.update!(plain_text_only: true, body_markdown: "Just text#{EMAIL_FOOTER}", body_mjml: nil, email_template: nil)
 
     captured = nil
     fake_client = Object.new
@@ -322,7 +322,7 @@ class SesSenderTest < ActiveSupport::TestCase
     body = captured.dig(:content, :simple, :body)
     assert body.key?(:text), "expected a text part"
     refute body.key?(:html), "plain-text campaign must omit the HTML part"
-    assert_equal "Just text", body.dig(:text, :data)
+    assert body.dig(:text, :data).start_with?("Just text\n\nUnsubscribe: https://")
   end
 
   # Two runs racing over the same subscriber: the unique index lets only one
@@ -340,6 +340,86 @@ class SesSenderTest < ActiveSupport::TestCase
       assert_equal 1, @campaign.deliveries.where(subscriber: @s2).count
     ensure
       Rails.application.config.ses_client = original
+    end
+  end
+
+  def headers_of(args)
+    args.dig(:content, :simple, :headers).to_h { |h| [h[:name], h[:value]] }
+  end
+
+  test "a marketing email carries one-click unsubscribe headers with the link it shows" do
+    @team.create_ses_configuration!(unsubscribe_host: "email.brand.example")
+    args = capture_send_args([@s1, @s2])
+
+    [@s1, @s2].zip(args).each do |subscriber, sent|
+      headers = headers_of(sent)
+      assert_equal "List-Unsubscribe=One-Click", headers["List-Unsubscribe-Post"]
+      url = headers["List-Unsubscribe"][/\A<(https:\/\/email\.brand\.example\/unsubscribe\/[^>]+)>\z/, 1]
+      assert url, "expected one HTTPS link, got #{headers["List-Unsubscribe"]}"
+      assert_equal subscriber, GlobalID::Locator.locate_signed(url.split("/").last, for: "unsubscribe")
+      assert_includes Nokogiri::HTML5(sent.dig(:content, :simple, :body, :html, :data)).css("a").map { it["href"] }, url
+      # SES limits: printable ASCII, name and value together at most 996.
+      assert_match(/\A[ -~]*\z/, headers["List-Unsubscribe"])
+      assert_operator headers["List-Unsubscribe"].length + "List-Unsubscribe".length, :<=, 996
+    end
+  end
+
+  test "the SES client accepts the headers" do
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: {send_email: {message_id: "real-shape"}})
+    with_fake_ses_client(client) do
+      assert_equal ["real-shape"], SesSender.send_bulk(campaign: @campaign, subscribers: [@s1]).message_ids
+    end
+    sent = client.api_requests.last[:params][:content][:simple][:headers]
+    assert_equal %w[List-Unsubscribe List-Unsubscribe-Post], sent.map { it[:name] }
+  end
+
+  test "a transactional sequence step has no unsubscribe headers and isn't held to the content rules" do
+    sequence = create(:sequence, team: @team, transactional: true)
+    step = sequence.steps.create!(delay_minutes: 0, subject: "Your receipt", body_markdown: "Thanks")
+    @campaign = step.campaign
+
+    args = capture_send_args([@s1])
+    assert_equal 1, args.size
+    refute args.first[:content][:simple].key?(:headers)
+
+    sequence.update!(transactional: false)
+    @campaign = Campaign.find(@campaign.id)
+    assert_empty capture_send_args([@s2])
+  end
+
+  test "an email without an unsubscribe link stops the batch and leaves no Delivery behind" do
+    # Shown to everyone except people on the free plan.
+    @campaign.update!(body_mjml: @template.mjml_body.sub('<a href="{{unsubscribe_url}}">Unsubscribe</a>',
+      '{% unless plan == "free" %}<a href="{{unsubscribe_url}}">Unsubscribe</a>{% endunless %}'))
+    @s2.update!(custom_attributes: {plan: "free"})
+    s3 = @team.subscribers.create!(email: "c@example.com", external_id: "ses-c", subscribed: true)
+
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: {send_email: {message_id: "ok"}})
+    with_fake_ses_client(client) do
+      result = SesSender.send_bulk(campaign: @campaign, subscribers: [@s1, @s2, s3])
+      assert_equal ["ok"], result.message_ids
+      assert_equal [@s2, s3], result.refused
+      assert_equal CampaignSendCheck::NO_UNSUBSCRIBE_LINK, result.refusal
+      assert_empty result.failed
+    end
+    assert_equal 1, client.api_requests.size
+    assert_equal [@s1.id], @campaign.deliveries.pluck(:subscriber_id)
+  end
+
+  test "a test send goes out without the link and address" do
+    @campaign.update!(body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>Draft</mj-text></mj-column></mj-section></mj-body></mjml>")
+    stand_in = Subscriber.new(team: @team, email: "me@example.com", name: "Me", subscribed: true, custom_attributes: {})
+    assert_equal 1, capture_send_args([stand_in]).size
+  end
+
+  test "without SES nothing is reported as sent outside development and test" do
+    in_production do
+      assert_no_difference -> { Delivery.count } do
+        result = SesSender.send_bulk(campaign: @campaign, subscribers: [@s1, @s2])
+        assert_empty result.message_ids
+        assert_equal [@s1, @s2], result.refused
+        assert_equal CampaignSendCheck::NO_SES, result.refusal
+      end
     end
   end
 end

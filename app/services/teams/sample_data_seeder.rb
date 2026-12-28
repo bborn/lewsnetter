@@ -93,6 +93,9 @@ module Teams
                 <mj-button background-color="#ea580c" font-family="-apple-system, system-ui, sans-serif" border-radius="6px">
                   Open the editor
                 </mj-button>
+                <mj-text align="center" font-family="-apple-system, system-ui, sans-serif" font-size="12px" color="#71717a">
+                  <a href="{{unsubscribe_url}}" style="color: #71717a;">Unsubscribe</a>
+                </mj-text>
               </mj-column>
             </mj-section>
           </mj-body>

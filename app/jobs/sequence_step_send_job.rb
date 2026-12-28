@@ -14,6 +14,11 @@
 # The team's send window (SendWindow) works the same way: a step claimed
 # outside the allowed weekdays/hours, in the recipient's time zone, goes back
 # to wait for the next allowed slot without sending.
+#
+# When SesSender refuses the email (no SES, no unsubscribe link, no postal
+# address), the step waits and is tried again every RETRY_DELAY without using
+# up an attempt, so people aren't dropped while the team fixes it. The reason
+# goes on the sequence, which shows it.
 class SequenceStepSendJob < ApplicationJob
   queue_as :default
 
@@ -97,6 +102,13 @@ class SequenceStepSendJob < ApplicationJob
       gap.release(claim, [subscriber.id]) if claim
       raise
     end
+
+    if Array(result.refused).any?
+      gap.release(claim, [subscriber.id]) if claim
+      sequence.update_columns(sending_blocked_reason: "\"#{step.subject}\": #{result.refusal}")
+      return wait_for_gap!(enrollment_id, claimed_until, now + RETRY_DELAY)
+    end
+    sequence.update_columns(sending_blocked_reason: nil) if sequence.sending_blocked_reason && result.message_ids.any?
 
     # The email is out whatever happened to the enrollment meanwhile.
     if result.suppressed.none? && result.failed.none?

@@ -85,6 +85,13 @@ class Campaign < ApplicationRecord
     define_method("#{s}?") { status == s }
   end
 
+  # Marketing email needs an unsubscribe link, a postal address and one-click
+  # unsubscribe headers. Everything is marketing except the steps of a
+  # sequence marked transactional.
+  def marketing?
+    !(sequence? && sequence_step&.sequence&.transactional?)
+  end
+
   # The subject as a person would read it, for titles, lists and
   # breadcrumbs. A subject with Liquid logic tags ({% if %}, {% case %},
   # {% assign %}) is rendered with no recipient data, which gives its
@@ -382,6 +389,19 @@ class Campaign < ApplicationRecord
       [t, counts[t].to_i]
     }
   end
+
+  # In-memory subscriber used when there are no real subscribers yet — lets
+  # authors see their work-in-progress preview before they've imported anyone.
+  def placeholder_preview_subscriber
+    Subscriber.new(
+      team: team,
+      email: "preview@example.com",
+      name: "Preview Recipient",
+      external_id: "preview",
+      subscribed: true,
+      custom_attributes: {}
+    )
+  end
   # 🚅 add methods above.
 
   private
@@ -450,19 +470,6 @@ class Campaign < ApplicationRecord
     return unless status == "sequence" && SequenceStep.exists?(campaign_id: id)
     errors.add(:base, "This email belongs to a sequence step. Remove the step instead.")
     throw :abort
-  end
-
-  # In-memory subscriber used when there are no real subscribers yet — lets
-  # authors see their work-in-progress preview before they've imported anyone.
-  def placeholder_preview_subscriber
-    Subscriber.new(
-      team: team,
-      email: "preview@example.com",
-      name: "Preview Recipient",
-      external_id: "preview",
-      subscribed: true,
-      custom_attributes: {}
-    )
   end
 
   def body_present_in_some_form
