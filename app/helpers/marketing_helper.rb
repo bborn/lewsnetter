@@ -24,8 +24,7 @@ module MarketingHelper
 
   # Monthly hosted price in dollars, from the billing config.
   def hosted_monthly_price
-    plans = YAML.load_file(Rails.root.join("config/models/billing/products.yml"))
-    plans.dig("pro", "prices", "pro_monthly_2026", "amount") / 100
+    Billing::Price.find("pro_monthly_2026").amount / 100
   end
 
   # Amazon's own list prices per 1,000 emails, from
