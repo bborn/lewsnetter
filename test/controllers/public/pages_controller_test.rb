@@ -18,7 +18,8 @@ class Public::PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_select "title", /pricing/i
     assert_select "link[rel=canonical][href=?]", "https://app.example.test/pricing"
-    assert_match "$10", response.body
+    assert_match "$19", response.body
+    assert_no_match(/\$10\b/, response.body)
   end
 
   test "facts lists every MCP tool" do

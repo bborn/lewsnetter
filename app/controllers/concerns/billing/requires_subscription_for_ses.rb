@@ -22,7 +22,7 @@ module Billing::RequiresSubscriptionForSes
     return if @team.current_billing_subscription.present?
 
     redirect_to account_team_billing_subscriptions_path(@team),
-      alert: "Connecting Amazon SES requires a Pro subscription ($10/month). Pick a plan to continue."
+      alert: "Connecting Amazon SES requires a Pro subscription ($#{Billing::HostedPrice.dollars}/month). Pick a plan to continue."
   end
 
   # Settings page's #update accepts both credential and non-credential

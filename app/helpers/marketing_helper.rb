@@ -24,7 +24,7 @@ module MarketingHelper
 
   # Monthly hosted price in dollars, from the billing config.
   def hosted_monthly_price
-    Billing::Price.find("pro_monthly_2026").amount / 100
+    Billing::HostedPrice.dollars
   end
 
   # Amazon's own list prices per 1,000 emails, from

@@ -20,6 +20,14 @@ class Public::HomeControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "the landing page shows the price from the billing config" do
+    get "/"
+
+    assert_select "#pricing h2", text: /\$19 a month/
+    assert_select "#pricing span", text: "$19"
+    assert_no_match(/\$10\b|Ten dollars/, response.body)
+  end
+
   test "the app subdomain still redirects to the configured marketing host" do
     ENV["MARKETING_BASE_URL"] = "https://example.test"
 
