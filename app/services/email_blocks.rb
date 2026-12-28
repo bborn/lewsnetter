@@ -65,7 +65,7 @@ module EmailBlocks
       html = unescape_liquid(reply.fetch("html")).freeze
       # If Liquid can't read the whole email, CampaignRenderer would send it
       # with its tags showing and no working unsubscribe link.
-      Liquid::Template.parse(html, error_mode: :lax)
+      check_liquid(html)
       Compiled.new(html: html, checks: reply.fetch("checks"))
     rescue Liquid::SyntaxError => e
       raise Error, "the merge tags don't add up: #{e.message}"
@@ -87,13 +87,42 @@ module EmailBlocks
       end
     end
 
+    # Tags that can't print anything the renderer doesn't escape. `raw`, `echo`
+    # and `cycle` can, and would put HTML past the allow-list for text.
+    LIQUID_TAGS = %w[if unless case for break continue assign capture comment #].freeze
+    ESCAPES = %w[escape h escape_once].freeze
+
+    # Raises Liquid::SyntaxError for a tag that can't be read or isn't allowed.
+    # Braces inside a tag are refused because Liquid and LIQUID_TAG could then
+    # disagree about where it ends.
+    def check_liquid(html)
+      source = CampaignRenderer.liquid_source(html)
+      if (tag = source.scan(LIQUID_TAG).find { |t| t[2...-2].match?(/[{}]|%7[bd]/i) })
+        raise Liquid::SyntaxError, "#{tag.truncate(60)} has a brace inside it"
+      end
+      check_liquid_node(Liquid::Template.parse(source, error_mode: :lax).root)
+    end
+
+    def check_liquid_node(node)
+      case node
+      when Liquid::Tag
+        raise Liquid::SyntaxError, "{% #{node.tag_name} %} can't be used in blocks" unless LIQUID_TAGS.include?(node.tag_name)
+      when Liquid::Variable
+        names = Array(node.filters).map { |filter| Array(filter).first.to_s }
+        raise Liquid::SyntaxError, "the raw filter can't be used in blocks" if names.include?("raw")
+        # The renderer doesn't escape a value again after one of these.
+        raise Liquid::SyntaxError, "#{(names & ESCAPES).first} has to be the last filter" if (names[0...-1] & ESCAPES).any?
+      end
+      node.nodelist.each { |child| check_liquid_node(child) } if node.respond_to?(:nodelist) && node.nodelist
+    end
+
     # Each block's tags have to stand on their own: a stray "{% if" would make
     # Liquid give up on the whole email, unsubscribe link included.
     def liquid_errors(doc)
       found = []
       each_block(doc) do |block|
         strings_in(block["props"]).each do |text|
-          Liquid::Template.parse(unescape_liquid(text), error_mode: :lax)
+          check_liquid(unescape_liquid(text))
         rescue Liquid::SyntaxError => e
           found << "#{block["type"]} #{block["id"]}: #{e.message}"
         end

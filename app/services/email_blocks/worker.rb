@@ -3,12 +3,14 @@
 require "open3"
 
 module EmailBlocks
-  # One long-lived Node process per Ruby process, running
-  # lib/email_blocks/worker.mjs. Requests go one at a time, one JSON line each
+  # One Node process per Ruby process, running lib/email_blocks/worker.mjs. It
+  # takes about 140 MB, so it quits after IDLE without work and the next request
+  # starts another. Requests go one at a time, one JSON line each
   # way. A process that dies or answers nonsense is replaced and the request
   # is tried once more. One that hangs is replaced too, but not asked again.
   class Worker
     TIMEOUT = 10
+    IDLE = 5.minutes
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
 
     class Unavailable < Error; end
@@ -22,9 +24,10 @@ module EmailBlocks
       end
     end
 
-    def initialize(command: nil, timeout: TIMEOUT)
+    def initialize(command: nil, timeout: TIMEOUT, idle: IDLE)
       @command = command
       @timeout = timeout
+      @idle = idle
       @lock = Mutex.new
       @last_id = 0
     end
@@ -90,7 +93,7 @@ module EmailBlocks
     end
 
     def command
-      @command ||= [node, SCRIPT, mjml_package]
+      @command ||= [node, SCRIPT, mjml_package, @idle.to_f.to_s]
     end
 
     # MJML is the copy mjml-rails already uses, so there is one version.

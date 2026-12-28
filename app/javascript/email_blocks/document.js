@@ -112,7 +112,11 @@ export function validate(doc) {
     }
     for (const [k, field] of Object.entries(fields.props)) if (field.required && !Object.hasOwn(block.props, k)) errors.push({path: `${at} props.${k}`, message: "is missing"})
     for (const [k, v] of Object.entries(block.mobile || {})) {
-      if (k === "hidden") { if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"}) }
+      if (k === "hidden") {
+        if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"})
+        // The send check reads the text part, which can't see a phone-only rule.
+        else if (v && [block, ...(block.columns || []).flat()].some((b) => b?.type === "footer")) errors.push({path: `${at} mobile.hidden`, message: "can't hide the footer on phones. It holds the unsubscribe link"})
+      }
       else if (!Object.hasOwn(fields.style, k) || !fields.style[k].mobile) errors.push({path: `${at} mobile.${k}`, message: "cannot be changed for phones only"})
       else checkValue(fields.style[k], v, `${at} mobile.${k}`, errors)
     }

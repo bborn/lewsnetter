@@ -182,8 +182,44 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_equal "sent", @campaign.reload.status
   end
 
+  test "the footer can't be hidden on phones" do
+    footer = @blocks["blocks"].find { |b| b["type"] == "footer" }
+    @campaign.body_blocks = @blocks.merge("blocks" => @blocks["blocks"] - [footer] + [footer.merge("mobile" => {"hidden" => true})])
+    refute @campaign.valid?
+    assert_match(/can't hide the footer on phones/, @campaign.errors.full_messages.join)
+
+    columns = {"id" => "cols", "type" => "columns", "props" => {}, "style" => {}, "mobile" => {"hidden" => true}, "columns" => [[footer], [text_block("<p>x</p>")]]}
+    @campaign.body_blocks = @blocks.merge("blocks" => @blocks["blocks"] - [footer] + [columns])
+    refute @campaign.valid?
+    assert_match(/can't hide the footer on phones/, @campaign.errors.full_messages.join)
+  end
+
   test "changing the Markdown of a block campaign is refused, not ignored" do
     assert_raises(ActiveRecord::RecordInvalid) { @campaign.update!(body_markdown: "New copy") }
+  end
+
+  test "merge tags can't put HTML in the email" do
+    html = "<img src=x onerror=alert(1)>"
+    encoded = CGI.escape(%("><img src=x onerror=alert(1)>"))
+    {
+      %({% raw %}{{ "#{html}" }}{% endraw %}) => /raw %} can't be used/,
+      %({{ "#{html}" | raw }}) => /raw filter can't be used/,
+      %({% cycle "#{html}" %}) => /cycle %} can't be used/,
+      %({% echo "#{html}" %}) => /echo %} can't be used/,
+      %({% liquid echo "#{html}" %}) => /can't be used/,
+      %({{ "#{CGI.escape(html)}" | escape | url_decode }}) => /escape has to be the last filter/,
+      %({{ {% if x %} #{html} {% endif %} }}) => /brace inside/,
+      %({% if first_name %}{% unless plan %}{{ "#{html}" | raw }}{% endunless %}{% endif %}) => /raw filter/,
+      %(<a href="https://a.example/%7B%7B #{encoded}|raw %7D%7D">x</a>) => /raw filter/
+    }.each do |text, message|
+      @campaign.body_blocks = with_blocks(text_block("<p>#{text}</p>"))
+      refute @campaign.valid?, text
+      assert_match message, @campaign.errors.full_messages.join, text
+    end
+
+    @campaign.update!(body_blocks: with_blocks(text_block(%(<p>{% capture x %}{{ "#{html}" }}{% endcapture %}{{ x }} {{ "#{html}" }} {{ "a & b" | escape }}</p>))))
+    refute_includes render.html, "<img src=x"
+    assert_includes render.html, "a &amp; b"
   end
 
   test "a condition inside one block works" do

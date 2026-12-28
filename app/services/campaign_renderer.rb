@@ -68,6 +68,44 @@ class CampaignRenderer
   HONEYPOT_STYLE = "display:none !important;mso-hide:all;visibility:hidden;" \
     "font-size:0;line-height:0;max-height:0;max-width:0;overflow:hidden;opacity:0".freeze
 
+  # The Liquid that is parsed for what the author typed. EmailBlocks checks the
+  # same thing.
+  def self.liquid_source(string)
+    rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
+  end
+
+  # Rewrite legacy `{{var|fallback}}` → `{{ var | default: "fallback" }}`.
+  #
+  # The pattern is intentionally strict: NO whitespace around the pipe and
+  # NO whitespace in the fallback word. This distinguishes Lewsnetter's
+  # original syntax (always written compact, e.g. `{{subdomain|app}}`) from
+  # standard Liquid (`{{ var | upcase }}` or `{{ var | default: "x" }}`),
+  # which we let Liquid parse natively.
+  def self.rewrite_legacy_fallback_syntax(string)
+    string.gsub(/\{\{\s*(\w+)\|([^}|:\s][^}|:]*?)\s*\}\}/) do
+      key, fallback = $1, $2.strip
+      escaped = fallback.gsub("\\", "\\\\").gsub('"', '\\"')
+      %({{ #{key} | default: "#{escaped}" }})
+    end
+  end
+
+  # Intercom's merge-tag dialect, as found in bodies ported from Intercom
+  # Series:
+  #   {{ first_name | fallback: "there" }} → {{ first_name | default: "there" }}
+  #   https://%7B%7B%20custom_data.subdomain%20%7D%7D.example.com
+  #     (Intercom stored some tags URL-encoded inside links) → decoded
+  # `custom_data.*` and `company.*` lookups resolve through #variables.
+  INTERCOM_FALLBACK = /\|\s*fallback\s*:/
+  ENCODED_TAG = /%7B%7B(.*?)%7D%7D/i
+
+  def self.rewrite_intercom_syntax(string)
+    string
+      .gsub(ENCODED_TAG) { "{{#{CGI.unescape($1)}}}" }
+      .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
+  end
+
+  private_class_method :rewrite_legacy_fallback_syntax, :rewrite_intercom_syntax
+
   # Optional `delivery:` arg enables open-pixel injection + click rewriting.
   # When nil (preview / test-render paths), the email is returned without
   # tracking markup so previews don't pollute stats and don't crash on the
@@ -419,7 +457,7 @@ class CampaignRenderer
   def substitute(string, overrides = {}, escape: :html)
     return string if string.blank?
 
-    source = rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
+    source = self.class.liquid_source(string)
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
     fill_unknown_vars_with_literals!(vars, template)
@@ -428,36 +466,6 @@ class CampaignRenderer
   rescue Liquid::SyntaxError => e
     Rails.logger.warn("[CampaignRenderer] Liquid parse failed: #{e.message} — leaving source unchanged")
     string
-  end
-
-  # Rewrite legacy `{{var|fallback}}` → `{{ var | default: "fallback" }}`.
-  #
-  # The pattern is intentionally strict: NO whitespace around the pipe and
-  # NO whitespace in the fallback word. This distinguishes Lewsnetter's
-  # original syntax (always written compact, e.g. `{{subdomain|app}}`) from
-  # standard Liquid (`{{ var | upcase }}` or `{{ var | default: "x" }}`),
-  # which we let Liquid parse natively.
-  def rewrite_legacy_fallback_syntax(string)
-    string.gsub(/\{\{\s*(\w+)\|([^}|:\s][^}|:]*?)\s*\}\}/) do
-      key, fallback = $1, $2.strip
-      escaped = fallback.gsub("\\", "\\\\").gsub('"', '\\"')
-      %({{ #{key} | default: "#{escaped}" }})
-    end
-  end
-
-  # Intercom's merge-tag dialect, as found in bodies ported from Intercom
-  # Series:
-  #   {{ first_name | fallback: "there" }} → {{ first_name | default: "there" }}
-  #   https://%7B%7B%20custom_data.subdomain%20%7D%7D.example.com
-  #     (Intercom stored some tags URL-encoded inside links) → decoded
-  # `custom_data.*` and `company.*` lookups resolve through #variables.
-  INTERCOM_FALLBACK = /\|\s*fallback\s*:/
-  ENCODED_TAG = /%7B%7B(.*?)%7D%7D/i
-
-  def rewrite_intercom_syntax(string)
-    string
-      .gsub(ENCODED_TAG) { "{{#{CGI.unescape($1)}}}" }
-      .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
   end
 
   # Prints as its own `{{name}}` tag, but counts as missing in conditions,
