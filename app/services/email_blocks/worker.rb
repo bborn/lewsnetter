@@ -4,11 +4,14 @@ require "open3"
 
 module EmailBlocks
   # One long-lived Node process per Ruby process, running
-  # lib/email_blocks/worker.mjs. Requests go one at a time, one JSON line each
+  # lib/email_blocks/worker.mjs. It compiles block emails and, through
+  # MjmlCompiler, MJML ones. Requests go one at a time, one JSON line each
   # way. A process that dies or answers nonsense is replaced and the request
   # is tried once more. One that hangs is replaced too, but not asked again.
   class Worker
     TIMEOUT = 10
+    # A fresh process now and then, in case a library holds on to memory.
+    MAX_REQUESTS = 5_000
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
 
     class Unavailable < Error; end
@@ -22,9 +25,10 @@ module EmailBlocks
       end
     end
 
-    def initialize(command: nil, timeout: TIMEOUT)
+    def initialize(command: nil, timeout: TIMEOUT, max_requests: MAX_REQUESTS)
       @command = command
       @timeout = timeout
+      @max_requests = max_requests
       @lock = Mutex.new
       @last_id = 0
     end
@@ -55,13 +59,15 @@ module EmailBlocks
     rescue Errno::ESRCH
       nil
     ensure
-      @stdin = @stdout = @process = nil
+      @stdin = @stdout = @process = @requests = nil
     end
 
     private
 
     def exchange(request)
+      stop if running? && @requests >= @max_requests
       start unless running?
+      @requests += 1
       id = (@last_id += 1)
       # script_safe escapes U+2028 and U+2029, which Node counts as line ends.
       @stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
@@ -87,10 +93,12 @@ module EmailBlocks
       @stdin.sync = true
       @stdin.timeout = @stdout.timeout = @timeout
       @pid = Process.pid
+      @requests = 0
     end
 
+    # The small semi-space keeps Node from holding memory it doesn't need.
     def command
-      @command ||= [node, SCRIPT, mjml_package]
+      @command ||= [node, "--max-semi-space-size=4", SCRIPT, mjml_package]
     end
 
     # MJML is the copy mjml-rails already uses, so there is one version.
