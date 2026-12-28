@@ -40,6 +40,14 @@
     </div>
   </header>
 
+  <% if @sequence.active? && @sequence.sending_blocked_reason.present? %>
+    <aside class="campaign-show-callout campaign-show-callout--warn" data-note="sending-blocked">
+      <strong>Emails in this sequence are waiting.</strong>
+      <%= @sequence.sending_blocked_reason %>
+      Nobody is dropped. We try again every hour.
+    </aside>
+  <% end %>
+
   <%# 1. Is it working? %>
   <section aria-labelledby="working-h" data-section="summary">
     <h2 id="working-h" class="sr-only">Is it working?</h2>

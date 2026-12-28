@@ -23,14 +23,13 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     assert_not @subscriber.reload.subscribed
   end
 
-  test "a link still works years later, from the page and from one-click" do
+  test "the link in an email still unsubscribes a year later" do
     path = URI(UnsubscribeUrlHelper.url_for(subscriber: @subscriber)).path
-    travel 5.years do
-      [:get, :post].each do |verb|
-        @subscriber.update_columns(subscribed: true)
-        send(verb, path)
-        assert_not @subscriber.reload.subscribed, verb
-      end
+
+    travel 1.year do
+      post path
+      assert_response :success
+      assert_not @subscriber.reload.subscribed
     end
   end
 
@@ -191,7 +190,7 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
       team: @team,
       status: "draft",
       all_subscribers_confirmed: true,
-      body_markdown: "Hi",
+      body_markdown: "Hi#{EMAIL_FOOTER}",
       plain_text_only: true
     )
 

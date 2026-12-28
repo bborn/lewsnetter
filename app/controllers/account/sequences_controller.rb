@@ -40,7 +40,7 @@ class Account::SequencesController < Account::ApplicationController
 
   # PATCH /account/sequences/:id
   def update
-    if @sequence.update(sequence_params)
+    if @sequence.update_with_email_check(sequence_params)
       redirect_to account_sequence_path(@sequence), notice: "Sequence updated."
     else
       render :edit, status: :unprocessable_entity

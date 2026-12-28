@@ -11,7 +11,7 @@ class MarketingSendGapSequenceTest < ActiveJob::TestCase
       sender_address: sender
     )
     @steps = 2.times.map do |i|
-      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}",
+      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}#{EMAIL_FOOTER}",
         action_trigger: "click", action_tag: "clicked-#{i}")
     end
     @subscriber = @team.subscribers.create!(email: "reader@example.com", external_id: "reader")
@@ -167,7 +167,7 @@ class MarketingSendGapSequenceTest < ActiveJob::TestCase
     @team.update!(marketing_send_gap_hours: 48)
     other = @team.sequences.create!(name: "Other", status: "active", trigger_type: "event",
       trigger_event_name: "x", sender_address: @sequence.sender_address)
-    other.steps.create!(delay_minutes: 0, subject: "Other", body_markdown: "Other")
+    other.steps.create!(delay_minutes: 0, subject: "Other", body_markdown: "Other#{EMAIL_FOOTER}")
     first = enroll(step: 0)
     second = other.enrollments.create!(subscriber: @subscriber, state: "active", current_step: 0,
       enrolled_at: 1.day.ago, next_send_at: 1.minute.ago)
@@ -184,7 +184,7 @@ class MarketingSendGapSequenceTest < ActiveJob::TestCase
 
   test "a campaign sent inside the gap makes the sequence step wait" do
     @team.update!(marketing_send_gap_hours: 48)
-    mjml = "<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>"
+    mjml = "<mjml><mj-body><mj-section><mj-column><mj-text>Hi#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
     template = @team.email_templates.create!(name: "T", mjml_body: mjml)
     campaign = @team.campaigns.create!(subject: "News", email_template: template, body_mjml: mjml,
       sender_address: @sequence.sender_address, status: "draft", all_subscribers_confirmed: true)

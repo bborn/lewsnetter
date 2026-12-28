@@ -12,7 +12,7 @@ class SendWindowSequenceTest < ActiveJob::TestCase
       sender_address: sender
     )
     @steps = 2.times.map do |i|
-      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}")
+      @sequence.steps.create!(delay_minutes: 60, subject: "Step #{i}", body_markdown: "Copy #{i}#{EMAIL_FOOTER}")
     end
     @subscriber = @team.subscribers.create!(email: "reader@example.com", external_id: "reader")
 

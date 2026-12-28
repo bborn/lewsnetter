@@ -33,6 +33,7 @@ You're helping the user ship an email campaign on Lewsnetter. The team you're wo
 
 - **Empty body** — both `body_markdown` and `body_mjml` blank → validation error. At least one must have content.
 - **Unverified sender** — `campaigns_send_now` will succeed but messages will fail at SES. Confirm `sender_addresses_get` returns `verified: true` first.
+- **No unsubscribe link or postal address** — `campaigns_send_now`, `campaigns_schedule` and `campaigns_resume_send` refuse and say what to fix; `campaigns_send_test` lists it in `blocking_real_send`. Put `{{unsubscribe_url}}` in the template's footer. For the address, ask the user for their real one and save it with `team_update_settings` (`physical_postal_address`).
 - **Segment with bad predicate** — `segments_count_matching` returns `predicate_error: "..."` — fix the predicate before sending.
 - **No segment set** — the campaign would go to every subscribed contact, so `campaigns_send_now` refuses unless you pass `all_subscribers: true`. Only do that when the user asked for everyone.
 - **Send failed or stalled partway** — status `failed`, or `sending` with no progress for 15 minutes. Use `campaigns_resume_send`; it only mails subscribers who don't already have a delivery for the campaign. Never duplicate the campaign to "resend" it, because the copy goes to everyone again.

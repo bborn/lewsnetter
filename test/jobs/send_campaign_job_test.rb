@@ -7,7 +7,7 @@ class SendCampaignJobTest < ActiveJob::TestCase
       email: "from@example.com", name: "Sender", verified: true, ses_status: "verified"
     )
     @template = @team.email_templates.create!(
-      name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>"
+      name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
     )
     @campaign = @team.campaigns.create!(
       email_template: @template,

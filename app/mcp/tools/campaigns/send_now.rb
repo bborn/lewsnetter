@@ -16,7 +16,8 @@ module Mcp
           Enqueues the campaign for immediate delivery via SendCampaignJob. Only draft
           or scheduled campaigns are sendable — any other status returns an error.
           Returns the enqueued status and the expected status_after ("sending") plus the
-          subscriber count that will receive the campaign.
+          subscriber count that will receive the campaign. Refuses, with what to fix, when
+          the email has no unsubscribe link or postal address or the team has no SES.
         DESC
         arguments_schema(
           type: "object",
@@ -41,6 +42,10 @@ module Mcp
           end
 
           require_audience!(campaign, arguments)
+          if (problem = CampaignSendCheck.new(campaign).problem)
+            return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
+          end
+
           campaign.update_column(:all_subscribers_confirmed, campaign.segment_id.nil?)
           subscriber_count = campaign.recipient_count || 0
           SendCampaignJob.perform_later(campaign.id)

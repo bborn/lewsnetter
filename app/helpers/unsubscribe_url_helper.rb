@@ -14,7 +14,8 @@
 #
 # The token is a Rails signed GlobalID with purpose "unsubscribe". It never
 # expires: people open old emails, the law wants the link to work for at least
-# 30 days (60 in Canada), and all it can do is unsubscribe that one person.
+# 30 days (60 in Canada), and a mail app that posts to it tells its user it
+# worked whatever we answer. All it can do is unsubscribe that one person.
 module UnsubscribeUrlHelper
   # Links sent before this change carry a 30-day expiry. The verifier reads
   # tokens through this, which drops it. The signature is checked first.

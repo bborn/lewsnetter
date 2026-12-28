@@ -104,10 +104,23 @@ To send to your actual subscriber list you need to request production access:
    - **Mail type:** Marketing (for newsletters) or Transactional (for system mail).
    - **Website URL:** Your domain.
    - **Use case description:** One paragraph explaining what you'll send. Be specific — "marketing emails to subscribers who opt in via a double opt-in form on our website. Bounces and complaints handled via SNS. Hard bounces auto-unsubscribed." AWS rejects vague descriptions.
-   - **Compliance:** Confirm you only send to people who explicitly subscribed. Lewsnetter's signup flow and the per-campaign unsubscribe link in every footer cover this.
+   - **Compliance:** Confirm you only send to people who explicitly subscribed. Lewsnetter won't send a marketing email that has no unsubscribe link or postal address, and it adds one-click unsubscribe headers to each one.
 4. Submit. Approval usually takes **24 hours**, sometimes 1-3 days. Approval is per-region — if you later add a second region, you'll need to request again there.
 
 Once approved your daily quota jumps from 200 to 50,000 (and grows automatically as you send healthy mail). The Lewsnetter sending settings page will show the new quota.
+
+## What every marketing email must have
+
+Lewsnetter checks this before a campaign or sequence step goes out, and again for each email it renders:
+
+- **An unsubscribe link.** Put `{{unsubscribe_url}}` in the template or the body, for example `<a href="{{unsubscribe_url}}">Unsubscribe</a>`.
+- **A postal address.** Save it under **Email Sending** (or with the `team_update_settings` MCP tool) and it's added at the end of any marketing email that doesn't already show it. Use `{{sender_postal_address}}` to place it yourself. A US address typed into the template also counts. For an address in another country, save it in the settings.
+
+If one is missing, the send is stopped with a message saying what to fix. A campaign goes back to draft (a resumed one stays failed), and people in a sequence wait on their step until it's fixed.
+
+Marketing emails also carry the `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so Gmail, Yahoo and Apple Mail can show their own unsubscribe button. Sequences marked transactional skip the check and the headers.
+
+A team without SES credentials can't send. In development and test, sends are logged instead of mailed.
 
 ## What domain verification actually does
 

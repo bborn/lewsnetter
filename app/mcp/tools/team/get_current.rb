@@ -11,7 +11,8 @@ module Mcp
           "(slug is the team identifier the REST API accepts, the value for lewsnetter-rails team_slug), " \
           "plus marketing_send_gap_hours (minimum hours between marketing emails to one " \
           "subscriber; null means no gap), and the send window settings (send_window_enabled, " \
-          "send_window_days, send_window_start_hour, send_window_end_hour, send_window_time_zone)."
+          "send_window_days, send_window_start_hour, send_window_end_hour, send_window_time_zone), " \
+          "and physical_postal_address (the sender's address added to every marketing email; null means none saved)."
         arguments_schema(type: "object", properties: {}, additionalProperties: false)
 
         def call(arguments:, context:)
@@ -26,7 +27,8 @@ module Mcp
            send_window_days: team.send_window_days,
            send_window_start_hour: team.send_window_start_hour,
            send_window_end_hour: team.send_window_end_hour,
-           send_window_time_zone: team.send_window_time_zone}
+           send_window_time_zone: team.send_window_time_zone,
+           physical_postal_address: team.ses_configuration&.physical_postal_address.presence}
         end
       end
     end

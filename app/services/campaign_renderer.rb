@@ -15,10 +15,13 @@
 # After body resolution the pipeline is the same in both paths:
 #
 #   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
-#     {{unsubscribe_url}} and any top-level key from subscriber.custom_attributes.
+#     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
+#     subscriber.custom_attributes.
 #   - Compile MJML → HTML via mjml-rails.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
 #   - Add the hidden preheader and build a plain-text alternative.
+#   - Add the team's saved postal address at the end of a marketing email that
+#     doesn't already show it.
 #   - Return html + text + the personalized subject + preheader.
 #
 # Escaping. Values substituted into the email are data, not markup: every
@@ -49,7 +52,9 @@
 # are intentionally left in place so a user sending a test to themselves
 # notices the template is broken and fixes it.
 class CampaignRenderer
-  Result = Struct.new(:html, :text, :subject, :preheader, keyword_init: true)
+  # `unsubscribe_url` is this recipient's own link, the same one
+  # {{unsubscribe_url}} printed. SesSender puts it in List-Unsubscribe.
+  Result = Struct.new(:html, :text, :subject, :preheader, :unsubscribe_url, keyword_init: true)
 
   BODY_PLACEHOLDER = "{{body}}".freeze
 
@@ -75,6 +80,10 @@ class CampaignRenderer
     html = render_html
     # Built before tracking so the text part shows the real link targets.
     text = html_to_text(html)
+    if (address = missing_postal_address(text))
+      html = append_address_footer(html, address)
+      text = "#{text}\n\n#{address}"
+    end
     preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
@@ -82,7 +91,8 @@ class CampaignRenderer
       html: html,
       text: text,
       subject: substitute(@campaign.subject.to_s, escape: nil),
-      preheader: preheader
+      preheader: preheader,
+      unsubscribe_url: unsubscribe_url
     )
   end
 
@@ -95,12 +105,37 @@ class CampaignRenderer
   # and the author's line breaks are preserved (no whitespace collapsing the
   # the HTML alternative's text part does).
   def plain_text_result
+    text = substitute(@campaign.body_markdown.to_s, escape: nil)
+    address = missing_postal_address(text)
+    text = "#{text.rstrip}\n\n#{address}" if address
     Result.new(
       html: nil,
-      text: substitute(@campaign.body_markdown.to_s, escape: nil),
+      text: text,
       subject: substitute(@campaign.subject.to_s, escape: nil),
-      preheader: substitute(@campaign.preheader.to_s, escape: nil)
+      preheader: substitute(@campaign.preheader.to_s, escape: nil),
+      unsubscribe_url: unsubscribe_url
     )
+  end
+
+  # The team's saved postal address on one line, nil when none is saved.
+  def sender_postal_address
+    @sender_postal_address ||= PostalAddress.one_line(@campaign.team&.ses_configuration&.physical_postal_address)
+  end
+
+  # The saved address, when this is a marketing email that doesn't show it.
+  def missing_postal_address(text)
+    return unless sender_postal_address && @campaign.marketing?
+    sender_postal_address unless PostalAddress.include?(text, sender_postal_address)
+  end
+
+  # Mid-grey reads on both light and dark template backgrounds.
+  ADDRESS_FOOTER_STYLE = "padding:16px 24px;text-align:center;font-family:Helvetica,Arial,sans-serif;" \
+    "font-size:12px;line-height:18px;color:#757575".freeze
+
+  def append_address_footer(html, address)
+    footer = %(<div style="#{ADDRESS_FOOTER_STYLE}">#{ERB::Util.html_escape(address)}</div>)
+    close = html.rindex(/<\/body>/i)
+    close ? html.dup.insert(close, footer) : "#{html}#{footer}"
   end
 
   def render_html
@@ -578,17 +613,17 @@ class CampaignRenderer
 
     # The opt-out link goes last: lists exported from another email provider
     # can have an "unsubscribe_url" column, and it must not replace ours.
-    base.merge(namespaced).merge(custom).merge(unsubscribe_url: SafeText.new(unsubscribe_url_for(@subscriber)))
+    own = {unsubscribe_url: SafeText.new(unsubscribe_url)}
+    own[:sender_postal_address] = sender_postal_address if sender_postal_address
+    base.merge(namespaced).merge(custom).merge(own)
   end
 
-  # Resolves the unsubscribe URL for a subscriber. For persisted subscribers
-  # this is a signed GlobalID. For the in-memory placeholder subscriber used
-  # in preview mode (no persisted record, so no GlobalID) we substitute a
-  # readable placeholder so the preview doesn't blow up — the author sees the
-  # link shape without a real signed token.
-  def unsubscribe_url_for(subscriber)
-    return "#preview-unsubscribe" unless subscriber.persisted?
-    UnsubscribeUrlHelper.url_for(subscriber: subscriber)
+  # This recipient's unsubscribe link: a signed GlobalID for a saved
+  # subscriber, a readable `/unsubscribe/preview-only` for the in-memory
+  # stand-in that previews and test sends use. Built once, so the link in the
+  # email and the one in the List-Unsubscribe header are the same.
+  def unsubscribe_url
+    @unsubscribe_url ||= UnsubscribeUrlHelper.url_for(subscriber: @subscriber)
   end
 
   # Inboxes show the first text in the body next to the subject. The
