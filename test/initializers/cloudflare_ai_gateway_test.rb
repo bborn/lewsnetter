@@ -32,6 +32,27 @@ class CloudflareAiGatewayTest < ActiveSupport::TestCase
     refute_includes provider.headers.to_s, RubyLLM.config.anthropic_api_key
   end
 
+  test "the gateway is told not to store prompts and replies" do
+    initialize_llm(GATEWAY)
+
+    assert_equal "false", RubyLLM::Providers::Anthropic.new(RubyLLM.config).headers["cf-aig-collect-log-payload"]
+  end
+
+  test "a Cloudflare gateway without a token keeps the API key and stores no content" do
+    initialize_llm({base_url: "https://gateway.ai.cloudflare.com/v1/acct/gw/anthropic", api_key: "sk-ant-real"})
+
+    headers = RubyLLM::Providers::Anthropic.new(RubyLLM.config).headers
+
+    assert_equal "sk-ant-real", headers["x-api-key"]
+    assert_equal "false", headers["cf-aig-collect-log-payload"]
+  end
+
+  test "the gateway token is never sent straight to the provider" do
+    initialize_llm({cf_aig_token: "cfut_test", api_key: "sk-ant-real"})
+
+    refute_includes RubyLLM::Providers::Anthropic.new(RubyLLM.config).headers.keys, "cf-aig-authorization"
+  end
+
   test "a configured API key is left alone" do
     [INITIALIZERS, INITIALIZERS.reverse].each do |order|
       initialize_llm(GATEWAY.merge(api_key: "sk-ant-real"), order: order)

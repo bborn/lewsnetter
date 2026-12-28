@@ -1,0 +1,6 @@
+<% if @ai_features %>
+    <tr><td>Anthropic, PBC</td><td>AI model for the in-app agent, campaign drafting and post-send analysis</td><td>USA</td></tr>
+<% end %>
+<% if @error_tracking_location %>
+    <tr><td>Functional Software, Inc. (Sentry)</td><td>Error reports and performance traces from the application</td><td><%= @error_tracking_location %></td></tr>
+<% end %>

@@ -16,7 +16,7 @@
 
 <h2>2. Subject matter + duration</h2>
 <p>
-  We process your subscriber data for the purpose of providing the email-marketing Service: storing audience records, rendering campaigns, dispatching email through your own AWS SES account, and tracking delivery + engagement metrics. Processing lasts for the duration of your account.
+  We process your subscriber data for the purpose of providing the email-marketing Service: storing audience records, rendering campaigns, dispatching email through your own AWS SES account, and tracking delivery + engagement metrics<% if @ai_features %>, and, when you use them, the AI features described in section 2.4 of the <a href="/privacy">Privacy Policy</a><% end %>. Processing lasts for the duration of your account.
 </p>
 
 <h2>3. Nature + categories of data</h2>
@@ -54,8 +54,9 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, R2 backup storage</td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, R2 backup storage<%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry for deployment images</td><td>USA</td></tr>
+<%= render "legal/optional_subprocessors" %>
   </tbody>
 </table>
 <p>

@@ -36,5 +36,35 @@ class LegalController < Public::ApplicationController
     @contact_email = ENV.fetch("LEWSNETTER_LEGAL_EMAIL", "legal@lewsnetter.dev")
     @abuse_email = ENV.fetch("LEWSNETTER_ABUSE_EMAIL", "abuse@lewsnetter.dev")
     @company_name = ENV.fetch("LEWSNETTER_COMPANY", "Lewsnetter")
+    load_optional_processors
+  end
+
+  # The pages list an outside service only when this instance is set up to
+  # send it something.
+  def load_optional_processors
+    llm = Llm::Configuration.current
+    @ai_features = llm.anthropic?
+    @ai_gateway = @ai_features && llm.cloudflare_gateway?
+    @error_tracking_location = sentry_location
+    @account_mail_location = ses_location
+  end
+
+  # nil unless errors go to Sentry's own service. The DSN's host says which
+  # region stores them.
+  def sentry_location
+    host = URI.parse(ENV["SENTRY_DSN"].to_s).host.to_s
+    return unless host.end_with?(".sentry.io")
+
+    host.end_with?(".de.sentry.io") ? "European Union" : "USA"
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # nil unless our own account mail goes through Amazon SES.
+  def ses_location
+    return unless ActionMailer::Base.delivery_method == :ses_v2
+
+    region = ActionMailer::Base.ses_v2_settings[:region].to_s
+    region.start_with?("us-") ? "USA" : "AWS #{region}"
   end
 end
