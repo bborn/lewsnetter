@@ -150,11 +150,12 @@ class BrandTest < ActionDispatch::IntegrationTest
   # Catches strings no page above happens to show. Billing keeps our name for now.
   test "translations outside billing" do
     flatten = ->(value, key = nil) {
-      value.is_a?(Hash) ? value.flat_map { |k, v| flatten.call(v, [key, k].compact.join(".")) } : [[key, value.to_s]]
+      value.is_a?(Hash) ? value.flat_map { |k, v| flatten.call(v, [key, k].compact.join(".")) } : [[key, value]]
     }
-    table = flatten.call(I18n.t(".", locale: :en))
+    # A proc prints as its file path, which can hold the name of the checkout.
+    table = flatten.call(I18n.t(".", locale: :en)).reject { |_, value| value.is_a?(Proc) }
     assert_operator table.size, :>, 1000
-    named = table.select { |_, text| text.gsub(AWS_NAMES, "").match?(/lewsnetter/i) }.map(&:first)
+    named = table.select { |_, text| text.to_s.gsub(AWS_NAMES, "").match?(/lewsnetter/i) }.map(&:first)
     assert_empty named.grep_v(/billing/) - ["application.key"]
   end
 
