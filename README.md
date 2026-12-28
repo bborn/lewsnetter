@@ -24,13 +24,13 @@ Built on Rails 8 + [BulletTrain](https://bullettrain.co). MIT licensed.
 
 ## Hosted vs self-hosted
 
-| | Cloud (coming) | Self-hosted |
+| | Cloud ([pricing](https://lewsnetter.dev/pricing)) | Self-hosted |
 |---|---|---|
 | **Setup** | Sign up, add SES creds | One Hetzner box + Kamal deploy (~20 min) |
 | **Updates** | Continuous | Pull from `main` + `kamal deploy` |
-| **AI** | Bring your own Anthropic key, or use the included quota | Bring your own Anthropic key |
-| **MCP server** | Same `/mcp` endpoint | Same `/mcp` endpoint |
-| **Pricing** | Per-team monthly | Free (you pay AWS + your VPS) |
+| **AI** | Connect your own agent over MCP | Bring your own Anthropic key |
+| **MCP server** | Same `/mcp/messages` endpoint | Same `/mcp/messages` endpoint |
+| **Pricing** | Per-team monthly, plus AWS SES charges | Free (you pay AWS + your VPS) |
 | **Support** | Email + community | Community |
 
 The hosted version is a thin convenience layer over the same OSS code. Everything that ships in this repo runs on the cloud version.
@@ -98,7 +98,7 @@ The MCP server exposes tools spanning subscribers, segments, email templates, ca
 - **AWS SES v2** (`aws-sdk-sesv2`) for sending; per-team credentials
 - **MJML** for responsive email templates; **Liquid** for body interpolation
 - **`ruby_llm`** for the in-app chat agent (acts_as_chat, tool loop, streaming)
-- **`fast-mcp`** for the MCP server (Streamable HTTP, mounted at `/mcp`)
+- **`fast-mcp`** for the MCP server (HTTP, endpoint `/mcp/messages`)
 - **Doorkeeper** for OAuth 2.1 (BulletTrain ships it; we add dynamic client registration on top)
 - **Hotwire** (Turbo + Stimulus), **Tailwind**
 - **[Kamal 2](https://kamal-deploy.org)** + GHCR for deploys

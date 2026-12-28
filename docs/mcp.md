@@ -1,6 +1,6 @@
 # MCP — using Lewsnetter from an agent
 
-Lewsnetter exposes a [Model Context Protocol](https://modelcontextprotocol.io) server. Every action a human can take in the UI, an agent can take through MCP. Same controllers, same services, same authorization.
+Lewsnetter exposes a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent can manage subscribers, segments, templates, sender addresses and campaigns through it, and edit sequences, with the same authorization as the web app. Some settings (connecting Amazon SES, the suppression list, CSV upload, invitations) are only in the web app.
 
 This is the wedge. If you're building an agent that needs to send email — Lewsnetter is the only platform designed for that workflow from the ground up rather than retrofitted.
 
@@ -8,7 +8,7 @@ This is the wedge. If you're building an agent that needs to send email — Lews
 
 The MCP endpoint is at `/mcp/messages` (HTTP) on your Lewsnetter host.
 
-**OAuth 2.1 with Dynamic Client Registration (RFC 7591)** — Claude Desktop, Cursor, Codex, and any MCP-compliant client can register themselves. From the client's side, it's just "Add a server: https://app.lewsnetter.dev/mcp" — the OAuth dance happens automatically and the user signs in once.
+**OAuth 2.1 with Dynamic Client Registration (RFC 7591)** — Claude Desktop, Cursor, Codex, and any MCP-compliant client can register themselves. From the client's side, it's just "Add a server: https://app.lewsnetter.dev/mcp/messages" — the OAuth dance happens automatically and the user signs in once.
 
 For programmatic use (your own scripts, agents you run yourself), use a personal access token:
 1. Sign in to Lewsnetter

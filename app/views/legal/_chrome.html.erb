@@ -1,6 +1,7 @@
 <%# Shared chrome for legal pages — narrow column, generous whitespace,
     Geist body, Mono caps for headings/eyebrows. Yields a block for the
     page body. %>
+<% content_for :canonical_path, request.path %>
 <div class="min-h-screen bg-white dark:bg-zinc-950">
   <div class="max-w-3xl mx-auto px-6 py-16">
     <div class="text-[10px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">

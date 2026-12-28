@@ -15,6 +15,8 @@
       <span class="font-mono text-[11px] uppercase tracking-widest">AI-native email marketing</span>
     </div>
     <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      <a href="/pricing"        class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Pricing</a>
+      <a href="/facts"          class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Facts</a>
       <a href="/privacy"        class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Privacy</a>
       <a href="/terms"          class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Terms</a>
       <a href="/dpa"            class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">DPA</a>
@@ -25,7 +27,7 @@
         <a href="mailto:<%= abuse_email %>" class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 font-mono"><%= abuse_email.split('@').first %>@</a>
       <% end %>
       <span class="text-zinc-300 dark:text-zinc-700">·</span>
-      <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">GitHub</a>
+      <a href="<%= source_repo_url %>" target="_blank" rel="noopener" class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">GitHub</a>
     </nav>
   </div>
 </footer>

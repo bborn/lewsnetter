@@ -2,8 +2,7 @@ en:
   application:
     name: Lewsnetter
     owner: Unidentified Developer
-    description: "You can update this description in `config/locales/en/application.en.yml`."
-    keywords: lewsnetter seo keywords
+    description: "Open-source email marketing software. Send newsletters through your own Amazon SES and let your AI agent manage campaigns over MCP."
     key: lewsnetter
   webhooks/outgoing/endpoints:
     fields:

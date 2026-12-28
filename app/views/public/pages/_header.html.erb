@@ -1,0 +1,14 @@
+<header class="border-b border-zinc-100 dark:border-zinc-900">
+  <div class="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
+    <a href="/" class="flex items-center">
+      <span class="font-sans font-semibold tracking-tight text-[17px] text-zinc-900 dark:text-zinc-50"><%= t("application.name") %></span>
+      <span aria-hidden="true" class="ml-1.5 w-1.5 h-1.5 rounded-full bg-orange-600"></span>
+    </a>
+    <nav class="flex items-center gap-4 sm:gap-5 text-sm whitespace-nowrap">
+      <a href="/pricing" class="text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">Pricing</a>
+      <a href="/facts" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">Facts</a>
+      <%= link_to "Sign in", app_sign_in_url, class: "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50" %>
+      <%= link_to "Start free", app_sign_up_url, class: "button" %>
+    </nav>
+  </div>
+</header>

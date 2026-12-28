@@ -10,8 +10,10 @@
 
 <meta charset="utf-8" />
 <meta content="ie=edge" http-equiv="x-ua-compatible" />
-<meta content="<%= t('application.keywords') %>" name="keywords" />
-<meta content="<%= t('application.description') %>" name="description" />
+<meta content="<%= content_for?(:description) ? yield(:description) : t('application.description') %>" name="description" />
+<% if content_for? :canonical_path %>
+  <link rel="canonical" href="<%= canonical_url(yield(:canonical_path)) %>" />
+<% end %>
 <meta content="width=device-width, initial-scale=1" name="viewport" />
 
 <meta name="mobile-web-app-capable" content="yes" />
