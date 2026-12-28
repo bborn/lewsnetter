@@ -9,7 +9,7 @@ import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
 import {clean, plain} from "../../app/javascript/email_blocks/markup.js"
-import {PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {FONTS, PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
 const shop = () => JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url)))
@@ -121,6 +121,20 @@ test("no text can make the rules slow", () => {
 test("text on every brand color is readable, light and dark", () => {
   for (const fill of ["primary", "accent", "ink", "muted", "paper", "tint", "canvas"]) for (const dark of [false, true])
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
+})
+
+test("no font is fetched when an email is opened, and the preview says so too", async () => {
+  for (const font of Object.keys(FONTS)) for (const preview of [false, true]) {
+    const doc = {...shop(), theme: {fonts: {heading: font, body: font}}}
+    doc.blocks.push(make("text", {text: "<p>font-family: Ubuntu, Roboto, Lato, 'Open Sans'</p>"}))
+    const {html} = await render(doc, {preview})
+    assert.doesNotMatch(html, /googleapis|gstatic|@import|@font-face|rel="stylesheet"/i)
+  }
+  for (const font of ["Young Serif", "Roboto"]) assert.match(wrong({v: 1, blocks: [], theme: {fonts: {body: font}}}), /must be one of Georgia/)
+})
+
+test("the sample email is ready to send", async () => {
+  const {html} = await render(shop()); assert.deepEqual(check({...shop(), meta: {subject: "Hi"}}, kit, html).filter((c) => c.level === "stop"), [])
 })
 
 test("phone settings stay inside the phone rule, and problems are reported", () => {

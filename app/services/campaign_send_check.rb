@@ -1,6 +1,8 @@
 # What has to be true before a campaign or sequence step goes to subscribers:
 # the team can send at all, and a marketing email has an unsubscribe link and
 # a postal address (CAN-SPAM, and the bulk sender rules at Gmail and Yahoo).
+# An email made of blocks also has to be finished: no empty image, no button
+# without a link.
 #
 # Two callers use the same rules:
 #   - Before a send starts (the Send and Resume buttons, the MCP send, resume
@@ -8,7 +10,8 @@
 #     renders the email for one recipient and lists what to fix.
 #   - SesSender, for every email it renders: `content_problems`.
 #
-# A sequence marked transactional is exempt from the content rules.
+# A sequence marked transactional is exempt from the unsubscribe and address
+# rules.
 class CampaignSendCheck
   NO_SES = "Email sending isn't set up for this team, so nothing can be sent. " \
     "Connect Amazon SES under Email Sending, then send again."
@@ -44,13 +47,23 @@ class CampaignSendCheck
       "This email's blocks have a problem: #{e.message}"
     end
 
+    # The editor's own "stop" checks. Agents write blocks without the editor.
+    def unfinished_blocks(campaign)
+      return [] unless campaign.body_blocks?
+
+      EmailBlocks.compile(campaign).checks.filter_map do |check|
+        next if check["level"] != "stop" || check["legal"]
+        "#{check["title"]}#{" (block #{check["id"]})" if check["id"]}. #{check["detail"]}"
+      end
+    end
+
     # `rendered` is a CampaignRenderer::Result. Its text part holds every
     # visible word and link of the HTML, so hidden links don't count.
     def content_problems(campaign, rendered)
-      return [] unless campaign.marketing?
+      problems = unfinished_blocks(campaign)
+      return problems unless campaign.marketing?
 
       text = rendered.text.to_s
-      problems = []
       problems << NO_UNSUBSCRIBE_LINK unless text.include?(rendered.unsubscribe_url)
       # A saved address is added by the renderer, so this only finds nothing
       # when none is saved and the email doesn't carry its own.
@@ -78,7 +91,7 @@ class CampaignSendCheck
   # An email that can't be rendered isn't judged here: the send records the
   # render error for each recipient.
   def content_problems
-    return [] unless @campaign.marketing?
+    return [] unless @campaign.marketing? || @campaign.body_blocks?
 
     rendered = render
     rendered ? self.class.content_problems(@campaign, rendered) : []

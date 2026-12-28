@@ -11,7 +11,8 @@ module EmailBlocks
   Error = Class.new(StandardError)
 
   # What `compile` returns. `checks` are the editor's warnings, each
-  # {"level" => "stop" | "fix", "id", "title", "detail"}.
+  # {"level" => "stop" | "fix", "id", "title", "detail"}, plus "legal" => true on
+  # the unsubscribe link and address, which CampaignSendCheck judges itself.
   Compiled = Struct.new(:html, :checks, keyword_init: true)
 
   CACHE_SIZE = 20

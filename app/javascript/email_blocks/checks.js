@@ -1,13 +1,14 @@
 // The checks run on every change in the editor and again before a send.
-// "stop" blocks a send. "fix" is worth a look.
+// "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
+// Rails judges `legal` ones on the finished email instead, by its own rules.
 import {brandFor, resolve, CLIP, bytes} from "./compile.js"
 import {contrast, roleHex, textOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
-import {plain, TAG} from "./markup.js"
+import {clean, plain, TAG} from "./markup.js"
 
 export function check(doc, baseBrand, html = "") {
   const brand = brandFor(baseBrand, doc), out = []
-  const add = (level, id, title, detail) => out.push({level, id, title, detail})
+  const add = (level, id, title, detail, more) => out.push({level, id, title, detail, ...more})
   let footer = false, bg = "paper"
 
   for (const {block: b, parent} of walk(doc.blocks)) {
@@ -21,7 +22,7 @@ export function check(doc, baseBrand, html = "") {
     if (b.columns?.some((c) => !c.length)) add("fix", b.id, "A column is empty", "It leaves a hole. Fill it, or use fewer columns.")
     if (b.type === "button" && !b.props.href) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
     if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
-    if (/href="(#|)"/.test(b.props.text || "")) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
+    if (/href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
 
     for (const [, name, fallback] of (b.props.text || "").matchAll(TAG))
       if (!fallback && name !== "unsubscribe_url") add("fix", b.id, `${name.replace(/_/g, " ")} has no fallback`, "People without one on file will see a gap.")
@@ -34,8 +35,8 @@ export function check(doc, baseBrand, html = "") {
       if (ratio < need) { add("fix", b.id, `Hard to read${dark ? " in dark mode" : ""}`, `Contrast is ${ratio.toFixed(1)} to 1. It needs ${need}.`); break }
     }
   }
-  if (!footer) add("stop", null, "No unsubscribe link", "Add a Footer block. The law asks for a way out and a postal address.")
-  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Add one in the brand kit.")
+  if (!footer) add("stop", null, "No unsubscribe link", "Add a Footer block. The law asks for a way out and a postal address.", {legal: true})
+  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Add one in the brand kit.", {legal: true})
   if (!doc.meta.subject?.trim()) add("stop", null, "No subject", "Write one at the top of the email.")
   const size = bytes(html)
   if (size > CLIP) add("stop", null, "Gmail will cut this email short", `It is ${Math.round(size / 1024)} KB. Gmail cuts at about 102 KB.`)

@@ -101,6 +101,24 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_equal [CampaignSendCheck::NO_UNSUBSCRIBE_LINK], CampaignSendCheck.new(@campaign).problems
   end
 
+  test "an unfinished email is held back from subscribers, but can be sent as a test" do
+    {
+      {"id" => "pic", "type" => "image", "props" => {"src" => ""}, "style" => {}} => "Image block is empty (block pic). Pick an image or delete the block.",
+      {"id" => "go", "type" => "button", "props" => {"text" => "Go", "href" => ""}, "style" => {}} => "“Go” goes nowhere (block go). Add a link to the button.",
+      text_block("<p><a>here</a></p>") => "A link in the text goes nowhere (block extra). Add an address to it."
+    }.each do |block, problem|
+      @campaign.update!(body_blocks: with_blocks(block))
+      assert_equal [problem], CampaignSendCheck.new(@campaign).problems
+
+      result = SesSender.send_bulk(campaign: @campaign, subscribers: [@subscriber])
+      assert_equal [[@subscriber], problem, []], [result.refused, result.refusal, result.message_ids]
+      assert_empty @campaign.deliveries.reload
+
+      author = @team.subscribers.new(email: "author@example.com", name: "Author", external_id: "author")
+      assert_equal 1, SesSender.send_bulk(campaign: @campaign, subscribers: [author]).message_ids.size
+    end
+  end
+
   test "wrong blocks aren't saved, and the message says what to fix" do
     @campaign.body_blocks = with_blocks(text_block("<p>Hi</p>").merge("style" => {"size" => 900}))
     refute @campaign.save
