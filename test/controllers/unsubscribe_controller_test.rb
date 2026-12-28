@@ -23,6 +23,16 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     assert_not @subscriber.reload.subscribed
   end
 
+  test "the link in an email still unsubscribes a year later" do
+    path = URI(UnsubscribeUrlHelper.url_for(subscriber: @subscriber)).path
+
+    travel 1.year do
+      post path
+      assert_response :success
+      assert_not @subscriber.reload.subscribed
+    end
+  end
+
   test "invalid token renders the invalid-link page (200) and does not mutate any subscriber" do
     get "/unsubscribe/not-a-real-token"
     assert_response :success

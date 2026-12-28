@@ -13,7 +13,9 @@
 # means a team's branded email subdomain is decided in exactly one place.
 #
 # Token format mirrors what UnsubscribeController#find_subscriber expects:
-# a Rails signed GlobalID with purpose "unsubscribe", scoped to 30 days.
+# a Rails signed GlobalID with purpose "unsubscribe". It never expires: people
+# unsubscribe from old emails too, and a mail app that posts to the
+# List-Unsubscribe link tells its user it worked whatever we answer.
 module UnsubscribeUrlHelper
   # Resolves the hostname all of this team's outbound email links should use.
   #
@@ -48,7 +50,7 @@ module UnsubscribeUrlHelper
       return "https://#{host}/unsubscribe/preview-only"
     end
 
-    token = subscriber.to_sgid(for: "unsubscribe", expires_in: 30.days).to_s
+    token = subscriber.to_sgid(for: "unsubscribe", expires_in: nil).to_s
     "https://#{host}/unsubscribe/#{token}"
   end
 end
