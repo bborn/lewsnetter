@@ -3,3 +3,6 @@ en:
     notifications:
       checkout_not_matched: "We couldn't match that checkout to this subscription. If you just paid, your subscription will update here in a few minutes."
       no_customer: "We don't have a Stripe customer on file for this team yet. If you already have a paid subscription, contact support to manage it."
+      up_to_date: "Your subscription is up to date."
+      checkout_waiting: "Stripe is still confirming this checkout. Your subscription will update here in a few minutes."
+      already_checked_out: "This subscription has already been through checkout. If you just paid, it will update here in a few minutes."

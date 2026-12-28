@@ -8,6 +8,10 @@ if defined?(BulletTrain::Billing::Stripe)
     model.prepend(Billing::SyncsCheckoutSession)
   end
 
+  Rails.autoloaders.main.on_load("Webhooks::Incoming::StripeWebhook") do |model, _path|
+    model.prepend(Billing::ProcessesStripeWebhook)
+  end
+
   Rails.autoloaders.main.on_load("Account::Billing::SubscriptionsController") do |controller, _path|
     controller.prepend(Billing::PermitsPlanChoice)
   end

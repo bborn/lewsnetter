@@ -1,7 +1,7 @@
 # Prepended to bullet_train-billing-stripe's Billing::Stripe::Subscription
 # (see config/initializers/billing.rb).
 module Billing::SyncsCheckoutSession
-  # Stripe's statuses in our words, the same way StripeWebhook maps them.
+  # Stripe's statuses in our words, the same way the gem's webhook maps them.
   STATUSES = {
     "incomplete" => "pending",
     "incomplete_expired" => "canceled",
@@ -12,45 +12,69 @@ module Billing::SyncsCheckoutSession
     "canceled" => "canceled"
   }.freeze
 
-  # Copies a finished checkout onto this subscription without waiting for the
-  # webhook. Returns false when the session isn't for this subscription.
-  def refresh_from_checkout_session(checkout_session)
+  def self.status_for(stripe_status, cancel_at_period_end)
+    status = STATUSES[stripe_status]
+    (cancel_at_period_end && status != "canceled") ? "canceling" : status
+  end
+
+  # Every price in config/models/billing/products.yml counts, including retired
+  # ones that existing subscriptions still pay.
+  def self.catalog_prices?(stripe_price_ids)
+    stripe_price_ids.present? && stripe_price_ids.all? do |id|
+      id.present? && Billing::Stripe::PriceAdapter.find_by_stripe_price_id(id)
+    end
+  end
+
+  # Links the Stripe subscription a finished checkout created. Returns false
+  # when the session isn't for this subscription.
+  def link_checkout_session(checkout_session)
     return false unless checkout_session_matches?(checkout_session)
-    # Trials and unfinished payments are left to the webhooks.
-    return true unless checkout_session.payment_status == "paid"
+
+    update!(stripe_subscription_id: checkout_session.subscription)
+    true
+  end
+
+  # Copies a finished checkout onto this subscription without waiting for
+  # Stripe's subscription events. Returns what happened:
+  #   :not_matched  the session isn't for this subscription; nothing is saved
+  #   :waiting      the payment isn't finished, so the webhooks will tell us
+  #   :updated      something was saved
+  #   :unchanged    everything was already up to date
+  def refresh_from_checkout_session(checkout_session)
+    return :not_matched unless checkout_session_matches?(checkout_session)
+    return (generic_subscription.active? ? :unchanged : :waiting) if checkout_session.payment_status == "unpaid"
 
     stripe_subscription = ::Stripe::Subscription.retrieve(checkout_session.subscription)
-    status = status_from_stripe(stripe_subscription)
-    # An earlier checkout, since replaced by another one.
-    return true if status == "canceled" && stripe_subscription_id.present? && stripe_subscription_id != stripe_subscription.id
+    return :not_matched unless Billing::SyncsCheckoutSession.catalog_prices?(stripe_subscription.items.data.map { |item| item.price.id })
+
+    status = Billing::SyncsCheckoutSession.status_for(stripe_subscription.status, stripe_subscription.cancel_at_period_end)
+    self.stripe_subscription_id = stripe_subscription.id
+    generic_subscription.assign_attributes({status: status, cycle_ends_at: cycle_end(stripe_subscription)}.compact)
+    team.stripe_customer_id = checkout_session.customer
+
+    return :unchanged unless [self, generic_subscription, team].any?(&:changed?)
 
     transaction do
-      update!(stripe_subscription_id: stripe_subscription.id)
-      generic_subscription.update!({status: status, cycle_ends_at: cycle_end(stripe_subscription)}.compact)
-      # Skips validations: an unrelated invalid team setting mustn't lose the customer.
-      team.update_attribute(:stripe_customer_id, checkout_session.customer) if team.stripe_customer_id.blank?
+      save!
+      generic_subscription.save!
+      # An unrelated invalid team setting mustn't lose the customer.
+      team.save!(validate: false)
     end
-
-    true
+    :updated
   end
 
   private
 
   # Our checkout puts this record's id on the session, and reuses the team's
-  # Stripe customer when it has one.
+  # Stripe customer when it has one. One record follows one Stripe subscription.
   def checkout_session_matches?(checkout_session)
     return false unless persisted? && checkout_session
-    return false unless checkout_session.mode == "subscription"
+    return false unless checkout_session.mode == "subscription" && checkout_session.payment_link.blank?
     return false unless checkout_session.client_reference_id == id.to_s
+    return false unless checkout_session.subscription.present?
+    return false unless stripe_subscription_id.blank? || stripe_subscription_id == checkout_session.subscription
 
     team.stripe_customer_id.blank? || team.stripe_customer_id == checkout_session.customer
-  end
-
-  def status_from_stripe(stripe_subscription)
-    status = STATUSES[stripe_subscription.status]
-    return "canceling" if stripe_subscription.cancel_at_period_end && status != "canceled"
-
-    status
   end
 
   # Newer Stripe API versions keep the period on the subscription's items.

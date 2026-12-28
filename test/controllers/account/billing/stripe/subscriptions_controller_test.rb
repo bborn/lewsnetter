@@ -21,6 +21,7 @@ class Account::Billing::Stripe::SubscriptionsControllerTest < ActionDispatch::In
     finish_checkout(session.id)
 
     assert_redirected_to account_team_path(@team)
+    assert_equal I18n.t("billing/stripe/subscriptions.notifications.refreshed"), flash[:notice]
     assert_equal session.subscription, @subscription.reload.stripe_subscription_id
     assert_equal "active", @subscription.generic_subscription.status
     assert_equal period_end, @subscription.generic_subscription.cycle_ends_at.to_i
@@ -32,11 +33,13 @@ class Account::Billing::Stripe::SubscriptionsControllerTest < ActionDispatch::In
     session = checkout_session_for(@subscription)
     stub_stripe(session, stripe_subscription(session.subscription))
     finish_checkout(session.id)
+    follow_redirect!
     before = billing_state
 
     finish_checkout(session.id)
 
     assert_redirected_to account_team_path(@team)
+    assert_equal I18n.t("billing/stripe/subscriptions.notifications.up_to_date"), flash[:notice]
     assert_equal before, billing_state
   end
 
@@ -55,17 +58,56 @@ class Account::Billing::Stripe::SubscriptionsControllerTest < ActionDispatch::In
     end
   end
 
-  test "an earlier checkout doesn't replace the current one" do
-    @team.update!(stripe_customer_id: "cus_team")
-    @subscription.update!(stripe_subscription_id: "sub_current")
-    @subscription.generic_subscription.update!(status: "active")
-    session = checkout_session_for(@subscription, subscription: "sub_earlier", customer: "cus_team")
-    stub_stripe(session, stripe_subscription("sub_earlier", status: "canceled"))
+  test "a subscription keeps following its first checkout" do
+    @subscription.update!(stripe_subscription_id: "sub_first")
+    session = checkout_session_for(@subscription, subscription: "sub_second")
+    stub_stripe(session, stripe_subscription("sub_second"))
 
-    assert_no_changes -> { billing_state } do
-      finish_checkout(session.id)
+    assert_not_matched { finish_checkout(session.id) }
+  end
+
+  test "a checkout at a retired price still activates the subscription" do
+    session = checkout_session_for(@subscription)
+    stub_stripe(session, stripe_subscription(session.subscription, price: "price_retired"))
+
+    finish_checkout(session.id)
+
+    assert_equal "active", @subscription.generic_subscription.reload.status
+  end
+
+  test "a checkout for a price outside the catalog isn't matched" do
+    session = checkout_session_for(@subscription)
+    ["price_other", nil].each do |price|
+      stub_stripe(session, stripe_subscription(session.subscription, price: price))
+      assert_not_matched { finish_checkout(session.id) }
     end
-    assert_redirected_to account_team_path(@team)
+  end
+
+  test "a price without a configured Stripe id doesn't count as the catalog" do
+    ENV["STRIPE_PRODUCT_PRO_MONTHLY_2026_PRICE_ID"] = nil
+    session = checkout_session_for(@subscription)
+    stub_stripe(session, stripe_subscription(session.subscription, price: nil))
+
+    assert_not_matched { finish_checkout(session.id) }
+  end
+
+  test "a payment link isn't matched" do
+    session = checkout_session_for(@subscription, payment_link: "plink_1")
+    stub_stripe(session, stripe_subscription(session.subscription))
+
+    assert_not_matched { finish_checkout(session.id) }
+  end
+
+  test "a subscription goes through checkout once" do
+    @subscription.update!(stripe_subscription_id: "sub_first")
+    generic = @subscription.generic_subscription
+    generic.update!(status: "active")
+    generic.included_prices.create!(price_id: "pro_monthly_2026", quantity: 1)
+
+    post checkout_account_billing_stripe_subscription_path(@subscription)
+
+    assert_redirected_to account_team_billing_subscriptions_path(@team)
+    assert_equal ["pro_monthly_2026"], generic.included_prices.pluck(:price_id)
   end
 
   test "returning with a different team's checkout changes nothing" do
@@ -122,6 +164,7 @@ class Account::Billing::Stripe::SubscriptionsControllerTest < ActionDispatch::In
       finish_checkout(session.id)
     end
     assert_redirected_to account_team_path(@team)
+    assert_equal I18n.t("billing/stripe/subscriptions.notifications.checkout_waiting"), flash[:notice]
   end
 
   test "billing pages are scoped to the team" do

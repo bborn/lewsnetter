@@ -3,18 +3,25 @@
 module BillingTestHelper
   extend ActiveSupport::Concern
 
+  STRIPE_ENV = {
+    "STRIPE_SECRET_KEY" => "sk_test_unused",
+    "STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID" => "price_on_sale",
+    "STRIPE_PRODUCT_PRO_MONTHLY_2026_PRICE_ID" => "price_retired"
+  }
+
   included do
     setup do
-      @original_stripe_key = ENV["STRIPE_SECRET_KEY"]
-      ENV["STRIPE_SECRET_KEY"] = "sk_test_unused"
+      @original_stripe_env = STRIPE_ENV.keys.index_with { |key| ENV[key] }
+      ENV.update(STRIPE_ENV)
       # Ability leaves this out when no Stripe key was set at boot.
       Ability.include(Billing::AbilitySupport)
       @restore_stripe = []
+      stub_stripe
     end
 
     teardown do
       @restore_stripe.reverse_each(&:call)
-      ENV["STRIPE_SECRET_KEY"] = @original_stripe_key
+      ENV.update(@original_stripe_env)
     end
   end
 
@@ -37,13 +44,13 @@ module BillingTestHelper
     }.merge(attributes))
   end
 
-  def stripe_subscription(id, status: "active", cancel_at_period_end: false, period_end: 1.month.from_now.to_i)
+  def stripe_subscription(id, status: "active", cancel_at_period_end: false, period_end: 1.month.from_now.to_i, price: "price_on_sale")
     Stripe::Subscription.construct_from(
       id: id,
       object: "subscription",
       status: status,
       cancel_at_period_end: cancel_at_period_end,
-      items: {object: "list", data: [{id: "si_1", object: "subscription_item", current_period_end: period_end}]}
+      items: {object: "list", data: [{id: "si_1", object: "subscription_item", current_period_end: period_end, price: {id: price, object: "price"}}]}
     )
   end
 

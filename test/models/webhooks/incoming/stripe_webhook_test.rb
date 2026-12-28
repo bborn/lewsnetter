@@ -1,8 +1,10 @@
 require "test_helper"
+require "support/billing_test_helper"
 
 if defined?(BulletTrain::Billing::Stripe)
   class Webhooks::Incoming::StripeWebhookTest < ActiveSupport::TestCase
     include ::FactoryBot::Syntax::Methods
+    include BillingTestHelper
 
     # This is a _very_ minimal representation of a webhook payload. It's just
     # enough for the purposes of these tests.
@@ -12,7 +14,7 @@ if defined?(BulletTrain::Billing::Stripe)
         "data" => {
           "object" => {
             "id" => stripe_subscription_id,
-            "items" => {"data" => []},
+            "items" => {"data" => [{"price" => {"id" => "price_on_sale"}, "quantity" => 1}]},
             "status" => "active",
             "created" => created_at.to_i,
           }
@@ -30,7 +32,7 @@ if defined?(BulletTrain::Billing::Stripe)
         "data" => {
           "object" => {
             "id" => stripe_subscription_id,
-            "items" => {"data" => []},
+            "items" => {"data" => [{"price" => {"id" => "price_on_sale"}, "quantity" => 1}]},
             "status" => "incomplete",
             "created" => created_at.to_i,
           }
