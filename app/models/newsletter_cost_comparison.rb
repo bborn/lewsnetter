@@ -40,14 +40,14 @@ class NewsletterCostComparison
       *VENDORS.map { |row| row.own_ses ? with_amazon(row) : row },
       with_amazon(Row.new(name: @app_name, plan: "hosted, your own SES, plus Amazon", url: "/pricing",
         prices: LIST_SIZES.map { @hosted_price })),
-      Row.new(name: "Amazon SES", plan: "alone (sends mail, nothing else)", url: "https://aws.amazon.com/ses/pricing/",
-        prices: LIST_SIZES.map { |size| amazon(size) })
+      amazon_alone
     ]
   end
 
-  # Lowest and highest price in the table for one list size.
+  # Lowest and highest price of the email tools for one list size. Amazon alone
+  # isn't one: it only sends.
   def range(list_size)
-    rows.filter_map { |row| row.prices[LIST_SIZES.index(list_size)] }.minmax
+    (rows - [amazon_alone]).filter_map { |row| row.prices[LIST_SIZES.index(list_size)] }.minmax
   end
 
   # Amazon's sending charge for a month.
@@ -56,6 +56,11 @@ class NewsletterCostComparison
   end
 
   private
+
+  def amazon_alone
+    Row.new(name: "Amazon SES", plan: "alone (sends mail, nothing else)", url: "https://aws.amazon.com/ses/pricing/",
+      prices: LIST_SIZES.map { |size| amazon(size) })
+  end
 
   def with_amazon(row)
     row.dup.tap { |copy| copy.prices = row.prices.zip(LIST_SIZES).map { |price, size| (price + amazon(size)).round(2) } }

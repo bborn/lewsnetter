@@ -66,11 +66,18 @@ class Public::GuidesControllerTest < ActionDispatch::IntegrationTest
     (PATHS - ["/guides"]).each { |path| assert_select "article a[href=?]", path }
   end
 
-  test "the cost table adds Amazon's charge to our own price" do
+  test "the cost table adds Amazon's charge to the tools that use your own SES" do
     get "/data/newsletter-sending-cost"
 
-    row = css_select("tbody tr").find { |tr| tr.text.include?("hosted, your own SES") }
-    assert_equal %w[$10.40 $12 $14 $20 $30], row.css("td").drop(1).map(&:text)
+    helpers = ApplicationController.helpers
+    ours = [0.4, 2, 4, 10, 20].map { |amazon| helpers.short_price(helpers.hosted_monthly_price + amazon) }
+    {"hosted, your own SES" => ours,
+     "Connect Pro" => %w[$11.90 $28 $37.50 $66 $120]}.each do |label, prices|
+      row = css_select("tbody tr").find { |tr| tr.text.include?(label) }
+      assert_equal prices, row.css("td").map(&:text), label
+    end
+    assert_match "between #{ours[2]} and $139 a month", response.body
+    assert_match "is $4 to $6.40", response.body
   end
 
   test "every cost row has a price or a gap for every list size" do
@@ -84,7 +91,7 @@ class Public::GuidesControllerTest < ActionDispatch::IntegrationTest
 
     assert_match "claude mcp add --transport http lewsnetter https://app.example.test/mcp/messages", response.body
     named = response.body.scan(/campaigns_[a-z_]+/).uniq
-    assert_equal 3, named.size
+    assert_equal 4, named.size
     assert_empty named - Mcp::Tool::Loader.load_all.map(&:tool_name)
   end
 end

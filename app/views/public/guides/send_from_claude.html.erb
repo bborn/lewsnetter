@@ -18,7 +18,6 @@
       <li>Your own Amazon SES account with production access. <%= name %> does not send mail for you. A new SES account can only mail addresses you have verified until AWS approves you. <a href="<%= source_repo_url %>/blob/master/docs/setup-ses.md">How to set up Amazon SES</a>.</li>
       <li>A verified sender address.</li>
       <li>Your postal address, saved under <strong>Sending</strong>, then <strong>Email Sending</strong>. US law requires one in marketing email, and <%= name %> will not send or schedule a campaign without it.</li>
-      <li>An email template with an unsubscribe link. Every new team starts with one called “Welcome (sample)”.</li>
       <li>Subscribers, added by CSV upload, the API or the Rails gem.</li>
     </ul>
     <p>Connect Amazon SES in the web app before you start. Claude cannot enter your AWS keys for you.</p>
@@ -43,8 +42,12 @@ claude mcp list</code></pre>
     <h3>Choose the audience</h3>
     <blockquote><p>Make a segment of subscribers whose plan is "pro". Show me how many match and ten examples before you go on.</p></blockquote>
 
+    <h3>Make a template, once</h3>
+    <blockquote><p>Create an email template called "Newsletter". Put {{body}} where the campaign text goes and a link to {{unsubscribe_url}} at the bottom.</p></blockquote>
+    <p>The template is the design around your text, and you can reuse it for every campaign. New teams start with one called “Welcome (sample)”. Don't use that one for real email, because its sample text would go out with yours.</p>
+
     <h3>Write the draft</h3>
-    <blockquote><p>Draft a campaign to that segment announcing our new export feature. Use the "Welcome (sample)" template and send from hello@example.com. Keep it under 200 words. Do not send anything.</p></blockquote>
+    <blockquote><p>Draft a campaign to that segment announcing our new export feature. Use the "Newsletter" template and send from hello@example.com. Keep it under 200 words. Do not send anything.</p></blockquote>
     <p>Name the template and the sender address. In our test, a draft without a template could not be sent until one was added, and no sender was chosen until we named one. Read the draft closely too, because the AI fills in details about your product that you did not give it.</p>
 
     <h3>Send yourself a test</h3>
@@ -62,7 +65,7 @@ claude mcp list</code></pre>
     <h2>Stay in control</h2>
     <p>Claude can send real email with this connection, so have it ask you first.</p>
     <ul>
-      <li>Claude Code asks before it uses a tool. Keep that on for <code>campaigns_send_now</code>, <code>campaigns_schedule</code> and <code>campaigns_resume_send</code>, and never tell it to stop asking for those three.</li>
+      <li>Claude Code asks before it uses a tool. Keep that on for every <%= name %> tool that changes something. <code>campaigns_send_now</code>, <code>campaigns_schedule</code> and <code>campaigns_resume_send</code> send email to your list. <code>campaigns_update</code> can change a campaign that is already scheduled, and the <code>sequences_</code> tools can start automated emails.</li>
       <li>Read the audience count before you approve. A sent email cannot be recalled.</li>
       <li>A campaign with no segment goes to everyone. <%= name %> refuses to send or schedule one unless the request confirms that it is for all subscribers.</li>
       <li>Claude reads what your subscribers type, such as names and custom fields. Be more careful if strangers can write into those fields, because text there could try to give Claude instructions.</li>
