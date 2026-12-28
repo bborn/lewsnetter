@@ -10,7 +10,7 @@
 
 <h2>1. Roles under data-protection law</h2>
 <p>
-  When you upload your subscriber list to Lewsnetter, <strong>you are the data controller</strong> and <strong>Lewsnetter is the data processor</strong> under GDPR, CCPA, and equivalent regimes. You decide who is in your audience and why; we process that data only to deliver the email service you've configured. Our processing obligations are governed by our <a href="/dpa">Data Processing Agreement</a>.
+  When you upload your subscriber list to Lewsnetter, <strong>you are the data controller</strong> and <strong><%= @legal_entity %> is the data processor</strong> under GDPR, CCPA, and equivalent regimes. You decide who is in your audience and why; we process that data only to deliver the email service you've configured. Our processing obligations are governed by our <a href="/dpa">Data Processing Agreement</a>.
 </p>
 
 <h2>2. What we collect</h2>
@@ -91,7 +91,7 @@
   When you configure your own AWS SES credentials, <strong>Amazon Web Services</strong> becomes your sub-processor (not ours) for the outbound email leg.
 </p>
 <p>
-  When you view our pages, your browser also loads fonts from Google Fonts and rsms.me, which see your IP address. If you or your team has no photo, your browser asks ui-avatars.com for a picture made from initials.
+  When you or your subscribers view our pages, the browser also loads fonts from Google Fonts and rsms.me, which see the visitor's IP address. The campaign editor loads spell-check dictionaries from jsDelivr and icons from BootstrapCDN. If you or your team has no photo, your browser asks ui-avatars.com for a picture made from initials.
 </p>
 <% if @error_tracking_location %>
 <p>
