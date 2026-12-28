@@ -90,6 +90,9 @@ ActiveSupport::TestCase.class_eval do
   # Add more helper methods to be used by all tests here...
 end
 
+# Also blocks calls to the real Stripe, in every test.
+require_relative "support/fake_stripe"
+
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
 

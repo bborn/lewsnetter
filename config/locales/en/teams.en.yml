@@ -40,6 +40,12 @@ en:
         help: "Zone used when a subscriber has no valid \"timezone\" or \"time_zone\" attribute."
       # 🚅 super scaffolding will insert new fields above this line.
   activerecord:
+    errors:
+      models:
+        team:
+          attributes:
+            base:
+              subscription_not_cancelled: "We couldn't cancel this team's subscription, so nothing was deleted. Please try again in a few minutes."
     attributes:
       team:
         _:

@@ -91,6 +91,25 @@ class Team < ApplicationRecord
     users.where(clause, *patterns).exists?
   end
 
+  # Every way of deleting a team ends up here. Stripe keeps charging until told
+  # to stop, and these rows are our only record of who it charges, so nothing is
+  # deleted unless Stripe says it stopped. Not a before_destroy callback: those
+  # run inside a transaction, which would lock the database during the calls.
+  def destroy
+    return false unless cancel_stripe_subscriptions
+    super
+  end
+
+  def cancel_stripe_subscriptions
+    Billing::CancelTeamSubscriptions.call(self)
+    true
+  rescue => error
+    Rails.logger.error("[billing] team #{id} not deleted, couldn't cancel its subscription: #{error.class}: #{error.message}")
+    Sentry.capture_exception(error)
+    errors.add(:base, :subscription_not_cancelled)
+    false
+  end
+
   def send_window_is_coherent
     days = send_window_days
     if !days.is_a?(Array) || !days.all? { |d| d.is_a?(Integer) && d.between?(0, 6) }
