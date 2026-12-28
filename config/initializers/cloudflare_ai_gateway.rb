@@ -33,7 +33,8 @@
 # gate it on a different `Llm::Configuration` field (or just an ENV var).
 Rails.application.config.after_initialize do
   config = Llm::Configuration.current
-  next unless config.cf_aig_token.present? || config.cloudflare_gateway?
+  # Without a gateway URL the token would go straight to the provider.
+  next unless config.cloudflare_gateway? && config.provider.in?([:anthropic, :cloudflare])
   next unless defined?(RubyLLM::Providers::Anthropic)
 
   # RubyLLM won't call a provider without an API key. With a stored key there

@@ -62,7 +62,8 @@ module AI
     end
 
     def user_prompt
-      current_stats = stats.inspect
+      # Numbers only: stats also holds send errors, which name subscribers.
+      current_stats = stats.select { |_, value| value.is_a?(Numeric) }.inspect
       current_stats += "\n#{UNTRACKED_ENGAGEMENT} Do not infer engagement rates." if @campaign.plain_text_only?
 
       <<~PROMPT
