@@ -1,4 +1,4 @@
-# Lewsnetter billing plans — one paid tier, $19/mo per team.
+# Lewsnetter billing plans — one paid tier, $9/mo per team.
 # `amount` is in the smallest currency unit (cents for USD).
 #
 # Run `rake billing:stripe:populate_products_in_stripe` after deploying
@@ -19,7 +19,7 @@ pro:
   image: "rocket.png"
   prices:
     pro_monthly_2027:
-      amount: 1900        # $19.00 in cents
+      amount: 900         # $9.00 in cents
       currency: USD
       duration: 1
       interval: month

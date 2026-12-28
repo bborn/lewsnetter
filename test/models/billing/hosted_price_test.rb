@@ -1,11 +1,11 @@
 require "test_helper"
 
 class Billing::HostedPriceTest < ActiveSupport::TestCase
-  test "the plan on sale is $19 a month and is the one the plan picker highlights" do
+  test "the plan on sale is $9 a month and is the one the plan picker highlights" do
     price = Billing::HostedPrice.current
 
-    assert_equal ["pro_monthly_2027", 1900, "month"], [price.id, price.amount, price.interval]
-    assert_equal 19, Billing::HostedPrice.dollars
+    assert_equal ["pro_monthly_2027", 900, "month"], [price.id, price.amount, price.interval]
+    assert_equal 9, Billing::HostedPrice.dollars
     assert_equal [price], Billing::Price.all.select(&:highlight?)
   end
 

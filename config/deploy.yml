@@ -175,9 +175,9 @@ env:
     # Stripe price IDs aren't sensitive (they're public refs to your
     # pricing config). The secret keys live in env.secret below.
     #
-    # The price on sale ($19/mo). Checkout fails until this is a real Stripe
+    # The price on sale ($9/mo). Checkout fails until this is a real Stripe
     # price ID, and test/config/stripe_price_ids_test.rb fails with it.
-    STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID: price_1UrmJfJJh96TtdCTFbE1k8j6
+    STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID: REPLACE_ME_WITH_THE_9_DOLLAR_STRIPE_PRICE_ID
     # Retired $10/mo price, kept so webhooks for it still resolve.
     STRIPE_PRODUCT_PRO_MONTHLY_2026_PRICE_ID: price_1TYDKzJJh96TtdCTaNDgbtqa
     # Open public signups now that billing is wired (gate lives in
