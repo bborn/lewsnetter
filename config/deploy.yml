@@ -166,6 +166,9 @@ env:
     # The matching R2 credentials live in env.secret below; with R2 enabled
     # they must also be set in .kamal/secrets.
     #
+    # Two copies of the app must never back up to the same place. Give each
+    # its own bucket, or set LITESTREAM_REPLICA_PREFIX to a folder per copy.
+    #
     # Bucket `lewsnetter-litestream` was provisioned in CF account
     # 407493dfba8306ff79bb5cd68f609eb0 (ENAM) for the hosted deployment.
     LITESTREAM_REPLICA_BUCKET: lewsnetter-litestream
