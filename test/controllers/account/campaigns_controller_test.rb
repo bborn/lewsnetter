@@ -24,6 +24,16 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "a sent campaign's page offers the AI analysis without running it" do
+    @campaign.update_columns(status: "sent", sent_at: 1.hour.ago)
+
+    get account_campaign_url(@campaign)
+
+    assert_response :ok
+    assert_select "turbo-frame#postmortem:not([src]) a[href=?][data-turbo-prefetch=false]",
+      postmortem_account_campaign_path(@campaign)
+  end
+
   test "test_send dispatches one email to current_user in stub mode without changing campaign status" do
     skip "Fixture campaign lacks a valid email_template + sender_address, so CampaignRenderer raises and the controller falls into the alert branch. Re-enable once campaign fixtures are rebuilt."
     original = Rails.application.config.ses_client

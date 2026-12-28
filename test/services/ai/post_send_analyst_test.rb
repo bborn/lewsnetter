@@ -143,6 +143,15 @@ module AI
       refute_match(/"(?:opens|clicks|opened|clicked|clicks_total)(?:_raw|_automated)?"/, prompt)
     end
 
+    test "the prompt leaves out send errors, which name subscribers" do
+      @campaign.update_column(:stats, {"sent" => 4, "failed" => 1, "errors" => ["d0@example.com: rejected"]})
+
+      prompt = analysis_prompt
+
+      assert_includes prompt, '"failed" => 1'
+      refute_includes prompt, "d0@example.com"
+    end
+
     test "tracked campaigns with no events still report measured zero rates" do
       @campaign = historical_campaign("Tracked", sent: 4)
       markdown = AI::PostSendAnalyst.new(campaign: @campaign).call
