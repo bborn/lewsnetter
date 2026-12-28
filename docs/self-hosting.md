@@ -176,6 +176,40 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 
 Add those, push to master, and CI redeploys on every commit.
 
+## Your own brand (optional)
+
+These settings put your name and logo on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `BRAND_NAME` | The name of the app | `LEWSNETTER_COMPANY` if set, else Lewsnetter |
+| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text |
+| `BRAND_LOGO_DARK` | Logo for dark mode | `BRAND_LOGO` |
+| `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once `BRAND_NAME` is set |
+| `SUPPORT_EMAIL` | From address of system emails, and the address they tell people to write to | `system_mail.from` in your credentials |
+| `BRAND_SENDER_NAME` | Name beside that address | `BRAND_NAME`; no name if that isn't set |
+| `BRAND_MCP_NAME` | Name AI clients see | `BRAND_NAME` in lowercase with dashes, else `lewsnetter` |
+| `BRAND_SESSION_COOKIE` | Name of the session cookie. Changing it signs everyone out once | `_lewsnetter_session` |
+| `BRAND_SOURCE_LINKS` | `false` hides links to the source code in the footer and on the Sync setup page | `true` |
+| `SOURCE_REPO_URL` | Where those links go | This repo |
+
+A logo or icon is either an `https://` URL or an image file (SVG, PNG, JPG, GIF, WebP or ICO) you mount into the container's `public/` folder. To mount files, put them on the server and add the folder to `volumes` in `config/deploy.yml`:
+
+```yaml
+volumes:
+  - "lewsnetter_storage:/rails/storage"
+  - "/srv/brand:/rails/public/brand:ro"
+env:
+  clear:
+    BRAND_NAME: "Acme Post"
+    BRAND_LOGO: "/brand/logo.png"
+    BRAND_ICON: "/brand/icon.png"
+```
+
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead.
+
+Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
+
 ## Common gotchas
 
 **SSL handshake failed (Cloudflare error 525).**

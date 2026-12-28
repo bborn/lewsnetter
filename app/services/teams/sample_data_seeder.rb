@@ -70,7 +70,7 @@ module Teams
     def seed_campaign(template)
       @team.campaigns.create!(
         email_template: template,
-        subject: "Hello from Lewsnetter 👋",
+        subject: "Hello from #{Brand.name} 👋",
         preheader: "A sample campaign to get you started.",
         body_mjml: sample_mjml,
         body_markdown: sample_markdown,

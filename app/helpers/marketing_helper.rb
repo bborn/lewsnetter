@@ -19,7 +19,7 @@ module MarketingHelper
   end
 
   def source_repo_url
-    ENV["SOURCE_REPO_URL"].presence || "https://github.com/bborn/lewsnetter"
+    Brand.source_repo_url
   end
 
   # Monthly hosted price in dollars, from the billing config.

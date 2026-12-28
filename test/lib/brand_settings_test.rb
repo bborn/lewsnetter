@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class BrandSettingsTest < ActiveSupport::TestCase
+  KEYS = %w[BRAND_NAME BRAND_LOGO BRAND_LOGO_DARK BRAND_ICON BRAND_SENDER_NAME BRAND_MCP_NAME
+    BRAND_SESSION_COOKIE BRAND_SOURCE_LINKS LEWSNETTER_COMPANY SOURCE_REPO_URL SUPPORT_EMAIL].freeze
+
+  setup do
+    @original = ENV.to_h.slice(*KEYS)
+    KEYS.each { |key| ENV.delete(key) }
+  end
+
+  teardown { KEYS.each { |key| ENV[key] = @original[key] } }
+
+  test "with nothing set, every value is what it was before there were settings" do
+    Brand.validate!
+    assert_equal "Lewsnetter", Brand.name
+    assert_equal "lewsnetter", Brand.mcp_server_name
+    assert_equal "_lewsnetter_session", Brand.session_cookie_name
+    assert_equal "https://github.com/bborn/lewsnetter", Brand.source_repo_url
+    assert Brand.source_links?
+    assert_nil Brand.logo
+    assert_nil Brand.logo_dark
+    assert_nil Brand.icon
+    assert_nil Brand.sender_name
+    assert_equal Brand.support_email, Brand.email_from
+  end
+
+  test "an empty setting counts as not set" do
+    set "BRAND_NAME" => "  ", "BRAND_LOGO" => ""
+    Brand.validate!
+    assert_equal "Lewsnetter", Brand.name
+    assert_nil Brand.logo
+  end
+
+  test "the name covers the sender and MCP names, but never the cookie" do
+    set "BRAND_NAME" => "Acme Post", "SUPPORT_EMAIL" => "help@acme.example"
+    assert_equal "Acme Post <help@acme.example>", Brand.email_from
+    assert_equal "acme-post", Brand.mcp_server_name
+    assert_equal "_lewsnetter_session", Brand.session_cookie_name
+
+    set "BRAND_SENDER_NAME" => "Acme Accounts", "BRAND_MCP_NAME" => "acme"
+    assert_equal "Acme Accounts <help@acme.example>", Brand.email_from
+    assert_equal "acme", Brand.mcp_server_name
+  end
+
+  test "the sender name replaces one already in the support address" do
+    set "BRAND_SENDER_NAME" => "Acme, Inc.", "SUPPORT_EMAIL" => "Old Name <help@acme.example>"
+    from = Mail::Address.new(Brand.email_from)
+    assert_equal ["Acme, Inc.", "help@acme.example"], [from.display_name, from.address]
+  end
+
+  test "a name with no Latin letters still gives MCP clients a name" do
+    set "BRAND_NAME" => "日本"
+    assert_equal "newsletter", Brand.mcp_server_name
+  end
+
+  test "LEWSNETTER_COMPANY names the app unless BRAND_NAME does" do
+    set "LEWSNETTER_COMPANY" => "Acme"
+    assert_equal "Acme", Brand.name
+    set "BRAND_NAME" => "Acme Post"
+    assert_equal "Acme Post", Brand.name
+  end
+
+  test "a mounted file's address changes with the file, and emails get its path" do
+    set "BRAND_LOGO" => "/icon.png"
+    Brand.validate!
+    assert_match(%r{\A/icon\.png\?v=\d+\z}, Brand.logo)
+    assert_equal Brand.logo, Brand.logo_dark
+    assert_equal Rails.public_path.join("icon.png").to_s, Brand.email_logo
+  end
+
+  test "an SVG logo is left out of emails" do
+    set "BRAND_LOGO" => "/icon.svg"
+    assert_nil Brand.email_logo
+    set "BRAND_LOGO" => "https://cdn.example.com/logo.svg?v=2"
+    assert_nil Brand.email_logo
+  end
+
+  test "refuses images that aren't an https URL or an image file in public" do
+    ["http://cdn.example.com/logo.png", "https://", "javascript:alert(1)", "data:image/png;base64,AA",
+      "//cdn.example.com/logo.png", "/../config/master.png", "/.hidden/logo.png", "/404.html", "logo.png",
+      "https://user:pass@cdn.example.com/logo.png", "/icon.png\n<script>", "/brand/missing.png"].each do |value|
+      set "BRAND_LOGO" => value
+      error = assert_raises(Brand::InvalidSetting, value) { Brand.validate! }
+      assert_match(/BRAND_LOGO/, error.message)
+    end
+  end
+
+  test "refuses other settings that can't work" do
+    {
+      "BRAND_NAME" => "<b>Acme</b>", "BRAND_SENDER_NAME" => "Acme\r\nBcc: x@example.com",
+      "LEWSNETTER_COMPANY" => "%{team_name}", "BRAND_MCP_NAME" => "acme post",
+      "BRAND_SESSION_COOKIE" => "acme;session", "BRAND_SOURCE_LINKS" => "no",
+      "BRAND_LOGO_DARK" => "/icon.png"
+    }.each do |key, value|
+      KEYS.each { |k| ENV.delete(k) }
+      set key => value
+      error = assert_raises(Brand::InvalidSetting, key) { Brand.validate! }
+      assert_match(/#{key}/, error.message)
+    end
+  end
+
+  private
+
+  def set(settings) = settings.each { |key, value| ENV[key] = value }
+end

@@ -1,6 +1,6 @@
 <%# Ejected. Lewsnetter devise card chrome — replaces the BulletTrain
     rounded-bubble + shadow + plane-logo splash with a quiet hairline card
-    sitting on bg-zinc-50, topped by the Lewsnetter wordmark and a Geist
+    sitting on bg-zinc-50, topped by the brand mark and a Geist
     Mono caps footer. See DESIGN.md → "Cards" + "Layout". %>
 <% width ||= "max-w-md" %>
 
@@ -8,8 +8,7 @@
   <div class="w-full <%= width %> mx-auto">
     <%# Wordmark — matches account/shared/menu/_logo. %>
     <a href="<%= main_app.root_path %>" class="flex items-center justify-center mb-8 group">
-      <span class="font-sans font-semibold tracking-tight text-[17px] text-zinc-900 dark:text-zinc-100">Lewsnetter</span>
-      <span class="ml-1.5 w-1.5 h-1.5 rounded-full bg-primary-600 group-hover:bg-primary-500 transition-colors"></span>
+      <%= render "shared/brand_mark", text_size: "text-[17px]" %>
     </a>
 
     <%# Card. %>
@@ -32,7 +31,7 @@
 
     <%# Footer wordmark. %>
     <p class="auth-footer mt-6 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-600">
-      Lewsnetter &middot; AI-native email marketing
+      <%= Brand.name %> &middot; AI-native email marketing
     </p>
   </div>
 </div>

@@ -27,7 +27,7 @@ module Ses
         destination: {to_addresses: [@to_email]},
         content: {
           simple: {
-            subject: {data: "Lewsnetter is wired up"},
+            subject: {data: "#{Brand.name} is wired up"},
             body: {html: {data: html_body}, text: {data: text_body}}
           }
         }
@@ -48,7 +48,7 @@ module Ses
       <<~HTML
         <!doctype html>
         <html><body style="font-family: -apple-system, system-ui, sans-serif; max-width: 480px; margin: 40px auto; color: #18181b;">
-          <h1 style="font-size: 22px; font-weight: 600; letter-spacing: -0.01em;">Lewsnetter is wired up.</h1>
+          <h1 style="font-size: 22px; font-weight: 600; letter-spacing: -0.01em;">#{ERB::Util.html_escape(Brand.name)} is wired up.</h1>
           <p style="font-size: 15px; line-height: 1.5; color: #52525b;">
             This message came through your own SES account from
             <code style="background: #f4f4f5; padding: 1px 6px; border-radius: 4px;">#{@sender_address.email}</code>.
@@ -63,7 +63,7 @@ module Ses
 
     def text_body
       <<~TEXT
-        Lewsnetter is wired up.
+        #{Brand.name} is wired up.
 
         This message came through your own SES account from #{@sender_address.email}.
         Bounce + complaint tracking, per-recipient sends, and the unsubscribe footer

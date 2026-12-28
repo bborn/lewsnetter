@@ -17,6 +17,19 @@ module ApplicationHelper
       (ENV["BASE_URL"].present? ? URI(ENV["BASE_URL"]).host : request.host)
   end
 
+  # For mailer views only. A mounted logo is attached to the email; one with a
+  # URL is linked.
+  def brand_email_logo_tag
+    source = Brand.email_logo
+    unless source.start_with?("https://")
+      filename = "brand_logo#{File.extname(source).downcase}"
+      attachments.inline[filename] ||= File.binread(source)
+      source = attachments.inline[filename].url
+    end
+    image_tag(source, alt: Brand.name, height: BulletTrain::Themes.logo_height,
+      style: "height: #{BulletTrain::Themes.logo_height}px; width: auto;")
+  end
+
   # Renders a "→ Open in agent" button that creates a new Chat pre-seeded
   # with the given prompt. Only renders when the user is signed in and a
   # current_team is available.
