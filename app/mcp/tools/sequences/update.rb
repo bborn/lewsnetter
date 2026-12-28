@@ -45,7 +45,10 @@ module Mcp
 
         def call(arguments:, context:)
           sequence = context.team.sequences.find_by!(id: arguments["id"])
-          sequence.update!(arguments.slice(*FIELDS))
+          unless sequence.update_with_email_check(arguments.slice(*FIELDS))
+            raise Mcp::Tool::ArgumentError, sequence.errors.full_messages.to_sentence
+          end
+
           {sequence: List.new.send(:serialize, sequence.reload),
            sequences_enabled: context.team.sequences_enabled?}
         rescue ActiveRecord::RecordInvalid => e

@@ -18,10 +18,10 @@ class SequenceActionsFlowTest < Api::V1::Test
       trigger_event_name: "signed_up", sender_address: @sender,
       goal_event_name: "account:connected"
     )
-    @step1 = @sequence.steps.create!(delay_minutes: 0, subject: "Connect", body_markdown: "Go",
+    @step1 = @sequence.steps.create!(delay_minutes: 0, subject: "Connect", body_markdown: "Go#{EMAIL_FOOTER}",
       action_trigger: "goal", action_tag: "Connected", action_exit: true, sent_tag: "Got email 1")
     @step2 = @sequence.steps.create!(delay_minutes: 3.days.in_minutes.to_i, subject: "Reminder",
-      body_markdown: "Still there?", action_trigger: "goal", action_tag: "Connected", action_exit: true)
+      body_markdown: "Still there?#{EMAIL_FOOTER}", action_trigger: "goal", action_tag: "Connected", action_exit: true)
 
     @original_ses = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
@@ -303,7 +303,7 @@ class SequenceActionsFlowTest < Api::V1::Test
       name: "Tagged follow-up", status: "active", trigger_type: "segment",
       trigger_segment: tag_segment("Connected"), sender_address: @sender
     )
-    tagged.steps.create!(delay_minutes: 0, subject: "Nice", body_markdown: "Thanks")
+    tagged.steps.create!(delay_minutes: 0, subject: "Nice", body_markdown: "Thanks#{EMAIL_FOOTER}")
     subscriber = enroll!
     subscriber.add_tag!("Connected")
     other = @team.subscribers.create!(email: "other@example.com", subscribed: true)
@@ -319,7 +319,7 @@ class SequenceActionsFlowTest < Api::V1::Test
       trigger_segment: plan_segment("free"), sender_address: @sender,
       excluded_sequence_ids: [@sequence.id]
     )
-    later.steps.create!(delay_minutes: 0, subject: "Hey", body_markdown: "Hi")
+    later.steps.create!(delay_minutes: 0, subject: "Hey", body_markdown: "Hi#{EMAIL_FOOTER}")
 
     been_through = enroll!
     been_through.update!(custom_attributes: {"plan" => "free"})
@@ -346,7 +346,7 @@ class SequenceActionsFlowTest < Api::V1::Test
 
   test "a step action is validated" do
     goalless = @team.sequences.create!(name: "No goal", trigger_type: "event", trigger_event_name: "x")
-    step = goalless.steps.build(subject: "x", body_markdown: "y", delay_minutes: 0, action_trigger: "click")
+    step = goalless.steps.build(subject: "x", body_markdown: "y#{EMAIL_FOOTER}", delay_minutes: 0, action_trigger: "click")
     assert_not step.valid?
     assert_includes step.errors[:action_trigger], "needs a tag to add or an exit"
 

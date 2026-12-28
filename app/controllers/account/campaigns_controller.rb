@@ -147,6 +147,7 @@ class Account::CampaignsController < Account::ApplicationController
   # `sent_at` + `status = 'sent'` on success.
   def send_now
     if @campaign.sendable?
+      return if refuse_unsendable!
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id)
       redirect_to [:account, @campaign], notice: "Campaign queued for sending."
@@ -162,6 +163,7 @@ class Account::CampaignsController < Account::ApplicationController
   # campaign, so nobody already sent to gets it twice.
   def resume_send
     if @campaign.resumable?
+      return if refuse_unsendable!(resume: true)
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id, resume: true)
       redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
@@ -232,7 +234,7 @@ class Account::CampaignsController < Account::ApplicationController
       result = SesSender.send_bulk(campaign: @campaign, subscribers: [fake_subscriber])
 
       if result.failed.empty? && result.message_ids.any?
-        redirect_to [:account, @campaign], notice: "Test email sent to #{current_user.email}."
+        redirect_to [:account, @campaign], notice: with_content_problems("Test email sent to #{current_user.email}.")
       else
         redirect_to [:account, @campaign], alert: "Test send failed: #{send_failure_reason(result)}"
       end
@@ -303,9 +305,30 @@ class Account::CampaignsController < Account::ApplicationController
       raw_error.to_s.sub(/\A(?:render_failed|send_failed):\s*/, "")
     elsif result.suppressed.any?
       "#{current_user.email} is on this team's suppression list."
+    elsif result.refusal
+      result.refusal
     else
       "Unknown error"
     end
+  end
+
+  # Redirects with what to fix and returns true when this campaign can't go
+  # to subscribers yet. SendCampaignJob checks again when it starts.
+  def refuse_unsendable!(resume: false)
+    problem = CampaignSendCheck.new(@campaign).problem
+    return false if problem.nil?
+
+    @campaign.block_resume!(problem) if resume
+    redirect_to [:account, @campaign], alert: "Not sent. #{problem}"
+    true
+  end
+
+  # A test send isn't blocked, but it says what would block the real one.
+  def with_content_problems(notice)
+    problems = CampaignSendCheck.new(@campaign).content_problems
+    return notice if problems.empty?
+
+    "#{notice} Fix this before you send it to subscribers: #{problems.join(" ")}"
   end
 
   # The Send and Resume buttons confirm the recipient count before posting,

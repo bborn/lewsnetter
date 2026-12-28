@@ -16,6 +16,6 @@ FactoryBot.define do
     association :sequence
     delay_minutes { 0 }
     sequence(:subject) { |n| "Step #{n}" }
-    body_markdown { "Hi {{subscriber.name}}, welcome aboard." }
+    body_markdown { "Hi {{subscriber.name}}, welcome aboard.\n\nUnsubscribe: {{unsubscribe_url}}\n123 Main St, Austin, TX 78701" }
   end
 end

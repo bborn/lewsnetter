@@ -16,9 +16,9 @@ class SequencesFlowTest < Api::V1::Test
       name: "Welcome", status: "active", trigger_type: "event",
       trigger_event_name: "signed_up", sender_address: @sender
     )
-    @step1 = @sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi {{subscriber.name}}")
-    @step2 = @sequence.steps.create!(delay_minutes: 1.day.in_minutes.to_i, subject: "Day 1", body_markdown: "Tips")
-    @step3 = @sequence.steps.create!(delay_minutes: 2.days.in_minutes.to_i, subject: "Day 3", body_markdown: "More")
+    @step1 = @sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi {{subscriber.name}}#{EMAIL_FOOTER}")
+    @step2 = @sequence.steps.create!(delay_minutes: 1.day.in_minutes.to_i, subject: "Day 1", body_markdown: "Tips#{EMAIL_FOOTER}")
+    @step3 = @sequence.steps.create!(delay_minutes: 2.days.in_minutes.to_i, subject: "Day 3", body_markdown: "More#{EMAIL_FOOTER}")
 
     @original_ses = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
@@ -167,7 +167,7 @@ class SequencesFlowTest < Api::V1::Test
     segment = paid_segment
     seq = @team.sequences.create!(name: "Paid", status: "active", trigger_type: "segment",
       trigger_segment: segment, sender_address: @sender)
-    seq.steps.create!(delay_minutes: 0, subject: "Thanks", body_markdown: "Thanks for upgrading")
+    seq.steps.create!(delay_minutes: 0, subject: "Thanks", body_markdown: "Thanks for upgrading#{EMAIL_FOOTER}")
     paid = @team.subscribers.create!(email: "p@example.com", external_id: "p", custom_attributes: {"plan" => "paid"})
     @team.subscribers.create!(email: "f@example.com", external_id: "f", custom_attributes: {"plan" => "free"})
 

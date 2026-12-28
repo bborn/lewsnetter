@@ -88,6 +88,20 @@ end
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
 
+  # What a marketing email needs before SesSender will send it (see
+  # CampaignSendCheck): for markdown or plain-text bodies, and for MJML.
+  EMAIL_FOOTER = "\n\nUnsubscribe: {{unsubscribe_url}}\n123 Main St, Austin, TX 78701"
+  EMAIL_FOOTER_MJML = '<br/><a href="{{unsubscribe_url}}">Unsubscribe</a><br/>123 Main St, Austin, TX 78701'
+
+  # Runs the block as production would, where nothing may pretend to send.
+  def in_production
+    original = Rails.env
+    Rails.env = "production"
+    yield
+  ensure
+    Rails.env = original
+  end
+
   # Writes `email` to a subscriber the way rows from before emails were
   # lowercased are stored: with the capitals (or spaces) it was typed with.
   # `Subscriber#email=` normalizes now, so the encrypted value goes straight

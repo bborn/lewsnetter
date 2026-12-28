@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_150000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -667,6 +667,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
     t.string "action_tag"
     t.boolean "action_exit", default: false, null: false
     t.string "sent_tag"
+    t.text "sending_blocked_reason"
     t.index ["campaign_id"], name: "index_sequence_steps_on_campaign_id"
     t.index ["email_template_id"], name: "index_sequence_steps_on_email_template_id"
     t.index ["sequence_id", "position"], name: "index_sequence_steps_on_sequence_id_and_position"
