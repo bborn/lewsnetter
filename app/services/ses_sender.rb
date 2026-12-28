@@ -159,11 +159,16 @@ class SesSender
           end
         delivery_write_errors += 1 if delivery.nil? && subscriber.persisted?
 
+        # Test sends and previews go to the author, who may still be writing
+        # the footer, so only a real recipient's email has to pass the check.
+        problems = []
         rendered =
           begin
             CampaignRenderer.new(
               campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
-            ).call
+            ).call.tap do |result|
+              problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
+            end
           rescue => e
             Rails.logger.warn(
               "[SesSender] render failed for subscriber=#{subscriber.id} " \
@@ -174,9 +179,7 @@ class SesSender
             next
           end
 
-        # Test sends and previews go to the author, who may still be writing
-        # the footer, so only a real recipient's email is held to this.
-        if subscriber.persisted? && (problems = CampaignSendCheck.content_problems(campaign, rendered)).any?
+        if problems.any?
           refusal = problems.join(" ")
           refused = subscribers.drop(index)
           Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{refusal}")

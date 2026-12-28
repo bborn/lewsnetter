@@ -103,10 +103,32 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     post resume_send_account_campaign_url(c)
     assert_includes flash[:alert], "no unsubscribe link"
     assert_equal "failed", c.reload.status
+    assert_includes c.stats["blocked_reason"], "no unsubscribe link"
 
     c.update!(body_mjml: BARE % (LINK + ADDRESS))
     post resume_send_account_campaign_url(c)
     assert_equal ["sent", 2], [c.reload.status, c.deliveries.sent.count]
+  end
+
+  test "a send stuck in sending with something to fix becomes failed, so it can be edited and resumed" do
+    stuck = -> { campaign.tap { it.update_columns(status: "sending", updated_at: 1.day.ago) } }
+
+    from_button = stuck.call
+    post resume_send_account_campaign_url(from_button)
+    from_mcp = stuck.call
+    result = Mcp::Tools::Campaigns::ResumeSend.new.invoke(arguments: {"id" => from_mcp.id, "all_subscribers" => true}, context: @ctx)
+    assert_equal "failed", result[:status_after]
+    from_job = stuck.call
+    SendCampaignJob.perform_now(from_job.id, resume: true)
+
+    [from_button, from_mcp, from_job].each do |c|
+      assert_equal "failed", c.reload.status
+      assert_includes c.stats["blocked_reason"], "no unsubscribe link"
+    end
+
+    running = campaign.tap { it.update_columns(status: "sending", updated_at: Time.current) }
+    refute running.block_resume!("reason")
+    assert_equal "sending", running.reload.status
   end
 
   test "a test send goes out and says what blocks the real one" do
@@ -180,6 +202,7 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     assert_equal [1, 0], [c.stats["sent"], c.stats["failed"]]
     assert_equal [@a.id], c.deliveries.pluck(:subscriber_id)
     assert_equal [1, 0], [@a, @b].map { it.reload.times_contacted }
+    assert_equal [true, false], [@a, @b].map { it.last_marketing_sent_at.present? }
 
     get account_campaign_url(c)
     assert_includes response.body, "This email has no unsubscribe link."
@@ -196,6 +219,19 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     assert_equal 2, c.deliveries.sent.count
   end
 
+  test "an error while checking an email is recorded for that person, not swallowed" do
+    c = campaign(BARE % (LINK + ADDRESS))
+    original = PostalAddress.method(:us_address?)
+    PostalAddress.define_singleton_method(:us_address?) { |_text| raise "check broke" }
+
+    assert_raises(RuntimeError) { CampaignSendCheck.new(c).problems }
+    result = SesSender.send_bulk(campaign: c, subscribers: [@a])
+    assert_equal [[], 1], [result.message_ids, result.failed.size]
+    assert_equal [["failed", "render_failed: check broke"]], c.deliveries.pluck(:status, :error_message)
+  ensure
+    PostalAddress.define_singleton_method(:us_address?, original)
+  end
+
   test "a sequence can't be activated until its emails are ready" do
     @team.update!(sequences_enabled: true)
     sequence = create(:sequence, team: @team, sender_address: @sender)
@@ -206,13 +242,38 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(response.body), "\"Welcome\": This email has no unsubscribe link."
     assert_equal "draft", sequence.reload.status
 
-    assert sequence.update(status: "active", transactional: true)
-    assert sequence.update(status: "draft")
+    tool = Mcp::Tools::Sequences::Update.new
+    activate = ->(**more) { tool.invoke(arguments: {"id" => sequence.id, "status" => "active", **more.stringify_keys}, context: @ctx) }
+    error = assert_raises(Mcp::Tool::ArgumentError) { activate.call }
+    assert_includes error.message, "no unsubscribe link"
+
+    assert_equal "active", activate.call(transactional: true)[:sequence][:status]
+    sequence.reload.update!(status: "paused")
+    # Turning it back into marketing in the same save doesn't get it past.
+    assert_raises(Mcp::Tool::ArgumentError) { activate.call(transactional: false) }
+    assert_equal ["paused", true], [sequence.reload.status, sequence.transactional]
     in_production { refute sequence.update(status: "active") }
   end
 
+  test "activating renders the emails outside the database transaction" do
+    sequence = create(:sequence, team: @team, sender_address: @sender)
+    sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi#{EMAIL_FOOTER}")
+    outside = ActiveRecord::Base.connection.open_transactions
+    seen = []
+    render = CampaignRenderer.instance_method(:call)
+    CampaignRenderer.define_method(:call) do
+      seen << ActiveRecord::Base.connection.open_transactions
+      render.bind_call(self)
+    end
+
+    assert sequence.update_with_email_check(status: "active")
+    assert_equal [outside], seen
+  ensure
+    CampaignRenderer.define_method(:call, render)
+  end
+
   test "a sequence step that isn't ready waits, without a Delivery or a used attempt" do
-    @team.update!(sequences_enabled: true)
+    @team.update!(sequences_enabled: true, marketing_send_gap_hours: 24)
     sequence = create(:sequence, team: @team, sender_address: @sender, status: "active")
     step = sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi")
     enrollment = sequence.enroll!(@a)
@@ -223,7 +284,7 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
       assert_equal ["active", 0, 0], [enrollment.state, enrollment.current_step, enrollment.attempts]
       assert_equal 1.hour.from_now, enrollment.next_send_at
     end
-    assert_equal [0, 0], [Delivery.count, @a.reload.times_contacted]
+    assert_equal [0, 0, nil], [Delivery.count, @a.reload.times_contacted, @a.last_marketing_sent_at]
     assert_includes sequence.reload.sending_blocked_reason, "\"Welcome\": This email has no unsubscribe link."
     listed = Mcp::Tools::Sequences::List.new.invoke(arguments: {}, context: @ctx)[:sequences].first
     assert_equal sequence.sending_blocked_reason, listed[:sending_blocked_reason]
@@ -236,6 +297,47 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     end
     assert_equal ["completed", 1], [enrollment.reload.state, @a.deliveries.sent.count]
     assert_nil sequence.reload.sending_blocked_reason
+  end
+
+  test "the reason a sequence is waiting belongs to the step, and goes when nobody is waiting for it" do
+    @team.update!(sequences_enabled: true)
+    sequence = create(:sequence, team: @team, sender_address: @sender, status: "active")
+    first = sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi#{EMAIL_FOOTER}")
+    second = sequence.steps.create!(delay_minutes: 0, subject: "Tips", body_markdown: "Hi")
+    blocked, fine = [@a, @b].map { sequence.enroll!(it) }
+
+    travel 1.minute do
+      2.times { SequenceStepSendJob.perform_now(blocked.id, it) }
+      SequenceStepSendJob.perform_now(fine.id, 0)
+    end
+    assert_equal [1, 1], [blocked, fine].map { it.reload.current_step }
+    assert_match(/\A"Tips": This email has no unsubscribe link/, sequence.reload.sending_blocked_reason)
+
+    [blocked, fine].each { it.exit!("unsubscribed") }
+    assert_nil sequence.reload.sending_blocked_reason
+    assert second.reload.sending_blocked_reason
+
+    second.update!(delay_minutes: 5)
+    assert second.sending_blocked_reason
+    second.update!(body_markdown: "Hello")
+    assert_nil second.sending_blocked_reason
+    assert_nil first.reload.sending_blocked_reason
+  end
+
+  test "a click while the next step is held back still counts" do
+    @team.update!(sequences_enabled: true)
+    sequence = create(:sequence, team: @team, sender_address: @sender, status: "active")
+    sequence.steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi#{EMAIL_FOOTER}", action_trigger: "click", action_exit: true)
+    sequence.steps.create!(delay_minutes: 0, subject: "Tips", body_markdown: "Hi")
+    enrollment = sequence.enroll!(@a)
+
+    travel(1.minute) { 2.times { SequenceStepSendJob.perform_now(enrollment.id, it) } }
+    assert_equal ["active", 1, 0], [enrollment.reload.state, enrollment.current_step, enrollment.pending_action_step]
+    assert enrollment.pending_action_since
+
+    ClickEvent.create!(delivery: @a.deliveries.sole, url: "https://example.com", clicked_at: Time.current)
+    travel(62.minutes) { SequenceStepSendJob.perform_now(enrollment.id, 1) }
+    assert_equal ["exited", "clicked"], [enrollment.reload.state, enrollment.exit_reason]
   end
 
   test "the postal address can be saved in the settings and over MCP" do

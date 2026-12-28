@@ -163,7 +163,7 @@ class Account::CampaignsController < Account::ApplicationController
   # campaign, so nobody already sent to gets it twice.
   def resume_send
     if @campaign.resumable?
-      return if refuse_unsendable!
+      return if refuse_unsendable!(resume: true)
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id, resume: true)
       redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
@@ -314,10 +314,11 @@ class Account::CampaignsController < Account::ApplicationController
 
   # Redirects with what to fix and returns true when this campaign can't go
   # to subscribers yet. SendCampaignJob checks again when it starts.
-  def refuse_unsendable!
+  def refuse_unsendable!(resume: false)
     problem = CampaignSendCheck.new(@campaign).problem
     return false if problem.nil?
 
+    @campaign.block_resume!(problem) if resume
     redirect_to [:account, @campaign], alert: "Not sent. #{problem}"
     true
   end

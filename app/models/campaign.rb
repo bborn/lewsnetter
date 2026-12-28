@@ -144,6 +144,16 @@ class Campaign < ApplicationRecord
     sending? && last_send_activity_at <= now - STUCK_SENDING_AFTER
   end
 
+  # Records why a resume can't go ahead yet. A send stuck in "sending" can't
+  # be edited, so it becomes "failed" and its author can fix the email.
+  # Returns false, changing nothing, when there is no longer a send to resume.
+  def block_resume!(reason)
+    with_lock do
+      next false unless resumable?
+      update!(status: "failed", stats: stats.merge("blocked_reason" => reason))
+    end
+  end
+
   # Latest sign of life for an in-flight send: the newest Delivery row or
   # the campaign's own claim/update, whichever is later.
   def last_send_activity_at

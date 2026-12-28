@@ -64,14 +64,18 @@ class CampaignSendCheck
   def content_problems
     return [] unless @campaign.marketing?
 
-    rendered = CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
-    self.class.content_problems(@campaign, rendered)
-  rescue => e
-    Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be checked: #{e.class}: #{e.message}")
-    []
+    rendered = render
+    rendered ? self.class.content_problems(@campaign, rendered) : []
   end
 
   private
+
+  def render
+    CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
+  rescue => e
+    Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
+    nil
+  end
 
   def sample_subscriber
     next_recipient || @campaign.team.subscribers.subscribed.order(:id).first || @campaign.placeholder_preview_subscriber

@@ -152,7 +152,8 @@ A marketing step needs an unsubscribe link and a postal address (see
 [setup-ses.md](setup-ses.md#what-every-marketing-email-must-have)). Activating
 a sequence checks every step. If a step loses them later, or the team has no
 SES, people wait on that step and it's tried again every hour, without using up
-the 3 attempts. The sequence page and `sequences_list` (`sending_blocked_reason`)
+the 3 attempts. The step before keeps waiting for its click or goal. The
+sequence page and `sequences_list` (`sending_blocked_reason`)
 say why. Sequences marked transactional are exempt from the link and address.
 
 Pausing a sequence holds enrollments where they are; activating it again

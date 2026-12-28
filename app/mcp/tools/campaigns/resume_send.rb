@@ -44,6 +44,7 @@ module Mcp
 
           require_audience!(campaign, arguments) unless campaign.audience_confirmed?
           if (problem = CampaignSendCheck.new(campaign).problem)
+            campaign.block_resume!(problem)
             return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
           end
 

@@ -162,14 +162,12 @@ class SendCampaignJob < ApplicationJob
   # its author can edit and send again.
   def refuse_send(campaign, problem, resume:, from_scheduler:)
     Rails.logger.warn("[SendCampaignJob] Campaign #{campaign.id} not sent: #{problem}")
+    return campaign.block_resume!(problem) if resume
+
     campaign.with_lock do
       next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
-      if resume
-        campaign.update!(status: "failed", stats: campaign.stats.merge("blocked_reason" => problem))
-      else
-        campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
-      end
+      campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
     end
   rescue ActiveRecord::RecordInvalid => e
     Rails.logger.error("[SendCampaignJob] Couldn't record why campaign #{campaign.id} wasn't sent: #{e.message}")

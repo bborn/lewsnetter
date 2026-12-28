@@ -667,6 +667,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_150000) do
     t.string "action_tag"
     t.boolean "action_exit", default: false, null: false
     t.string "sent_tag"
+    t.text "sending_blocked_reason"
     t.index ["campaign_id"], name: "index_sequence_steps_on_campaign_id"
     t.index ["email_template_id"], name: "index_sequence_steps_on_email_template_id"
     t.index ["sequence_id", "position"], name: "index_sequence_steps_on_sequence_id_and_position"
@@ -692,7 +693,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_150000) do
     t.integer "finish_after_minutes", default: 0, null: false
     t.string "completed_tag"
     t.boolean "transactional", default: false, null: false
-    t.text "sending_blocked_reason"
     t.index ["exit_segment_id"], name: "index_sequences_on_exit_segment_id"
     t.index ["goal_segment_id"], name: "index_sequences_on_goal_segment_id"
     t.index ["sender_address_id"], name: "index_sequences_on_sender_address_id"
