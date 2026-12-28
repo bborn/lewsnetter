@@ -31,7 +31,7 @@ class Public::PagesControllerTest < ActionDispatch::IntegrationTest
   test "the app subdomain sends pricing and facts to the marketing host" do
     ENV["MARKETING_BASE_URL"] = "https://example.test"
 
-    %w[/pricing /facts].each do |path|
+    %w[/pricing /facts /pricing?utm_source=ads].each do |path|
       get path
       assert_response :moved_permanently
       assert_redirected_to "https://example.test#{path}"

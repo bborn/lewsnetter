@@ -14,7 +14,7 @@ class Public::HomeController < Public::ApplicationController
     elsif on_app_subdomain? && separate_marketing_host?
       # Anonymous visitor hit app.<domain>/ — bounce to the marketing apex
       # so the landing renders at its canonical host.
-      redirect_to "#{marketing_base}/", status: :moved_permanently, allow_other_host: true
+      redirect_to "#{marketing_base}#{request.fullpath}", status: :moved_permanently, allow_other_host: true
     else
       render :index
     end

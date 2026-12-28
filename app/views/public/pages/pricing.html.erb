@@ -15,7 +15,7 @@
     <table>
       <thead><tr><th>Plan</th><th>Price</th><th>What you get</th></tr></thead>
       <tbody>
-        <tr><td>Hosted, before sending</td><td>$0</td><td>The whole app. You can build lists, segments, templates and campaigns. Sending needs the paid plan.</td></tr>
+        <tr><td>Hosted, before sending</td><td>$0</td><td>The whole app. You can build lists, segments, templates and campaigns. Connecting Amazon SES needs the paid plan.</td></tr>
         <tr><td>Hosted</td><td>$<%= price %> a month per team</td><td>Connect your Amazon SES account and send. Cancel any time.</td></tr>
         <tr><td>Self-hosted</td><td>$0</td><td>The same app on your own server. You pay for the server and Amazon SES, and you run it.</td></tr>
       </tbody>
@@ -38,7 +38,7 @@
       </tbody>
     </table>
     </div>
-    <p>Not included above: Amazon also charges $0.12 per GB of email data, which is about a cent per 1,000 emails for a small newsletter. Source: <a href="https://aws.amazon.com/ses/pricing/">Amazon SES pricing</a>, checked <%= ses_prices_checked_on %>.</p>
+    <p>Not included above: Amazon also has a data charge of $0.12 per GB, which is small for a newsletter without attachments. Source: <a href="https://aws.amazon.com/ses/pricing/">Amazon SES pricing</a>, checked <%= ses_prices_checked_on %>.</p>
 
     <h2>Questions</h2>
     <h3>Do unsubscribed contacts cost anything?</h3>

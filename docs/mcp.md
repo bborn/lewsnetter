@@ -1,6 +1,6 @@
 # MCP — using Lewsnetter from an agent
 
-Lewsnetter exposes a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent can manage subscribers, segments, templates, sender addresses, campaigns and sequences through it, with the same authorization as the web app. Some settings (connecting Amazon SES, the suppression list, CSV upload, invitations) are only in the web app.
+Lewsnetter exposes a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent can manage subscribers, segments, templates, sender addresses and campaigns through it, and edit sequences, with the same authorization as the web app. Some settings (connecting Amazon SES, the suppression list, CSV upload, invitations) are only in the web app.
 
 This is the wedge. If you're building an agent that needs to send email — Lewsnetter is the only platform designed for that workflow from the ground up rather than retrofitted.
 

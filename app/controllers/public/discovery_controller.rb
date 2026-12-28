@@ -8,8 +8,6 @@ class Public::DiscoveryController < ActionController::Base
   # Paths of every public page worth indexing.
   PAGES = %w[/ /pricing /facts /privacy /terms /dpa /acceptable-use].freeze
 
-  before_action { expires_in 1.hour, public: true }
-
   def robots
     render plain: <<~ROBOTS
       User-agent: *

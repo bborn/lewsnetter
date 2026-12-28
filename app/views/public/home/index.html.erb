@@ -42,7 +42,7 @@
         Email marketing<br>built for agents.
       </h1>
       <p class="text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed mb-10 max-w-2xl">
-        Lewsnetter is open-source newsletter software. Your AI agent can manage subscribers, segments, templates, campaigns and sequences over MCP, and mail goes out through your own Amazon SES.
+        Lewsnetter is open-source newsletter software. Your AI agent can manage subscribers, segments, templates and campaigns over MCP and edit your sequences. Mail goes out through your own Amazon SES.
       </p>
       <div class="flex items-center gap-3 flex-wrap">
         <%= link_to "Start free — no card", app_sign_up_url, class: "button text-base px-6 py-3" %>
@@ -63,7 +63,7 @@
         <div class="text-[11px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">01 · Agent-native</div>
         <h3 class="text-xl font-semibold tracking-tight mb-3">MCP server out of the box</h3>
         <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          <%= mcp_tool_count %> tools across campaigns, subscribers, segments, templates and sequences. Connect Claude Code or another MCP client with a token and your agent can draft, segment, schedule and send. No second integration to build.
+          <%= mcp_tool_count %> tools for campaigns, subscribers, segments, templates and sequences. Connect Claude Code or another MCP client with a token and your agent can draft, segment, schedule and send. No second integration to build.
         </p>
       </div>
 
@@ -108,7 +108,7 @@
           <div class="flex items-center justify-center w-8 h-8 rounded-full bg-orange-600 text-white font-mono text-sm mb-4">1</div>
           <h3 class="font-semibold text-zinc-900 dark:text-zinc-50 mb-2">Sign up + connect SES</h3>
           <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            Paste your AWS access keys. We verify them with SES, list your verified identities, and you import one as a sender — one click.
+            Paste your AWS access keys, add three DNS records for your domain, and send yourself a test.
           </p>
         </li>
         <li class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6">
@@ -124,7 +124,7 @@
           <div class="flex items-center justify-center w-8 h-8 rounded-full bg-orange-600 text-white font-mono text-sm mb-4">3</div>
           <h3 class="font-semibold text-zinc-900 dark:text-zinc-50 mb-2">Compose + ship</h3>
           <p class="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            MJML templates, Markdown body, Liquid for personalization. Or hand the whole thing to an agent over MCP. Bounce + complaint tracking works automatically.
+            MJML templates, Markdown body, Liquid for personalization. Or hand the whole thing to an agent over MCP. Bounce and complaint tracking is set up on the Email Sending page.
           </p>
         </li>
       </ol>
@@ -234,8 +234,8 @@
             <dd class="text-zinc-900 dark:text-zinc-100 font-mono text-xs">MCP + ruby_llm</dd>
           </div>
           <div class="flex justify-between border-b border-zinc-100 dark:border-zinc-900 pb-2">
-            <dt class="text-zinc-500 dark:text-zinc-400">PII at rest</dt>
-            <dd class="text-zinc-900 dark:text-zinc-100 font-mono text-xs">AES-GCM encrypted</dd>
+            <dt class="text-zinc-500 dark:text-zinc-400">Email addresses</dt>
+            <dd class="text-zinc-900 dark:text-zinc-100 font-mono text-xs">Encrypted at rest</dd>
           </div>
           <div class="flex justify-between pb-2">
             <dt class="text-zinc-500 dark:text-zinc-400">Pricing</dt>

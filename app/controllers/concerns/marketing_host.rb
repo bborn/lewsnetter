@@ -21,6 +21,6 @@ module MarketingHost
   def redirect_app_host_to_marketing
     return unless on_app_subdomain? && separate_marketing_host?
 
-    redirect_to "#{marketing_base}#{request.path}", status: :moved_permanently, allow_other_host: true
+    redirect_to "#{marketing_base}#{request.fullpath}", status: :moved_permanently, allow_other_host: true
   end
 end

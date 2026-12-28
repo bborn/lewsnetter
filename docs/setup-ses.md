@@ -1,6 +1,6 @@
 # Setting up Amazon SES
 
-Lewsnetter sends every campaign through **your own AWS Simple Email Service account**. There is no shared sending pool, no per-message markup, and no middle-man hop. You bring the AWS keys, you own the sender reputation, and you pay AWS directly: $0.16 per thousand emails on the Essentials plan that new accounts start on, or $0.10 if you switch to à la carte, plus $0.12 per GB of data ([AWS pricing](https://aws.amazon.com/ses/pricing/), checked December 2026).
+Lewsnetter sends every campaign through **your own AWS Simple Email Service account**. There is no shared sending pool, no per-message markup, and no middle-man hop. You bring the AWS keys, you own the sender reputation, and you pay AWS directly: $0.16 per thousand emails on the Essentials plan that new accounts start on, or $0.10 if you switch to à la carte, plus a data charge of $0.12 per GB ([AWS pricing](https://aws.amazon.com/ses/pricing/), checked December 2026).
 
 ## Why BYO-SES
 
