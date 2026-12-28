@@ -80,6 +80,31 @@ cd lewsnetter
 
 Or fork on GitHub and clone your fork — you'll probably want to commit your own marketing copy / branding.
 
+### Encryption keys
+
+Subscriber and suppression emails and each team's AWS keys are encrypted in the database with Active Record encryption. The development keys in this repository are public, so production needs its own, and the app refuses to boot in production without them.
+
+Generate a set:
+
+```sh
+bin/rails db:encryption:init
+```
+
+Then store it one of two ways:
+
+- **Credentials (recommended).** `config/credentials.yml.enc` in the repository is encrypted with the upstream master key, so delete it first, then run `bin/rails credentials:edit`. That creates your own `config/master.key`, which Step 4 passes to the app. Paste the generated block in as is:
+
+  ```yaml
+  active_record_encryption:
+    primary_key: ...
+    deterministic_key: ...
+    key_derivation_salt: ...
+  ```
+
+- **Env vars.** Set `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY` and `AR_ENCRYPTION_KEY_DERIVATION_SALT` in `.kamal/secrets` and list all three under `env.secret` in `config/deploy.yml`.
+
+Keep a copy somewhere safe, such as a password manager. If you lose the keys, the encrypted columns can't be decrypted again, backups included.
+
 ## Step 4: Create `.kamal/secrets`
 
 The file format + every required variable is documented in [`config/deploy.yml`](../config/deploy.yml). There are two paths — pick one.
@@ -210,6 +235,24 @@ bundle exec kamal deploy
 ```
 
 Migrations run automatically as part of the deploy. Roll back with `kamal rollback` if something goes wrong; SQLite + Litestream means you can also restore to a point-in-time if you really need to.
+
+### Rotating off the public encryption keys
+
+Installs set up before the encryption key check may have run on the public development keys. If yours did, the app still boots, and on every boot it logs an error (sent to Sentry too, if you set `SENTRY_DSN`) that starts with `[encryption] This database was encrypted with the public development keys`. To move your data onto your own keys:
+
+1. Generate keys and store them as described in [Encryption keys](#encryption-keys). If you keep your credentials, add the `active_record_encryption:` block to them. Don't edit or reuse the old keys.
+2. Back up the database (`sqlite3 .backup`, or check that Litestream is current).
+3. Stop the app so nothing reads or writes emails while the rows change: `bundle exec kamal app stop`.
+4. Deploy: `bundle exec kamal deploy`. Before Puma starts, the web container re-encrypts every value written with the public keys and logs one line per column, for example `[encryption] Subscriber#email: 20005 rotated, 0 already current, 0 unreadable`. That takes a few seconds for 20,000 subscribers.
+5. Check the log (`bundle exec kamal app logs -r web | grep encryption`). The `[encryption] This database was encrypted ...` error should be gone.
+
+Lookups by email keep working after the rotation, because each email is re-encrypted the same way a new save would encrypt it.
+
+You can also run the rotation by hand with `bin/rails encryption:rotate_from_public_keys` (for example with `kamal app exec`). It's safe to run more than once, since values already on your keys are left alone. If it reports unreadable values, those were written with keys that are neither yours nor the public ones. The task leaves them as they are and exits with an error.
+
+If a large list makes the first boot slower than Kamal's `deploy_timeout`, the deploy fails and the batches that finished are kept. The next deploy picks up where the last one stopped.
+
+`ALLOW_PUBLIC_ENCRYPTION_KEYS=1` lets production boot on the public keys with an empty database. Use it only for CI or a throwaway instance.
 
 ## Hardening checklist (skip at your own risk)
 
