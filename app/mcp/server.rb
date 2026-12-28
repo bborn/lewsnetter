@@ -67,6 +67,13 @@ module Mcp
 
       private
 
+      # FastMcp answers an error that escapes request handling with the
+      # exception's message. Log it and send a generic one instead.
+      def handle_internal_error(error)
+        Server.log_internal_error("transport", error)
+        json_rpc_error_response(500, -32_603, Server::GENERIC_ERROR)
+      end
+
       # A stream belongs to the access token that opened it, so it only ever
       # carries results for requests made with that same token: not another
       # token's scopes, and nothing once the token stops authenticating.
@@ -107,7 +114,49 @@ module Mcp
       end
     end
 
+    GENERIC_ERROR = "Internal error. It has been logged."
+
+    # FastMcp answers an exception it rescues itself with its message and
+    # full Ruby backtrace (file paths, gem versions, line numbers). Our tool
+    # wrapper covers errors raised inside a tool's `call`; this covers the
+    # rest: malformed JSON-RPC shapes, resource handlers, anything the gem
+    # rescues in handle_request. Prepended on the server instance, so it
+    # holds up when the gem is updated.
+    module ErrorBoundary
+      INTERNAL_PREFIX = "Internal error: "
+
+      # The gem's handle_request rescue is the only caller that sends this
+      # code with this prefix, and it appends the backtrace.
+      def send_error(code, message, id = nil)
+        if code == -32_600 && message.to_s.start_with?(INTERNAL_PREFIX)
+          Server.log_internal_error("request", message.to_s.lines.first(11).join)
+          message = GENERIC_ERROR
+        end
+        super
+      end
+
+      # `arguments` must be an object; the gem calls symbolize_keys on it and
+      # would otherwise raise and answer with a backtrace.
+      def handle_tools_call(params, headers, id)
+        arguments = params["arguments"]
+        unless arguments.nil? || arguments.is_a?(Hash)
+          return send_error(-32_602, "Invalid params: arguments must be an object", id)
+        end
+
+        super
+      end
+    end
+
     module_function
+
+    def log_internal_error(where, error)
+      detail = if error.is_a?(Exception)
+        "#{error.class}: #{error.message}\n#{Array(error.backtrace).first(10).join("\n")}"
+      else
+        error
+      end
+      Rails.logger.error("[mcp] #{where} failed: #{detail}")
+    end
 
     def instance
       @instance ||= build
@@ -146,6 +195,7 @@ module Mcp
 
     def build
       server = FastMcp::Server.new(name: "lewsnetter", version: "0.1.0", logger: Rails.logger)
+      server.singleton_class.prepend(ErrorBoundary)
       Mcp::Tool::Loader.load_all.each do |tool_class|
         server.register_tool(wrap(tool_class))
       end
@@ -194,6 +244,25 @@ module Mcp
         # so we JSON-encode non-strings — otherwise a Hash returned from our
         # tool ends up serialized as Ruby `{:id=>1, ...}` notation, which is
         # unparseable by external MCP clients.
+        # The gem answers anything these raise with the message and backtrace;
+        # only InvalidArgumentsError is meant for the caller.
+        define_method(:authorized?) do |**args|
+          super(**args)
+        rescue FastMcp::Tool::InvalidArgumentsError
+          raise
+        rescue => e
+          Server.log_internal_error("tool=#{our_tool._tool_name} authorize", e)
+          false
+        end
+
+        define_method(:call_with_schema_validation!) do |**args|
+          super(**args)
+        rescue FastMcp::Tool::InvalidArgumentsError
+          raise
+        rescue => e
+          [Server.tool_error(e, tool_name: our_tool._tool_name), _meta]
+        end
+
         define_method(:call) do |**args|
           ctx = Thread.current[:mcp_context]
           raise "missing per-request MCP context" if ctx.nil?
