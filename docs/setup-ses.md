@@ -1,12 +1,12 @@
 # Setting up Amazon SES
 
-Lewsnetter sends every campaign through **your own AWS Simple Email Service account**. There is no shared sending pool, no per-message markup, and no middle-man hop. You bring the AWS keys, you own the sender reputation, and you pay AWS directly (~$0.10 per thousand emails at the time of writing).
+Lewsnetter sends every campaign through **your own AWS Simple Email Service account**. There is no shared sending pool, no per-message markup, and no middle-man hop. You bring the AWS keys, you own the sender reputation, and you pay AWS directly: $0.16 per thousand emails on the Essentials plan that new accounts start on, or $0.10 if you switch to à la carte, plus $0.12 per GB of data ([AWS pricing](https://aws.amazon.com/ses/pricing/), checked December 2026).
 
 ## Why BYO-SES
 
 - **Deliverability is yours to keep or lose.** A shared sending IP means one customer's spam complaint hurts everyone on it. With your own SES identity, your warmup, your bounces, and your engagement signals stay on a domain you control.
 - **You own the contract with AWS.** No vendor lock-in on the most expensive line item (sending). If you stop using Lewsnetter, your sending infrastructure keeps working.
-- **Cost.** SES is the cheapest reputable transactional/marketing email vendor on the market — $0.10 per 1,000 emails outside the EC2 free tier.
+- **Cost.** SES is one of the cheapest ways to send: $0.10 per 1,000 emails à la carte, $0.16 on the Essentials plan.
 - **Compliance.** Bounce and complaint webhooks land directly in your AWS account before they ever touch Lewsnetter. SNS topic, your subscription, your retention.
 
 The tradeoff: you have to do the AWS setup. This document walks you through it once.

@@ -18,6 +18,39 @@ module MarketingHelper
     app_base_url ? "#{app_base_url}/users/sign_up" : new_user_registration_url
   end
 
+  def source_repo_url
+    ENV["SOURCE_REPO_URL"].presence || "https://github.com/bborn/lewsnetter"
+  end
+
+  # Monthly hosted price in dollars, from the billing config.
+  def hosted_monthly_price
+    plans = YAML.load_file(Rails.root.join("config/models/billing/products.yml"))
+    plans.dig("pro", "prices", "pro_monthly_2026", "amount") / 100
+  end
+
+  # Amazon's own list prices per 1,000 emails, from
+  # https://aws.amazon.com/ses/pricing/. Update the date with the numbers.
+  SES_RATES = {essentials: 0.16, a_la_carte: 0.10}.freeze
+
+  def ses_rate(plan)
+    SES_RATES.fetch(plan)
+  end
+
+  def ses_prices_checked_on
+    "December 28, 2026"
+  end
+
+  def mcp_tool_count
+    Mcp::Tool::Loader.load_all.size
+  end
+
+  # The one URL search engines should index for a public page, so copies on
+  # app. or branded hosts don't compete with it.
+  def canonical_url(path)
+    base = ENV["MARKETING_BASE_URL"].presence&.chomp("/") || request.base_url
+    "#{base}#{path}"
+  end
+
   def app_dashboard_url
     app_base_url ? "#{app_base_url}/account" : account_dashboard_url
   end

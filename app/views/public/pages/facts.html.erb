@@ -1,0 +1,60 @@
+<% name = t("application.name") %>
+<% content_for :title, "#{name} facts: features, price, limits and MCP tools" %>
+<% content_for :description, "What #{name} does, what it does not do yet, what it costs, and every MCP tool it gives an AI agent." %>
+<% content_for :canonical_path, facts_path %>
+
+<div class="min-h-screen bg-white dark:bg-zinc-950">
+  <%= render "header" %>
+  <article class="max-w-3xl mx-auto px-6 py-16 prose prose-zinc dark:prose-invert">
+    <h1><%= name %> facts</h1>
+    <p><%= name %> is open-source email marketing software for newsletters and automated sequences. An AI agent can work with it over the Model Context Protocol (MCP).</p>
+
+    <h2>Basics</h2>
+    <div class="overflow-x-auto">
+    <table>
+      <tbody>
+        <tr><th>Licence</th><td>MIT</td></tr>
+        <tr><th>Source</th><td><a href="<%= source_repo_url %>"><%= source_repo_url %></a></td></tr>
+        <tr><th>Hosted price</th><td>$<%= hosted_monthly_price %> per month per team. Amazon SES charges are separate. <a href="/pricing">Details</a></td></tr>
+        <tr><th>Self-hosted price</th><td>Free. You pay for your own server and Amazon SES.</td></tr>
+        <tr><th>Sending</th><td>Through your own Amazon SES account</td></tr>
+        <tr><th>Built with</th><td>Ruby on Rails 8 and SQLite</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2>What it does</h2>
+    <ul>
+      <li>Campaigns written in Markdown, wrapped in MJML email templates, personalised with Liquid.</li>
+      <li>A visual segment builder over subscriber and company attributes, with a live match count. Segments can also be SQL conditions, which can filter on events.</li>
+      <li>Automated sequences of several emails, switched on per team.</li>
+      <li>Open and click tracking that reports link scanners and automated opens separately from people.</li>
+      <li>Bounce and complaint handling from Amazon SES, and a suppression list for each team.</li>
+      <li>Subscriber import by CSV, a JSON API, and the <code>lewsnetter-rails</code> gem for syncing from a Rails app.</li>
+      <li>An MCP server for outside AI agents, and a chat agent inside the app when an LLM key is configured.</li>
+    </ul>
+
+    <h2>What it does not do yet</h2>
+    <ul>
+      <li>It does not send mail for you. You need your own Amazon SES account with production access.</li>
+      <li>It has no drag-and-drop email builder. Templates are MJML code.</li>
+      <li>It has no signup forms or landing pages.</li>
+      <li>There is no managed installation service.</li>
+      <li>It does not import directly from other email tools. You export a CSV and upload it.</li>
+    </ul>
+
+    <h2>MCP server</h2>
+    <p>Endpoint: <code><%= app_base_url || request.base_url %>/mcp/messages</code>. A client signs in with OAuth, or sends a bearer token that a team creates on its Developers page. Tools marked read only never change data or send anything.</p>
+    <p>There are <%= @tools.size %> tools. Some settings, such as connecting Amazon SES, managing the suppression list and uploading a CSV, are done in the web app.</p>
+    <div class="overflow-x-auto">
+    <table>
+      <thead><tr><th>Tool</th><th>Access</th></tr></thead>
+      <tbody>
+        <% @tools.each do |tool| %>
+          <tr><td><code><%= tool.tool_name %></code></td><td><%= tool.read_only? ? "read only" : "can change data" %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  </article>
+</div>

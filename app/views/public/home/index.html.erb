@@ -1,5 +1,6 @@
-<% content_for :title, "Lewsnetter — AI-native email marketing" %>
-<% content_for :description, "Open-source email marketing built for agents. Visual segments, MCP-native, ships through your own SES." %>
+<% content_for :title, "#{t("application.name")}: open-source email marketing your AI agent can run" %>
+<% content_for :description, t("application.description") %>
+<% content_for :canonical_path, "/" %>
 
 <div class="bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50">
 
@@ -20,7 +21,8 @@
         <span class="text-[10px] uppercase tracking-widest font-mono px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300">Beta</span>
       </a>
       <nav class="flex items-center gap-5 text-sm">
-        <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">GitHub</a>
+        <a href="/pricing" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">Pricing</a>
+        <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">GitHub</a>
         <%= link_to "Sign in", app_sign_in_url, class: "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50" %>
         <%= link_to "Start free", app_sign_up_url, class: "button" %>
       </nav>
@@ -40,7 +42,7 @@
         Email marketing<br>built for agents.
       </h1>
       <p class="text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed mb-10 max-w-2xl">
-        Lewsnetter is a newsletter platform where every action a human can take, an AI agent can take too. Visual segment builder, MCP-native, ships through your own Amazon SES.
+        Lewsnetter is open-source newsletter software. Your AI agent can manage subscribers, segments, templates, campaigns and sequences over MCP, and mail goes out through your own Amazon SES.
       </p>
       <div class="flex items-center gap-3 flex-wrap">
         <%= link_to "Start free — no card", app_sign_up_url, class: "button text-base px-6 py-3" %>
@@ -61,7 +63,7 @@
         <div class="text-[11px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">01 · Agent-native</div>
         <h3 class="text-xl font-semibold tracking-tight mb-3">MCP server out of the box</h3>
         <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          43 tools across campaigns, subscribers, segments, sending. Connect Claude or any MCP-compatible client and your agent can draft, segment, schedule, and send — using the same APIs the UI does. No second integration to build.
+          <%= mcp_tool_count %> tools across campaigns, subscribers, segments, templates and sequences. Connect Claude Code or another MCP client with a token and your agent can draft, segment, schedule and send. No second integration to build.
         </p>
       </div>
 
@@ -69,7 +71,7 @@
         <div class="text-[11px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">02 · Bring your own SES</div>
         <h3 class="text-xl font-semibold tracking-tight mb-3">Your AWS, your reputation</h3>
         <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          Plug your Amazon SES credentials in once via the guided setup wizard. Every campaign ships from your account, your sending reputation, your bill. We never see the outbound mail.
+          Plug your Amazon SES credentials in once via the guided setup wizard. Every campaign ships from your account, with your sending reputation, on your AWS bill.
         </p>
       </div>
 
@@ -95,9 +97,9 @@
     <div class="max-w-6xl mx-auto px-6 py-20">
       <div class="max-w-2xl mb-12">
         <div class="text-[11px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">How it works</div>
-        <h2 class="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 mb-3">From zero to first send in 5 minutes.</h2>
+        <h2 class="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 mb-3">From sign-up to a test send.</h2>
         <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          The guided setup wizard walks you through AWS SES credentials, sender verification, and a test send — so you know everything works before you ever queue a campaign.
+          The guided setup wizard walks you through AWS SES credentials, sender verification, and a test send — so you know everything works before you ever queue a campaign. A new SES account starts in Amazon's sandbox, so ask AWS for production access before you mail your list.
         </p>
       </div>
 
@@ -141,7 +143,7 @@
           Ten dollars a month. That's it.
         </h2>
         <p class="text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          No tiers, no per-subscriber pricing, no surprise overages. One flat fee per team.
+          No tiers, no per-subscriber pricing, no surprise overages. One flat fee per team. Amazon bills SES sending separately.
         </p>
       </div>
 
@@ -250,10 +252,10 @@
   <section class="border-t border-zinc-100 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-900">
     <div class="max-w-3xl mx-auto px-6 py-24 text-center">
       <h2 class="text-3xl md:text-4xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 mb-4">
-        Ship your first campaign tonight.
+        Send yourself a test first.
       </h2>
       <p class="text-zinc-600 dark:text-zinc-300 leading-relaxed mb-8">
-        Sign up, connect SES, send yourself a test — about 5 minutes. Then queue something real.
+        Sign up, connect SES and send a test to your own inbox. Then queue the real one.
       </p>
       <%= link_to "Start free", app_sign_up_url, class: "button text-base px-6 py-3" %>
     </div>

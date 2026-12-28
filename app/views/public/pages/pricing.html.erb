@@ -1,0 +1,51 @@
+<% name = t("application.name") %>
+<% price = hosted_monthly_price %>
+<% content_for :title, "#{name} pricing: $#{price} a month, or free to self-host" %>
+<% content_for :description, "#{name} costs $#{price} a month per team hosted, with no per-subscriber fee. Amazon bills sending separately. Self-hosting is free." %>
+<% content_for :canonical_path, pricing_path %>
+
+<div class="min-h-screen bg-white dark:bg-zinc-950">
+  <%= render "header" %>
+  <article class="max-w-3xl mx-auto px-6 py-16 prose prose-zinc dark:prose-invert">
+    <h1><%= name %> pricing</h1>
+    <p>Hosted <%= name %> costs <strong>$<%= price %> a month per team</strong>. There is no charge per subscriber and no contact tiers. Amazon SES delivers your email and bills you for it separately. Self-hosting is free under the MIT licence.</p>
+
+    <h2>Plans</h2>
+    <div class="overflow-x-auto">
+    <table>
+      <thead><tr><th>Plan</th><th>Price</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td>Hosted, before sending</td><td>$0</td><td>The whole app. You can build lists, segments, templates and campaigns. Sending needs the paid plan.</td></tr>
+        <tr><td>Hosted</td><td>$<%= price %> a month per team</td><td>Connect your Amazon SES account and send. Cancel any time.</td></tr>
+        <tr><td>Self-hosted</td><td>$0</td><td>The same app on your own server. You pay for the server and Amazon SES, and you run it.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2>Total monthly cost with Amazon SES</h2>
+    <p>AWS has two ways to bill. New accounts start on its Essentials plan at $<%= format("%.2f", ses_rate(:essentials)) %> per 1,000 emails. You can switch to à la carte at $<%= format("%.2f", ses_rate(:a_la_carte)) %> per 1,000.</p>
+    <div class="overflow-x-auto">
+    <table>
+      <thead><tr><th>Emails a month</th><th>Hosted, SES à la carte</th><th>Hosted, SES Essentials</th></tr></thead>
+      <tbody>
+        <% [4_000, 20_000, 40_000, 100_000, 200_000].each do |emails| %>
+          <tr>
+            <td><%= number_with_delimiter(emails) %></td>
+            <td>$<%= format("%.2f", price + emails / 1000.0 * ses_rate(:a_la_carte)) %></td>
+            <td>$<%= format("%.2f", price + emails / 1000.0 * ses_rate(:essentials)) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+    <p>Not included above: Amazon also charges $0.12 per GB of email data, which is about a cent per 1,000 emails for a small newsletter. Source: <a href="https://aws.amazon.com/ses/pricing/">Amazon SES pricing</a>, checked <%= ses_prices_checked_on %>.</p>
+
+    <h2>Questions</h2>
+    <h3>Do unsubscribed contacts cost anything?</h3>
+    <p>No. Contacts are not counted for pricing at all.</p>
+    <h3>Do you send the email?</h3>
+    <p>No. You connect your own Amazon SES account. A new SES account starts in a sandbox, and AWS has to approve production access before you can mail your list.</p>
+    <h3>What is not included?</h3>
+    <p>There is no drag-and-drop email builder, no signup forms and no managed installation. The <a href="/facts">facts page</a> lists what the product does and does not do.</p>
+  </article>
+</div>

@@ -4,6 +4,7 @@
       * Tagline below title (Geist Mono caption)
       * "Already have an account?" link moves to bottom alt-action slot
     See DESIGN.md → devise screens. %>
+<% content_for :title, "Sign up · #{t('application.name')}" %>
 <%= render 'account/shared/workflow/box' do |box| %>
   <% box.title "Create account" %>
   <% box.description "It only takes a moment." %>

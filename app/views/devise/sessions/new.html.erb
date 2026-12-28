@@ -4,6 +4,7 @@
       * Tagline below title (Geist Mono caption)
       * "Forgot password?" link sits under the password field, not as help text
     See DESIGN.md → devise screens. %>
+<% content_for :title, "Sign in · #{t('application.name')}" %>
 <%= render 'account/shared/workflow/box' do |box| %>
   <% box.title "Sign in" %>
   <% box.description "Welcome back." %>

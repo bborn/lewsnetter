@@ -30,6 +30,13 @@ Rails.application.routes.draw do
   get "/dpa", to: "legal#dpa", as: :dpa
   get "/acceptable-use", to: "legal#acceptable_use", as: :acceptable_use
 
+  # Public pricing + product facts, and the files crawlers look for.
+  get "/pricing", to: "public/pages#pricing", as: :pricing
+  get "/facts", to: "public/pages#facts", as: :facts
+  get "/robots.txt", to: "public/discovery#robots", format: false
+  get "/sitemap.xml", to: "public/discovery#sitemap", format: false
+  get "/llms.txt", to: "public/discovery#llms", format: false
+
   # Public SNS webhook for SES bounce + complaint notifications. Mounted
   # BEFORE the BulletTrain engines so SNS can hit it without auth. Each
   # tenant points their SNS topic at this URL; routing back to the right
