@@ -35,6 +35,49 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
     assert_equal [1, 0, 1, 1, 1, 1, 1, 1], answers
   end
 
+  # Ends a separate Ruby process that has used the compiler, and says whether
+  # Node ended with it. With `fork`, a child of that process holds Node's input
+  # open the whole time.
+  def node_ends?(fork: false, &finish)
+    script = <<~RUBY
+      require "active_support/all"
+      module Rails; def self.root = Pathname.new(#{Rails.root.to_s.dump}); end
+      module Mjml; def self.mjml_binary = #{Mjml.mjml_binary.to_s.dump}; end
+      module EmailBlocks; Error = Class.new(StandardError); end
+      require Rails.root.join("app/services/email_blocks/worker").to_s
+      EmailBlocks::Worker.instance.call(action: "validate", doc: {v: 1, blocks: []})
+      node = EmailBlocks::Worker.instance.instance_variable_get(:@process).pid
+      child = #{fork} ? fork { $stdout.reopen(File::NULL); sleep 30; exit!(0) } : 0
+      puts "\#{node} \#{child}"
+      $stdout.flush
+      $stdin.gets
+    RUBY
+    Open3.popen2({"COVERAGE" => nil}, RbConfig.ruby, "-e", script, chdir: Rails.root.to_s) do |input, output, ruby|
+      node, child = output.gets.split.map(&:to_i)
+      assert running?(node)
+      finish.call(input, ruby.pid)
+      ruby.join(10) or flunk "Ruby didn't end"
+      40.times { running?(node) ? sleep(0.1) : break }
+      !running?(node)
+    ensure
+      [child, node].each { |pid| Process.kill("KILL", pid) if pid.to_i > 0 && running?(pid) }
+    end
+  end
+
+  def running?(pid)
+    File.exist?("/proc/#{pid}") ? !File.read("/proc/#{pid}/stat").match?(/\) Z /) : Process.kill(0, pid).present?
+  rescue Errno::ESRCH, Errno::ENOENT
+    false
+  end
+
+  test "Node ends with Ruby, however Ruby ends" do
+    [false, true].each do |fork|
+      assert node_ends?(fork: fork) { |input, _| input.puts }, "normal exit, fork: #{fork}"
+      assert node_ends?(fork: fork) { |_, pid| Process.kill("TERM", pid) }, "TERM, fork: #{fork}"
+      assert node_ends?(fork: fork) { |_, pid| Process.kill("KILL", pid) }, "KILL, fork: #{fork}"
+    end
+  end
+
   test "the compiler doesn't get our environment" do
     ENV["EMAIL_BLOCKS_SECRET"] = "s"
     script = "import {createInterface} from 'node:readline'; for await (const l of createInterface({input: process.stdin})) process.stdout.write(JSON.stringify({id: JSON.parse(l).id, ok: true, seen: 'EMAIL_BLOCKS_SECRET' in process.env}) + '\\n')"
