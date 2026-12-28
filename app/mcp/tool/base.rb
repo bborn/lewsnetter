@@ -4,8 +4,6 @@ require "json-schema"
 
 module Mcp
   module Tool
-    class ArgumentError < StandardError; end
-
     # Abstract base class for MCP tools. Subclasses declare metadata via the
     # DSL (`tool_name`, `description`, `arguments_schema`) and implement
     # `#call(arguments:, context:)`. The loader at boot enumerates
