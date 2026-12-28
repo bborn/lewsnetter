@@ -5,10 +5,10 @@ require "open3"
 module EmailBlocks
   # One long-lived Node process per Ruby process, running
   # lib/email_blocks/worker.mjs. Requests go one at a time, one JSON line each
-  # way. A process that dies, hangs or answers nonsense is replaced, and the
-  # request is tried once more.
+  # way. A process that dies or answers nonsense is replaced and the request
+  # is tried once more. One that hangs is replaced too, but not asked again.
   class Worker
-    TIMEOUT = 20
+    TIMEOUT = 10
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
 
     class Unavailable < Error; end
@@ -32,6 +32,10 @@ module EmailBlocks
         attempts = 0
         begin
           exchange(request)
+        rescue IO::TimeoutError
+          # Trying again would hold up everyone else waiting for the lock.
+          stop
+          raise Unavailable, "The email compiler took longer than #{@timeout} seconds"
         rescue IOError, SystemCallError, JSON::ParserError => e
           stop
           retry if (attempts += 1) < 2
@@ -57,7 +61,8 @@ module EmailBlocks
     def exchange(request)
       start unless running?
       id = (@last_id += 1)
-      @stdin.puts(JSON.generate(request.merge(id: id)))
+      # script_safe escapes U+2028 and U+2029, which Node counts as line ends.
+      @stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
       line = @stdout.gets or raise EOFError, "it stopped"
       reply = JSON.parse(line)
       raise IOError, "answered out of turn" unless reply["id"] == id

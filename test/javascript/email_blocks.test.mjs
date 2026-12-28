@@ -74,6 +74,50 @@ test("undoing an agent's run keeps what the person changed since", () => {
   assert.deepEqual(h.undoRun("r").kept, []); assert.equal(find(h.doc, x).block.props.text, was); assert.equal(find(h.doc, y).block.props.text, "<p>Mine</p>")
 })
 
+test("undoing a run never takes out the person's own work", () => {
+  const h = new History({v: 1, blocks: [make("text")]}), run = {by: "agent", run: "r"}
+  const cols = make("columns", {columns: [[make("text")], [make("text")]]}), mine = make("heading", {text: "Mine"})
+  h.commit([{op: "insert", block: cols}], run); h.commit([{op: "insert", block: mine, to: {parent: cols.id, column: 0}}])
+  assert.deepEqual(h.undoRun("r").kept, [cols.id]); assert.equal(find(h.doc, mine.id).block.props.text, "Mine")
+})
+
+test("undoing a run puts the number of columns back", () => {
+  const cols = make("columns", {columns: [[make("text")], [make("text")]]}), h = new History({v: 1, blocks: [cols]}), was = JSON.stringify(h.doc)
+  const three = structuredClone(cols); three.columns.push([make("text")])
+  h.commit([{op: "set", id: cols.id, block: three}], {by: "agent", run: "r"}); h.commit([{op: "insert", block: make("divider")}])
+  h.undoRun("r"); h.commit([{op: "remove", id: h.doc.blocks[1].id}]); assert.equal(JSON.stringify(h.doc), was)
+})
+
+test("moves can't lose a block, and bad operations are refused", () => {
+  const cols = make("columns", {columns: [[make("text")], []]}), doc = {v: 1, blocks: [cols, make("text"), make("divider")]}, [, second, last] = doc.blocks
+  for (const to of [{parent: cols.id, column: 0}, {after: cols.columns[0][0].id}]) assert.throws(() => apply(doc, [{op: "move", id: cols.id, to}]), /inside itself/)
+  assert.deepEqual(apply(doc, [{op: "move", id: second.id, to: {}}]).blocks.map((b) => b.id), [cols.id, last.id, second.id])
+  assert.throws(() => apply(doc, [{op: "toString"}]), InvalidEdit); assert.throws(() => apply(doc, [null]), InvalidEdit)
+  assert.equal(apply(doc, [{op: "meta", patch: {subject: "Hi"}}]).meta.subject, "Hi")
+})
+
+test("whatever passes the rules compiles, with as little as they allow", async () => {
+  for (const [type, def] of Object.entries(BLOCKS)) {
+    const needs = Object.fromEntries(Object.entries(def.content).filter(([, f]) => f.required).map(([k]) => [k, def.defaults.props[k]]))
+    const b = {id: "least", type, props: needs, style: {}, ...(type === "columns" ? {columns: [[], []]} : {})}
+    if (type === "image") b.props.src = "https://a.example/a.jpg"
+    assert.deepEqual(validate({v: 1, blocks: [b]}), [], type); assert.deepEqual((await render({v: 1, blocks: [b]})).errors, [], type)
+    for (const k of Object.keys(needs)) assert.match(wrong({v: 1, blocks: [{...b, props: {...needs, [k]: undefined}}]}), /can't be empty/)
+  }
+  assert.match(wrong({v: 1, blocks: [{id: "hh", type: "heading", props: {text: "x"}, style: {}}]}), /level: is missing/)
+  assert.ok(wrong(block("text", {}, {size: null}))); assert.ok(wrong(block("social", {links: null})))
+})
+
+test("no text can make the rules slow", () => {
+  const started = performance.now()
+  for (const bit of ["<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
+    const text = bit.repeat(49_000 / bit.length) + end
+    clean(text); plain(text); validate(block("text", {text}))
+  }
+  assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`)
+  assert.match(wrong(block("text", {text: "x".repeat(50_001)})), /under 50 KB/)
+})
+
 test("text on every brand color is readable, light and dark", () => {
   for (const fill of ["primary", "accent", "ink", "muted", "paper", "tint", "canvas"]) for (const dark of [false, true])
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)

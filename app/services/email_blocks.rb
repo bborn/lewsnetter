@@ -19,21 +19,24 @@ module EmailBlocks
   @cache_lock = Mutex.new
 
   class << self
-    # Messages saying what is wrong with a document. Empty when it is valid.
-    def errors(doc)
+    # Messages saying what is wrong with a campaign's blocks. Empty when they
+    # make an email.
+    def errors(campaign)
+      doc = campaign.body_blocks
       problems = Worker.instance.call(action: "validate", doc: doc).fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
-      problems.presence || liquid_errors(doc)
+      problems.presence || liquid_errors(doc).presence || compile_errors(campaign)
     end
 
     def compile(campaign)
       request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s}
       key = Digest::SHA256.hexdigest(request.to_json)
-      @cache_lock.synchronize { @cache[key] } || remember(key, compile_now(campaign, request))
+      @cache_lock.synchronize { @cache[key] } || remember(key, compile_now(request))
     end
 
     # The team's name and saved address on a plain look, until brand kits exist.
     def brand_for(team)
-      {name: team.name.to_s, address: PostalAddress.one_line(team.ses_configuration&.physical_postal_address).to_s}
+      {name: team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
+        .transform_values { |value| value.to_s.gsub(/\{(?=[{%])/, "{ ") } # never read as a merge tag
     end
 
     # The words of the email, for excerpts.
@@ -53,12 +56,27 @@ module EmailBlocks
 
     private
 
-    def compile_now(campaign, request)
+    def compile_now(request)
       reply = Worker.instance.call(action: "compile", **request)
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
-      raise Error, "Campaign #{campaign.id} blocks didn't compile: #{problems.first(3).join("; ")}" if problems.any?
+      raise Error, problems.first(3).join("; ") if problems.any?
 
-      Compiled.new(html: unescape_liquid(reply.fetch("html")).freeze, checks: reply.fetch("checks"))
+      html = unescape_liquid(reply.fetch("html")).freeze
+      # If Liquid can't read the whole email, CampaignRenderer would send it
+      # with its tags showing and no working unsubscribe link.
+      Liquid::Template.parse(html, error_mode: :lax)
+      Compiled.new(html: html, checks: reply.fetch("checks"))
+    rescue Liquid::SyntaxError => e
+      raise Error, "the merge tags don't add up: #{e.message}"
+    end
+
+    def compile_errors(campaign)
+      compile(campaign)
+      []
+    rescue Worker::Unavailable
+      raise
+    rescue Error => e
+      [e.message]
     end
 
     def remember(key, compiled)

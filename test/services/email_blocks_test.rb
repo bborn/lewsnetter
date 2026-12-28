@@ -23,11 +23,12 @@ class EmailBlocksTest < ActiveSupport::TestCase
   def with_blocks(*extra) = @blocks.merge("blocks" => extra + @blocks["blocks"])
 
   # The actions asked of the compiler while the block runs.
-  def compiler_calls
+  def compiler_calls(instead = nil)
     calls = []
     worker = EmailBlocks::Worker.instance
     worker.define_singleton_method(:call) do |request|
       calls << request[:action]
+      instead&.call
       super(request)
     end
     yield
@@ -113,6 +114,58 @@ class EmailBlocksTest < ActiveSupport::TestCase
       @campaign.body_blocks = value
       refute @campaign.valid?, value.inspect if value.present?
     end
+  end
+
+  test "invisible line breaks from pasted text don't break saving or sending" do
+    @team.update_column(:name, "North\u2028light")
+    @campaign.update!(subject: "Big\u2028news", body_blocks: with_blocks(text_block("<p>One\u2028two\u2029three</p>")))
+    assert_includes render(@campaign.reload).html, "One\u2028two"
+  end
+
+  test "merge tags that only close inside something the compiler drops are refused" do
+    ["<p>{% if first_name %}hi<!-- {% endif %} --></p>", '<p>{% if first_name %}hi<a title="{% endif %}" href="https://x.example">l</a></p>'].each do |text|
+      @campaign.body_blocks = with_blocks(text_block(text))
+      refute @campaign.valid?, text
+      assert_match(/merge tags don't add up/, @campaign.errors.full_messages.join)
+    end
+  end
+
+  test "a team name or subject that looks like a merge tag can't break the email" do
+    @team.update_column(:name, "Acme {% if {{x")
+    @campaign.update!(subject: "Hi {% if", body_blocks: with_blocks({"id" => "logo2", "type" => "logo", "props" => {}, "style" => {}}))
+    result = render(@campaign.reload)
+    assert_includes result.html, "Acme { % if { {x"
+    assert_includes result.html, result.unsubscribe_url
+  end
+
+  test "merge tags holding < and conditional links work" do
+    @campaign.update!(body_blocks: with_blocks(
+      text_block('<p>{% if seats < 5 and plan != "<a" %}Few{% else %}Many{% endif %} <em>seats</em></p>'),
+      {"id" => "go", "type" => "button", "props" => {"text" => "Go", "href" => "{% if plan %}https://a.example/p{% else %}https://a.example/x{% endif %}"}, "style" => {}}
+    ))
+    html = render(@campaign, subscriber("s@example.com", "S", "seats" => 2)).html
+    assert_includes html, "Few <em>seats</em>"
+    assert_includes html, 'href="https://a.example/x"'
+  end
+
+  test "when the compiler is down, a send stops before anyone and can start again" do
+    @campaign.update!(all_subscribers_confirmed: true)
+    @campaign.update_column(:subject, "Unique #{SecureRandom.hex}")
+    down = -> { raise EmailBlocks::Worker::Unavailable, "down" }
+    compiler_calls(down) do
+      assert_equal [CampaignSendCheck::COMPILER_DOWN], CampaignSendCheck.new(@campaign).problems
+      result = SesSender.send_bulk(campaign: @campaign, subscribers: [@subscriber])
+      assert_equal [[@subscriber], CampaignSendCheck::COMPILER_DOWN], [result.refused, result.refusal]
+      SendCampaignJob.perform_now(@campaign.id)
+    end
+    assert_equal "draft", @campaign.reload.status
+    assert_empty @campaign.deliveries
+    SendCampaignJob.perform_now(@campaign.id)
+    assert_equal "sent", @campaign.reload.status
+  end
+
+  test "changing the Markdown of a block campaign is refused, not ignored" do
+    assert_raises(ActiveRecord::RecordInvalid) { @campaign.update!(body_markdown: "New copy") }
   end
 
   test "a condition inside one block works" do

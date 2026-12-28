@@ -35,7 +35,7 @@ export const BLOCKS = {
     text: "inline",
     content: {
       text: {type: "richtext", label: "Text", required: true, max: 200},
-      level: {type: "seg", label: "Level", options: [[1, "H1"], [2, "H2"], [3, "H3"]]}
+      level: {type: "seg", label: "Level", required: true, options: [[1, "H1"], [2, "H2"], [3, "H3"]]}
     },
     style: {
       size: n("Text size", 12, 80, "px", {mobile: true, inherit: (b, brand) => brand.sizes[`h${b.props.level}`]}),
@@ -168,7 +168,7 @@ export const BLOCKS = {
     },
     compile: (b, c) => c.text({
       size: b.style.size, lineHeight: 1.8, align: b.style.align, font: "body", color: c.ink, plain: true,
-      html: b.props.links.map(([label, url]) => `<a href="${esc(url)}" class="k-${c.ink}" style="color:${c.hex(c.ink)};text-decoration:underline">${esc(label)}</a>`).join("&nbsp;&nbsp;&nbsp;&nbsp;")
+      html: (b.props.links || []).map(([label, url]) => `<a href="${esc(url)}" class="k-${c.ink}" style="color:${c.hex(c.ink)};text-decoration:underline">${esc(label)}</a>`).join("&nbsp;&nbsp;&nbsp;&nbsp;")
     })
   },
 

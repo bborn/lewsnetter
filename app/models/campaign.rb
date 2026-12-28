@@ -509,9 +509,10 @@ class Campaign < ApplicationRecord
     return unless body_blocks?
     errors.add(:base, "A plain-text campaign can't also have blocks.") if plain_text_only?
     errors.add(:base, "A campaign made of blocks doesn't use a template.") if email_template_id
+    errors.add(:base, "This campaign is made of blocks. Change its blocks, not its Markdown or MJML body.") if body_markdown.present? || body_mjml.present?
     return unless will_save_change_to_attribute?(:body_blocks)
 
-    EmailBlocks.errors(body_blocks).first(5).each { |message| errors.add(:body_blocks, message) }
+    EmailBlocks.errors(self).first(5).each { |message| errors.add(:body_blocks, message) }
   rescue EmailBlocks::Error => e
     Rails.logger.error("[Campaign] blocks couldn't be checked: #{e.message}")
     errors.add(:body_blocks, "couldn't be checked just now. Try again in a minute.")

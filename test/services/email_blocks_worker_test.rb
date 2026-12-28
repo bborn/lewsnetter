@@ -23,7 +23,9 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
   end
 
   test "a hung or broken compiler raises instead of blocking a send" do
-    assert_raises(EmailBlocks::Worker::Unavailable) { fake("setInterval(() => {}, 1000)", timeout: 0.3).call(action: "validate", doc: DOC) }
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(EmailBlocks::Worker::Unavailable) { fake("setInterval(() => {}, 1000)", timeout: 1).call(action: "validate", doc: DOC) }
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1.9, "a hang was tried twice"
     assert_raises(EmailBlocks::Worker::Unavailable) { fake("console.log('nonsense'); setInterval(() => {}, 1000)").call(action: "validate", doc: DOC) }
   end
 

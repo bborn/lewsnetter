@@ -5,11 +5,11 @@ import {clean, plain} from "./markup.js"
 import {FONTS} from "./brand.js"
 
 export const VERSION = 1
-const MAX_BYTES = 500_000, MAX_BLOCKS = 300
+const MAX_BYTES = 500_000, MAX_BLOCKS = 300, MAX_TEXT = 50_000
 const ID = /^[a-z0-9][a-z0-9_]{1,23}$/i
 const HEX = /^#[0-9a-f]{6}$/i
 const ROLES = ["primary", "accent", "ink", "muted", "paper", "tint", "canvas", "line"]
-const URL_OK = /^(https?:\/\/|mailto:|tel:|sms:|\{\{)/i
+const URL_OK = /^(https?:\/\/|mailto:|tel:|sms:|\{[{%])/i
 
 export class InvalidEdit extends Error {
   constructor(errors) { super(errors.map((e) => `${e.path}: ${e.message}`).join("\n")); this.errors = errors }
@@ -26,7 +26,7 @@ export const find = (doc, id) => { for (const hit of walk(doc.blocks)) if (hit.b
 
 function checkValue(field, value, path, errors) {
   const bad = (message) => errors.push({path, message})
-  if (value === null || value === undefined) return
+  if (value === null || value === undefined) return bad("can't be empty. Leave it out instead")
   switch (field.type) {
     case "number":
       if (typeof value !== "number" || Number.isNaN(value)) bad(`must be a number, got ${JSON.stringify(value)}`)
@@ -40,6 +40,7 @@ function checkValue(field, value, path, errors) {
     case "links": if (!Array.isArray(value) || value.length > 12 || value.some((l) => !Array.isArray(l) || l.length !== 2 || typeof l[0] !== "string" || !(typeof l[1] === "string" && URL_OK.test(l[1])))) bad("must be a list of up to 12 [label, address], each address starting https://, mailto: or tel:"); break
     default:
       if (typeof value !== "string") bad("must be text")
+      else if (value.length > MAX_TEXT) bad(`must be under ${MAX_TEXT / 1000} KB with its formatting`)
       else if (field.max && plain(value).length > field.max) bad(`must be ${field.max} characters or fewer, got ${plain(value).length}`)
   }
 }
@@ -109,6 +110,7 @@ export function validate(doc) {
       if (!Object.hasOwn(fields[group], k)) errors.push({path: `${at} ${group}.${k}`, message: `not a setting of ${block.type}. Settings: ${Object.keys(fields[group]).join(", ")}`})
       else checkValue(fields[group][k], v, `${at} ${group}.${k}`, errors)
     }
+    for (const [k, field] of Object.entries(fields.props)) if (field.required && !Object.hasOwn(block.props, k)) errors.push({path: `${at} props.${k}`, message: "is missing"})
     for (const [k, v] of Object.entries(block.mobile || {})) {
       if (k === "hidden") { if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"}) }
       else if (!Object.hasOwn(fields.style, k) || !fields.style[k].mobile) errors.push({path: `${at} mobile.${k}`, message: "cannot be changed for phones only"})
@@ -148,12 +150,14 @@ const OPS = {
     to = settle(doc, to)
     const target = listFor(doc, to)
     if (!target) throw new InvalidEdit([{path: `block ${to.parent}`, message: "not found"}])
+    if (to.parent === id) throw new InvalidEdit([{path: `block ${id}`, message: "cannot go inside itself"}])
+    const at = Math.min(to.index ?? target.length, target.length)
     list.splice(index, 1)
-    target.splice(list === target && to.index > index ? to.index - 1 : to.index, 0, block)
+    target.splice(list === target && at > index ? at - 1 : at, 0, block)
   },
   set(doc, {id, block}) { const {list, index} = need(doc, id); list[index] = structuredClone(block) },
   theme(doc, {patch}) { doc.theme = merge(doc.theme || {}, patch) },
-  meta(doc, {patch}) { Object.assign(doc.meta, patch) },
+  meta(doc, {patch}) { Object.assign(doc.meta ||= {}, patch) },
   replace(doc, {doc: next}) { for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, structuredClone(next)) }
 }
 function need(doc, id) {
@@ -174,7 +178,7 @@ export const merge = (a, b) => {
 export function apply(doc, ops) {
   const next = structuredClone(doc)
   for (const op of ops) {
-    if (!OPS[op.op]) throw new InvalidEdit([{path: "op", message: `unknown operation ${JSON.stringify(op.op)}. Use one of ${Object.keys(OPS).join(", ")}`}])
+    if (!Object.hasOwn(OPS, op?.op)) throw new InvalidEdit([{path: "op", message: `unknown operation ${JSON.stringify(op?.op)}. Use one of ${Object.keys(OPS).join(", ")}`}])
     OPS[op.op](next, op)
   }
   const errors = validate(next)
@@ -202,6 +206,9 @@ function spot(a, now, hit) {
   const before = hit.list.slice(0, hit.index).findLast((b) => { const n = find(now, b.id); return n && n.parent?.block.id === hit.parent?.block.id && n.parent?.column === hit.parent?.column })
   return before ? {after: before.id} : {parent: hit.parent?.block.id, column: hit.parent?.column, index: 0}
 }
+
+// The same blocks in `n` columns. Anything in a column that goes lands in the last one.
+const fold = (columns, n) => Array.from({length: n}, (_, c) => c < n - 1 ? columns[c] || [] : columns.slice(c).flat())
 
 export const copy = (block) => {
   const b = structuredClone(block)
@@ -245,11 +252,13 @@ export class History {
         if (!edited && !moved.has(id)) continue
         if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (was || cur) kept.push(id); continue }
         if (!cur && was && then) continue
+        // Never take out columns that now hold something of the person's.
+        if (!was && cur.block.columns?.flat().some((b) => JSON.stringify(b) !== JSON.stringify(find(z, b.id)?.block))) { kept.push(id); continue }
         const step = []
         if (!was) step.push({op: "remove", id})
         else if (!then) step.push({op: "insert", block: was.block.columns ? {...was.block, columns: was.block.columns.map(() => [])} : was.block, to: spot(a, now, was)})
         else {
-          if (edited) step.push({op: "set", id, block: was.block.columns ? {...was.block, columns: cur.block.columns} : was.block})
+          if (edited) step.push({op: "set", id, block: was.block.columns ? {...was.block, columns: fold(cur.block.columns, was.block.columns.length)} : was.block})
           if (moved.has(id)) step.push({op: "move", id, to: spot(a, now, was)})
         }
         try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }

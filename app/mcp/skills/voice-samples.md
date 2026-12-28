@@ -13,7 +13,7 @@ The last 10 campaigns this team sent, in reverse-chronological order. Use these 
 <% samples.each_with_index do |c, i| %>
 ## <%= i + 1 %>. <%= c.sent_at&.strftime("%Y-%m-%d") %> — "<%= c.subject %>"
 
-<%= (c.body_markdown.presence || c.body_mjml.to_s.gsub(/<[^>]+>/, " ").squish).to_s[0, 600] %>...
+<%= (c.body_markdown.presence || (EmailBlocks.plain_text(c.body_blocks) if c.body_blocks?) || c.body_mjml.to_s.gsub(/<[^>]+>/, " ").squish).to_s[0, 600] %>...
 
 <% end %>
 <% else %>

@@ -3,16 +3,52 @@ export const esc = (s) => String(s ?? "").replace(/&(?!(?:#\d+|\w+);)/g, "&amp;"
 export const token = (c) => String(c).replace("#", "x")
 
 const ALLOWED = new Set(["p", "br", "strong", "em", "u", "a", "ul", "ol", "li"])
-const SAFE_URL = /^(https?:|mailto:|tel:|sms:|#|\{\{)/i
+const SAFE_URL = /^(https?:|mailto:|tel:|sms:|#|\{[{%])/i
+
+const text = (s) => s.replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const MAX_TAG = 4000
 
 // Allow-list for text: formatting tags only, and `href` as the only attribute.
 // Every other < or > is text, so a tag left open cannot swallow what follows.
+// Merge tags pass through whole. One pass, so no input can make it slow.
 export function clean(html) {
-  return String(html ?? "")
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .split(/(<\/?[a-z][a-z0-9]*\b(?:[^<>"']|"[^"]*"|'[^']*')*>)/i)
-    .map((part, i) => i % 2 ? cleanTag(part) : part.replace(/</g, "&lt;").replace(/>/g, "&gt;")).join("")
+  const s = String(html ?? ""), lower = s.toLowerCase(), gone = new Set()
+  // Where `mark` next ends. Once it isn't ahead it never will be.
+  const past = (mark, from) => {
+    if (gone.has(mark)) return -1
+    const at = lower.indexOf(mark, from)
+    if (at < 0) { gone.add(mark); return -1 }
+    return at + mark.length
+  }
+  let out = "", start = 0, i = 0
+  const keep = (end, add, next) => { out += text(s.slice(start, end)) + add; start = i = next }
+  while (i < s.length) {
+    const two = s.slice(i, i + 2)
+    if (two === "{{" || two === "{%") { const end = past(two === "{{" ? "}}" : "%}", i + 2); i = end < 0 ? i + 2 : end; continue }
+    if (s[i] !== "<") { i++; continue }
+    const name = lower.slice(i, i + 12).match(/^<\/?([a-z][a-z0-9]*)/)?.[1]
+    let end = -1
+    if (lower.startsWith("<!--", i)) end = past("-->", i + 4)
+    else if (name && (end = tagEnd(s, i)) > 0) {
+      const body = s[i + 1] !== "/" && (name === "script" || name === "style") ? past(`</${name}`, end) : -1
+      if (body > 0) end = past(">", body)
+      if (end > 0) { keep(i, body > 0 ? "" : cleanTag(s.slice(i, end)), end); continue }
+    }
+    if (end > 0) keep(i, "", end); else i++
+  }
+  return out + text(s.slice(start))
+}
+// The end of the tag at `i`, or -1. Quoted values may hold < and >.
+function tagEnd(s, i) {
+  let quote = ""
+  for (let j = i + 1; j < s.length && j < i + MAX_TAG; j++) {
+    const c = s[j]
+    if (quote) { if (c === quote) quote = "" }
+    else if (c === ">") return j + 1
+    else if (c === "<") return -1
+    else if (c === '"' || c === "'") quote = c
+  }
+  return -1
 }
 function cleanTag(tag) {
   const raw = tag.match(/^<\/?([a-z][a-z0-9]*)/i)[1].toLowerCase(), name = {b: "strong", i: "em"}[raw] || raw
@@ -37,7 +73,7 @@ export function richText(html, c) {
 
 export const inlineText = (html, c) => styleLinks(clean(html).replace(/<\/?(p|ul|ol|li)>/g, ""), c)
 
-export const plain = (html) => String(html ?? "").replace(/<br\s*\/?>|<\/p>|<\/li>/gi, " ").replace(/<[^>]*>/g, "")
+export const plain = (html) => String(html ?? "").replace(/<br\s*\/?>|<\/p>|<\/li>/gi, " ").replace(/<[^<>]*>/g, "")
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim()
 
 // {{ first_name | default: "there" }}
