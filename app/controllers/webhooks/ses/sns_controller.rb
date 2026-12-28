@@ -263,6 +263,7 @@ class Webhooks::Ses::SnsController < ApplicationController
       replay = delivery.status == "failed"
       delivery.update!(
         status: "failed",
+        failure_kind: "refused",
         error_message: "rejected: #{reason}"
       )
     end

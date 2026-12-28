@@ -94,6 +94,13 @@ class ActiveSupport::TestCase
   EMAIL_FOOTER_MJML = '<br/><a href="{{unsubscribe_url}}">Unsubscribe</a><br/>123 Main St, Austin, TX 78701'
 
   # Runs the block as production would, where nothing may pretend to send.
+  # What the AWS client raises when SES refuses this one email.
+  def ses_refusal(message = "Message rejected")
+    context = Seahorse::Client::RequestContext.new
+    context.http_response.status_code = 400
+    Aws::SESV2::Errors::MessageRejected.new(context, message)
+  end
+
   def in_production
     original = Rails.env
     Rails.env = "production"

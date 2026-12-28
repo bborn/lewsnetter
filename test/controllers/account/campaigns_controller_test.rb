@@ -633,7 +633,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     client.stub_responses(:send_email, message_id: "stub-preview-case")
     original = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
     begin
       {"LOWER@acme.example" => lower, "legacy@acme.example" => legacy, "Legacy@Acme.example" => legacy}.each do |typed, expected|
         post preview_as_account_campaign_url(@campaign), params: {preview_as: typed}
@@ -676,7 +676,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     client.stub_responses(:send_email, message_id: "stub-preview-1")
     original = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
 
     begin
       assert_no_difference %w[Subscriber.count Delivery.count] do

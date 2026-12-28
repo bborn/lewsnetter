@@ -19,6 +19,14 @@
 # neither is anyone after it in the batch. They're returned in `refused` with
 # no Delivery row, so they can still get the email once it's fixed.
 #
+# Failed sends (Ses::SendError): an email is only sent again after SES said it
+# didn't take it. Too fast, or no connection: wait and try again, RETRY_WAITS.
+# If that doesn't help, or the whole account can't send, the send stops and
+# the rest are returned in `refused`, `retry_later` saying which it was. An
+# email SES refuses for itself is `failed`. When SES doesn't answer, the
+# person may have the email: `failed` too, listed in `unconfirmed`, and
+# nobody may send it again.
+#
 # Delivery records: every per-recipient attempt — success, failure, or stub —
 # writes a `Delivery` row. The row's `ses_message_id` is the join key SNS
 # event-publishing webhooks use to update the row with bounce/complaint/
@@ -28,9 +36,17 @@ class SesSender
   # `already_delivered`: subscribers skipped because a Delivery row for this
   # campaign already existed (another run got there first). Nothing was sent.
   # `refused`: subscribers not mailed because the team has something to fix
-  # first; `refusal` says what.
+  # first; `refusal` says what, and `retry_later` that it should pass by itself.
+  # `failed`: hashes of subscriber, error and kind (Delivery::FAILURE_KINDS).
   Result = Struct.new(:message_ids, :failed, :suppressed, :delivery_write_errors, :already_delivered,
-    :refused, :refusal, keyword_init: true)
+    :refused, :refusal, :retry_later, keyword_init: true) do
+    # The people who may or may not have been mailed.
+    def unconfirmed = failed.select { |failure| failure[:kind] == "unknown" }.map { |failure| failure[:subscriber] }
+  end
+
+  # Seconds to wait before each new try. A test send has someone waiting for
+  # the page, so it only gets the first two.
+  RETRY_WAITS = [1, 2, 4, 8].freeze
 
   # The value RFC 8058 fixes for List-Unsubscribe-Post.
   ONE_CLICK = "List-Unsubscribe=One-Click"
@@ -103,6 +119,7 @@ class SesSender
       delivery_write_errors = 0
       refused = []
       refusal = nil
+      retry_later = false
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -135,10 +152,8 @@ class SesSender
 
         # Phase 2: create the Delivery row BEFORE rendering so the renderer
         # can embed the row's tracking_token in the open pixel + click URLs.
-        # The row starts with status="sent", ses_message_id=nil, sent_at=nil;
-        # we backfill ses_message_id + sent_at after SES returns successfully,
-        # or flip to status="failed" if anything in this loop iteration blows
-        # up. If we can't even create the row (validation drift, DB hiccup),
+        # The row starts as "preparing", becomes "sending" right before the
+        # email goes to SES, and then "sent" with the message id, or "failed". If we can't even create the row (validation drift, DB hiccup),
         # we still attempt the render+send so the recipient gets the email —
         # we just don't get tracking on that one delivery. The exception is
         # a unique-index hit: this subscriber already has a row for this
@@ -174,8 +189,8 @@ class SesSender
               "[SesSender] render failed for subscriber=#{subscriber.id} " \
               "campaign=#{campaign.id}: #{e.class}: #{e.message}"
             )
-            failed << {subscriber: subscriber, error: "render_failed: #{e.message}"}
-            mark_delivery_failed(delivery, "render_failed: #{e.message}")
+            failed << {subscriber: subscriber, error: "render_failed: #{e.message}", kind: "not_rendered"}
+            mark_delivery_failed(delivery, "render_failed: #{e.message}", "not_rendered")
             next
           end
 
@@ -185,6 +200,11 @@ class SesSender
           Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{refusal}")
           delivery&.destroy!
           break
+        end
+
+        if delivery && !delivery.start_sending!
+          already_delivered << subscriber
+          next
         end
 
         if stub_mode
@@ -223,7 +243,7 @@ class SesSender
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.
           send_args[:configuration_set_name] = configuration_set_name if configuration_set_name.present?
-          response = client.send_email(**send_args)
+          response = send_email(client, send_args, waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
           message_ids << response.message_id
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
         rescue => e
@@ -231,8 +251,16 @@ class SesSender
             "[SesSender] SES send failed for subscriber=#{subscriber.id} " \
             "campaign=#{campaign.id}: #{e.class}: #{e.message}"
           )
-          failed << {subscriber: subscriber, error: e.message}
-          mark_delivery_failed(delivery, e.message)
+          error = Ses::SendError.new(e)
+          if error.account_wide?
+            refusal = error.reason
+            retry_later = error.kind == :wait
+            refused = subscribers.drop(index)
+            delivery&.destroy!
+            break
+          end
+          failed << {subscriber: subscriber, error: e.message, kind: error.kind.to_s}
+          mark_delivery_failed(delivery, e.message, error.kind.to_s)
         end
       end
 
@@ -243,11 +271,26 @@ class SesSender
         delivery_write_errors: delivery_write_errors,
         already_delivered: already_delivered,
         refused: refused,
-        refusal: refusal
+        refusal: refusal,
+        retry_later: retry_later
       )
     end
 
+    # Its own method so tests don't have to wait.
+    def pause(seconds) = sleep(seconds)
+
     private
+
+    def send_email(client, send_args, waits:)
+      waits = waits.dup
+      begin
+        client.send_email(**send_args)
+      rescue => e
+        raise unless Ses::SendError.new(e).kind == :wait && waits.any?
+        pause(waits.shift)
+        retry
+      end
+    end
 
     # The inbox's own unsubscribe button. The link is the one in the email;
     # UnsubscribeController takes the POST without a login.
@@ -260,9 +303,8 @@ class SesSender
 
     # Phase 2: split row creation from row finalization so the renderer can
     # see the persisted Delivery (and use its id in the tracking token) BEFORE
-    # we hand off to SES. The row starts in a "claimed but not sent" state —
-    # status="sent" by default but with ses_message_id+sent_at still nil —
-    # and is then promoted to a real sent/failed row by the helpers below.
+    # we hand off to SES. The row starts as "preparing" and is then promoted
+    # to a real sent/failed row by the helpers below.
     #
     # Wrapped in rescue so a single bad insert (FK gone, validation drift)
     # can't crash the entire batch send. Returns the saved record on success,
@@ -271,7 +313,7 @@ class SesSender
       Delivery.create!(
         campaign: campaign,
         subscriber: subscriber,
-        status: "sent",
+        status: "preparing",
         ses_message_id: nil,
         sent_at: nil
       )
@@ -294,6 +336,8 @@ class SesSender
         ses_message_id: ses_message_id,
         sent_at: Time.current,
         status: "sent",
+        failure_kind: nil,
+        error_message: nil,
         updated_at: Time.current
       )
     rescue => e
@@ -324,10 +368,11 @@ class SesSender
       nil
     end
 
-    def mark_delivery_failed(delivery, error_message)
+    def mark_delivery_failed(delivery, error_message, kind)
       return if delivery.nil?
       delivery.update_columns(
         status: "failed",
+        failure_kind: kind,
         error_message: error_message,
         updated_at: Time.current
       )
@@ -347,7 +392,7 @@ class SesSender
       return [nil, true] if global == :stub
 
       begin
-        [Ses::ClientFor.call(team), false]
+        [Ses::ClientFor.call(team, retries: false), false]
       rescue Ses::ClientFor::NotConfigured
         Rails.logger.info(
           "[SesSender] team #{team.id} has no SES config — running in stub mode."

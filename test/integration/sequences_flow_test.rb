@@ -179,12 +179,13 @@ class SequencesFlowTest < Api::V1::Test
   test "a failing send retries, then exits after MAX_ATTEMPTS" do
     track!("signed_up")
     subscriber = @team.subscribers.find_by!(external_id: "user-1")
-    # Fail at the SES boundary: a client whose send_email raises.
+    # Fail at the SES boundary: SES refuses the email.
+    refusal = ses_refusal
     Rails.application.config.ses_client = nil
     failing_client = Object.new
-    failing_client.define_singleton_method(:send_email) { |**| raise "SES unavailable" }
+    failing_client.define_singleton_method(:send_email) { |**| raise refusal }
     original_client_for = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| failing_client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| failing_client }
 
     enrollment = @sequence.enrollments.find_by!(subscriber: subscriber)
     tick!
@@ -213,7 +214,7 @@ class SequencesFlowTest < Api::V1::Test
     end
     Rails.application.config.ses_client = nil
     original_client_for = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
     track!("signed_up")
     tick!
     captured

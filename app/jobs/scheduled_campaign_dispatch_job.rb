@@ -14,6 +14,9 @@
 # (campaigns_schedule's all_subscribers: true sets all_subscribers_confirmed).
 # Otherwise it goes back to draft with scheduled_for cleared and the reason
 # in unscheduled_reason, which the campaign page shows.
+#
+# It also resumes sends that Amazon SES turned away for a while (see
+# SendCampaignJob), once their resume_at has passed.
 class ScheduledCampaignDispatchJob < ApplicationJob
   queue_as :default
 
@@ -27,6 +30,10 @@ class ScheduledCampaignDispatchJob < ApplicationJob
       else
         unschedule(campaign)
       end
+    end
+
+    Campaign.due_to_resume(now).order(:resume_at).each do |campaign|
+      SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
     end
   end
 

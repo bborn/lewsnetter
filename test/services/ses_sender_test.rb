@@ -156,7 +156,7 @@ class SesSenderTest < ActiveSupport::TestCase
     Rails.application.config.ses_client = nil
     Ses::ClientFor.singleton_class.class_eval do
       alias_method :__orig_call_for_test__, :call
-      define_method(:call) { |_team| fake_client }
+      define_method(:call) { |_team, **| fake_client }
     end
     yield
   ensure
