@@ -46,6 +46,7 @@ class SequenceStep < ApplicationRecord
   before_validation :assign_position, on: :create
   before_validation :apply_delay_amount
   before_validation :normalize_action
+  before_save :clear_sending_blocked_reason
   after_save :sync_backing_campaign
   before_destroy :shift_later_enrollments
   # 🚅 add callbacks above.
@@ -158,6 +159,12 @@ class SequenceStep < ApplicationRecord
     return if @delay_amount.nil? || @delay_amount.to_s.strip.empty?
     unit = DELAY_UNITS.fetch(delay_unit, 1)
     self.delay_minutes = Integer(@delay_amount.to_s, 10, exception: false)&.*(unit) || -1
+  end
+
+  # The reason was about the email as it was. If the new one has a problem
+  # too, the next try says so.
+  def clear_sending_blocked_reason
+    self.sending_blocked_reason = nil if (changed & %w[subject preheader body_markdown email_template_id]).any?
   end
 
   def assign_position

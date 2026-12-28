@@ -14,6 +14,12 @@
 # The team's send window (SendWindow) works the same way: a step claimed
 # outside the allowed weekdays/hours, in the recipient's time zone, goes back
 # to wait for the next allowed slot without sending.
+#
+# When SesSender refuses the email (no SES, no unsubscribe link, no postal
+# address), the step waits and is tried again every RETRY_DELAY without using
+# up an attempt, so people aren't dropped while the team fixes it. The reason
+# goes on the step, and the sequence shows it. The previous step's action goes
+# back to waiting too, so a click or goal in the meantime still counts.
 class SequenceStepSendJob < ApplicationJob
   queue_as :default
 
@@ -61,6 +67,7 @@ class SequenceStepSendJob < ApplicationJob
       return wait_for_gap!(enrollment_id, claimed_until, allowed_at)
     end
 
+    pending_action = enrollment.slice(:pending_action_step, :pending_action_since)
     return if enrollment.resolve_pending_action!(at: now)
 
     # These run on the finish tick too (no step left), so someone who
@@ -97,6 +104,16 @@ class SequenceStepSendJob < ApplicationJob
       gap.release(claim, [subscriber.id]) if claim
       raise
     end
+
+    if Array(result.refused).any?
+      gap.release(claim, [subscriber.id]) if claim
+      step.update_columns(sending_blocked_reason: result.refusal)
+      # Not if a step was removed meanwhile: that moves the numbering.
+      SequenceEnrollment.where(id: enrollment_id, next_send_at: claimed_until, current_step: step_index)
+        .update_all(pending_action)
+      return wait_for_gap!(enrollment_id, claimed_until, now + RETRY_DELAY)
+    end
+    step.update_columns(sending_blocked_reason: nil) if step.sending_blocked_reason && result.message_ids.any?
 
     # The email is out whatever happened to the enrollment meanwhile.
     if result.suppressed.none? && result.failed.none?

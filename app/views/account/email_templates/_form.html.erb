@@ -49,7 +49,8 @@
             <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{name}}</code> — the subscriber's full name as stored.</li>
             <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{email}}</code> — the subscriber's email address.</li>
             <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{external_id}}</code> — the subscriber's <code>external_id</code> (if set).</li>
-            <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{unsubscribe_url}}</code> — required by mailkick; the team-specific unsubscribe URL for this subscriber.</li>
+            <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{unsubscribe_url}}</code> — this subscriber's unsubscribe link. Every marketing email needs one; a send without it is stopped.</li>
+            <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{sender_postal_address}}</code> — your postal address from Email Sending. If you leave it out, we add the address at the end of the email.</li>
             <li><code class="font-mono text-zinc-900 dark:text-zinc-100">{{body}}</code> — for templates: the campaign's markdown body, compiled to MJML and injected here.</li>
             <li>
               Any key from a subscriber's <code class="font-mono text-zinc-900 dark:text-zinc-100">custom_attributes</code> is also available —

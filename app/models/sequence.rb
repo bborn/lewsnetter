@@ -58,8 +58,10 @@ class Sequence < ApplicationRecord
   validate :excluded_sequences_belong_to_team
   validates :sender_address, scope: true
   validate :sender_address_required_to_activate
+  validate :team_can_send_to_activate, if: :activating?
   # 🚅 add validations above.
 
+  after_update(if: :saved_change_to_status?) { steps.update_all(sending_blocked_reason: nil) }
   after_update :sync_step_senders, if: :saved_change_to_sender_address_id?
   before_validation :normalize_excluded_sequence_ids
   after_destroy :remove_from_sequence_exclusions
@@ -109,6 +111,32 @@ class Sequence < ApplicationRecord
 
   def live?
     active? && team.sequences_enabled?
+  end
+
+  # `update`, except that activating also needs every email to have what
+  # CampaignSendCheck asks for. Not a validation: rendering takes about half a
+  # second a step, and inside the save it would hold SQLite's write lock.
+  def update_with_email_check(attributes)
+    assign_attributes(attributes)
+    if activating? && valid? && (problem = email_problem)
+      errors.add(:base, problem)
+      return false
+    end
+    save
+  end
+
+  # Why emails are waiting: what SesSender said about each step that somebody
+  # is waiting for. Nil when nothing is held up.
+  def sending_blocked_reason
+    return unless active?
+
+    blocked = steps.each_with_index.select { |step, _| step.sending_blocked_reason.present? }
+    return if blocked.empty?
+
+    waiting = enrollments.where(state: "active", current_step: blocked.map(&:last)).distinct.pluck(:current_step)
+    blocked.filter_map do |step, index|
+      "\"#{step.subject}\": #{step.sending_blocked_reason}" if waiting.include?(index)
+    end.join(" ").presence
   end
 
   # Enrolls the subscriber if every rule allows it. Returns the new
@@ -241,5 +269,26 @@ class Sequence < ApplicationRecord
   def sender_address_required_to_activate
     return unless active?
     errors.add(:sender_address, "is required to activate a sequence") if sender_address.nil?
+  end
+
+  def activating? = active? && will_save_change_to_status?
+
+  def team_can_send_to_activate
+    problem = team && CampaignSendCheck.team_problem(team)
+    errors.add(:base, problem) if problem
+  end
+
+  # The first email with something to fix. Steps edited later are still
+  # checked one by one when they're sent (SesSender).
+  def email_problem
+    return if transactional?
+
+    steps.each do |step|
+      next if step.campaign.nil?
+
+      problems = CampaignSendCheck.new(step.campaign).content_problems
+      return "\"#{step.subject}\": #{problems.join(" ")}" if problems.any?
+    end
+    nil
   end
 end
