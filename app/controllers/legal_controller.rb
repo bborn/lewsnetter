@@ -8,6 +8,7 @@
 # regenerating files.
 class LegalController < Public::ApplicationController
   LAST_UPDATED = "December 28, 2026".freeze
+  AUP_LAST_UPDATED = "May 16, 2026".freeze
 
   def privacy
     render_legal_page
@@ -22,13 +23,13 @@ class LegalController < Public::ApplicationController
   end
 
   def acceptable_use
-    render_legal_page
+    render_legal_page(last_updated: AUP_LAST_UPDATED)
   end
 
   private
 
-  def render_legal_page
-    @last_updated = LAST_UPDATED
+  def render_legal_page(last_updated: LAST_UPDATED)
+    @last_updated = last_updated
     # Operator must set these env vars per-deployment — the legal pages
     # need a real, working mailbox for GDPR / DMCA / abuse reports.
     # Defaults are the hosted-Lewsnetter values; self-hosters override.
