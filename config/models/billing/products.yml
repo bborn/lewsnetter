@@ -1,4 +1,4 @@
-# Lewsnetter billing plans — one paid tier, $10/mo per team.
+# Lewsnetter billing plans — one paid tier, $9/mo per team.
 # `amount` is in the smallest currency unit (cents for USD).
 #
 # Run `rake billing:stripe:populate_products_in_stripe` after deploying
@@ -11,13 +11,15 @@ free:
   prices: {}
 
 pro:
-  price: pro_monthly_2026
+  # The price on sale. Everything that shows or charges the hosted price reads
+  # it through Billing::HostedPrice, so point this at the new key on a change.
+  price: pro_monthly_2027
   # `image` is used by BT's default pricing table partial.
   # Source: app/assets/images/products/rocket.png (ships with the app).
   image: "rocket.png"
   prices:
-    pro_monthly_2026:
-      amount: 1000        # $10.00 in cents
+    pro_monthly_2027:
+      amount: 900         # $9.00 in cents
       currency: USD
       duration: 1
       interval: month
@@ -25,3 +27,11 @@ pro:
       # (`price.highlight?`). With only one paid plan, highlighting it
       # is harmless and avoids a NameError in the view.
       highlight: true
+    # Retired, not for sale: checkout always charges the price above. Keep it
+    # (and its env var in config/deploy.yml) so a subscription bought at this
+    # price still renders and its Stripe webhooks still find a price.
+    pro_monthly_2026:
+      amount: 1000        # $10.00 in cents
+      currency: USD
+      duration: 1
+      interval: month
