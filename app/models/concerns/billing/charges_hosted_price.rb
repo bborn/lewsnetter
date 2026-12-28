@@ -1,6 +1,13 @@
-# Included into Billing::Stripe::Subscription (see config/initializers/stripe.rb).
+# Prepended to Billing::Stripe::Subscription (see config/initializers/stripe.rb).
 module Billing::ChargesHostedPrice
-  # Makes the price on sale the only item this subscription will check out with.
+  # What Stripe Checkout charges. Read from the config, not from the saved
+  # included prices, because team admins can edit those rows.
+  def stripe_items
+    price = Billing::HostedPrice.current
+    [{plan: Billing::Stripe::PriceAdapter.new(price).stripe_price_id, quantity: price.calculate_quantity(team)}]
+  end
+
+  # Brings the saved included prices in line with what checkout will charge.
   def use_hosted_price!
     price = Billing::HostedPrice.current
     wanted = [[price.id, price.calculate_quantity(team)]]

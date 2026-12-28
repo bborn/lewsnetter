@@ -36,6 +36,17 @@ class Billing::HostedPriceTest < ActiveSupport::TestCase
     end
   end
 
+  test "checkout items ignore an included price edited after use_hosted_price! ran" do
+    key = "STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID"
+    original = ENV[key]
+    ENV[key] = "price_on_sale"
+    subscription = pending_subscription("pro_monthly_2026", quantity: 5)
+
+    assert_equal [{plan: "price_on_sale", quantity: 1}], subscription.stripe_items
+  ensure
+    ENV[key] = original
+  end
+
   test "use_hosted_price! leaves a checkout already at the current price alone" do
     subscription = pending_subscription("pro_monthly_2027")
 
