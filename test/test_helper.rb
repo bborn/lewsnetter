@@ -76,6 +76,11 @@ begin
 rescue LoadError
 end
 
+# Once a test forks, the debug gem makes Ruby wait at exit for any child
+# process. The block email compiler is one that only ends when Ruby does, so the
+# suite would never exit. In this mode debug leaves the parent alone.
+DEBUGGER__::CONFIG[:fork_mode] = :parent if defined?(DEBUGGER__::CONFIG)
+
 ActiveSupport::TestCase.class_eval do
   # Run tests in parallel with specified workers
   # parallelize(workers: :number_of_processors)
