@@ -17,6 +17,9 @@
     <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
       <a href="/pricing"        class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Pricing</a>
       <a href="/facts"          class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Facts</a>
+      <% if guides_published? %>
+        <a href="/guides"       class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Guides</a>
+      <% end %>
       <a href="/privacy"        class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Privacy</a>
       <a href="/terms"          class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">Terms</a>
       <a href="/dpa"            class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">DPA</a>

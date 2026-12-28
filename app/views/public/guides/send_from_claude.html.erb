@@ -1,0 +1,79 @@
+<% name = t("application.name") %>
+<% mcp_url = "#{(app_base_url || request.base_url).chomp("/")}/mcp/messages" %>
+<% content_for :title, "How to send a newsletter from Claude" %>
+<% content_for :description, "Connect Claude Code to #{name} over MCP, then draft, test and schedule a newsletter in plain language. You approve the send." %>
+<% content_for :canonical_path, send_from_claude_guide_path %>
+
+<div class="min-h-screen bg-white dark:bg-zinc-950">
+  <%= render "public/pages/header" %>
+  <%# The prompts and tool names are for copying, so drop the quote marks and backticks prose adds. %>
+  <article class="max-w-3xl mx-auto px-6 py-16 prose prose-zinc dark:prose-invert prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-code:before:content-none prose-code:after:content-none">
+    <h1>How to send a newsletter from Claude</h1>
+    <p>Claude can write a newsletter on its own, but it needs an email tool to deliver one to your list. This guide connects Claude Code to <%= name %>, which is open source. They talk over MCP, the protocol Claude uses to work with outside tools. Claude drafts the campaign, picks the audience, sends you a test and schedules it. You approve the send.</p>
+
+    <h2>What you need</h2>
+    <ul>
+      <li><a href="https://claude.com/claude-code">Claude Code</a>.</li>
+      <li>A <%= name %> team, hosted ($<%= hosted_monthly_price %> a month) or on your own server (free, MIT licence).</li>
+      <li>Your own Amazon SES account with production access. <%= name %> does not send mail for you. A new SES account can only mail addresses you have verified until AWS approves you. <a href="<%= source_repo_url %>/blob/master/docs/setup-ses.md">How to set up Amazon SES</a>.</li>
+      <li>A verified sender address.</li>
+      <li>Your postal address, saved under <strong>Sending</strong>, then <strong>Email Sending</strong>. US law requires one in marketing email, and <%= name %> will not send or schedule a campaign without it.</li>
+      <li>An email template with an unsubscribe link. Every new team starts with one called “Welcome (sample)”.</li>
+      <li>Subscribers, added by CSV upload, the API or the Rails gem.</li>
+    </ul>
+    <p>Connect Amazon SES in the web app before you start. Claude cannot enter your AWS keys for you.</p>
+
+    <h2>1. Get a token</h2>
+    <p>In <%= name %>, open <strong>Developers</strong>, then <strong>Sync setup</strong>, and click <strong>Generate new token</strong>. Copy it right away, because it is shown once.</p>
+    <p>This token can read and change your team's data, and it can send email. Treat it like a password. You can revoke it on the same page.</p>
+
+    <h2>2. Connect Claude Code</h2>
+    <p>Run this in your terminal with your own token:</p>
+    <pre tabindex="0"><code>claude mcp add --transport http lewsnetter <%= mcp_url %> \
+  --header "Authorization: Bearer YOUR_TOKEN"
+claude mcp list</code></pre>
+    <p>The list should show <code>lewsnetter</code> as <code>Connected</code>. If you run <%= name %> on your own server, use its address in place of ours. Claude Code saves the connection for the folder you are in, so start Claude from that folder.</p>
+
+    <h2>3. Ask in plain language</h2>
+    <p>Work in this order, and change the details to match your list.</p>
+
+    <h3>Look around first</h3>
+    <blockquote><p>Which <%= name %> team am I on, how many subscribers can receive email, and what attributes can I segment on?</p></blockquote>
+
+    <h3>Choose the audience</h3>
+    <blockquote><p>Make a segment of subscribers whose plan is "pro". Show me how many match and ten examples before you go on.</p></blockquote>
+
+    <h3>Write the draft</h3>
+    <blockquote><p>Draft a campaign to that segment announcing our new export feature. Use the "Welcome (sample)" template and send from hello@example.com. Keep it under 200 words. Do not send anything.</p></blockquote>
+    <p>Name the template and the sender address. In our test, a draft without a template could not be sent until one was added, and no sender was chosen until we named one. Read the draft closely too, because the AI fills in details about your product that you did not give it.</p>
+
+    <h3>Send yourself a test</h3>
+    <blockquote><p>Send me a test of that campaign.</p></blockquote>
+    <p>Tests only go to members of your team. Open it on your phone and check the links. The reply also tells you if the email still needs a postal address or an unsubscribe link.</p>
+
+    <h3>Schedule it</h3>
+    <blockquote><p>Schedule it for Tuesday at 10:00 Central.</p></blockquote>
+    <p>Check the date, time and time zone in the request before you approve it. If the postal address is missing, <%= name %> refuses and says so. You can give Claude the address and ask again.</p>
+
+    <h3>Read the results a day or two later</h3>
+    <blockquote><p>How did last week's campaign do? Separate real opens and clicks from scanners.</p></blockquote>
+    <p>Mail security tools open emails and click links automatically. <%= name %> counts those separately, so ask for both numbers.</p>
+
+    <h2>Stay in control</h2>
+    <p>Claude can send real email with this connection, so have it ask you first.</p>
+    <ul>
+      <li>Claude Code asks before it uses a tool. Keep that on for <code>campaigns_send_now</code>, <code>campaigns_schedule</code> and <code>campaigns_resume_send</code>, and never tell it to stop asking for those three.</li>
+      <li>Read the audience count before you approve. A sent email cannot be recalled.</li>
+      <li>A campaign with no segment goes to everyone. <%= name %> refuses to send or schedule one unless the request confirms that it is for all subscribers.</li>
+      <li>Claude reads what your subscribers type, such as names and custom fields. Be more careful if strangers can write into those fields, because text there could try to give Claude instructions.</li>
+    </ul>
+
+    <h2>What Claude cannot do here</h2>
+    <p>It cannot connect Amazon SES, manage your suppression list, upload a CSV file or invite teammates. You do those in the web app. <%= name %> has no drag-and-drop email builder and no signup forms. If you want a visual editor and hosted forms, a tool like Flodesk, Kit or Mailchimp will suit you better.</p>
+
+    <h2>How we tested this</h2>
+    <p>In December 2026 we connected Claude Code to a test copy of <%= name %> with the command above. We ran the prompts against a test team with a different AI assistant, OpenAI's Codex, and changed this guide to match what happened. Claude may word things differently or take the steps in another order.</p>
+
+    <p>Comparing tools? See <a href="<%= sending_cost_path %>">what it costs to send a newsletter</a>.</p>
+  </article>
+</div>

@@ -43,6 +43,17 @@ module MarketingHelper
     Mcp::Tool::Loader.load_all.size
   end
 
+  # Guides and price data are our own marketing content, so installs without a
+  # marketing site don't publish or link them.
+  def guides_published?
+    ENV["MARKETING_BASE_URL"].present?
+  end
+
+  # Whole dollars without cents, otherwise two decimals: $46, $13.50.
+  def short_price(amount)
+    (amount % 1).zero? ? "$#{number_with_delimiter(amount.to_i)}" : "$#{format("%.2f", amount)}"
+  end
+
   # The one URL search engines should index for a public page, so copies on
   # app. or branded hosts don't compete with it.
   def canonical_url(path)
