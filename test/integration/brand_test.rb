@@ -147,6 +147,17 @@ class BrandTest < ActionDispatch::IntegrationTest
     assert_empty mail.attachments
   end
 
+  # Catches strings no page above happens to show. Billing keeps our name for now.
+  test "translations outside billing" do
+    flatten = ->(value, key = nil) {
+      value.is_a?(Hash) ? value.flat_map { |k, v| flatten.call(v, [key, k].compact.join(".")) } : [[key, value.to_s]]
+    }
+    table = flatten.call(I18n.t(".", locale: :en))
+    assert_operator table.size, :>, 1000
+    named = table.select { |_, text| text.gsub(AWS_NAMES, "").match?(/lewsnetter/i) }.map(&:first)
+    assert_empty named.grep_v(/billing/) - ["application.key"]
+  end
+
   # The rest of the public pages keep our name for now.
   test "the site name link previews show" do
     get "/privacy"
