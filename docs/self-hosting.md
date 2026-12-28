@@ -143,6 +143,7 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.BRANDED_HOST_CNAME_TARGET` → drop it unless tenants brand their unsubscribe/tracking subdomains; if you keep it, point it at a DNS-only host that resolves straight to your origin. Unset, it falls back to the `BASE_URL` host
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Apps that are already connected keep what they had
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 

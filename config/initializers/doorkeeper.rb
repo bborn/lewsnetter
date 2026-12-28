@@ -102,13 +102,11 @@ Doorkeeper.configure do
   # If you want to disable expiration, set this to `nil`.
   #
   # 2h default for interactive OAuth + API tokens (the /api/v1 REST API and
-  # developer server-to-server tokens). MCP clients are exempted below via
-  # custom_access_token_expires_in and issued NON-EXPIRING tokens instead:
-  # the refresh-token flow does not reliably keep Claude Code / Cursor MCP
-  # sessions alive across the 2h cliff, and the resulting re-auth churn
-  # accumulates zombie SSE streams that wedge the fast-mcp transport. A
-  # long-lived token for the (single-tenant, send-gated) MCP client trades a
-  # small amount of bearer-token risk for a session that stays connected.
+  # developer server-to-server tokens). MCP clients have their own lifetime
+  # below, and by default their tokens never expire: the refresh-token flow did
+  # not reliably keep Claude Code / Cursor MCP sessions alive across the 2h
+  # cliff, and the resulting re-auth churn accumulated zombie SSE streams that
+  # wedge the fast-mcp transport.
   access_token_expires_in 2.hours
 
   # Assign custom TTL for access tokens. Will be used instead of access_token_expires_in
@@ -124,13 +122,24 @@ Doorkeeper.configure do
   # `scopes` - the requested scopes (see Doorkeeper::OAuth::Scopes)
   #
   # MCP clients register dynamically with mcp:* scopes (see
-  # Oauth::RegistrationsController). Issue them a non-expiring access token so
-  # long-running MCP sessions don't drop every 2h. Returning nil for any
-  # non-MCP token falls back to access_token_expires_in above. Returning
-  # Float::INFINITY yields a token with no expiry (see Doorkeeper's
-  # Authorization::Token.access_token_expires_in).
+  # Oauth::RegistrationsController). MCP_ACCESS_TOKEN_MINUTES sets how long
+  # their access tokens last. Unset, they never expire (Float::INFINITY).
+  # Returning nil for any non-MCP token falls back to access_token_expires_in
+  # above. A renewed token keeps the lifetime of the one before it, so changing
+  # this only affects apps connected afterwards.
+  mcp_minutes = ENV["MCP_ACCESS_TOKEN_MINUTES"].presence
+  Rails.application.config.x.mcp_access_token_lifetime =
+    if mcp_minutes.nil?
+      Float::INFINITY
+    elsif mcp_minutes.match?(/\A[1-9]\d{0,5}\z/)
+      mcp_minutes.to_i.minutes.to_i
+    else
+      raise ArgumentError, "MCP_ACCESS_TOKEN_MINUTES must be a whole number of minutes, 1 or more"
+    end
   custom_access_token_expires_in do |context|
-    Float::INFINITY if context.scopes&.all&.any? { |scope| scope.start_with?("mcp:") }
+    if context.scopes&.all&.any? { |scope| scope.start_with?("mcp:") }
+      Rails.application.config.x.mcp_access_token_lifetime
+    end
   end
 
   # Use a custom class for generating the access token.
@@ -247,8 +256,9 @@ Doorkeeper.configure do
   #   1. issues a refresh_token alongside every new access token, and
   #   2. auto-registers the `refresh_token` grant at /oauth/token
   #      (see calculate_token_grant_flows in doorkeeper/config.rb).
-  # Rotation is on (previous_refresh_token column present), so each refresh
-  # invalidates the prior refresh token — revoked-on-use, concurrency-safe.
+  # Rotation is on (previous_refresh_token column present): the first use of
+  # the new access token retires the prior refresh token. Presenting a retired
+  # one ends the connection (config/initializers/doorkeeper_refresh_reuse.rb).
   use_refresh_token
 
   # Public clients (registered at /oauth/register with
