@@ -101,6 +101,33 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The offline client used elsewhere here never repeats a call, whatever its
+  # settings, so this one talks to a real server that answers 500.
+  test "the AWS library doesn't repeat a send by itself" do
+    server = TCPServer.new("127.0.0.1", 0)
+    requests = Queue.new
+    thread = Thread.new do
+      loop do
+        socket = server.accept
+        length = 0
+        while (line = socket.gets) && line != "\r\n"
+          length = line.split(":").last.to_i if line.match?(/\Acontent-length:/i)
+        end
+        requests << socket.read(length)
+        socket.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+        socket.close
+      end
+    end
+    Aws.config[:sesv2] = {endpoint: "http://127.0.0.1:#{server.addr[1]}"}
+
+    result = SesSender.send_bulk(campaign: campaign, subscribers: [@a])
+
+    assert_equal [1, [@a]], [requests.size, result.unconfirmed]
+  ensure
+    thread&.kill
+    server&.close
+  end
+
   test "SES refuses one email: that person fails, the rest go out" do
     ses { |email, _| "MessageRejected" if email == "a@example.com" }
     c = campaign
@@ -131,6 +158,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
 
     # Too early: nothing. Still turned away: a longer wait.
     ScheduledCampaignDispatchJob.perform_now
+    SendCampaignJob.perform_now(c.id, resume: true, from_scheduler: true)
     assert_equal 6, @calls.size
     travel 6.minutes do
       ScheduledCampaignDispatchJob.perform_now
