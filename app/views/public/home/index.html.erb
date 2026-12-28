@@ -22,7 +22,7 @@
       </a>
       <nav class="flex items-center gap-5 text-sm">
         <a href="/pricing" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">Pricing</a>
-        <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">GitHub</a>
+        <a href="<%= source_repo_url %>" target="_blank" rel="noopener" class="hidden sm:inline text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">GitHub</a>
         <%= link_to "Sign in", app_sign_in_url, class: "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50" %>
         <%= link_to "Start free", app_sign_up_url, class: "button" %>
       </nav>
@@ -183,7 +183,7 @@
             <li class="flex items-start gap-3"><span aria-hidden="true" class="select-none text-zinc-400">•</span><span>Bring your own AWS, R2, domain</span></li>
             <li class="flex items-start gap-3"><span aria-hidden="true" class="select-none text-zinc-400">•</span><span>No support — you read the code</span></li>
           </ul>
-          <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="button-secondary w-full justify-center text-base py-3">View on GitHub →</a>
+          <a href="<%= source_repo_url %>" target="_blank" rel="noopener" class="button-secondary w-full justify-center text-base py-3">View on GitHub →</a>
         </article>
 
       </div>
@@ -209,8 +209,8 @@
           MIT-licensed. Rails 8 + SQLite + Litestream + Kamal. One-box deploy. Use the hosted version if you don't want to operate it; clone the repo if you do.
         </p>
         <div class="flex items-center gap-3">
-          <a href="https://github.com/bborn/lewsnetter" target="_blank" rel="noopener" class="button-secondary">View on GitHub →</a>
-          <a href="https://github.com/bborn/lewsnetter/tree/master/gems/lewsnetter-rails" target="_blank" rel="noopener" class="button-secondary">Rails gem</a>
+          <a href="<%= source_repo_url %>" target="_blank" rel="noopener" class="button-secondary">View on GitHub →</a>
+          <a href="<%= source_repo_url %>/tree/master/gems/lewsnetter-rails" target="_blank" rel="noopener" class="button-secondary">Rails gem</a>
         </div>
       </div>
 

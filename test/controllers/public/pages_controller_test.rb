@@ -69,6 +69,20 @@ class Public::PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match "https://app.example.test/facts", response.body
   end
 
+  test "SOURCE_REPO_URL replaces the upstream repo link on the public pages" do
+    original = ENV["SOURCE_REPO_URL"]
+    ENV["SOURCE_REPO_URL"] = "https://git.example.test/fork"
+
+    %w[/ /facts /privacy].each do |path|
+      get path
+      assert_response :ok
+      assert_match "https://git.example.test/fork", response.body, path
+      assert_no_match %r{github\.com/bborn/lewsnetter}, response.body, path
+    end
+  ensure
+    ENV["SOURCE_REPO_URL"] = original
+  end
+
   test "sign-in has a real title and description" do
     get "/users/sign_in"
 
