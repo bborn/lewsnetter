@@ -2,15 +2,17 @@
 
 # Cloudflare AI Gateway integration. **Optional and self-contained.**
 #
-# This initializer is a no-op unless `Llm::Configuration.current.cf_aig_token`
-# is present (set via `credentials.llm.cf_aig_token` or `ENV["CF_AIG_TOKEN"]`).
+# This initializer is a no-op unless requests go through Cloudflare AI Gateway:
+# a gateway `base_url`, or `Llm::Configuration.current.cf_aig_token` (set via
+# `credentials.llm.cf_aig_token` or `ENV["CF_AIG_TOKEN"]`). Either way it tells
+# the gateway not to store prompts and replies in its logs.
 # Operators who don't use Cloudflare AI Gateway can ignore this file entirely;
 # Lewsnetter falls back to direct provider calls via the standard ruby_llm
 # initializer.
 #
 # == What it does
 #
-# When configured, switches the Anthropic provider's request headers from
+# With a token, switches the Anthropic provider's request headers from
 # the standard `x-api-key: <provider-key>` to Cloudflare's gateway-auth
 # pattern: `cf-aig-authorization: Bearer <CF token>`. Pairs with Cloudflare's
 # BYOK / Stored Keys feature where the upstream Anthropic key lives in CF and
@@ -31,7 +33,7 @@
 # gate it on a different `Llm::Configuration` field (or just an ENV var).
 Rails.application.config.after_initialize do
   config = Llm::Configuration.current
-  next unless config.cf_aig_token.present?
+  next unless config.cf_aig_token.present? || config.cloudflare_gateway?
   next unless defined?(RubyLLM::Providers::Anthropic)
 
   # RubyLLM won't call a provider without an API key. With a stored key there
@@ -41,13 +43,20 @@ Rails.application.config.after_initialize do
   end
 
   RubyLLM::Providers::Anthropic.class_eval do
+    provider_headers = instance_method(:headers)
+
     define_method(:headers) do
-      {
-        "cf-aig-authorization" => "Bearer #{Llm::Configuration.current.cf_aig_token}",
-        "anthropic-version" => "2023-06-01"
-      }
+      token = Llm::Configuration.current.cf_aig_token
+      headers = if token.present?
+        {"cf-aig-authorization" => "Bearer #{token}", "anthropic-version" => "2023-06-01"}
+      else
+        provider_headers.bind_call(self)
+      end
+      # Gateway logs would otherwise keep every prompt and reply, subscriber
+      # data included. The privacy page says we don't.
+      headers.merge("cf-aig-collect-log-payload" => "false")
     end
   end
 
-  Rails.logger.info("[llm] Cloudflare AI Gateway BYOK enabled — sending cf-aig-authorization, suppressing x-api-key")
+  Rails.logger.info("[llm] Cloudflare AI Gateway enabled, content logging off")
 end

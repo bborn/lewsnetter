@@ -39,6 +39,19 @@ module Llm
       cf_aig_token.present? && base_url.present? && provider.in?([:anthropic, :cloudflare])
     end
 
+    # Whether the model being called is Anthropic's. The legal pages name the
+    # provider from this.
+    def anthropic?
+      usable? && provider.in?([:anthropic, :cloudflare])
+    end
+
+    # Whether requests pass through Cloudflare AI Gateway.
+    def cloudflare_gateway?
+      return false if base_url.blank?
+
+      cf_aig_token.present? || base_url.include?("//gateway.ai.cloudflare.com/")
+    end
+
     def api_key
       @env["ANTHROPIC_API_KEY"].presence ||
         llm_namespace[:api_key].presence ||
