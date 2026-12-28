@@ -1,0 +1,5 @@
+en:
+  billing/stripe/subscriptions:
+    notifications:
+      checkout_not_matched: "We couldn't match that checkout to this subscription. If you just paid, your subscription will update here in a few minutes."
+      no_customer: "We don't have a Stripe customer on file for this team yet. If you already have a paid subscription, contact support to manage it."
