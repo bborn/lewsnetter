@@ -68,6 +68,7 @@ class Campaign < ApplicationRecord
   validate :send_status_cannot_be_reopened, on: :update
   validate :sent_content_is_permanent, on: :update
   validate :plain_text_requires_markdown_body
+  validate :body_blocks_are_valid
   validate :assets_must_be_images_under_max_size
   # 🚅 add validations above.
 
@@ -456,7 +457,7 @@ class Campaign < ApplicationRecord
   # What subscribers received is the record: reports, postmortems and the
   # version history all describe it. Once a campaign is sending or sent, its
   # content stays as it went out; send a new campaign to change it.
-  SENT_CONTENT_ATTRIBUTES = %w[subject preheader body_markdown body_mjml plain_text_only email_template_id].freeze
+  SENT_CONTENT_ATTRIBUTES = %w[subject preheader body_markdown body_mjml body_blocks plain_text_only email_template_id].freeze
 
   def sent_content_is_permanent
     return unless status_in_database.in?(%w[sending sent])
@@ -483,7 +484,7 @@ class Campaign < ApplicationRecord
   end
 
   def body_present_in_some_form
-    return if body_markdown.present? || body_mjml.present? || email_template&.mjml_body.present?
+    return if body_blocks? || body_markdown.present? || body_mjml.present? || email_template&.mjml_body.present?
     errors.add(:base, "Campaign needs a body (markdown), a raw MJML body, or an email template with body content.")
   end
 
@@ -500,6 +501,21 @@ class Campaign < ApplicationRecord
     return unless plain_text_only?
     return if body_markdown.present?
     errors.add(:base, "Plain-text campaigns need a plain-text body.")
+  end
+
+  # Checked by the same code as the editor, so nothing can be saved that the
+  # editor would refuse. Blocks are a whole email: no template, not plain text.
+  def body_blocks_are_valid
+    return unless body_blocks?
+    errors.add(:base, "A plain-text campaign can't also have blocks.") if plain_text_only?
+    errors.add(:base, "A campaign made of blocks doesn't use a template.") if email_template_id
+    errors.add(:base, "This campaign is made of blocks. Change its blocks, not its Markdown or MJML body.") if body_markdown.present? || body_mjml.present?
+    return unless will_save_change_to_attribute?(:body_blocks)
+
+    EmailBlocks.errors(self).first(5).each { |message| errors.add(:body_blocks, message) }
+  rescue EmailBlocks::Error => e
+    Rails.logger.error("[Campaign] blocks couldn't be checked: #{e.message}")
+    errors.add(:body_blocks, "couldn't be checked just now. Try again in a minute.")
   end
 
   # Renders the plain-text body inside a <pre> for the in-app preview iframe.

@@ -77,7 +77,7 @@ class SesSender
         )
       end
 
-      if (refusal = CampaignSendCheck.team_problem(team))
+      if (refusal = CampaignSendCheck.team_problem(team) || CampaignSendCheck.blocks_problem(campaign))
         Rails.logger.error("[SesSender] refused campaign=#{campaign.id} team=#{team.id}: #{refusal}")
         return Result.new(
           message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [],
