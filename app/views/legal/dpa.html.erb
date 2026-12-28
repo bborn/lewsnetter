@@ -22,7 +22,7 @@
 <h2>3. Nature + categories of data</h2>
 <ul>
   <li><strong>Data subjects</strong>: the end recipients of your campaigns (your subscribers).</li>
-  <li><strong>Categories of personal data</strong>: email address (encrypted at rest), name (encrypted at rest), external ID, custom attributes you choose to push, subscription state, opt-in/opt-out timestamps, bounce/complaint timestamps, send + engagement counters.</li>
+  <li><strong>Categories of personal data</strong>: email address (encrypted at rest), name, external ID, custom attributes you choose to push, subscription state, opt-in/opt-out timestamps, bounce/complaint timestamps, send + engagement counters.</li>
   <li><strong>Special categories</strong>: none, unless you choose to push them via custom_attributes — which you should not do without explicit consent + a lawful basis.</li>
 </ul>
 
@@ -65,7 +65,7 @@
 <h2>7. Security measures</h2>
 <ul>
   <li><strong>Encryption in transit</strong>: TLS 1.2+ on all connections, end-to-end via Cloudflare Full Strict mode.</li>
-  <li><strong>Encryption at rest</strong>: subscriber email + name encrypted with AES-GCM (Rails ActiveRecord Encryption); customer SES credentials encrypted with the same scheme; backups encrypted at rest in Cloudflare R2.</li>
+  <li><strong>Encryption at rest</strong>: subscriber email addresses encrypted with AES-GCM (Rails ActiveRecord Encryption); customer SES credentials encrypted with the same scheme; backups encrypted at rest in Cloudflare R2.</li>
   <li><strong>Access control</strong>: production access limited to maintainers; SSH key-based; multi-factor on the cloud control planes.</li>
   <li><strong>Logging</strong>: request logs retained 30 days; access logs for incident investigation.</li>
   <li><strong>Vulnerability monitoring</strong>: GitHub Dependabot scans for known CVEs in dependencies.</li>

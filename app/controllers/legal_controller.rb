@@ -7,7 +7,7 @@
 # email, last-updated date, and any future per-environment values without
 # regenerating files.
 class LegalController < Public::ApplicationController
-  LAST_UPDATED = "May 16, 2026".freeze
+  LAST_UPDATED = "December 28, 2026".freeze
 
   def privacy
     render_legal_page

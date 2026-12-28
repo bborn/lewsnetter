@@ -32,9 +32,18 @@
 </p>
 
 <h2>5. Fees</h2>
+<% if billing_enabled? %>
 <p>
-  The Service is currently offered free during a public beta period. We reserve the right to introduce paid plans in the future with at least 30 days' notice. You will never be auto-charged without explicitly opting in.
+  The hosted Service is a paid service. You need a subscription to connect your sending account; the rest of the Service can be used without one. The price is shown before you subscribe, and you are never charged without subscribing.
 </p>
+<p>
+  We may change prices with at least 30 days' notice by email. A new price applies from your first billing period after that notice ends, and you can cancel before then.
+</p>
+<% else %>
+<p>
+  This instance does not charge for the Service.
+</p>
+<% end %>
 
 <h2>6. Service availability</h2>
 <p>
@@ -63,7 +72,7 @@
 
 <h2>11. Warranties + liability</h2>
 <p>
-  THE SERVICE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED. To the maximum extent permitted by law, <%= @company_name %>'s aggregate liability for any claim arising from your use of the Service is limited to the fees you've paid us in the prior 12 months (i.e., zero during the free beta). We're not liable for indirect, consequential, or incidental damages including lost revenue or data.
+  THE SERVICE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED. To the maximum extent permitted by law, <%= @company_name %>'s aggregate liability for any claim arising from your use of the Service is limited to the fees you've paid us in the prior 12 months. We're not liable for indirect, consequential, or incidental damages including lost revenue or data.
 </p>
 
 <h2>12. Indemnification</h2>
