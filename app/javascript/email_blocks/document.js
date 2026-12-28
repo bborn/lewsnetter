@@ -1,0 +1,266 @@
+// The document and the only ways to change it. People and agents send the same
+// operations through `apply`, so both get the same validation and the same undo.
+import {BLOCKS, FRAME, fieldsOf, newId} from "./registry.js"
+import {clean, plain} from "./markup.js"
+import {FONTS} from "./brand.js"
+
+export const VERSION = 1
+const MAX_BYTES = 500_000, MAX_BLOCKS = 300
+const ID = /^[a-z0-9][a-z0-9_]{1,23}$/i
+const HEX = /^#[0-9a-f]{6}$/i
+const ROLES = ["primary", "accent", "ink", "muted", "paper", "tint", "canvas", "line"]
+const URL_OK = /^(https?:\/\/|mailto:|tel:|sms:|\{\{)/i
+
+export class InvalidEdit extends Error {
+  constructor(errors) { super(errors.map((e) => `${e.path}: ${e.message}`).join("\n")); this.errors = errors }
+}
+
+export function* walk(blocks, parent = null) {
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i]
+    yield {block, list: blocks, index: i, parent}
+    if (block.columns) for (let c = 0; c < block.columns.length; c++) yield* walk(block.columns[c], {block, column: c})
+  }
+}
+export const find = (doc, id) => { for (const hit of walk(doc.blocks)) if (hit.block.id === id) return hit; return null }
+
+function checkValue(field, value, path, errors) {
+  const bad = (message) => errors.push({path, message})
+  if (value === null || value === undefined) return
+  switch (field.type) {
+    case "number":
+      if (typeof value !== "number" || Number.isNaN(value)) bad(`must be a number, got ${JSON.stringify(value)}`)
+      else if (value < field.min || value > field.max) bad(`must be between ${field.min} and ${field.max}${field.unit}, got ${value}`)
+      break
+    case "seg": if (!field.options.some(([v]) => v === value)) bad(`must be one of ${field.options.map(([v]) => v).join(", ")}, got ${JSON.stringify(value)}`); break
+    case "toggle": if (typeof value !== "boolean") bad("must be true or false"); break
+    case "color": if (!(hexFor(value) || ROLES.includes(value) || (value === "none" && field.allowNone))) bad(`must be a brand color (${ROLES.join(", ")}) or a hex value like #23408e, got ${JSON.stringify(value)}`); break
+    case "url": if (typeof value !== "string" || (value !== "" && !URL_OK.test(value))) bad(`must start with https://, mailto: or tel:, got ${JSON.stringify(value)}`); break
+    case "image": if (value !== "" && !(typeof value === "string" && /^https:\/\/[^\s"<>]+$/i.test(value))) bad(`must be an address starting https://, got ${JSON.stringify(value)}`); break
+    case "links": if (!Array.isArray(value) || value.length > 12 || value.some((l) => !Array.isArray(l) || l.length !== 2 || typeof l[0] !== "string" || !(typeof l[1] === "string" && URL_OK.test(l[1])))) bad("must be a list of up to 12 [label, address], each address starting https://, mailto: or tel:"); break
+    default:
+      if (typeof value !== "string") bad("must be text")
+      else if (field.max && plain(value).length > field.max) bad(`must be ${field.max} characters or fewer, got ${plain(value).length}`)
+  }
+}
+
+const isMap = (x) => !!x && typeof x === "object" && !Array.isArray(x)
+
+// Is this shaped like a document at all? Checked first, because everything
+// after it walks the blocks. Ids end up in CSS class names, so they are strict.
+function shape(doc) {
+  const errors = [], bad = (path, message) => errors.push({path, message})
+  if (!isMap(doc)) return [{path: "document", message: "must be an object"}]
+  if (doc.v !== VERSION) bad("v", `must be ${VERSION}`)
+  for (const k of Object.keys(doc)) if (!["v", "theme", "blocks", "meta"].includes(k)) bad(k, "is not part of a document")
+  if (!Array.isArray(doc.blocks)) return [...errors, {path: "blocks", message: "must be a list"}]
+  if (JSON.stringify(doc).length > MAX_BYTES) return [{path: "document", message: `must be under ${MAX_BYTES / 1000} KB`}]
+  let count = 0
+  const visit = (block, path, depth) => {
+    if (!isMap(block)) return bad(path, "must be a block")
+    if (++count > MAX_BLOCKS) return
+    if (typeof block.id !== "string" || !ID.test(block.id)) bad(`${path}.id`, "must be 2 to 24 letters, digits or underscores")
+    if (typeof block.type !== "string") bad(`${path}.type`, "is missing")
+    for (const k of Object.keys(block)) if (!["id", "type", "props", "style", "mobile", "columns"].includes(k)) bad(`${path}.${k}`, "is not part of a block")
+    for (const k of ["props", "style"]) if (!isMap(block[k])) bad(`${path}.${k}`, "must be an object")
+    if (block.mobile !== undefined && !isMap(block.mobile)) bad(`${path}.mobile`, "must be an object")
+    if (block.columns === undefined) return
+    if (block.type !== "columns" || depth) return bad(path, depth ? "columns cannot go inside columns" : "only a columns block holds other blocks")
+    if (!Array.isArray(block.columns) || !block.columns.every(Array.isArray)) return bad(`${path}.columns`, "must be a list of lists of blocks")
+    block.columns.forEach((list, c) => list.forEach((b, i) => visit(b, `${path}.columns[${c}][${i}]`, depth + 1)))
+  }
+  doc.blocks.forEach((b, i) => visit(b, `blocks[${i}]`, 0))
+  if (count > MAX_BLOCKS) bad("blocks", `at most ${MAX_BLOCKS} blocks`)
+  return errors
+}
+
+const within = (min, max) => (v) => typeof v === "number" && v >= min && v <= max
+const hexFor = (v) => typeof v === "string" && HEX.test(v)
+const THEME = {
+  colors: [ROLES, hexFor, "a hex color like #23408e"], dark: [ROLES, hexFor, "a hex color like #23408e"], darkFill: [ROLES, hexFor, "a hex color like #23408e"],
+  fonts: [["heading", "body"], (v) => Object.hasOwn(FONTS, v), `one of ${Object.keys(FONTS).join(", ")}`],
+  sizes: [["h1", "h2", "h3", "body"], within(12, 80), "12 to 80"],
+  button: [["radius", "size", "padV", "padH"], within(0, 80), "0 to 80"]
+}
+export function validateTheme(theme, at = "theme") {
+  if (theme === undefined) return []
+  if (!isMap(theme)) return [{path: at, message: "must be an object"}]
+  return Object.entries(theme).flatMap(([group, values]) => {
+    if (!Object.hasOwn(THEME, group)) return [{path: `${at}.${group}`, message: `is not a brand setting. Settings: ${Object.keys(THEME).join(", ")}`}]
+    if (!isMap(values)) return [{path: `${at}.${group}`, message: "must be an object"}]
+    const [keys, ok, takes] = THEME[group]
+    return Object.entries(values).flatMap(([k, v]) => !keys.includes(k) ? [{path: `${at}.${group}.${k}`, message: `must be one of ${keys.join(", ")}`}] : ok(v) ? [] : [{path: `${at}.${group}.${k}`, message: `must be ${takes}, got ${JSON.stringify(v)}`}])
+  })
+}
+
+export function validate(doc) {
+  const broken = shape(doc)
+  if (broken.length) return broken
+  const errors = validateTheme(doc.theme), ids = new Set()
+  for (const {block, parent} of walk(doc.blocks)) {
+    const at = `${block.type || "block"} ${block.id}`
+    if (!Object.hasOwn(BLOCKS, block.type)) { errors.push({path: at, message: `unknown block type ${JSON.stringify(block.type)}. Use one of ${Object.keys(BLOCKS).join(", ")}`}); continue }
+    if (ids.has(block.id)) errors.push({path: at, message: "id is used twice"})
+    ids.add(block.id)
+    if (block.type === "columns" && parent) errors.push({path: at, message: "columns cannot go inside columns"})
+    if (block.type === "columns" && !(block.columns?.length >= 2 && block.columns.length <= 4)) errors.push({path: at, message: "needs 2 to 4 columns"})
+    const fields = fieldsOf(block.type)
+    for (const group of ["props", "style"]) for (const [k, v] of Object.entries(block[group] || {})) {
+      if (!Object.hasOwn(fields[group], k)) errors.push({path: `${at} ${group}.${k}`, message: `not a setting of ${block.type}. Settings: ${Object.keys(fields[group]).join(", ")}`})
+      else checkValue(fields[group][k], v, `${at} ${group}.${k}`, errors)
+    }
+    for (const [k, v] of Object.entries(block.mobile || {})) {
+      if (k === "hidden") { if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"}) }
+      else if (!Object.hasOwn(fields.style, k) || !fields.style[k].mobile) errors.push({path: `${at} mobile.${k}`, message: "cannot be changed for phones only"})
+      else checkValue(fields.style[k], v, `${at} mobile.${k}`, errors)
+    }
+  }
+  return errors
+}
+
+// "after" is resolved as each operation runs, because positions shift inside a batch.
+function settle(doc, to = {}) {
+  if (!to.after) return to
+  const hit = find(doc, to.after)
+  if (!hit) throw new InvalidEdit([{path: `after ${to.after}`, message: "not found"}])
+  return {parent: hit.parent?.block.id, column: hit.parent?.column, index: hit.index + 1}
+}
+const listFor = (doc, to) => to?.parent ? find(doc, to.parent)?.block.columns?.[to.column ?? 0] : doc.blocks
+const sweep = (o) => { for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === null) delete o[k] }
+
+const OPS = {
+  insert(doc, {block, to}) {
+    to = settle(doc, to)
+    const list = listFor(doc, to)
+    if (!list) throw new InvalidEdit([{path: `block ${to.parent}`, message: "not found"}])
+    list.splice(Math.min(to.index ?? list.length, list.length), 0, structuredClone(block))
+  },
+  update(doc, {id, props, style, mobile}) {
+    const {block} = need(doc, id)
+    Object.assign(block.props, props)
+    if (props?.text !== undefined && BLOCKS[block.type].text !== "plain") block.props.text = clean(props.text)
+    Object.assign(block.style, style); Object.assign(block.mobile ||= {}, mobile)
+    sweep(block.style); sweep(block.mobile)
+  },
+  remove(doc, {id}) { const {list, index} = need(doc, id); list.splice(index, 1) },
+  move(doc, {id, to}) {
+    const {block, list, index} = need(doc, id)
+    to = settle(doc, to)
+    const target = listFor(doc, to)
+    if (!target) throw new InvalidEdit([{path: `block ${to.parent}`, message: "not found"}])
+    list.splice(index, 1)
+    target.splice(list === target && to.index > index ? to.index - 1 : to.index, 0, block)
+  },
+  set(doc, {id, block}) { const {list, index} = need(doc, id); list[index] = structuredClone(block) },
+  theme(doc, {patch}) { doc.theme = merge(doc.theme || {}, patch) },
+  meta(doc, {patch}) { Object.assign(doc.meta, patch) },
+  replace(doc, {doc: next}) { for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, structuredClone(next)) }
+}
+function need(doc, id) {
+  const hit = find(doc, id)
+  if (!hit) throw new InvalidEdit([{path: `block ${id}`, message: "not found. It may have been deleted"}])
+  return hit
+}
+export const merge = (a, b) => {
+  const out = {...a}
+  for (const [k, v] of Object.entries(b)) {
+    if (v === null) delete out[k]
+    else out[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(a?.[k] || {}, v) : v
+  }
+  return out
+}
+
+// All or nothing: a bad operation leaves the document as it was.
+export function apply(doc, ops) {
+  const next = structuredClone(doc)
+  for (const op of ops) {
+    if (!OPS[op.op]) throw new InvalidEdit([{path: "op", message: `unknown operation ${JSON.stringify(op.op)}. Use one of ${Object.keys(OPS).join(", ")}`}])
+    OPS[op.op](next, op)
+  }
+  const errors = validate(next)
+  if (errors.length) throw new InvalidEdit(errors)
+  return next
+}
+
+// Blocks that changed place between two documents: the fewest that explain it.
+function movedIds(a, z) {
+  const home = (doc) => { const m = new Map(); for (const {block, parent} of walk(doc.blocks)) m.set(block.id, parent ? `${parent.block.id}/${parent.column}` : ""); return m }
+  const from = home(a), to = home(z), out = new Set(), lists = {}
+  for (const [id, list] of to) { if (!from.has(id)) continue; if (from.get(id) !== list) out.add(id); else (lists[list] ||= []).push(id) }
+  const rank = new Map([...from.keys()].map((id, i) => [id, i]))
+  for (const ids of Object.values(lists)) {
+    // Longest run still in the old order stays; the rest moved.
+    const best = ids.map((id) => [id])
+    for (let i = 0; i < ids.length; i++) for (let j = 0; j < i; j++) if (rank.get(ids[j]) < rank.get(ids[i]) && best[j].length >= best[i].length) best[i] = [...best[j], ids[i]]
+    const stay = new Set(best.reduce((x, y) => y.length > x.length ? y : x, []))
+    for (const id of ids) if (!stay.has(id)) out.add(id)
+  }
+  return out
+}
+// Where a block sat in `a`, said in terms of what is around it in `now`.
+function spot(a, now, hit) {
+  const before = hit.list.slice(0, hit.index).findLast((b) => { const n = find(now, b.id); return n && n.parent?.block.id === hit.parent?.block.id && n.parent?.column === hit.parent?.column })
+  return before ? {after: before.id} : {parent: hit.parent?.block.id, column: hit.parent?.column, index: 0}
+}
+
+export const copy = (block) => {
+  const b = structuredClone(block)
+  for (const hit of walk([b])) hit.block.id = newId()
+  return b
+}
+
+// One history for typing, dragging, settings and agent edits. Each entry is a
+// whole document, so undo can never half-apply.
+export class History {
+  constructor(doc, label = "Opened the draft") { this.entries = [{doc, label, by: "you", at: Date.now()}]; this.index = 0 }
+  get doc() { return this.entries[this.index].doc }
+  get canUndo() { return this.index > 0 }
+  get canRedo() { return this.index < this.entries.length - 1 }
+  commit(ops, {label = "Edit", by = "you", merge: key = null, run = null} = {}) {
+    const doc = apply(this.doc, ops), top = this.entries[this.index], now = Date.now()
+    const joins = run ? top.run === run && this.index === this.entries.length - 1 : key && top.key === key && this.index === this.entries.length - 1 && now - top.at < 1200
+    this.entries.length = this.index + 1
+    if (joins) Object.assign(top, {doc, at: now, ...(run ? {label} : {})})
+    else { this.entries.push({doc, label, by, at: now, key, run}); this.index++ }
+    return doc
+  }
+  seal() { this.entries[this.index].key = null }
+  undo() { if (this.canUndo) this.index--; return this.doc }
+  redo() { if (this.canRedo) this.index++; return this.doc }
+  // Takes back one agent run even after the person edited in between. Blocks the
+  // person changed since are left alone, and their ids are returned.
+  undoRun(run) {
+    const last = this.entries.findLastIndex((e, i) => i <= this.index && e.run === run)
+    if (last < 0) return {kept: []}
+    if (last === this.index && this.entries[last - 1] && this.entries.filter((e) => e.run === run).length === 1) { this.index--; return {kept: []} }
+    const kept = []
+    let now = this.doc, changes = 0
+    const shallow = (b) => b && JSON.stringify({...b, columns: b.columns?.length})
+    for (let i = last; i > 0; i--) {
+      if (this.entries[i].run !== run) continue
+      const a = this.entries[i - 1].doc, z = this.entries[i].doc
+      const moved = movedIds(a, z), ids = new Set([...walk(a.blocks), ...walk(z.blocks)].map((h) => h.block.id))
+      for (const id of ids) {
+        const was = find(a, id), then = find(z, id), cur = find(now, id), edited = shallow(was?.block) !== shallow(then?.block)
+        if (!edited && !moved.has(id)) continue
+        if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (was || cur) kept.push(id); continue }
+        if (!cur && was && then) continue
+        const step = []
+        if (!was) step.push({op: "remove", id})
+        else if (!then) step.push({op: "insert", block: was.block.columns ? {...was.block, columns: was.block.columns.map(() => [])} : was.block, to: spot(a, now, was)})
+        else {
+          if (edited) step.push({op: "set", id, block: was.block.columns ? {...was.block, columns: cur.block.columns} : was.block})
+          if (moved.has(id)) step.push({op: "move", id, to: spot(a, now, was)})
+        }
+        try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }
+      }
+      const theme = JSON.stringify(a.theme) !== JSON.stringify(z.theme) && JSON.stringify(now.theme) === JSON.stringify(z.theme)
+      const meta = Object.fromEntries(Object.keys(z.meta || {}).filter((k) => a.meta?.[k] !== z.meta[k] && now.meta?.[k] === z.meta[k]).map((k) => [k, a.meta?.[k]]))
+      if (theme || Object.keys(meta).length) { now = {...now, theme: theme ? a.theme : now.theme, meta: {...now.meta, ...meta}}; changes++ }
+    }
+    for (const e of this.entries) if (e.run === run) e.run = null
+    if (changes) this.commit([{op: "replace", doc: now}], {label: "Undid the agent’s work, kept yours"})
+    return {kept: [...new Set(kept)]}
+  }
+  restore(i) { const e = this.entries[i]; return this.commit([{op: "replace", doc: e.doc}], {label: `Went back to “${e.label}”`}) }
+}

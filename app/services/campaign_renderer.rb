@@ -1,7 +1,7 @@
 # Renders a Campaign's body into per-recipient HTML + text, performing
 # variable substitution against the Subscriber's name / email / custom_attributes.
 #
-# Two authoring paths are supported:
+# Three authoring paths are supported:
 #
 #   1. Markdown body (preferred): `campaign.body_markdown` is rendered to HTML
 #      with commonmarker (SAFE — no raw HTML pass-through) and substituted into
@@ -12,7 +12,13 @@
 #      kept working so existing campaigns don't break, but is no longer the
 #      foregrounded authoring path.
 #
-# After body resolution the pipeline is the same in both paths:
+#   3. Blocks: `campaign.body_blocks`, when present, is the whole email and
+#      wins over the other two. EmailBlocks compiles it once per campaign with
+#      the Liquid tags left in; here each recipient's details are filled into
+#      that HTML. It skips Premailer, because the compiler already writes
+#      inline styles.
+#
+# After body resolution the pipeline is the same in the first two paths:
 #
 #   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
 #     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
@@ -139,7 +145,9 @@ class CampaignRenderer
   end
 
   def render_html
-    @render_html ||= begin
+    @render_html ||= if @campaign.body_blocks?
+      neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
+    else
       raw_html = Mjml::Parser.new(nil, resolved_mjml).render
       # mjml-rails swallows compile errors outside development and returns "".
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
@@ -634,7 +642,8 @@ class CampaignRenderer
   PREHEADER_SPACER = ("&#847;&zwnj;&nbsp;" * 90).freeze
 
   def add_preheader(html, preheader)
-    return html if preheader.blank? || mjml_source.to_s.include?("<mj-preview")
+    return html if preheader.blank?
+    return html if !@campaign.body_blocks? && mjml_source.to_s.include?("<mj-preview")
 
     div = %(<div style="#{PREHEADER_STYLE}" aria-hidden="true">#{ERB::Util.html_escape(preheader)}#{PREHEADER_SPACER}</div>)
     html.sub(/<body\b[^>]*>/i) { |tag| "#{tag}#{div}" }
