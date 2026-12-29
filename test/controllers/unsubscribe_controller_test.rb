@@ -39,7 +39,7 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
 
   test "the page's button is a plain form back to the same address, and unsubscribes" do
     path = link
-    get path
+    with_forgery_protection { get path }
     form = css_select("form").sole
     # No token is sent, because a mail app's POST has none and isn't checked.
     # Turbo would ignore the answer, which isn't a redirect.
@@ -55,19 +55,17 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
 
   # What Gmail and Apple Mail do (RFC 8058): one POST and nothing before it.
   test "one-click POST unsubscribes without a visit, a cookie or a token" do
-    original = ActionController::Base.allow_forgery_protection
-    ActionController::Base.allow_forgery_protection = true
-    # Protection is really on: another form is refused without its token.
-    post "/users/sign_in", params: {user: {email: "x@example.com"}}
-    assert_response :unprocessable_entity
-    reset!
+    with_forgery_protection do
+      # It is really on: another form is refused without its token.
+      post "/users/sign_in", params: {user: {email: "x@example.com"}}
+      assert_response :unprocessable_entity
+      reset!
 
-    assert_empty cookies.to_hash
-    post link, params: "List-Unsubscribe=One-Click", headers: {"CONTENT_TYPE" => "application/x-www-form-urlencoded"}
-    assert_response :success
-    assert_not @subscriber.reload.subscribed
-  ensure
-    ActionController::Base.allow_forgery_protection = original
+      assert_empty cookies.to_hash
+      post link, params: "List-Unsubscribe=One-Click", headers: {"CONTENT_TYPE" => "application/x-www-form-urlencoded"}
+      assert_response :success
+      assert_not @subscriber.reload.subscribed
+    end
   end
 
   test "opening the link after unsubscribing shows the done page and changes nothing" do
@@ -316,6 +314,15 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  # Off in tests, unlike in the live app.
+  def with_forgery_protection
+    original = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    yield
+  ensure
+    ActionController::Base.allow_forgery_protection = original
+  end
 
   def capture_writes
     writes = []

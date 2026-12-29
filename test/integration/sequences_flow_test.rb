@@ -69,7 +69,7 @@ class SequencesFlowTest < Api::V1::Test
     subscriber = @team.subscribers.find_by!(external_id: "user-1")
     tick!
 
-    get URI(UnsubscribeUrlHelper.url_for(subscriber: subscriber)).path
+    post URI(UnsubscribeUrlHelper.url_for(subscriber: subscriber)).path
     assert_response :success
     assert_not subscriber.reload[:subscribed]
 
