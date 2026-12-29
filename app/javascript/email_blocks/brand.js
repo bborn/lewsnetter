@@ -44,11 +44,14 @@ const PAPERS = ["paper", "tint", "canvas"]
 export function recolor(role, hex, brand) {
   const patch = {colors: {[role]: hex}}
   if (PAPERS.includes(role)) return patch
-  patch.dark = {[role]: toward(hex, "#ffffff", (c) => contrast(c, brand.dark.paper) >= 5.5)}
+  // Words are read for longer than a link or a line, so they get more.
+  patch.dark = {[role]: toward(hex, "#ffffff", (c) => contrast(c, brand.dark.paper) >= (role === "ink" ? 13 : 5.5))}
   if (role === "line") return patch
-  // Text on a middling color is near black in both modes, so the color stays too.
-  if (textOn({...brand, colors: {...brand.colors, [role]: hex}}, role).startsWith("#")) return {...patch, darkFill: {[role]: hex}}
-  const deep = toward(hex, "#000000", (c) => contrast(c, brand.dark.ink) >= 4.5)
+  // White or near black text is the same in both modes, so the color stays too.
+  // Only a color that takes the words' own color has to go deep.
+  const text = textOn({...brand, colors: {...brand.colors, [role]: hex}}, role)
+  if (text.startsWith("#")) return {...patch, darkFill: {[role]: hex}}
+  const deep = text === "on" ? hex : toward(hex, "#000000", (c) => contrast(c, brand.dark.ink) >= 4.5)
   // Black on black would hide a button's edges.
   patch.darkFill = {[role]: toward(deep, "#ffffff", (c) => contrast(c, brand.dark.paper) >= 1.2)}
   return patch

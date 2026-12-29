@@ -58,7 +58,7 @@ function Look() {
   return <>
     <p className="note">Colors and type for this email only. {editor.urls.brand && <><a href={editor.urls.brand} target="_blank" rel="noreferrer">Your brand</a> sets them for every email.</>}</p>
     {Object.keys(doc.theme || {}).length > 0 && <div className="look-actions"><button type="button" className="btn tiny" onClick={() => editor.resetTheme()}>Go back to your brand</button>
-      {editor.urls.brand && <button type="button" className="btn tiny" disabled={editor.state.savingBrand} onClick={() => editor.saveToBrand()}>Use for every email</button>}</div>}
+      {editor.urls.brand && <button type="button" className="btn tiny" disabled={editor.state.savingBrand} onClick={() => editor.saveToBrand()}>Make this your brand</button>}</div>}
     <h2>Colors</h2>
     <div className="colors">{COLOR_ROLES.map(([role, label]) => <label className="color-row" key={role}>
       <input type="color" value={look.colors[role]} onChange={(e) => editor.setColor(role, e.target.value, label)} />

@@ -212,6 +212,11 @@ test("any brand color stays readable in light and dark, and keeps its hue in dar
   }
 })
 
+test("in dark mode, words in a color of their own stay bright and a deep brand color stays as it is", () => {
+  const brand = kitFrom(recolor("ink", "#29353c", PLAIN)); assert.ok(contrast(brand.dark.ink, brand.dark.paper) >= 12.9)
+  assert.equal(recolor("primary", "#146dc7", brand).darkFill.primary, "#146dc7")
+})
+
 test("the logo is a picture when the kit has one, and the name when it doesn't or when asked", async () => {
   assert.match(await draw(branded(), "logo"), />Northlight</)
   const html = await draw(branded({logo: {...logo, dark: undefined}}), "logo", {href: "https://a.example"})

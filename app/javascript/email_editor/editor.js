@@ -131,7 +131,7 @@ export class Editor {
     this.update({savingBrand: false})
     if (reply?.status === 409 && answer?.kit) { this.useKit(answer.kit); return this.say("Someone changed your brand just now, so this email shows theirs. Try again to replace it.") }
     if (!reply?.ok || !answer?.kit) return this.say(answer?.errors?.[0] || "That didn’t save. Check your connection and try again.")
-    this.useKit(answer.kit); this.resetTheme(); this.say("Every email you haven’t sent has this look now")
+    this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
   }
   useKit(kit) {
     const {name, address, logo} = this.brand
