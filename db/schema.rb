@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -106,6 +106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "status", default: "initiated"
+    t.datetime "overdue_since"
     t.index ["provider_subscription_type", "provider_subscription_id"], name: "index_billing_subscriptions_on_provider_subscription"
     t.index ["team_id"], name: "index_billing_subscriptions_on_team_id"
   end

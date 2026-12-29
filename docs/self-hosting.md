@@ -429,7 +429,7 @@ Not covered yet: billing pages, and the public landing, pricing and facts pages.
 
 ## Billing (optional)
 
-Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
+Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES and to send, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
 
 To turn it on:
 

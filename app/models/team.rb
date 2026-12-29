@@ -76,8 +76,8 @@ class Team < ApplicationRecord
     Teams::SampleDataSeeder.call(self)
   end
 
-  # The only paywalled action is connecting SES (saving AWS credentials).
-  # Everything else in the app is free. A team passes the gate if it has
+  # The only paywalled actions are connecting SES (saving AWS credentials) and
+  # sending (Teams::Subscribed#sending_paid_for?). Everything else in the app is free. A team passes the gate if it has
   # an active billing subscription, or if any member with a verified email
   # matches the comma-separated BILLING_EXEMPT_EMAILS allowlist (operator
   # accounts).

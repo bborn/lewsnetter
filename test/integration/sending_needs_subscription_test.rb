@@ -1,0 +1,138 @@
+require "test_helper"
+require "support/billing_test_helper"
+require "support/fake_ses"
+
+# Where billing is on, a team's emails go out while it has a subscription, and
+# for 14 days after a declined card.
+class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
+  include BillingTestHelper
+  include FakeSes
+  include ActiveJob::TestHelper
+
+  def queue_adapter_for_test = ActiveJob::QueueAdapters::TestAdapter.new
+
+  setup do
+    ses
+    @user.verify_email!
+    @user.update!(time_zone: "Central Time (US & Canada)")
+    @exempt = ENV["BILLING_EXEMPT_EMAILS"]
+    ENV["BILLING_EXEMPT_EMAILS"] = ""
+  end
+
+  teardown { ENV["BILLING_EXEMPT_EMAILS"] = @exempt }
+
+  def subscribe(status) = create_stripe_subscription(@team, status:, stripe_subscription_id: "sub_1").generic_subscription
+
+  # What goes out by now, including from jobs that queue others.
+  def mails
+    ActionMailer::Base.deliveries.clear
+    nil until perform_enqueued_jobs(at: Time.current).zero?
+    ActionMailer::Base.deliveries
+  end
+
+  {"trialing" => true, "active" => true, "canceling" => true, "overdue" => true,
+   "canceled" => false, "initiated" => false, "pending" => false, nil => false}.each do |status, sends|
+    test "a subscription that is #{status.inspect} #{sends ? "sends" : "doesn't send"}" do
+      subscribe(status)
+      assert_equal sends, @team.sending_paid_for?
+      SendCampaignJob.perform_now(campaign.id)
+      assert_equal sends, @calls.any?
+    end
+  end
+
+  test "every team sends without billing, and an exempt one with it" do
+    assert_not @team.sending_paid_for?
+    ENV["BILLING_EXEMPT_EMAILS"] = @user.email
+    assert @team.sending_paid_for?
+    ENV["BILLING_EXEMPT_EMAILS"] = ""
+    ENV.delete("STRIPE_SECRET_KEY")
+    assert @team.sending_paid_for?
+  end
+
+  test "a due campaign goes back to draft and says why" do
+    due = campaign(status: "scheduled", scheduled_for: 1.minute.ago)
+    perform_enqueued_jobs(except: ActionMailer::MailDeliveryJob) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal ["draft", CampaignSendCheck::NOT_PAID], [due.reload.status, due.unscheduled_reason]
+    assert_empty @calls
+  end
+
+  test "a sequence waits, and carries on once it's paid" do
+    subscribe("active")
+    sequence = sequence_with("Welcome")
+    @team.billing_subscriptions.sole.update!(status: "canceled")
+    enrollment = sequence.enroll!(@a)
+    SequenceStepSendJob.perform_now(enrollment.id, 0)
+    assert_empty @calls
+    assert_includes sequence.reload.sending_blocked_reason, CampaignSendCheck::NOT_PAID
+
+    subscribe("active")
+    travel(2.hours) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+    assert_equal 1, @calls.size
+  end
+
+  test "a declined card gives 14 days, with an email at once and one 3 days before the end" do
+    freeze_time
+    subscription = subscribe("active")
+    subscription.update!(status: "overdue")
+    subscription.update!(status: "overdue", cycle_ends_at: 1.month.from_now)
+    assert_equal 14.days.from_now, @team.sending_stops_at
+
+    first = mails.sole
+    assert_equal [[@user.email], "Your card was declined"], [first.to, first.subject]
+    stops_at = I18n.l(14.days.from_now.in_time_zone("Central Time (US & Canada)"), format: "%A, %B %-d at %-I:%M %p %Z")
+    [first.html_part, first.text_part].each do |part|
+      assert_includes Nokogiri::HTML(part.decoded).text.squish, "keep going out as normal until #{stops_at}"
+    end
+
+    travel 11.days
+    assert_match(/\ASending stops on /, mails.sole.subject)
+    assert_empty enqueued_jobs
+
+    travel 3.days - 1.minute
+    assert @team.sending_paid_for?
+    travel 2.minutes
+    assert_not @team.sending_paid_for?
+    assert_nil @team.sending_stops_at
+  end
+
+  test "no second email once the card works, and a later one starts over" do
+    subscription = subscribe("active")
+    subscription.update!(status: "overdue")
+    mails
+    subscription.update!(status: "active")
+    assert_nil @team.sending_stops_at
+    travel 10.days
+    subscription.update!(status: "overdue")
+    assert_equal ["Your card was declined"], mails.map(&:subject)
+    travel 2.days
+    assert_empty mails
+    travel 9.days
+    assert_equal 1, mails.size
+  end
+
+  test "no email to an unverified admin, or when the team doesn't have to pay" do
+    @user.update_columns(email_verified_at: nil)
+    subscription = subscribe("overdue")
+    assert_empty mails
+    @user.verify_email!
+    ENV["BILLING_EXEMPT_EMAILS"] = @user.email
+    subscription.update!(status: "active")
+    subscription.update!(status: "overdue")
+    assert_empty mails
+  end
+
+  test "every page says that the card was declined, or that sending has stopped" do
+    sign_in @user
+    text = ->(path = account_team_campaigns_path(@team)) { get(path) && Nokogiri::HTML(response.body).text.squish }
+    subscription = subscribe("active")
+    assert_not_includes text.call, "Sending has stopped"
+    subscription.update!(status: "overdue")
+    assert_includes text.call, "Your emails go out as normal until"
+    travel 15.days
+    assert_includes text.call, "Sending has stopped"
+    assert_select "a[href='#{account_team_billing_subscriptions_path(@team)}']", text: "Go to Billing"
+    assert_equal 1, text.call(account_team_email_sending_path(@team)).scan(/Sending has stopped|Subscription required/).size
+    @team.ses_configuration.destroy!
+    assert_not_includes text.call, "Sending has stopped"
+  end
+end
