@@ -33,7 +33,6 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     @campaign.reload
     assert_equal "A new subject", @campaign.subject
     assert_equal "draft", @campaign.status
-    assert_nil @campaign.scheduled_for
     follow_redirect!
     assert_match "scheduled again", response.body
   end

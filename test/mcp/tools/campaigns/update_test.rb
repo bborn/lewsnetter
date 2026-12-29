@@ -84,14 +84,13 @@ module Mcp
           end
         end
 
-        test "editing a scheduled campaign puts it back to draft and clears the time" do
+        test "editing a scheduled campaign puts it back to draft" do
           campaign = @team.campaigns.create!(subject: "Approved", body_markdown: "Approved body", status: "scheduled", scheduled_for: 1.day.from_now)
 
           result = Update.new.invoke(arguments: {"id" => campaign.id, "body_markdown" => "Edited"}, context: @ctx)
 
           campaign.reload
           assert_equal "draft", campaign.status
-          assert_nil campaign.scheduled_for
           assert_equal "draft", result[:campaign][:status]
         end
 

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class CampaignTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @team = create(:team)
     @sender = @team.sender_addresses.create!(
@@ -552,6 +554,7 @@ class CampaignTest < ActiveSupport::TestCase
 
     assert_equal "News", @campaign.label_string
   end
+
   test "editing what a scheduled campaign sends puts it back to draft" do
     team = @campaign.team
     other_segment = team.segments.create!(name: "Other", definition: {"predicate" => "subscribed = 1"})
@@ -564,9 +567,24 @@ class CampaignTest < ActiveSupport::TestCase
       campaign.update!(attr => value)
       campaign.reload
       assert_equal "draft", campaign.status, attr.to_s
-      assert_nil campaign.scheduled_for, attr.to_s
       assert campaign.unscheduled_reason.present?, attr.to_s
     end
+  end
+
+  test "an edited campaign keeps a time that is still ahead, but doesn't go out then" do
+    at = 1.day.from_now.change(usec: 0)
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: at, all_subscribers_confirmed: true)
+    campaign.update!(subject: "Changed")
+    assert_equal ["draft", at], [campaign.reload.status, campaign.scheduled_for]
+
+    assert_no_enqueued_jobs(only: SendCampaignJob) { ScheduledCampaignDispatchJob.perform_now(now: at + 1.minute) }
+    assert_equal "draft", campaign.reload.status
+  end
+
+  test "an edited campaign loses a time that has passed" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.minute.ago)
+    campaign.update!(subject: "Changed")
+    assert_equal ["draft", nil], [campaign.reload.status, campaign.scheduled_for]
   end
 
   test "changing only the time of a scheduled campaign keeps it scheduled" do
