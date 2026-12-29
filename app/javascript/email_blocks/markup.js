@@ -87,3 +87,21 @@ export const fillTags = (html, person, wrap = (v) => v) => html.split(/(<[^>]*>)
     const value = esc(person?.[name] || fallback || "")
     return part[0] === "<" ? value : wrap(value, name, !person?.[name])
   })).join("")
+// What is left of a text without its merge tags, for rules about length. One
+// pass, so no input can make it slow.
+export function withoutTags(value) {
+  const s = String(value ?? ""), found = {}
+  // Where `mark` is next, at or after `from`. Remembered, so nothing is read twice.
+  const next = (mark, from) => {
+    if (!(found[mark] >= from)) { const at = s.indexOf(mark, from); found[mark] = at < 0 ? Infinity : at }
+    return found[mark]
+  }
+  let out = "", kept = 0, i = 0
+  for (;;) {
+    const value = next("{{", i), logic = next("{%", i), at = Math.min(value, logic)
+    if (at === Infinity) return out + s.slice(kept)
+    const end = next(value < logic ? "}}" : "%}", at + 2)
+    if (end === Infinity) i = at + 1
+    else { out += s.slice(kept, at); kept = i = end + 2 }
+  }
+}

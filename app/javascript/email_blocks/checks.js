@@ -2,7 +2,7 @@
 // "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
 // Rails judges `legal` ones on the finished email instead, by its own rules.
 import {brandFor, resolve, CLIP, bytes} from "./compile.js"
-import {contrast, roleHex, textOn, buttonOn} from "./brand.js"
+import {contrast, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {clean, plain, TAG} from "./markup.js"
 
@@ -22,12 +22,17 @@ export function check(doc, baseBrand, html = "") {
     if (b.columns?.some((c) => !c.length)) add("fix", b.id, "A column is empty", "It leaves a hole. Fill it, or use fewer columns.")
     if (b.type === "button" && !b.props.href) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
     if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
-    if (/href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
+    if (/<a href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
 
     for (const [, name, fallback] of (b.props.text || "").matchAll(TAG))
       if (!fallback && name !== "unsubscribe_url") add("fix", b.id, `${name.replace(/_/g, " ")} has no fallback`, "People without one on file will see a gap.")
 
-    // Contrast is measured in light and in dark.
+    // Contrast is measured in light and in dark. The footer holds the way out,
+    // so one nobody can see stops the send.
+    if (b.type === "footer") {
+      const [ratio, dark] = [false, true].map((d) => [contrast(roleHex(brand, quietOn(brand, bg), {dark: d}), roleHex(brand, bg, {dark: d, fill: true})), d]).sort((x, y) => x[0] - y[0])[0]
+      if (ratio < 4.5) add(ratio < 3 ? "stop" : "fix", b.id, `The footer is hard to read${dark ? " in dark mode" : ""}`, `Contrast is ${ratio.toFixed(1)} to 1. It needs 4.5. Change the quiet text color or the footer's background.`)
+    }
     for (const dark of [false, true]) {
       const pick = pairFor(b, s, brand, dark, bg)
       if (!pick) continue

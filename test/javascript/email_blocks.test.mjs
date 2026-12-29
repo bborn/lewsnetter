@@ -8,7 +8,7 @@ import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javas
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
-import {clean, plain} from "../../app/javascript/email_blocks/markup.js"
+import {clean, plain, withoutTags} from "../../app/javascript/email_blocks/markup.js"
 import {FONTS, PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
@@ -108,11 +108,19 @@ test("whatever passes the rules compiles, with as little as they allow", async (
   assert.ok(wrong(block("text", {}, {size: null}))); assert.ok(wrong(block("social", {links: null})))
 })
 
+test("merge tags don't count toward a length, and image addresses may hold them", () => {
+  assert.equal(withoutTags('Hi {{ first_name | default: "you" }}{% if a %}, b{% endif %} {{ open'), "Hi , b {{ open")
+  assert.equal(wrong(block("button", {text: '{{ first_name | default: "Friend" }}, ' + "x".repeat(50), href: "https://a.example"})), "")
+  assert.match(wrong(block("button", {text: "x".repeat(61), href: "https://a.example"})), /60 characters or fewer, not counting merge tags, got 61/)
+  for (const src of ["https://a.example/{{ first_name }}.png", "{{ photo }}", '{{ photo | default: "https://a.example/x.png" }}']) assert.equal(wrong(block("image", {src})), "", src)
+  for (const src of ["https://a.example/a b.png", "{{ photo }} x", '{{ photo }}"x', "http://a.example/{{ x }}", "x{{ photo }}"]) assert.ok(wrong(block("image", {src})), src)
+})
+
 test("no text can make the rules slow", () => {
   const started = performance.now()
-  for (const bit of ["<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
+  for (const bit of ["{{ x }}", "{{%}", "<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
     const text = bit.repeat(49_000 / bit.length) + end
-    clean(text); plain(text); validate(block("text", {text}))
+    clean(text); plain(text); withoutTags(text); validate(block("text", {text}))
   }
   assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`)
   assert.match(wrong(block("text", {text: "x".repeat(50_001)})), /under 50 KB/)
