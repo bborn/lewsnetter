@@ -148,6 +148,7 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
 - `env.clear.LEWSNETTER_LEGAL_ENTITY` → your company's legal name, used in the terms, privacy policy and DPA (and `LEWSNETTER_LEGAL_ADDRESS` to show its address). Replace or remove the value in the shipped `deploy.yml`
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Apps that are already connected keep what they had
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_233453) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -359,7 +359,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_230000) do
     t.string "description"
     t.datetime "last_used_at"
     t.boolean "provisioned", default: false
+    t.string "connection_id"
     t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
+    t.index ["connection_id"], name: "index_oauth_access_tokens_on_connection_id"
     t.index ["refresh_token"], name: "index_oauth_access_tokens_on_refresh_token", unique: true
     t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
