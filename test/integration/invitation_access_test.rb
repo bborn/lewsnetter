@@ -88,4 +88,23 @@ class InvitationAccessTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     assert_not_includes response.body, accept_account_invitation_path(@invitation.uuid)
   end
+
+  test "the inviter's name is escaped on the invitation page" do
+    @admin.update!(first_name: "<img src=x onerror=alert(1)>")
+    sign_in @outsider
+    get account_invitation_path(@invitation.uuid)
+
+    assert_response :success
+    assert_includes response.body, "&lt;img src=x onerror=alert(1)&gt;"
+    assert_not_includes response.body, "<img src=x"
+  end
+
+  test "the invitation email escapes the inviter's name" do
+    @admin.update!(first_name: "<img src=x onerror=alert(1)>")
+    mail = UserMailer.invited(@invitation.uuid)
+    body = mail.html_part ? mail.html_part.body.to_s : mail.body.to_s
+
+    assert_includes body, "&lt;img src=x onerror=alert(1)&gt;"
+    assert_not_includes body, "<img src=x"
+  end
 end
