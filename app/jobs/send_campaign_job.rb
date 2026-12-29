@@ -45,6 +45,12 @@
 # person starts when there's no room becomes scheduled, or due to resume, and
 # the scheduler starts it when another has finished.
 #
+# A campaign that is bigger than what its AWS account may still send today
+# (Ses::DailyLimit) isn't started, unless a person chose to spread it over
+# several days. Then a run sends one part, stops as failed, and resume_at
+# brings the next part a day later. Whoever isn't in a part has no Delivery, so
+# the next run finds them. stats["left_today"] is what the part has left.
+#
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
 # Delivery with status "skipped", which keeps a resume from mailing them
@@ -57,6 +63,10 @@ class SendCampaignJob < ApplicationJob
   # Counted from the last time the send got anywhere.
   RESUME_WAITS = [5.minutes, 15.minutes, 1.hour, 3.hours].freeze
   QUIET_FOR = 1.minute
+  # From the end of a part, because Amazon counts the last 24 hours. If there
+  # was too little left to send any, something else is using the account.
+  NEXT_PART = 24.hours
+  LOOK_AGAIN = 1.hour
   KEEPS_STOPPING = "This send kept stopping partway without mailing anyone, so it waits for you to press Resume."
   CUT_OFF = "The app stopped in the middle of this send, so it waits for you to press Resume."
   CHANGED = "Its template, sender or segment changed while it was sending, so it waits for you to press Resume."
@@ -96,6 +106,7 @@ class SendCampaignJob < ApplicationJob
     # A job from before campaigns had their own queue would stay on the old one.
     return retry_job(wait: QUIET_FOR, queue: :campaigns) unless quiet?(campaign)
 
+    Ses::Pace.refresh(campaign.team) if campaign.spread_over_days?
     send_claimed_campaign(campaign) if claim_campaign(campaign, resume: true, from_scheduler: true)
   end
 
@@ -126,6 +137,8 @@ class SendCampaignJob < ApplicationJob
     gap_skipped_count = campaign.stats["gap_skipped"].to_i
     errors = Array(campaign.stats["errors"])
     sent_before = sent_count
+    # Nil when it isn't spread, or there's no limit.
+    left_today = campaign.stats["left_today"]
     # Loads them too, so the whole run uses these versions.
     made_of = campaign.made_of
     # A worker thread that is replaced while the app runs on leaves this set
@@ -146,7 +159,8 @@ class SendCampaignJob < ApplicationJob
       seen_emails << subscriber.email.to_s.strip.downcase
     end
 
-    each_recipient_batch(campaign) do |batch|
+    each_recipient_batch(campaign) do |whole_batch|
+      batch = left_today ? whole_batch.first(left_today) : whole_batch
       unique_batch = []
       result = nil
       batch.each do |subscriber|
@@ -178,6 +192,7 @@ class SendCampaignJob < ApplicationJob
         failed_count += result.failed.size
         suppressed_count += result.suppressed.size
         duplicate_count += Array(result.already_delivered).size
+        left_today = [left_today - result.message_ids.size - result.unconfirmed.size, 0].max if left_today
         errors.concat(result.failed.map { |f| "#{f[:subscriber]&.email}: #{f[:error]}" })
 
         database { bump_last_contacted!(sendable, result) }
@@ -185,22 +200,30 @@ class SendCampaignJob < ApplicationJob
         database { gap.release(claim, Array(result.already_delivered).map(&:id), already_delivered: true) }
       end
 
+      day_over = campaign.spread_over_days? && result&.daily_limit
+      refusal = result&.refusal unless day_over
+
       stats = campaign.stats.dup
+      stats["left_today"] = left_today if left_today
       stats["sent"] = sent_count
       stats["failed"] = failed_count
       stats["suppressed"] = suppressed_count
       stats["duplicates"] = duplicate_count
       stats["gap_skipped"] = gap_skipped_count
       stats["errors"] = errors
-      stats["blocked_reason"] = result.refusal if result&.refusal
+      stats["blocked_reason"] = refusal if refusal
       unless still_ours(campaign) { campaign.update_column(:stats, stats) }
         Rails.logger.warn("[SendCampaignJob] Campaign #{campaign.id} was taken over by another run; stopping.")
         return
       end
-      if result&.refusal
+      if refusal
         return stop_for_now(campaign, retry_later: result.retry_later, progress: sent_count > sent_before, made_of: made_of)
       end
       return hand_over(campaign) if result&.interrupted
+      # Someone in this batch wasn't reached, so the send can't finish here.
+      if day_over || batch.size < whole_batch.size
+        return stop_for_now(campaign, next_part: true, progress: sent_count > sent_before, made_of: made_of)
+      end
     end
 
     finish(campaign)
@@ -245,7 +268,7 @@ class SendCampaignJob < ApplicationJob
       settled = campaign.deliveries.where(status: "sending").settle_interrupted!
       # A run that overlapped with this one mailed people it didn't count.
       counts = recovered_counts(campaign, settled: settled).slice("sent", "failed")
-      campaign.update!(status: "sent", sent_at: Time.current, stats: stats.merge(counts))
+      campaign.update!(status: "sent", sent_at: Time.current, stats: stats.except("left_today").merge(counts))
     end
   end
 
@@ -253,19 +276,21 @@ class SendCampaignJob < ApplicationJob
     still_ours(campaign) { carry_on_later(campaign, **options) }
   end
 
-  # Fails the send, to carry on by itself if retry_later. Call it in a
+  # Fails the send, to carry on by itself if retry_later, or to send the next
+  # part, which isn't a failed try. Call it in a
   # transaction: the template, sender and segment are compared in the one that
   # writes, so an edit is either seen here or clears resume_at right after.
-  def carry_on_later(campaign, retry_later:, progress:, made_of:)
+  def carry_on_later(campaign, progress:, made_of:, retry_later: false, next_part: false)
     stats = campaign.stats
-    tries = progress ? 0 : stats["automatic_resumes"].to_i
+    tries = (progress || next_part) ? 0 : stats["automatic_resumes"].to_i
     wait = RESUME_WAITS[tries] if retry_later
+    wait = progress ? NEXT_PART : LOOK_AGAIN if next_part
     if wait && Campaign.uncached { Campaign.find(campaign.id).made_of } != made_of
       wait = nil
       stats = stats.merge("blocked_reason" => [stats["blocked_reason"], CHANGED].compact.join(" "))
     end
     campaign.update_columns(status: "failed", resume_at: wait&.from_now, updated_at: Time.current,
-      stats: stats.merge("automatic_resumes" => tries + (wait ? 1 : 0)))
+      stats: stats.merge("automatic_resumes" => tries + ((wait && !next_part) ? 1 : 0)))
   end
 
   def database(&) = SesSender.with_database_retries(&)
@@ -284,6 +309,12 @@ class SendCampaignJob < ApplicationJob
         next false
       end
 
+      # One that already started keeps going until Amazon says no.
+      unless campaign.sending? || campaign.spread_over_days? || (problem = campaign.daily_limit_problem).nil?
+        refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
+        next false
+      end
+
       by_itself = campaign.sending? && from_scheduler
       tries = (by_itself && !cut_off?(campaign)) ? tries_without_progress(campaign) : {}
       if by_itself && (reason = reason_to_wait(campaign, tries))
@@ -295,6 +326,7 @@ class SendCampaignJob < ApplicationJob
       # for Campaign::STUCK_SENDING_AFTER, or was this job's own. A failed campaign can also have been
       # put back to draft, so a fresh send can find rows too.
       unconfirmed = campaign.deliveries.in_progress.settle_interrupted!
+      campaign.stats = campaign.stats.except("left_today").merge(todays_part(campaign))
       if resume
         campaign.update!(status: "sending", sending_job_id: run, sending_version: campaign.made_of_version, resume_at: nil, updated_at: Time.current,
           stats: campaign.stats.except("blocked_reason").merge(recovered_counts(campaign, settled: unconfirmed), tries))
@@ -303,6 +335,11 @@ class SendCampaignJob < ApplicationJob
       end
       true
     end
+  end
+
+  def todays_part(campaign)
+    return {} unless campaign.spread_over_days?
+    {"left_today" => Ses::DailyLimit.for(campaign)&.part(campaign.remaining_recipient_count.to_i)}.compact
   end
 
   # ScheduledCampaignDispatchJob asks again every minute until there is room.

@@ -24,6 +24,15 @@
   resumable = @campaign.resumable?
   waiting_for_room = @campaign.waiting_for_room?
   remaining_count = resumable ? @campaign.remaining_recipient_count : nil
+  # Not when a part has gone out: the rest goes by itself, however many they are.
+  between_parts = @campaign.between_parts?
+  people_to_mail = @campaign.sendable? ? recipient_count : remaining_count
+  daily_limit = Ses::DailyLimit.for(@campaign) if people_to_mail && !between_parts
+  # A scheduled campaign goes out on another day, when only the limit counts.
+  later = @campaign.scheduled? && !@campaign.send_due?
+  too_big = daily_limit&.problem(people_to_mail, later: later) unless resumable && @campaign.spread_over_days?
+  spread_days = daily_limit.days(people_to_mail, later: later) if too_big
+  fits_in_a_day = !too_big || people_to_mail <= daily_limit.max
   resume_label = remaining_count.nil? ? "Resume send" : "Resume send to #{remaining_count} remaining"
 %>
 <%= render 'account/shared/page' do |page| %>
@@ -70,22 +79,44 @@
                 </button>
               <% else %>
                 <% confirm_count = recipient_count || "all subscribed team" %>
-                <%= button_to "#{send_label} →".html_safe,
-                      send_now_account_campaign_path(@campaign),
-                      method: :post,
-                      class: "btn-editorial btn-editorial--primary",
-                      form: { class: "inline" },
-                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                <% if too_big %>
+                  <%= button_to "Send over #{spread_days} days →".html_safe,
+                        send_now_account_campaign_path(@campaign),
+                        method: :post,
+                        params: { spread_over_days: true },
+                        class: "btn-editorial btn-editorial--primary",
+                        form: { class: "inline" },
+                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out now. Continue?" } %>
+                <% end %>
+                <% if fits_in_a_day %>
+                  <%= button_to "#{send_label} →".html_safe,
+                        send_now_account_campaign_path(@campaign),
+                        method: :post,
+                        class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
+                        form: { class: "inline" },
+                        data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                <% end %>
               <% end %>
             <% end %>
 
-            <% if resumable && can?(:update, @campaign) %>
-              <%= button_to "#{resume_label} →".html_safe,
-                    resume_send_account_campaign_path(@campaign),
-                    method: :post,
-                    class: "btn-editorial btn-editorial--primary",
-                    form: { class: "inline" },
-                    data: { turbo_confirm: "Send to the #{remaining_count || "remaining"} subscriber#{"s" unless remaining_count == 1} who haven't received this campaign? Anyone already sent to is skipped." } %>
+            <% if resumable && !between_parts && can?(:update, @campaign) %>
+              <% if too_big %>
+                <%= button_to "Send the rest over #{spread_days} days →".html_safe,
+                      resume_send_account_campaign_path(@campaign),
+                      method: :post,
+                      params: { spread_over_days: true },
+                      class: "btn-editorial btn-editorial--primary",
+                      form: { class: "inline" },
+                      data: { turbo_confirm: "Send to the #{remaining_count} subscribers who haven't received this campaign, over about #{spread_days} days? Anyone already sent to is skipped." } %>
+              <% end %>
+              <% if fits_in_a_day %>
+                <%= button_to "#{resume_label} →".html_safe,
+                      resume_send_account_campaign_path(@campaign),
+                      method: :post,
+                      class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
+                      form: { class: "inline" },
+                      data: { turbo_confirm: "Send to the #{remaining_count || "remaining"} subscriber#{"s" unless remaining_count == 1} who haven't received this campaign? Anyone already sent to is skipped." } %>
+              <% end %>
             <% end %>
 
             <% if @campaign.scheduled? && can?(:update, @campaign) %>
@@ -97,7 +128,7 @@
             <% end %>
 
             <% if @campaign.failed? && @campaign.resume_at && can?(:update, @campaign) %>
-              <%= button_to "Don't resume by itself",
+              <%= button_to between_parts ? "Pause" : "Don't resume by itself",
                     cancel_resume_account_campaign_path(@campaign),
                     method: :post,
                     class: "btn-editorial btn-editorial--secondary",
@@ -146,7 +177,13 @@
       <%# ============================================================
           Confidence cue / warning callout
           ============================================================ %>
-      <% if resumable %>
+      <% if between_parts %>
+        <% handled_count = @campaign.deliveries.where.not(status: "preparing").count %>
+        <aside class="campaign-show-callout campaign-show-callout--accent" data-note="between-parts">
+          <strong>Sending in parts.</strong>
+          <%= number_with_delimiter(handled_count) %><%= " of #{number_with_delimiter(handled_count + remaining_count)}" if remaining_count %> subscribers have been through the send. The next part goes out by itself <%= @campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute or so" %>, as far as your AWS account's daily limit allows. If you edit it, its template, sender or segment first, it waits for you to press Resume.
+        </aside>
+      <% elsif resumable %>
         <aside class="campaign-show-callout campaign-show-callout--warn">
           <% if @campaign.failed? %>
             <strong>This send stopped before it finished.</strong>
@@ -158,9 +195,12 @@
           <% if @campaign.stats["blocked_reason"].present? %>
             <%= @campaign.stats["blocked_reason"] %>
           <% end %>
+          <% if too_big && !Ses::DailyLimit.problem?(@campaign.stats["blocked_reason"]) %>
+            <span data-note="too-big"><%= too_big %></span>
+          <% end %>
           Resuming only mails the <%= remaining_count || "remaining" %> who didn't, so nobody gets this campaign twice.
           <% if @campaign.failed? && @campaign.resume_at %>
-            <span data-note="automatic-resume">It carries on by itself <%= waiting_for_room ? "when one of the campaigns going out now has finished" : (@campaign.resume_at.future? ? "in about #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute") %>. If you edit it, its template, sender or segment first, it waits for you to press Resume.</span>
+            <span data-note="automatic-resume">It carries on by itself <%= waiting_for_room ? "when one of the campaigns going out now has finished" : (@campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute") %>. If you edit it, its template, sender or segment first, it waits for you to press Resume.</span>
           <% end %>
         </aside>
       <% end %>
@@ -186,6 +226,18 @@
         </aside>
       <% end %>
 
+      <% if too_big && @campaign.scheduled? && @campaign.spread_over_days? %>
+        <aside class="campaign-show-callout campaign-show-callout--accent" data-note="spread">
+          <strong>Goes out over about <%= spread_days %> days.</strong>
+          <%= too_big %> Each part goes out by itself.
+        </aside>
+      <% elsif too_big && !resumable && !Ses::DailyLimit.problem?(@campaign.unscheduled_reason) %>
+        <aside class="campaign-show-callout campaign-show-callout--warn" data-note="too-big">
+          <strong>More than your AWS account can send <%= fits_in_a_day ? "right now" : "in a day" %>.</strong>
+          <%= too_big %> You can spread it over about <%= spread_days %> days, or ask Amazon SES for a higher limit.
+        </aside>
+      <% end %>
+
       <% if @campaign.sendable? %>
         <% EmailTemplateCheck.campaign_warnings(@campaign).each do |warning| %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -205,7 +257,7 @@
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>Recipient count unavailable.</strong> The segment's predicate is invalid. Edit the segment to fix.
           </aside>
-        <% elsif recipient_count > 0 %>
+        <% elsif recipient_count > 0 && !too_big %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
             <strong>About to send to <%= recipient_count %> subscriber<%= "s" unless recipient_count == 1 %>.</strong>
             <%= audience_label %>. This cannot be undone — bounces and complaints flow through SES + SNS automatically.

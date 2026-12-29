@@ -54,10 +54,11 @@ class SesSender
   # campaign already existed (another run got there first). Nothing was sent.
   # `refused`: subscribers not mailed because the team has something to fix
   # first; `refusal` says what, and `retry_later` that it should pass by itself.
+  # `daily_limit`: because the AWS account has sent all it may in 24 hours.
   # `interrupted`: the app is stopping. Nobody in `refused` was mailed.
   # `failed`: hashes of subscriber, error and kind (Delivery::FAILURE_KINDS).
   Result = Struct.new(:message_ids, :failed, :suppressed, :delivery_write_errors, :already_delivered,
-    :refused, :refusal, :retry_later, :interrupted, keyword_init: true) do
+    :refused, :refusal, :retry_later, :daily_limit, :interrupted, keyword_init: true) do
     # The people who may or may not have been mailed.
     def unconfirmed = failed.select { |failure| failure[:kind] == "unknown" }.map { |failure| failure[:subscriber] }
   end
@@ -154,6 +155,7 @@ class SesSender
       refused = []
       refusal = nil
       retry_later = false
+      daily_limit = false
       interrupted = false
       unknown_in_a_row = 0
       unverified = []
@@ -378,6 +380,7 @@ class SesSender
           if error.account_wide?
             refusal = error.reason
             retry_later = error.kind == :wait
+            daily_limit = error.daily_limit?
             refused = subscribers.drop(index)
             discard_delivery(delivery)
             break
@@ -417,6 +420,7 @@ class SesSender
         refused: refused,
         refusal: refusal,
         retry_later: retry_later,
+        daily_limit: daily_limit,
         interrupted: interrupted
       )
     end

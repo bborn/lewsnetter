@@ -187,18 +187,36 @@ class Campaign < ApplicationRecord
   # Due, and only kept back by other campaigns.
   def waiting_for_room? = (send_due? || resume_due?) && !room_to_send?
 
+  # Why it doesn't fit in what its AWS account may send in a day, or nil.
+  # `later`: for a send on another day.
+  def daily_limit_problem(later: false)
+    limit = Ses::DailyLimit.for(self)
+    people = remaining_recipient_count if limit
+    limit.problem(people, later: later) if people
+  end
+
+  # For Ses::DailyLimit. SendCampaignJob keeps left_today while it sends.
+  def still_to_send_today
+    [remaining_recipient_count.to_i, (stats["left_today"] if spread_over_days?)].compact.min
+  end
+
+  # Spread over several days, with a part sent and the next one still to come.
+  # A send that stopped for another reason says so in blocked_reason.
+  def between_parts? = spread_over_days? && failed? && resume_at.present? && stats["blocked_reason"].blank?
+
   def send_due? = scheduled? && scheduled_for.present? && scheduled_for <= Time.current
 
   # Someone pressed Send. The campaign says so right away, so that putting it
   # back to draft before a worker gets to it still stops it. Pressing Send
   # twice doesn't put it at the back of the line. False when it can't be sent.
-  def send_now!
+  # `spread`: over as many days as the AWS account needs.
+  def send_now!(spread: false)
     # What the person was looking at. Under the lock the campaign is read
     # again, and a segment removed meanwhile must not mean "send to everyone".
     everyone = segment_id.nil?
     started = with_lock do
       next false unless sendable?
-      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone)
+      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone, spread_over_days: spread)
       true
     end
     SendCampaignJob.perform_later(id, from_scheduler: true) if started
@@ -283,6 +301,10 @@ class Campaign < ApplicationRecord
   def remaining_recipient_count
     unsent_audience.count
   rescue Segment::InvalidPredicate
+    nil
+  rescue ActiveRecord::StatementInvalid => e
+    # The predicate again. A busy database is something else.
+    raise unless segment_id && e.cause.is_a?(SQLite3::SQLException)
     nil
   end
 
