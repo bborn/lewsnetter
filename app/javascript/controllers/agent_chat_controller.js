@@ -113,7 +113,7 @@ export default class extends Controller {
       default:
         // Unknown event — render as a small debug line so we don't silently
         // drop something the server is sending.
-        this.appendHtml(`<div class="text-xs text-zinc-400 px-2">[${event.type}]</div>`)
+        this.appendHtml(`<div class="text-xs text-zinc-500 px-2">[${event.type}]</div>`)
     }
     this.scrollToBottom()
   }

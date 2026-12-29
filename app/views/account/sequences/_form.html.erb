@@ -104,7 +104,7 @@
 
   <div class="flex items-center gap-3 pt-2">
     <%= f.submit (sequence.persisted? ? "Save sequence" : "Create sequence"),
-          class: "px-4 py-2 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-[14px] font-medium cursor-pointer transition-colors" %>
+          class: "button cursor-pointer" %>
     <%= link_to "Cancel", cancel_path, class: "px-4 py-2 text-[14px] text-zinc-500 dark:text-zinc-400" %>
   </div>
 <% end %>
