@@ -73,8 +73,11 @@ class SendRestartTest < ActionDispatch::IntegrationTest
   test "a job that was cut off and started again carries on" do
     job = SendCampaignJob.new
     c = cut_off(job: job)
+    mark = c.sending_job_id
     SendCampaignJob.deserialize(job.serialize).perform_now
 
+    # The two copies have one job id, and must still tell their campaign apart.
+    assert_not_equal mark, c.reload.sending_job_id
     assert_equal [%w[a b b c], "sent", 3, 0], [@calls.map { it[0] }, c.reload.status, *c.stats.values_at("sent", "failed")]
     assert_equal [%w[a sent], %w[b sent], %w[c sent]], rows(c).map { it.first(2) }
   end
@@ -129,7 +132,7 @@ class SendRestartTest < ActionDispatch::IntegrationTest
 
   test "a send whose worker died is picked up by the scheduler" do
     c = cut_off(after: 14.minutes)
-    perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now }
+    assert_no_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now }
     assert_equal [%w[a b], "sending"], [@calls.map { it[0] }, c.reload.status]
 
     travel(2.minutes) { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
@@ -185,11 +188,29 @@ class SendRestartTest < ActionDispatch::IntegrationTest
     assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
   end
 
+  test "a send that gets a little further each time isn't given up on" do
+    more = (1..5).map { |n| @team.subscribers.create!(email: "z#{n}@example.com", external_id: "z#{n}", subscribed: true) }
+    c = cut_off(after: 20.minutes)
+    ses { |email, _| raise SystemExit if (@calls.size % 2).zero? }
+    20.times do
+      break if c.reload.sent?
+      begin
+        perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now }
+      rescue SystemExit
+        c.deliveries.where(status: "sending").update_all(status: "preparing")
+        c.reload.update_columns(updated_at: 20.minutes.ago)
+        c.deliveries.update_all(created_at: 20.minutes.ago)
+      end
+    end
+    assert_equal ["sent", 3 + more.size], [c.reload.status, c.stats["sent"]]
+  end
+
   test "a cut-off send that is no longer valid isn't tried every minute" do
     c = cut_off(after: 20.minutes)
-    c.update_columns(subject: nil, body_markdown: nil)
+    c.update_columns(subject: "")
     2.times { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
     assert_equal [%w[a b], "failed", nil], [@calls.map { it[0] }, c.reload.status, c.resume_at]
+    assert_match(/Subject/, c.stats["blocked_reason"])
   end
 
   test "someone SES turned away for a stalled run stays on the list of a campaign that finished" do
