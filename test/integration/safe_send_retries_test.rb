@@ -707,6 +707,15 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     SendCampaignJob.send(:private, :bump_last_contacted!)
   end
 
+  test "a busy database halfway through a batch still counts the people already mailed" do
+    ses
+    c = campaign
+    busy_for_b = ->(original) { (original.receiver.subscriber_id == @b.id) ? raise(ActiveRecord::StatementTimeout, "locked") : original.call }
+    replacing(Delivery, :start_sending!, with: busy_for_b) { SendCampaignJob.perform_now(c.id) }
+    assert_equal [%w[a], "failed", 1, 1], [@calls.map { it[0] }, c.reload.status, c.stats["sent"], @a.reload.times_contacted]
+    assert_equal [["a", "sent", nil]], rows(c)
+  end
+
   test "a finish that is busy for a moment counts the unconfirmed once" do
     ses
     c = campaign
