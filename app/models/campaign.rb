@@ -193,9 +193,12 @@ class Campaign < ApplicationRecord
   # back to draft before a worker gets to it still stops it. Pressing Send
   # twice doesn't put it at the back of the line. False when it can't be sent.
   def send_now!
+    # What the person was looking at. Under the lock the campaign is read
+    # again, and a segment removed meanwhile must not mean "send to everyone".
+    everyone = segment_id.nil?
     started = with_lock do
       next false unless sendable?
-      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: segment_id.nil?)
+      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone)
       true
     end
     SendCampaignJob.perform_later(id, from_scheduler: true) if started

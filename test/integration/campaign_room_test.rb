@@ -165,6 +165,19 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     assert_equal ["sent", 3], [c.reload.status, @calls.size]
   end
 
+  test "a segment that is removed while someone presses Send doesn't make it go to everyone" do
+    c = campaign(all_subscribers_confirmed: false,
+      segment: @team.segments.create!(name: "Only A", definition: {"predicate" => "external_id = 'a'"}))
+    # As the person pressing Send saw it.
+    seen = Campaign.find(c.id)
+    c.update!(segment: nil)
+    seen.send_now!
+    perform_enqueued_jobs(only: SendCampaignJob)
+    scheduler
+    assert_equal ["draft", []], [c.reload.status, @calls]
+    assert_match(/without a segment/, c.unscheduled_reason)
+  end
+
   test "a campaign that is no longer valid can't be sent, and can go back to draft" do
     c = campaign
     c.update_columns(status: "scheduled", scheduled_for: 1.day.from_now, subject: "")
