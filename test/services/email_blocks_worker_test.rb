@@ -24,7 +24,7 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
 
   test "a hung or broken compiler raises instead of blocking a send" do
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    assert_raises(EmailBlocks::Worker::Unavailable) { fake("setInterval(() => {}, 1000)", timeout: 1).call(action: "validate", doc: DOC) }
+    assert_raises(EmailBlocks::Worker::Unavailable) { fake("setInterval(() => {}, 1000)", start_timeout: 1).call(action: "validate", doc: DOC) }
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1.9, "a hang was tried twice"
     assert_raises(EmailBlocks::Worker::Unavailable) { fake("console.log('nonsense'); setInterval(() => {}, 1000)").call(action: "validate", doc: DOC) }
   end
@@ -193,6 +193,34 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
     assert_equal "b", w.call(say: "b")["say"]
   ensure
     Open3.define_singleton_method(:popen2, popen2)
+  end
+
+  test "a thread killed while it leaves the lock still lets the next one in" do
+    lock = EmailBlocks::FairLock.new
+    inner = lock.instance_variable_get(:@mutex)
+    go = Queue.new
+    leaving = Thread.new { lock.synchronize { go.pop } }
+    sleep 0.05
+    inner.lock
+    go << true
+    sleep 0.05
+    leaving.kill
+    sleep 0.05
+    inner.unlock
+    leaving.join
+    following = Thread.new { lock.synchronize { :in } }
+    assert following.join(3), "nobody can get the lock any more"
+    assert_equal :in, following.value
+  ensure
+    following&.kill
+  end
+
+  test "a start that gets stuck is ended" do
+    Tempfile.create("pid") do |file|
+      w = fake("import fs from 'node:fs'; fs.writeFileSync(#{file.path.to_json}, String(process.pid)); setInterval(() => {}, 1000)", start_timeout: 1)
+      assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: "a") }
+      assert_gone Integer(file.read)
+    end
   end
 
   test "a thread that keeps asking doesn't keep others waiting" do

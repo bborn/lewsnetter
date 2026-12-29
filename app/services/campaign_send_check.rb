@@ -90,7 +90,8 @@ class CampaignSendCheck
 
   # An email that can't be rendered isn't judged here: the send records the
   # render error for each recipient. One whose merge tags do too much work is,
-  # because it would hold up the queue for every recipient in turn.
+  # because it would hold up the queue for every recipient in turn. So is one
+  # that is too large, which nobody could get.
   def content_problems
     return [] unless @campaign.marketing?
 
@@ -98,13 +99,15 @@ class CampaignSendCheck
     rendered ? self.class.content_problems(@campaign, rendered) : []
   rescue LimitedLiquid::TooMuchWork => e
     ["#{e.message} Simplify them, then send again."]
+  rescue MjmlCompiler::TooLarge => e
+    [e.message]
   end
 
   private
 
   def render
     CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
-  rescue LimitedLiquid::TooMuchWork
+  rescue LimitedLiquid::TooMuchWork, MjmlCompiler::TooLarge
     raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")

@@ -3,15 +3,16 @@
 require "open3"
 
 module EmailBlocks
-  # One long-lived Node process per Ruby process, running
-  # lib/email_blocks/worker.mjs. It compiles block emails and, through
-  # MjmlCompiler, MJML ones. Requests go one at a time, one JSON line each
-  # way. A process that dies or answers nonsense is replaced and the request
-  # is tried once more. One that hangs is replaced too, but not asked again.
+  # A long-lived Node process running lib/email_blocks/worker.mjs. `instance` is
+  # the one a Ruby process shares; use it through Compiler. Requests go one at
+  # a time, one JSON line each way. A process that dies or answers nonsense is
+  # replaced and the request is tried once more. One that hangs is replaced
+  # too, but not asked again.
   class Worker
-    # Everyone waits while one email compiles. Starting Node on a quarter of a
-    # CPU takes under 2 seconds, and a very large email under half a second.
-    TIMEOUT = 5
+    # Everyone waits while one email compiles. A very large one takes under half
+    # a second. Starting Node doesn't count: that can take 2 on a busy machine.
+    TIMEOUT = 1.5
+    START_TIMEOUT = 10
     # A fresh process now and then, in case a library holds on to memory.
     MAX_REQUESTS = 5_000
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
@@ -27,9 +28,10 @@ module EmailBlocks
       end
     end
 
-    def initialize(command: nil, timeout: TIMEOUT, max_requests: MAX_REQUESTS)
+    def initialize(command: nil, timeout: TIMEOUT, start_timeout: START_TIMEOUT, max_requests: MAX_REQUESTS)
       @command = command
       @timeout = timeout
+      @start_timeout = start_timeout
       @max_requests = max_requests
       @lock = FairLock.new
       @last_id = 0
@@ -43,7 +45,7 @@ module EmailBlocks
         rescue IO::TimeoutError
           # Trying again would hold up everyone else waiting for the lock.
           stop
-          raise Unavailable, "The email compiler took longer than #{@timeout} seconds"
+          raise Unavailable, "The email compiler took too long"
         rescue IOError, SystemCallError, JSON::ParserError => e
           stop
           retry if (attempts += 1) < 2
@@ -72,13 +74,18 @@ module EmailBlocks
       stop if running? && @requests >= @max_requests
       start unless running?
       @requests += 1
+      reply = ask(@stdin, @stdout, request)
+      raise Error, reply["error"] unless reply["ok"]
+      reply
+    end
+
+    def ask(stdin, stdout, request)
       id = (@last_id += 1)
       # script_safe escapes U+2028 and U+2029, which Node counts as line ends.
-      @stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
-      line = @stdout.gets or raise EOFError, "it stopped"
+      stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
+      line = stdout.gets or raise EOFError, "it stopped"
       reply = JSON.parse(line)
       raise IOError, "answered out of turn" unless reply["id"] == id
-      raise Error, reply["error"] unless reply["ok"]
       reply
     end
 
@@ -95,10 +102,17 @@ module EmailBlocks
       # Nothing in the compiler needs our environment, which holds secrets.
       stdin, stdout, process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
       stdin.sync = true
+      stdin.timeout = stdout.timeout = @start_timeout
+      ask(stdin, stdout, {action: "warm"})
       stdin.timeout = stdout.timeout = @timeout
-      # Kept only once it is ready, so an interrupted start isn't used.
       @requests = 0
       @stdin, @stdout, @process = stdin, stdout, process
+    ensure
+      # Kept only once it is ready. One that got stuck on the way is ended here.
+      if process && !@process.equal?(process)
+        [stdin, stdout].each(&:close)
+        Process.kill("KILL", process.pid) if process.alive?
+      end
     end
 
     # The small semi-space keeps Node from holding memory it doesn't need.

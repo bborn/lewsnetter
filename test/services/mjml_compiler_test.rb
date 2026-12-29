@@ -72,9 +72,9 @@ class MjmlCompilerTest < ActiveSupport::TestCase
     image = %(<mj-section><mj-column><mj-image src="data:image/png;base64,#{"A" * 700_000}" /></mj-column></mj-section>)
     assert_includes MjmlCompiler.compile(page(image)), "AAAA"
     error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(image * 2)) }
-    assert_equal "The MJML is 1.4 MB. The limit is 1 MB.", error.message
+    assert_equal "This email's MJML is 1.4 MB, and the limit is 1 MB. #{MjmlCompiler::SMALLER}", error.message
     error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page("<mj-raw>#{"<div>" * 5_000}</mj-raw>")) }
-    assert_match(/makes a \d+ MB page/, error.message)
+    assert_match(/comes out as a \d+ MB page/, error.message)
   end
 
   test "never reads files, even when asked" do
@@ -88,11 +88,13 @@ class MjmlCompilerTest < ActiveSupport::TestCase
 
   # An empty page would hide the reason, so this raises whatever Mjml is told.
   test "a missing compiler raises instead of giving an empty page" do
+    ENV["NODE_BIN"], node = "no-such-node", ENV["NODE_BIN"]
     working = EmailBlocks::Worker.instance
-    EmailBlocks::Worker.instance_variable_set(:@instance, EmailBlocks::Worker.new(command: ["no-such-node"]))
+    EmailBlocks::Worker.instance_variable_set(:@instance, EmailBlocks::Worker.new)
     error = assert_raises(EmailBlocks::Worker::Unavailable) { MjmlCompiler.compile(page(ROW)) }
     assert_match "no-such-node", error.message
   ensure
     EmailBlocks::Worker.instance_variable_set(:@instance, working)
+    ENV["NODE_BIN"] = node
   end
 end

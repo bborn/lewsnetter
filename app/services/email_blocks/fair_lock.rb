@@ -20,9 +20,12 @@ module EmailBlocks
       end
       yield
     ensure
-      @mutex.synchronize do
-        @line.delete(turn)
-        @line.first&.signal
+      # A thread stopped halfway through this would never let anyone else in.
+      Thread.handle_interrupt(Object => :never) do
+        @mutex.synchronize do
+          @line.delete(turn)
+          @line.first&.signal
+        end
       end
     end
   end

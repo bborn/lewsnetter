@@ -2,7 +2,7 @@
 
 # Emails made of blocks (Campaign#body_blocks). The rules and the compiler are
 # JavaScript in app/javascript/email_blocks, because the editor runs them in
-# the browser. EmailBlocks::Worker runs the same files for Rails.
+# the browser. EmailBlocks::Compiler runs the same files for Rails.
 #
 # An email is compiled once, with its Liquid tags left in, and CampaignRenderer
 # fills in each recipient's details. Compiling per recipient would start the
@@ -23,7 +23,7 @@ module EmailBlocks
     # make an email.
     def errors(campaign)
       doc = campaign.body_blocks
-      problems = Worker.instance.call(action: "validate", doc: doc).fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
+      problems = Compiler.call({action: "validate", doc: doc}, source: doc).fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
       problems.presence || liquid_errors(doc).presence || compile_errors(campaign)
     end
 
@@ -57,7 +57,7 @@ module EmailBlocks
     private
 
     def compile_now(request)
-      reply = Worker.instance.call(action: "compile", **request)
+      reply = Compiler.call({action: "compile", **request}, source: request)
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
       raise Error, problems.first(3).join("; ") if problems.any?
 

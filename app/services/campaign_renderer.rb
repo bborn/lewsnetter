@@ -148,7 +148,7 @@ class CampaignRenderer
     @render_html ||= if @campaign.body_blocks?
       neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
     else
-      raw_html = MjmlCompiler.compile(resolved_mjml)
+      raw_html = MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
       # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
       html = EmailInliner.new(

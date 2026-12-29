@@ -10,13 +10,19 @@ class EmailInlinerTest < ActiveSupport::TestCase
   CSS
   Answer = Struct.new(:code, :body)
 
-  setup { forget }
-  teardown do
+  setup do
+    @kept = EmailInliner.stylesheets
     forget
+  end
+
+  teardown do
+    EmailInliner.stylesheets = @kept
     StylesheetDownloads.answer = nil
   end
 
-  def forget = EmailInliner.instance_variable_get(:@kept).clear
+  def forget(**options) = EmailInliner.stylesheets = EmailInliner::Stylesheets.new(**options)
+
+  def kept = EmailInliner.stylesheets.instance_variable_get(:@kept)
 
   # What was downloaded while the block ran.
   def downloads(answer = ->(_) { Answer.new("200", CSS.dup) })
@@ -65,8 +71,7 @@ class EmailInlinerTest < ActiveSupport::TestCase
 
   test "a kept stylesheet is downloaded again after an hour, a failed one after a minute" do
     clock = 1000.0
-    real = EmailInliner.method(:now).unbind
-    EmailInliner.define_singleton_method(:now) { clock }
+    forget(clock: -> { clock })
     assert_equal 1, downloads { inline(page(FONT)) }.size
     clock += 3599
     assert_empty downloads { inline(page(FONT)) }
@@ -79,26 +84,49 @@ class EmailInlinerTest < ActiveSupport::TestCase
     assert_empty downloads { assert_equal bare, inline(page(FONT)) }
     clock += 2
     assert_equal 1, downloads { assert_includes inline(page(FONT)), "@font-face" }.size
-  ensure
-    EmailInliner.define_singleton_method(:now, real.bind(EmailInliner))
   end
 
-  test "a server that hangs costs one timeout, however many stylesheets it has" do
+  test "a stylesheet that hangs costs one timeout, and the others on its server still work" do
     with_constant(:TIMEOUT, 0.3) do
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      urls = downloads(->(_) { sleep 30 }) { 3.times { |i| assert_includes inline(page(FONT, "#{FONT}&#{i}")), "Hi" } }
-      assert_equal [FONT], urls
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 3
+      hang = ->(url) { url.end_with?("slow") ? sleep(30) : Answer.new("200", CSS.dup) }
+      urls = downloads(hang) { 3.times { assert_includes inline(page("#{FONT}&slow", FONT)), "@font-face" } }
+      assert_equal ["#{FONT}&slow", FONT], urls
     end
-    assert_equal 1, downloads { assert_includes inline(page("https://other.example.com/a.css")), "@font-face" }.size
   end
 
-  test "drops the oldest stylesheets when they take too much room" do
-    with_constant(:MAX_BYTES, 5_000) do
-      downloads { 4.times { |i| inline(page("#{FONT}&#{i}")) } }
-      assert_empty downloads { inline(page("#{FONT}&3")) }
-      assert_equal 1, downloads { inline(page("#{FONT}&0")) }.size
+  test "one email gets so many stylesheets and so many seconds, and what it cut short isn't held against anyone" do
+    many = Array.new(30) { |i| "#{FONT}&#{i}" }
+    2.times { |i| assert_equal (i == 0) ? 20 : 0, downloads { inline(page(*many)) }.size }
+    forget
+    with_constant(:MAX_SECONDS, 0.5) do
+      with_constant(:TIMEOUT, 0.4) do
+        slow = ->(_) { sleep(0.35) || Answer.new("200", CSS.dup) }
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        assert_equal 2, downloads(slow) { inline(page(*many.first(5))) }.size
+        assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1.5
+      end
     end
+    assert_equal [many.first], kept.keys.map(&:first)
+  end
+
+  test "keeps so many bytes and so many stylesheets, and drops the least used first" do
+    forget(max_bytes: 5 * (FONT.bytesize + CSS.bytesize))
+    downloads { 4.times { |i| inline(page("#{FONT}&#{i}")) } }
+    downloads { inline(page("#{FONT}&0")) }
+    downloads { inline(page("#{FONT}&4")) }
+    assert_empty downloads { inline(page("#{FONT}&0")) }
+    assert_equal 1, downloads { inline(page("#{FONT}&1")) }.size
+
+    forget
+    400.times { |i| EmailInliner.stylesheets.keep([i.to_s, nil], nil) }
+    assert_equal [300, ["399", nil]], [kept.size, kept.keys.last]
+    assert_equal kept.sum { |_, entry| entry[:size] }, EmailInliner.stylesheets.instance_variable_get(:@bytes)
+  end
+
+  test "a very large stylesheet is used for its email but not kept" do
+    large = ->(_) { Answer.new("200", CSS + "/*#{"x" * 600_000}*/") }
+    assert_equal 2, downloads(large) { 2.times { assert_includes inline(page(FONT)), "@font-face" } }.size
+    assert_empty kept
   end
 
   test "still refuses internal addresses" do
@@ -106,6 +134,7 @@ class EmailInlinerTest < ActiveSupport::TestCase
     StylesheetDownloads.answer = ->(url) { SsrfFilter.method(:get).super_method.call(url) }
     assert_includes inline(page("http://127.0.0.1:#{server.addr[1]}/a.css")), "Hi"
     assert_nil server.wait_readable(0.1), "it connected"
+    assert_empty kept
   ensure
     server.close
   end

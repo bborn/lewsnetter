@@ -217,10 +217,17 @@ class SesSender
             end
           rescue EmailBlocks::Worker::Unavailable => e
             # The compiler is down or stuck, and would be for the next person
-            # too, 10 seconds each while every other send waits for it.
+            # too, 10 seconds each.
             Rails.logger.error("[SesSender] campaign=#{campaign.id}: #{e.message}")
             refusal = CampaignSendCheck::COMPILER_DOWN
             retry_later = true
+            refused = subscribers.drop(index)
+            discard_delivery(delivery)
+            break
+          rescue MjmlCompiler::TooLarge => e
+            # For the author to fix, and then everyone left still gets it.
+            Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{e.message}")
+            refusal = e.message
             refused = subscribers.drop(index)
             discard_delivery(delivery)
             break
