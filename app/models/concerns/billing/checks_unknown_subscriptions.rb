@@ -4,21 +4,29 @@
 # raises NoMethodError on the missing row whether that matters or not. What
 # matters is whether Stripe is still charging someone we have no record of.
 module Billing::ChecksUnknownSubscriptions
+  # Somebody finished a checkout for a record that is gone, so they're paying
+  # for a deleted team. Always needs a person.
+  class PaidForDeletedRecord < StandardError; end
+
+  # Also raised for a normal sign-up, when Stripe sends the subscription's own
+  # events before the checkout's. The checkout's event then finds the record.
   class UnknownSubscription < StandardError; end
 
   def process
     return super unless record_missing?
 
-    id = (type == "checkout.session.completed") ? object["subscription"] : topic_id
+    id = checkout? ? object["subscription"] : topic_id
     status = current_stripe_status(id)
     if status.nil? || Billing::CancelTeamSubscriptions::ENDED.include?(status)
       Rails.logger.info("[stripe] ignored #{type} for #{id.inspect}: no record here, and it isn't running")
     else
-      raise UnknownSubscription, "#{type}: Stripe subscription #{id} is #{status}, but there's no record of it here"
+      raise checkout? ? PaidForDeletedRecord : UnknownSubscription, "#{type}: Stripe subscription #{id} is #{status}, but there's no record of it here"
     end
   end
 
   private
+
+  def checkout? = type == "checkout.session.completed"
 
   def record_missing?
     case type

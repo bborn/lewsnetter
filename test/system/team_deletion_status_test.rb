@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-class DeletingAPayingTeamTest < ApplicationSystemTestCase
+class TeamDeletionStatusTest < ApplicationSystemTestCase
   test "the team list shows a delete in progress, then how it ended, without a refresh" do
     user = create(:onboarded_user)
     bakery = create(:team, name: "Busy Bakery", deletion_requested_at: Time.current)

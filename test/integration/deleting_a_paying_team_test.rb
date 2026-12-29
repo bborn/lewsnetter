@@ -271,8 +271,9 @@ class DeletingAPayingTeamTest < ActionDispatch::IntegrationTest
   test "Stripe events for a running subscription we have no record of are reported by name" do
     FakeStripe.run do |stripe|
       stripe.add_subscription("sub_running")
-      late_events("sub_running").each do |event|
-        error = assert_raises(Billing::ChecksUnknownSubscriptions::UnknownSubscription) { event.process }
+      checks = Billing::ChecksUnknownSubscriptions
+      late_events("sub_running").zip([checks::PaidForDeletedRecord] + [checks::UnknownSubscription] * 3) do |event, error_class|
+        error = assert_raises(error_class) { event.process }
         assert_match(/sub_running is active, but there's no record of it here/, error.message)
       end
 
