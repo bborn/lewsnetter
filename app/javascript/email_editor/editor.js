@@ -23,6 +23,10 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 const tagsIn = (doc) => [...JSON.stringify(doc).matchAll(/\{\{\s*([\w.]+)/g)].map((m) => m[1])
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 
+// Small choices about the page itself, kept in this browser.
+const remembered = (key) => { try { return localStorage.getItem(`email-editor-${key}`) } catch { return null } }
+const remember = (key, value) => { try { localStorage.setItem(`email-editor-${key}`, value) } catch {} }
+
 export const nameOf = (block) => block.type === "heading" && reads(block.props.text) ? `“${reads(block.props.text).slice(0, 26)}”` : BLOCKS[block.type].label.toLowerCase()
 
 export class Editor {
@@ -34,7 +38,7 @@ export class Editor {
     const small = matchMedia(SMALL)
     this.state = {
       selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
-      left: page.agent.ready ? "agent" : "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
+      left: "add", chat: page.agent.ready && remembered("chat") !== "closed", also: [], line: null, sheet: null, html: "", issues: [], images: page.images, uploading: 0,
       save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }
     this.canvas = new Canvas(this, mjml)
@@ -116,10 +120,11 @@ export class Editor {
   step(which) {
     this.history.seal()
     if (!(which === "undo" ? this.history.canUndo : this.history.canRedo)) return
-    const {label} = this.history.entries[this.history.index + (which === "undo" ? 0 : 1)]
+    const entry = this.history.entries[this.history.index + (which === "undo" ? 0 : 1)], {label} = entry
+    if (entry.by === "agent") which === "undo" ? this.agent.tookBack([entry]) : this.agent.putBack(entry)
     this.history[which](); this.changed(); this.say(`${which === "undo" ? "Undid" : "Redid"}: ${lower(label)}`)
   }
-  restore(index) { this.history.restore(index); this.changed() }
+  restore(index) { this.agent.tookBack(this.history.entries.slice(index + 1, this.history.index + 1)); this.history.restore(index); this.changed() }
 
   /* ---------- Changes from somewhere else ---------- */
 
@@ -169,11 +174,33 @@ export class Editor {
 
   canUndoTurn(run) { return this.history.entries.some((e, i) => i <= this.history.index && e.run === run) }
   undoTurn(run) {
+    this.agent.tookBack(this.history.entries.filter((e, i) => i <= this.history.index && e.run === run))
     this.canvas.stopText(); const {kept} = this.history.undoRun(run); this.changed()
     this.say(kept.length ? "Undone, except for what you changed since" : "Undone")
   }
 
-  askAgent() { this.update({left: "agent", ...(this.state.small ? {sheet: "add"} : {})}); setTimeout(() => document.getElementById("agent-message")?.focus()) }
+  openChat({focus = false} = {}) {
+    if (this.state.small) this.update({sheet: "chat"}); else { this.update({chat: true}); remember("chat", "open") }
+    if (focus) setTimeout(() => document.getElementById("agent-message")?.focus())
+  }
+  closeChat() { if (this.state.small) return this.update({sheet: null}); this.update({chat: false}); remember("chat", "closed") }
+  // From the box by a block or a line: it goes to the same conversation.
+  ask(words) { this.openChat(); this.agent.send(words) }
+
+  // What a request is about: the chosen block and any others added to it, or
+  // the subject or preview text.
+  get about() { return [this.state.selected, ...this.state.also].filter((id) => id && find(this.doc, id)) }
+  aboutLine(line) { this.select(null); this.update({line}) }
+  addAbout(id) {
+    const {selected, also} = this.state
+    if (!selected || id === selected) return this.select(id)
+    this.update({also: also.includes(id) ? also.filter((i) => i !== id) : [...also, id]})
+  }
+  dropAbout(id) {
+    const {selected, also} = this.state
+    if (id !== selected) return this.update({also: also.filter((i) => i !== id)})
+    this.select(also[0] || null); this.update({also: also.slice(1)})
+  }
 
   type(id, text) { this.edit([{op: "update", id, props: {text}}], {label: `Typed in ${nameOf(find(this.doc, id).block)}`, merge: `type-${id}`, typing: true}) }
   setMeta(key, value) { this.edit([{op: "meta", patch: {[key]: value}}], {label: key === "subject" ? "Changed the subject" : "Changed the preview text", merge: `meta-${key}`, typing: true}) }
@@ -203,10 +230,16 @@ export class Editor {
 
   // `point` puts the caret there. `text` puts it at the end.
   select(id, {point = null, text = false} = {}) {
+    if (this.state.line || this.state.also.length) this.update({line: null, also: []})
     if (id === this.state.selected && !point && !text) return
     this.history.seal()
-    const {small, right, sheet} = this.state, other = this.canvas.text && this.canvas.textFor !== id
-    this.update({selected: id, right: id ? "design" : right, sheet: small ? null : sheet, pop: null})
+    const {small, left, sheet} = this.state, kind = id && BLOCKS[find(this.doc, id).block.type].text, words = kind === "inline" || kind === "block"
+    // On a phone a tap on a button brings its settings, not the keyboard.
+    const open = small && id && point && !words; if (open) point = null
+    const other = this.canvas.text && this.canvas.textFor !== id
+    this.update({selected: id, left: id && (point || open) ? "block" : left, pop: null,
+      sheet: !small ? sheet : open ? "box" : null})
+    if (open) this.reveal(id)
     const then = () => { if (point || text) this.canvas.place(point) }
     if (other) this.canvas.draw().then(then); else { this.canvas.startText(); then(); this.moved() }
   }
@@ -214,15 +247,17 @@ export class Editor {
   reveal(id) {
     setTimeout(() => {
       const stage = document.querySelector(".stage"), r = this.canvas.rectOf(id); if (!r) return
-      const y = r.y + this.canvas.frame.getBoundingClientRect().top - stage.getBoundingClientRect().top
-      if (y < 60 || y + Math.min(r.h, 200) > stage.clientHeight - 60) stage.scrollBy({top: y - stage.clientHeight / 3, behavior: calm() ? "auto" : "smooth"})
+      // On a phone an open sheet hides the lower part of the email.
+      const {top} = stage.getBoundingClientRect(), y = r.y + this.canvas.frame.getBoundingClientRect().top - top, sheet = this.state.sheet && document.querySelector({box: ".box-sheet", chat: ".chat", panel: ".left"}[this.state.sheet])
+      const seen = sheet?.offsetHeight ? sheet.getBoundingClientRect().top - top : stage.clientHeight, edge = Math.min(60, seen / 6)
+      if (y < edge || y + Math.min(r.h, seen / 2) > seen - edge) stage.scrollBy({top: y - seen / 3, behavior: calm() ? "auto" : "smooth"})
     }, 80)
   }
   goTo(issue) {
     this.update({review: false})
     if (!issue.id) { if (issue.title === "No subject") setTimeout(() => document.querySelector(".env input")?.focus()); return }
     this.select(issue.id); this.reveal(issue.id)
-    if (this.state.small) this.update({sheet: "design"})
+    this.openPanel("block")
   }
 
   /* ---------- Blocks ---------- */
@@ -239,9 +274,11 @@ export class Editor {
     // Nothing goes below the footer.
     if (!to.parent) to = {...to, index: blocks[0].type === "footer" ? this.doc.blocks.length : Math.min(to.index, this.body.length)}
     this.canvas.stopText(); const was = this.state.selected
-    this.update({selected: blocks[0].id, sheet: null, right: "design", pop: null})
+    this.update({selected: blocks[0].id, also: [], line: null, sheet: null, pop: null})
     const ok = this.edit(blocks.map((block, n) => ({op: "insert", block, to: {...to, index: to.index + n}})), {label: label || `Added ${BLOCKS[blocks[0].type].label.toLowerCase()}`})
     if (ok) this.reveal(blocks[0].id); else this.update({selected: was})
+    // New words are there to be replaced, so typing does that at once.
+    if (ok && blocks.length === 1 && BLOCKS[blocks[0].type].text) this.canvas.draw().then(() => { if (this.canvas.textFor === blocks[0].id) this.canvas.place(null, {all: true}) })
     return ok
   }
   insertAfter(type) { this.insert([this.fresh(type)], this.place(this.hit, 1)) }
@@ -256,13 +293,13 @@ export class Editor {
   duplicate() {
     const {hit} = this; if (!hit) return
     const block = copy(hit.block)
-    this.canvas.stopText(); this.update({selected: block.id})
+    this.canvas.stopText(); this.update({selected: block.id, also: []})
     if (this.edit([{op: "insert", block, to: this.place(hit, 1)}], {label: `Duplicated ${nameOf(block)}`})) this.reveal(block.id)
     else { this.update({selected: hit.block.id}); this.canvas.draw() }
   }
   remove() {
     const {hit} = this; if (!hit) return
-    this.canvas.stopText(); this.update({selected: null})
+    this.canvas.stopText(); this.update({selected: null, also: []})
     this.edit([{op: "remove", id: hit.block.id}], {label: `Deleted ${nameOf(hit.block)}`})
     this.say(`Deleted ${nameOf(hit.block)}`, "Undo", () => this.step("undo"))
   }
@@ -312,7 +349,8 @@ export class Editor {
 
   /* ---------- Panels, popovers, looking around ---------- */
 
-  openAdd() { this.update({left: "add", ...(this.state.small ? {sheet: "add"} : {})}) }
+  openPanel(left) { this.update({left, ...(this.state.small ? {sheet: "panel"} : {})}) }
+  openAdd() { this.openPanel("add") }
   openPop(kind, anchor, more = {}) { this.update({pop: {kind, rect: anchor.getBoundingClientRect(), back: anchor, ...more}}) }
   closePop({focus = false} = {}) {
     const {pop} = this.state; if (!pop) return
@@ -361,6 +399,7 @@ export class Editor {
     const stop = (act) => { e.preventDefault(); act() }
     // A field with something not applied yet keeps its own undo.
     if (mod && (k === "z" || k === "y") && !field?.dataset.draft) return stop(() => this.step(k === "y" || e.shiftKey ? "redo" : "undo"))
+    if (mod && k === "j") return stop(() => { const box = document.getElementById("ask-here"); if (box) box.focus(); else this.openChat({focus: true}) })
     if (mod && k === "s") return stop(() => this.autosave.flush())
     if (e.key === "Escape") {
       if (pop) return stop(() => this.closePop({focus: true}))

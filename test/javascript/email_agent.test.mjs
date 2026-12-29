@@ -129,6 +129,20 @@ test("an edit says which of the person's words it took out, and stays quiet abou
   assert.equal(after(say("intro", `<p>${"x"}</p>`), {op: "meta", patch: {subject: "Hi"}}).length > 0, true)
 })
 
+test("a sentence that lost its not is always listed, wherever else the email says not", () => {
+  const doc = start([
+    {id: "aa", type: "text", props: {text: "<p>We do not ship glazed bowls on Mondays. The studio isn’t open to dogs, sorry.</p><p>No refunds.</p>"}},
+    {id: "bb", type: "text", props: {text: "<p>It's not a class, and there is no exam.</p>"}}
+  ])
+  const after = (text) => edit(doc, [{op: "update", id: "aa", props: {text}}]).removed
+  assert.deepEqual(after("<p>We do ship glazed bowls on Mondays. The studio isn’t open to dogs, sorry.</p><p>No refunds.</p>"), ["We do not ship glazed bowls on Mondays."])
+  assert.deepEqual(after("<p>We do not ship glazed bowls on Mondays. The studio is open to dogs, sorry.</p><p>No refunds.</p>"), ["The studio isn’t open to dogs,"])
+  assert.deepEqual(after("<p>We do not ship glazed bowls on Mondays. The studio isn’t open to dogs, sorry.</p><p>Refunds.</p>"), ["No refunds."])
+  assert.deepEqual(after("<p>We don’t ship glazed bowls on Mondays. The studio is not open to dogs, sorry.</p><p>No refunds.</p>"), [], "said another way")
+  assert.deepEqual(edit(start([{id: "aa", type: "button", props: {text: "Not now", href: ""}}]), [{op: "update", id: "aa", props: {text: "Now"}}]).removed, ["Not now"])
+  assert.deepEqual(edit(start([{id: "aa", type: "text", props: {text: "<p>No, not yet.</p><p>Not now, not ever.</p>"}}]), [{op: "update", id: "aa", props: {text: "<p>Not now, not ever.</p>"}}]).removed, ["No,", "not yet."])
+})
+
 test("undoing a run keeps a block it had moved into new columns", () => {
   const h = new History(shop()), moved = h.doc.blocks.find((b) => b.type === "text").id, cols = make("columns", {columns: [[], []]})
   h.commit([{op: "insert", block: cols, to: {index: 0}}, {op: "move", id: moved, to: {parent: cols.id, column: 0}}], {by: "agent", run: "r"})

@@ -46,6 +46,27 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     assert_empty events.select { |e| e.key?("html") }
   end
 
+  test "an edit that changes nothing is refused, and isn't shown as a step" do
+    join
+    was = heading
+    stub_replies edit(was, label: "Kept the heading calm"), edit("Calm again"), "Calmer now."
+    perform :send_message, content: "Calmer"
+    assert_equal [false, true], events.select { |e| e["type"] == "tool_result" }.map { |e| e["ok"] }
+    assert_match(/change nothing/, @chat.messages.where(role: "tool").order(:id).first.content)
+    assert_equal ["Changed the heading"], EmailBlocks::EditorChat.new(@chat).items.select { |i| i[:who] == "step" }.map { |i| i[:label] }
+    assert_equal "Calm again", heading
+  end
+
+  test "a request says which line it is about and what the person undid, and nothing else gets through" do
+    join
+    stub_replies "Fine.", "Fine."
+    perform :send_message, content: "Shorter", line: "subject", undone: ["Changed the heading", {"x" => 1}, "a" * 200]
+    perform :send_message, content: "And?", line: "from", undone: "nothing"
+    first, second = @chat.messages.where(role: "user").order(:id).map { |m| JSON.parse(m.content.split(EmailBlocks::EditorChat::CONTEXT).last) }
+    assert_equal ["subject", ["Changed the heading", "#{"a" * 77}..."]], first.values_at("selected_line", "undone_by_the_person")
+    assert_empty second.keys & %w[selected_line undone_by_the_person]
+  end
+
   test "the agent is told which of the person's words an edit took out" do
     join
     @campaign.body_blocks["blocks"].find { |b| b["id"] == @heading }["props"]["text"] = "Bring an apron"

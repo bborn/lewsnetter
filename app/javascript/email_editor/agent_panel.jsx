@@ -1,39 +1,58 @@
-// The Agent tab: the conversation, what the agent did, and the box to write in.
+// The conversation beside the email: what was said, what the agent did, and the
+// box to write in.
 import {Fragment, useEffect, useRef} from "react"
 import {BLOCKS} from "../email_blocks/registry.js"
 import {reads} from "../email_blocks/markup.js"
-import {useEditor} from "./parts.jsx"
+import {find} from "../email_blocks/document.js"
+import {ideas} from "./ideas.js"
+import {Send} from "./ask_box.jsx"
+import {Svg, useEditor} from "./parts.jsx"
 
 const STEPS = {
   emails_read: "Read the email", emails_edit: "Changed the email", emails_preview: "Read it as a subscriber would", emails_block_guide: "Looked up what blocks can do",
   brand_get: "Looked at your brand", brand_update: "Changed your brand", campaigns_list: "Looked at your other emails", team_custom_attribute_schema: "Looked at what you know about your subscribers"
 }
-const IDEAS = ["Make this email shorter", "Suggest three subject lines", "Check the wording and fix mistakes"]
+const hour = () => new Date().getHours()
+const greeting = () => hour() < 5 || hour() > 17 ? "Good evening" : hour() < 12 ? "Good morning" : "Good afternoon"
 
-export function AgentPanel() {
-  const editor = useEditor(), {agent, state, page, hit} = editor, {items, status, asked, problem, draft} = state.agent, end = useRef(null), near = useRef(true)
-  const working = status === "working", last = items.at(-1)
-  useEffect(() => { if (near.current) end.current?.scrollTo({top: end.current.scrollHeight}) }, [items, asked, working, state.sheet])
-  if (!page.agent.ready) return <p className="note">The agent writes and changes emails when you ask it to. Whoever runs this app can turn it on by adding an AI provider’s key.</p>
+export function Chat() {
+  const editor = useEditor(), {agent, state, page} = editor, {items, status, asked, problem, draft} = state.agent, end = useRef(null), near = useRef(true), box = useRef(null)
+  const working = status === "working", last = items.at(-1), empty = items.length === 0 && !asked, {ready} = page.agent
+  useEffect(() => { if (near.current) end.current?.scrollTo({top: end.current.scrollHeight}) }, [items, asked, working])
   const send = (e) => { e?.preventDefault(); near.current = true; agent.send() }
-  return <div className="agent">
-    <div className="talk" ref={end} role="log" aria-label="Conversation" aria-busy={working} onScroll={(e) => { const t = e.currentTarget; near.current = t.scrollHeight - t.scrollTop - t.clientHeight < 60 }}>
-      {items.length === 0 && !asked && <div className="start"><p className="note">Say what this email is for, or what to change. You see each change as it happens, and one click undoes them all.</p>
-        <div className="ideas">{IDEAS.map((text) => <button key={text} type="button" onClick={() => agent.send(text)}>{text}</button>)}</div></div>}
-      {items.map((item) => <Item key={item.who + item.id} item={item} working={working} />)}
-      {asked && <p className="you">{asked}</p>}
-      {working && !(last?.who === "agent" && last.text && !asked) && !last?.busy && <p className="busy">Working</p>}
-    </div>
-    <form className="compose" onSubmit={send}>
-      {page.status === "scheduled" && <p className="note">This email is scheduled, so the agent can’t change it. Take it off the schedule first.</p>}
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      {hit && <p className="about"><span>About the {BLOCKS[hit.block.type].label.toLowerCase()}{hit.block.props.text ? `: ${reads(hit.block.props.text).slice(0, 60)}` : ""}</span><button type="button" className="link" aria-label="Talk about the whole email" onClick={() => editor.select(null)}>Clear</button></p>}
-      <textarea id="agent-message" aria-label="Message to the agent" rows="2" maxLength="8000" placeholder={hit ? "What should change here?" : "What should this email say?"} value={draft} onChange={(e) => agent.write(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
-      <div className="row">{items.length > 0 && !working ? <button type="button" className="link" onClick={() => agent.startOver()}>Start over</button> : <span />}
-        {working ? <button key="stop" type="button" className="btn tiny" onClick={() => agent.stop()}>Stop</button> : <button key="send" className="btn tiny primary" disabled={!draft.trim()}>Send</button>}</div>
-    </form>
-  </div>
+  const start = ({text, start}) => { if (!start) return agent.send(text); agent.write(start); setTimeout(() => { box.current.focus(); box.current.setSelectionRange(start.length, start.length) }) }
+  return <aside className="chat" aria-label="Agent">
+    <header><h2>Agent</h2>{items.length > 0 && !working && <button type="button" className="link" onClick={() => agent.startOver()}>Start over</button>}
+      <button type="button" className="close" aria-label="Close the agent" onClick={() => editor.closeChat()}><Cross /></button></header>
+    {!ready ? <p className="note off">The agent writes and changes emails when you ask it to. Whoever runs this app can turn it on by adding an AI provider’s key.</p> : <>
+      <div className="talk" ref={end} role="log" aria-label="Conversation" aria-busy={working} onScroll={(e) => { const t = e.currentTarget; near.current = t.scrollHeight - t.scrollTop - t.clientHeight < 60 }}>
+        {empty && <div className="start"><p className="hello">{greeting()}{page.you ? `, ${page.you}` : ""}.<br /><span>What should this email do?</span></p>
+          <div className="ideas">{ideas(editor.doc, state.issues).map((idea) => <button key={idea.text} type="button" onClick={() => start(idea)}>{idea.text}</button>)}</div></div>}
+        {items.map((item) => <Item key={item.who + item.id} item={item} working={working} />)}
+        {asked && <p className="you">{asked}</p>}
+        {working && !(last?.who === "agent" && last.text && !asked) && !last?.busy && <p className="busy">Working</p>}
+      </div>
+      <form className="compose" onSubmit={send}>
+        {page.status === "scheduled" && <p className="note">This email is scheduled, so the agent can’t change it. Take it off the schedule first.</p>}
+        {problem && <p className="problem" role="alert">{problem}</p>}
+        <div className="write"><About />
+          <textarea ref={box} id="agent-message" aria-label="Message to the agent" rows="2" maxLength="8000" placeholder={editor.about.length || state.line ? "What should change here?" : "Ask for a change, or say what the email is for"} value={draft} onChange={(e) => agent.write(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
+          <div className="row"><span className="hint">{!state.small && editor.about.length === 1 ? "Shift-click a block to add it" : ""}</span>
+            {working ? <button key="stop" type="button" className="btn tiny" onClick={() => agent.stop()}>Stop</button> : <button key="send" className="send" aria-label="Send" title="Send (Enter)" disabled={!draft.trim()}><Send /></button>}</div></div>
+      </form></>}
+  </aside>
+}
+const Cross = () => <Svg w={14}><path d="M3 3l8 8M11 3l-8 8" /></Svg>
+
+// What the next message is about, one tag each.
+function About() {
+  const editor = useEditor(), {line} = editor.state, tags = editor.about.map((id) => {
+    const {block} = find(editor.doc, id), label = BLOCKS[block.type].label
+    return [label, reads(block.props.text || block.props.alt || "", editor.state.person.values), () => editor.dropAbout(id), id]
+  })
+  if (line) tags.push([line === "subject" ? "Subject" : "Preview text", "", () => editor.select(null), line])
+  return tags.length > 0 && <ul className="tags" aria-label="About">{tags.map(([label, words, drop, key]) => <li key={key}><b>{label}</b>{words && <span>{words}</span>}<button type="button" aria-label={`Remove ${label.toLowerCase()} from the message`} onClick={drop}><Cross /></button></li>)}</ul>
 }
 
 function Item({item, working}) {

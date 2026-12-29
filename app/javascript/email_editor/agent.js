@@ -46,7 +46,7 @@ export function reduce(agent, event) {
 
 export class Agent {
   constructor(editor, cable) {
-    this.editor = editor; this.cable = cable; this.id = null; this.talk = null; this.connected = null
+    this.editor = editor; this.cable = cable; this.id = null; this.talk = null; this.connected = null; this.undone = []
     this.take = inOrder((event) => this.receive(event))
     editor.state.agent = {status: "idle", items: [], draft: "", asked: null, problem: null}
     if (!cable) return
@@ -56,6 +56,10 @@ export class Agent {
 
   get state() { return this.editor.state.agent }
   set(patch) { this.editor.update({agent: {...this.state, ...patch}}) }
+  // What the person undid of the agent's work. It hears of it with the next
+  // request, or it would talk about changes that are gone.
+  tookBack(entries) { this.undone.push(...entries.filter((e) => e.by === "agent").map((e) => e.label)) }
+  putBack({label}) { const at = this.undone.lastIndexOf(label); if (at >= 0) this.undone.splice(at, 1) }
   write(draft) { this.set({draft}) }
 
   async request(method) {
@@ -104,13 +108,14 @@ export class Agent {
   async send(text = this.state.draft) {
     const words = text.trim(), {editor} = this
     if (!words || this.state.status === "working") return
-    this.set({status: "working", draft: "", asked: words, problem: null})
+    this.set({status: "working", draft: text === this.state.draft ? "" : this.state.draft, asked: words, problem: null})
     // The agent works on the email as it is saved.
     if (!await editor.autosave.flush()) return this.fail(words, "Your latest changes aren’t saved, so the agent can’t see them yet. Fix that first, then send this again.")
     try {
       if (!this.id) this.listen((await this.request("POST")).id)
       await this.connected
-      if (!this.talk.perform("send_message", {content: words, selected: editor.state.selected ? [editor.state.selected] : []})) throw new Error("closed")
+      if (!this.talk.perform("send_message", {content: words, selected: editor.about, line: editor.state.line, undone: this.undone})) throw new Error("closed")
+      this.undone = []
       this.watch()
     } catch { this.fail(words, "The agent can’t be reached. Check your connection and try again.") }
   }

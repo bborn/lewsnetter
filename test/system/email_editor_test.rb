@@ -47,6 +47,9 @@ class EmailEditorTest < ApplicationSystemTestCase
     wait_until { js("E.state.selected") == id }
   end
 
+  # Chooses a block and shows all its settings.
+  def choose(id) = js("(E.select(arguments[0]), E.openPanel('block'), 1)", id)
+
   def actions = page.driver.browser.action
 
   def press(*keys)
@@ -57,7 +60,9 @@ class EmailEditorTest < ApplicationSystemTestCase
   end
 
   # Pictures and refused saves log a failed request, which these tests expect.
-  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource/)
+  # Chrome logs that it skipped our "Leave site?" question on a page nobody has
+  # touched. That is not an error in the page.
+  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
   test "typing, a move and a delete save, and undo in order with the keyboard" do
     open_editor
@@ -126,6 +131,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     wait_until { doc["blocks"].index { |b| b["id"] == text } < doc["blocks"].index { |b| b["type"] == "heading" } }
 
     before = doc["blocks"].size
+    find("[role=tab]", text: "Add").click
     actions.move_to(find(".block", text: "Divider").native).click_and_hold.move_by(30, 10).move_to_location(700, 500).perform
     assert_selector ".drop"
     actions.release.perform
@@ -136,9 +142,11 @@ class EmailEditorTest < ApplicationSystemTestCase
   test "settings, personal details, links and pictures" do
     open_editor
     click_block(block("button"), "a")
-    fill_in "Links to", with: "example.com/shelf"
-    find("body").send_keys(:tab)
-    fill_in "Label", with: "See the shelf"
+    within ".left" do
+      fill_in "Links to", with: "example.com/shelf"
+      find_field("Links to").send_keys(:tab)
+      fill_in "Label", with: "See the shelf"
+    end
     wait_until { js("F.body.textContent").include?("See the shelf") }
     find_field("Corner radius").click
     press(:arrow_up)
@@ -259,9 +267,39 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_empty errors_in_page
   end
 
+  test "a block added with + can be written in at once, and typing replaces the example words" do
+    open_editor
+    before = doc["blocks"].map { |b| b["id"] }
+    added = -> { doc["blocks"].find { |b| before.exclude?(b["id"]) } }
+    # Enter in a heading goes on in a new text.
+    click_block(block("heading"))
+    press(:end)
+    press(:enter)
+    wait_until { added.call && js("E.canvas.text?.isFocused && E.canvas.textFor === arguments[0]", added.call["id"]) }
+    press("Next")
+    wait_until { added.call["props"]["text"] == "<p>Next</p>" }
+
+    before = doc["blocks"].map { |b| b["id"] }
+    find("[aria-label='Add a block below']").click
+    within(".pop") { click_on "Text" }
+    wait_until { js("E.canvas.text?.isFocused") }
+    press("Straight in")
+    wait_until { added.call["props"]["text"] == "<p>Straight in</p>" }
+
+    before = doc["blocks"].map { |b| b["id"] }
+    find("[role=tab]", text: "Add").click
+    within(".blocks") { click_on "Button" }
+    wait_until { js("F.activeElement.getAttribute('role')") == "textbox" }
+    press("Book now")
+    wait_until { added.call["props"]["text"] == "Book now" }
+    assert_empty errors_in_page
+  end
+
   test "review lists what stops a send and leads to the audience" do
     open_editor
-    fill_in "Subject", with: ""
+    find_field("Subject").click
+    press(:control, "a")
+    press(:backspace)
     click_on "Review"
     within("dialog") do
       assert_text "to fix first"
@@ -286,14 +324,17 @@ class EmailEditorTest < ApplicationSystemTestCase
     find(".block", text: "Quote").click
     wait_until { doc["blocks"].size == before + 1 }
     within(".dock") { click_on "Edit" }
+    within(".box-sheet") { click_on "All settings" }
     fill_in "Who said it", with: "Dana"
     wait_until { saved.body_blocks.to_s.include?("Dana") }
     assert_empty errors_in_page
   end
 
-  [[500, 700], [1024, 768], [1440, 900]].each do |width, height|
-    test "nothing scrolls sideways at #{width} pixels" do
+  [[500, 700], [870, 768], [1024, 768], [1440, 900]].each do |width, height|
+    test "nothing scrolls sideways or overlaps at #{width} pixels" do
       open_editor(width: width, height: height)
+      gaps = js("(() => { const r = [...document.querySelectorAll('.top button, .top a')].map((e) => e.getBoundingClientRect()); return r.slice(1).map((b, i) => b.left - r[i].right) })()")
+      assert_operator gaps.min, :>=, -1, gaps.inspect
       assert_operator js("document.documentElement.scrollWidth - innerWidth"), :<=, 0
       assert_operator js("Math.max(...[...F.querySelectorAll('#host *')].map((e) => e.getBoundingClientRect().right)) - F.documentElement.clientWidth"), :<=, 1
     end
@@ -378,7 +419,7 @@ class EmailEditorTest < ApplicationSystemTestCase
 
   test "whole logo block shows only the settings that count" do
     open_editor
-    page.execute_script("document.getElementById('email-editor').editor.select(arguments[0])", block("logo"))
+    choose(block("logo"))
     assert_field "Text size"
     assert_no_field "Logo width"
 
