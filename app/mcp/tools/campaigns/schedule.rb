@@ -6,6 +6,7 @@ module Mcp
       class Schedule < Mcp::Tool::Base
         include Mcp::Tools::Serializers
         include Mcp::Tool::AudienceGuard
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_schedule"
 
@@ -16,7 +17,9 @@ module Mcp
           Schedules a campaign for future delivery by setting status to "scheduled" and
           recording the scheduled_for datetime. The scheduled_for argument must be an
           ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, or
-          if the email has no unsubscribe link or postal address or the team has no SES.
+          if the campaign has no sender address, the email has no unsubscribe link or postal
+          address, its template is still the untouched sample, or the team has no SES.
+          warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
           type: "object",
@@ -39,7 +42,7 @@ module Mcp
             raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
           end
 
-          problem = CampaignSendCheck.new(campaign).problem
+          problem = send_problem(campaign)
           raise Mcp::Tool::ArgumentError, "Not scheduled. #{problem}" if problem
 
           # Recorded so the dispatcher knows a segment-less schedule was
@@ -53,7 +56,8 @@ module Mcp
           {
             scheduled: true,
             scheduled_for: parsed_time.iso8601,
-            campaign: serialize_campaign(campaign)
+            campaign: serialize_campaign(campaign),
+            warnings: template_warnings(campaign)
           }
         end
       end

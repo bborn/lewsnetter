@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+module Mcp
+  module Tool
+    # What the campaign tools say about whether a campaign can go out. The
+    # rules are CampaignSendCheck's, which the Send button uses too; this adds
+    # the tool calls that fix what an agent can fix.
+    module SendGuard
+      SET_SENDER = "To set one here, get its id from sender_addresses_list (or add one with " \
+        "sender_addresses_create) and pass it to campaigns_update as sender_address_id."
+      SET_TEMPLATE = "To do that here, call email_templates_update with a new mjml_body that has {{body}} directly " \
+        "inside <mj-body> and a link to {{unsubscribe_url}}, or give the campaign another template."
+
+      private
+
+      # Nil when the campaign can go out.
+      def send_problem(campaign, problems = CampaignSendCheck.new(campaign).problems)
+        with_fixes(problems).join(" ").presence
+      end
+
+      def with_fixes(problems)
+        problems.map do |problem|
+          case problem
+          when CampaignSendCheck::NO_SENDER then "#{problem} #{SET_SENDER}"
+          when EmailTemplateCheck::OLD_SAMPLE then "#{problem} #{SET_TEMPLATE}"
+          else problem
+          end
+        end
+      end
+
+      def template_warnings(campaign)
+        with_fixes(EmailTemplateCheck.campaign_warnings(campaign))
+      end
+    end
+  end
+end

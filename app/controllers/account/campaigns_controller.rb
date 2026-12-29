@@ -336,7 +336,7 @@ class Account::CampaignsController < Account::ApplicationController
 
   # A test send isn't blocked, but it says what would block the real one.
   def with_content_problems(notice)
-    problems = CampaignSendCheck.new(@campaign).content_problems
+    problems = CampaignSendCheck.new(@campaign).email_problems
     return notice if problems.empty?
 
     "#{notice} Fix this before you send it to subscribers: #{problems.join(" ")}"

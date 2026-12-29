@@ -20,6 +20,8 @@ module Mcp
           @campaign = @team.campaigns.create!(subject: "Send Me", status: "draft", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}")
         end
 
+        setup { @campaign.update!(sender_address: create(:sender_address, team: @team)) }
+
         test "enqueues SendCampaignJob for a sendable campaign" do
           assert_enqueued_with(job: SendCampaignJob) do
             result = SendNow.new.invoke(arguments: {"id" => @campaign.id, "all_subscribers" => true}, context: @ctx)
