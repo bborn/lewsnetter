@@ -6,6 +6,7 @@ module Mcp
       class Create < Mcp::Tool::Base
         include Mcp::Tools::Serializers
         include Mcp::Tool::SendGuard
+        include Mcp::Tool::PictureRule
 
         tool_name "campaigns_create"
 
@@ -19,6 +20,7 @@ module Mcp
           validation failure. A campaign needs a sender_address_id (see sender_addresses_list)
           before it can be sent or scheduled.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
+          Merge tags go in words and links. A picture's address or a style can't have one.
         DESC
         arguments_schema(
           type: "object",
@@ -50,6 +52,7 @@ module Mcp
               raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
             end
           end
+          check_pictures(attrs)
           campaign = context.team.campaigns.create!(attrs)
           {campaign: serialize_campaign(campaign), warnings: template_warnings(campaign)}
         end

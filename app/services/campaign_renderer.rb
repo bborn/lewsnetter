@@ -107,6 +107,21 @@ class CampaignRenderer
 
   private_class_method :rewrite_legacy_fallback_syntax, :rewrite_intercom_syntax
 
+  def self.markdown_html(markdown)
+    # SAFE: no raw HTML pass-through. Users author markdown, not HTML.
+    # GFM-style features: tables, strikethrough, autolinks. No unsafe HTML.
+    # `header_ids: nil` disables the auto-anchor `<a class="anchor">` injection
+    # — email clients don't have a URL bar to copy fragment links from, and the
+    # extra `<a>` inside headings breaks Premailer's style inlining for headers.
+    Commonmarker.to_html(markdown.to_s, options: {
+      parse: {smart: true},
+      # escaped_char_spans: false keeps a backslash-escaped character (see
+      # OutputEscaping) as plain text instead of wrapping it in a <span>.
+      render: {hardbreaks: false, unsafe: false, escaped_char_spans: false},
+      extension: {header_ids: nil}
+    })
+  end
+
   # Optional `delivery:` arg enables open-pixel injection + click rewriting.
   # When nil (preview / test-render paths), the email is returned without
   # tracking markup so previews don't pollute stats and don't crash on the
@@ -485,20 +500,7 @@ class CampaignRenderer
     MJML
   end
 
-  def markdown_to_html(markdown)
-    # SAFE: no raw HTML pass-through. Users author markdown, not HTML.
-    # GFM-style features: tables, strikethrough, autolinks. No unsafe HTML.
-    # `header_ids: nil` disables the auto-anchor `<a class="anchor">` injection
-    # — email clients don't have a URL bar to copy fragment links from, and the
-    # extra `<a>` inside headings breaks Premailer's style inlining for headers.
-    Commonmarker.to_html(markdown.to_s, options: {
-      parse: {smart: true},
-      # escaped_char_spans: false keeps a backslash-escaped character (see
-      # OutputEscaping) as plain text instead of wrapping it in a <span>.
-      render: {hardbreaks: false, unsafe: false, escaped_char_spans: false},
-      extension: {header_ids: nil}
-    })
-  end
+  def markdown_to_html(markdown) = self.class.markdown_html(markdown)
 
   # Substitutes the body MJML section into the template at `marker` (what
   # the template's `{{body}}` rendered to). If the template doesn't include

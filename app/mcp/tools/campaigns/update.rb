@@ -6,6 +6,7 @@ module Mcp
       class Update < Mcp::Tool::Base
         include Mcp::Tools::Serializers
         include Mcp::Tool::SendGuard
+        include Mcp::Tool::PictureRule
 
         tool_name "campaigns_update"
 
@@ -23,6 +24,7 @@ module Mcp
           The subject and preheader of a scheduled email made of blocks can't change here. A person
           takes it off the schedule first.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
+          Merge tags go in words and links. A picture's address or a style can't get a new one.
         DESC
         arguments_schema(
           type: "object",
@@ -56,6 +58,7 @@ module Mcp
             end
           end
           # The lock reads the row again, so an email scheduled a moment ago counts.
+          check_pictures(attrs, campaign)
           campaign.with_lock do
             refuse_if_scheduled(campaign, attrs)
             campaign.update!(attrs)
