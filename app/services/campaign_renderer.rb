@@ -151,13 +151,28 @@ class CampaignRenderer
       raw_html = Mjml::Parser.new(nil, resolved_mjml).render
       # mjml-rails swallows compile errors outside development and returns "".
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
-      html = Premailer.new(
-        raw_html,
-        with_html_string: true,
-        warn_level: Premailer::Warnings::SAFE
-      ).to_inline_css
-      neutralize_unsafe_hrefs(html)
+      neutralize_unsafe_hrefs(inline_styles(raw_html))
     end
+  end
+
+  TooDeep = Class.new(StandardError)
+  TOO_DEEP = "The HTML in this email is nested too deeply to send."
+
+  def inline_styles(html)
+    raise TooDeep, TOO_DEEP if cut_short?(html)
+    Premailer.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
+  end
+
+  # Premailer's parser stops reading at 256 levels and drops the rest without
+  # saying so, often with the footer. This reads a copy the way Premailer does,
+  # with a marker at the end, and looks whether the marker got through. If it
+  # didn't, this one email fails: without a footer, the send check would stop
+  # the email for everyone after this person too.
+  def cut_short?(html)
+    return false unless (close = html.rindex(/<\/body>/i))
+    marker = SecureRandom.hex(16)
+    doc = Nokogiri::HTML4(html.dup.insert(close, "<!--#{marker}-->"), nil, "BINARY", &:recover)
+    doc.xpath("//comment()").none? { |comment| comment.content == marker }
   end
 
   SAFE_HREF_SCHEMES = %w[http https mailto tel sms].freeze
@@ -216,7 +231,7 @@ class CampaignRenderer
   # MJML's output has nested anchors inside table cells and a regex would
   # mis-handle attributes that contain '>'.
   def inject_tracking(html)
-    doc = Nokogiri::HTML5(html)
+    doc = Nokogiri::HTML5(html, max_tree_depth: -1, max_attributes: -1)
     rewrite_links(doc)
     prepend_honeypot_link(doc)
     append_pixel(doc)
@@ -698,7 +713,10 @@ class CampaignRenderer
   # images as their alt text. Hidden elements (preheader, honeypot) are left
   # out.
   def html_to_text(html)
-    doc = Nokogiri::HTML5(html.to_s)
+    # The depth limit stays on. append_text calls itself for each level, and
+    # running out of stack would end the whole send. This raises an ordinary
+    # error, so only this one email fails.
+    doc = Nokogiri::HTML5(html.to_s, max_attributes: -1)
     doc.css("head, style, script, title").remove
     out = +""
     append_text(doc.at_css("body") || doc, out)
