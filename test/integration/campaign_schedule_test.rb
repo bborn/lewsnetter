@@ -36,6 +36,12 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
 
   def save(campaign, **changes) = patch(account_campaign_url(campaign), params: {campaign: changes})
 
+  def api_headers
+    app = create(:platform_application, team: @team)
+    token = Doorkeeper::AccessToken.create!(resource_owner_id: @user.id, application: app, scopes: "read write delete", token: SecureRandom.hex)
+    {"Authorization" => "Bearer #{token.token}"}
+  end
+
   def buttons = css_select(".campaign-show-hero__actions form button").map { it.text.strip }
 
   def confirmation(label) = css_select("button").find { it.text.strip == label }["data-turbo-confirm"]
@@ -242,11 +248,56 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     exact = @at + 42.seconds
     c = campaign(status: "scheduled", scheduled_for: exact)
     save c, subject: "New subject", scheduled_for: "2027-01-05T09:00"
-    assert_equal ["scheduled", exact, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
+    assert_equal ["draft", exact, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
 
     old = campaign(scheduled_for: 1.day.ago)
     save old, subject: "New subject", scheduled_for: "2026-12-28T07:00"
     assert_equal "New subject", old.reload.subject, "a date that passed by itself doesn't block other changes"
+  end
+
+  test "an edited campaign is a draft with its date, and one press schedules it again" do
+    footer = "<mjml><mj-body><mj-section><mj-column><mj-text>{{body}}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"
+    templates = %w[One Two].map { |name| create(:email_template, team: @team, name: name, mjml_body: footer) }
+    segment = @team.segments.create!(name: "Only A", definition: {"predicate" => "external_id = 'a'"})
+    sender = @team.sender_addresses.create!(email: "second@example.com", name: "Second", verified: true, ses_status: "verified")
+    edits = {subject: "New subject", email_template_id: templates.last.id, segment_id: segment.id, sender_address_id: sender.id}
+    ways = {
+      page: ->(c, name, value) { save c, scheduled_for: "2027-01-05T09:00", **((name == :email_template_id) ? {delivery_format: value.to_s} : {name => value}) },
+      api: ->(c, name, value) { patch "/api/v1/campaigns/#{c.id}", params: {campaign: {name => value}}, headers: api_headers, as: :json },
+      mcp: ->(c, name, value) { Mcp::Tools::Campaigns::Update.new.invoke(arguments: {"id" => c.id, name.to_s => value}, context: Mcp::Tool::Context.new(user: @user, team: @team)) }
+    }
+
+    ways.to_a.product(edits.to_a).each do |(way, edit), (name, value)|
+      c = campaign(status: "scheduled", scheduled_for: @at, plain_text_only: false, email_template: templates.first)
+      edit.call(c, name, value)
+      assert_equal ["draft", @at, value], c.reload.values_at(:status, :scheduled_for, name), "#{name} by #{way}"
+      page_of c
+      assert_equal "Schedule for Jan 5, 9:00 AM", buttons.first
+      press_schedule c
+      assert_equal ["scheduled", @at], c.reload.values_at(:status, :scheduled_for), "#{name} by #{way}"
+    end
+  end
+
+  test "an edit after its time has come offers no old date" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    travel_to @at + 1.minute
+    save c, subject: "Late edit", scheduled_for: "2027-01-05T09:00"
+    assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
+    page_of c
+    assert_equal "Send to 3 subscribers →", buttons.first
+  end
+
+  # An agent leaves fields out and ends lines with \n. A browser sends all of
+  # them, with \r\n.
+  test "changing only the time keeps it scheduled, although the form sends every field" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    body = c.body_markdown
+    assert_includes body, "\n"
+    save c, subject: c.subject, preheader: "", body_mjml: "", body_markdown: body.gsub("\n", "\r\n"),
+      segment_id: "", sender_address_id: @sender.id.to_s, delivery_format: "plain_text", scheduled_for: "2027-01-06T09:00"
+    assert_equal ["scheduled", @at + 1.day, body, nil], c.reload.values_at(:status, :scheduled_for, :body_markdown, :preheader)
+    save c, preheader: "Now with one", scheduled_for: "2027-01-06T09:00"
+    assert_equal ["draft", "Now with one"], c.reload.values_at(:status, :preheader)
   end
 
   test "teammates see the same moment on their own clocks, everywhere" do

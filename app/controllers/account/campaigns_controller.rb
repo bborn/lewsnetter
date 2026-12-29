@@ -416,12 +416,17 @@ class Account::CampaignsController < Account::ApplicationController
 
   def person_time = PersonTime.new(user: current_user, team: @campaign&.team || @team || current_team)
 
-  # The form always sends the date along, without its seconds. Left alone, it
-  # stays exactly what it was.
+  # The form sends every field along, and not quite as it was saved: nothing
+  # as "", other line endings, a date without its seconds. What nobody changed
+  # is left out, because editing the email of a scheduled campaign makes it a
+  # draft and changing only its date doesn't.
   def changed_params
     typed = params.require(:campaign)[:scheduled_for].to_s
-    left_alone = typed == person_time.input_value(@campaign.scheduled_for).to_s
-    left_alone ? campaign_params.except(:scheduled_for) : campaign_params
+    date_left_alone = typed == person_time.input_value(@campaign.scheduled_for).to_s
+    campaign_params.reject do |name, value|
+      next date_left_alone if name == "scheduled_for"
+      value.is_a?(String) && @campaign.has_attribute?(name) && value.gsub(/\r\n?/, "\n") == @campaign[name].to_s.gsub(/\r\n?/, "\n")
+    end
   end
 
   # Renders the campaign with the in-memory form values applied, without
