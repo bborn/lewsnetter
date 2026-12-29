@@ -76,7 +76,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
 
     case result.state
     when :saved
-      render json: {revision: EmailBlocks::Autosave.revision(@campaign), pictures: EmailBlocks::EditorPage.pictures(@campaign), **EmailBlocks::EditorPage.plan(@campaign)}
+      render json: {revision: EmailBlocks::Autosave.revision(@campaign), **EmailBlocks::EditorPage.pictures(@campaign), **EmailBlocks::EditorPage.plan(@campaign)}
     when :conflict
       render json: {email: EmailBlocks::EditorPage.email(@campaign), **changed_since(params[:revision]), editable: @campaign.content_editable?, **EmailBlocks::EditorPage.plan(@campaign)}, status: :conflict
     else

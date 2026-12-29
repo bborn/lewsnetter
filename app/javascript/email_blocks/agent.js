@@ -2,7 +2,7 @@
 // with friendlier positions and stricter limits, and gets told exactly what was
 // wrong when one is refused. No model and no network in here: the MCP tools and
 // the in-app agent both come through this file.
-import {apply, find, merge, walk, InvalidEdit} from "./document.js"
+import {apply, find, fixedSite, hasTag, merge, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
 import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
@@ -33,6 +33,7 @@ export function edit(doc, ops, kit) {
     touched.add(op.block?.id || op.id || op.op)
   })
   if (hasFooter(doc) && !hasFooter(next)) throw bad("footer", "must stay. It holds the address and the unsubscribe link, which the law requires")
+  checkPictures(next, doc)
   return {doc: next, touched: [...touched]}
 }
 
@@ -41,7 +42,18 @@ export function start(blocks) {
   if (!Array.isArray(blocks) || !blocks.length) throw bad("blocks", "must be a list with at least one block")
   const doc = {v: 1, theme: {}, blocks: blocks.map((b, i) => build(b, `blocks[${i}]`))}
   if (!hasFooter(doc)) doc.blocks.push(make("footer"))
+  checkPictures(doc)
   return apply(doc, [])
+}
+
+// People can read which site a picture comes from only when it is written out.
+// Addresses already in the email can stay and be copied.
+function checkPictures(doc, before = {blocks: []}) {
+  const had = new Set([...walk(before.blocks)].map(({block}) => block.props?.src))
+  for (const {block} of walk(doc.blocks)) {
+    const src = block.type === "image" && block.props?.src
+    if (typeof src === "string" && hasTag(src) && !fixedSite(src) && !had.has(src)) throw bad(`image ${block.id} props.src`, `can have a merge tag only after a fixed site, such as https://cdn.example/{{ photo }}, got ${JSON.stringify(src)}. A person can put in any other address in the editor`)
+  }
 }
 
 const hasFooter = (doc) => [...walk(doc.blocks)].some(({block}) => block.type === "footer")
@@ -146,7 +158,7 @@ const ADVICE = {
   logo: "One at the top. It shows the logo from the brand kit, or the brand's name.",
   heading: "One level 1 heading per email, under about eight words, saying the news itself. Level 2 opens a section. Level 3 is for columns.",
   text: "Two or three short paragraphs at most between other blocks. Write <p>…</p>. Allowed tags: p strong em u a ul ol li br.",
-  image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image. A picture from an address the team hasn't used before waits: it shows as a gray box, and the email can't be sent, until a person chooses Use it in the editor. Tell them. You can't do it for them.",
+  image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image. A picture from an address the team hasn't used before waits: it shows as a gray box, and the email can't be sent, until a person chooses Use it in the editor. A merge tag goes only after a fixed site, such as https://cdn.example/{{ photo }}, and no assign, capture or for in the email may set its name. Tell them. You can't do it for them.",
   button: "The label says what happens next. One main button per email; use variant outline for a second. href must be an address the person gave or one already in the email. If you don't know it, leave it \"\" and tell the person.",
   columns: "Holds other blocks, one level deep. The number of columns is fixed once made: to change it, insert a new columns block and remove the old one. Never leave a column empty. stack keep holds columns side by side on phones, right for a pair of small photos. Form: {type: 'columns', columns: [[block, …], [block, …]]}. Give the columns block the space above and below; the first and last block of a column sit flush. Three photos want gap 16; a photo beside words wants gap 32 and valign middle.",
   quote: "Only words a real person said. Never invent one. On a primary background give it 48 above and below.",

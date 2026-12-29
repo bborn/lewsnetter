@@ -76,6 +76,26 @@ module EmailBlocks
       raise Invalid, "#{name} is filled in for you and can't be changed" if name.to_s.match?(RESERVED)
     end
 
+    # The names a template gives a value of its own.
+    def names_set(template)
+      found = []
+      walk = lambda do |node|
+        found << (node.is_a?(Liquid::For) ? node.variable_name : node.instance_variable_get(:@to)) if node.is_a?(Liquid::Tag)
+        node.nodelist.each(&walk) if node.respond_to?(:nodelist) && node.nodelist
+      end
+      walk.call(parse(template).root)
+      found.compact.map(&:to_s).uniq
+    end
+
+    # The names a template reads. Nil for one that is itself looked up.
+    def names_read(template)
+      found = []
+      Liquid::ParseTreeVisitor.for(parse(template).root).add_callback_for(Liquid::VariableLookup) { |lookup| found << (lookup.name if lookup.name.is_a?(String)) }.visit
+      found.uniq
+    end
+
+    def parse(template) = Liquid::Template.parse(CampaignRenderer.liquid_source(template), error_mode: :lax)
+
     # Liquid's messages are for programmers.
     def explain(message, html)
       case message

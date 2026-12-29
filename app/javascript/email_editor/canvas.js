@@ -3,7 +3,8 @@
 // own. Everything it needs comes from the Editor, and every change goes back
 // through it.
 import {BLOCKS} from "../email_blocks/registry.js"
-import {find} from "../email_blocks/document.js"
+import {ANY_SITE, find, fixedSite, hasTag} from "../email_blocks/document.js"
+import {heldFor} from "../email_blocks/checks.js"
 import {toHtml, brandFor, WAITING} from "../email_blocks/compile.js"
 import {roleHex} from "../email_blocks/brand.js"
 import {mountText, toEditor} from "./richtext.js"
@@ -23,7 +24,7 @@ const EDIT_CSS = `html{overflow:hidden}body{margin:0;-webkit-font-smoothing:anti
 .ProseMirror a,.tx a{color:inherit}.ProseMirror a{text-decoration:underline;color:var(--link)}.ProseMirror ul,.ProseMirror ol{margin:0 0 1em;padding-left:1.3em}.ProseMirror li p{margin:0}
 [contenteditable]:focus{outline:none}.empty-col{outline:1.5px dashed #a1a1aa;outline-offset:-6px}
 .lw-wait{box-sizing:border-box;padding:16px;background:#e4e4e7;color:#27272a;text-align:left;font:13px/1.45 Helvetica,Arial,sans-serif;white-space:normal}.lw-wait b{display:block;margin-bottom:4px}
-.lw-wait span{display:block;font:12px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;direction:ltr;unicode-bidi:bidi-override}.lw-wait button{margin:10px 8px 0 0;padding:6px 12px;border:1px solid #a1a1aa;border-radius:6px;background:#fff;color:#18181b;font:600 13px/1.3 Helvetica,Arial,sans-serif;cursor:pointer}.lw-wait button:focus-visible{outline:2px solid #ea580c;outline-offset:2px}
+.lw-wait p{margin:8px 0 0}.lw-wait span{display:block;font:12px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;direction:ltr;unicode-bidi:bidi-override}.lw-wait button{margin:10px 8px 0 0;padding:6px 12px;border:1px solid #a1a1aa;border-radius:6px;background:#fff;color:#18181b;font:600 13px/1.3 Helvetica,Arial,sans-serif;cursor:pointer}.lw-wait button:focus-visible{outline:2px solid #ea580c;outline-offset:2px}
 body.noimg img{visibility:hidden}body.noimg td:has(>img),body.noimg td:has(>a>img){background:repeating-linear-gradient(45deg,#8883 0 6px,#8881 6px 12px);position:relative}
 body.noimg td[data-alt]::after{content:attr(data-alt);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:14px/1.4 Helvetica,Arial;padding:8px;color:#555}
 .ghosted{opacity:.35}`
@@ -102,8 +103,11 @@ export class Canvas {
     const src = decodeURIComponent(img.src.slice(HOLD.length)), fd = this.doc, {editor} = this, id = this.blockAt(img)
     const box = fd.createElement("div"), part = (tag, textContent) => { const el = Object.assign(fd.createElement(tag), {textContent}); box.append(el); return el }
     box.className = "lw-wait"
-    part("b", "This picture is waiting for you"); part("span", src)
-    for (const [label, act] of [["Use it", () => editor.accept(src)], ["Remove", () => editor.removePicture(id)]])
+    const held = Object.hasOwn(editor.held, src)
+    part("b", held ? "This picture can’t be used yet" : "This picture is waiting for you"); part("span", src)
+    if (held) part("p", `${heldFor(editor.held[src])} Take that out, or use another picture.`)
+    else if (hasTag(src) && !fixedSite(src)) part("p", ANY_SITE)
+    for (const [label, act] of [...(held ? [] : [["Use it", () => editor.accept(src)]]), ["Remove", () => editor.removePicture(id)]])
       Object.assign(part("button", label), {type: "button", onclick: (e) => { e.preventDefault(); act() }})
     ;(img.closest("a") || img).replaceWith(box)
   }

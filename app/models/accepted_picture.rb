@@ -7,10 +7,14 @@
 # It counts for that exact address, query string included, never for the site.
 # An address with a merge tag counts only for the email it was accepted in.
 #
+# When an email gives a name in the address another value, the yes doesn't
+# count there (EmailBlocks.held_pictures).
+#
 # Only the editor's own requests, signed in as a person, may write these. No
 # tool may.
 class AcceptedPicture < ApplicationRecord
-  MERGE_TAG = /\{[{%]/
+  # CampaignRenderer also fills in tags that are URL-encoded.
+  MERGE_TAG = /\{[{%]|%7B%7B/i
   # What the block rules take for a picture (imageOk in email_blocks/document.js).
   # On one line, so what a person is shown is all of it.
   ADDRESS = /\A(https:\/\/[^\s"<>]|\{[{%])[^[:cntrl:]]*\z/i

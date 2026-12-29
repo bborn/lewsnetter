@@ -59,12 +59,15 @@ module EmailBlocks
         subject: campaign.subject.to_s,
         preheader: campaign.preheader.to_s,
         body_blocks: campaign.body_blocks,
-        pictures: pictures(campaign)
+        **pictures(campaign)
       }
     end
 
-    # The pictures in it the editor may load. It keeps a gray box for the rest.
-    def self.pictures(campaign) = EmailBlocks.pictures(campaign.body_blocks) - EmailBlocks.waiting_pictures(campaign)
+    # The pictures in it the editor may load, and the ones it can't because the
+    # email changes their address. It keeps a gray box for all others.
+    def self.pictures(campaign)
+      {pictures: EmailBlocks.pictures(campaign.body_blocks) - EmailBlocks.waiting_pictures(campaign), held: EmailBlocks.held_pictures(campaign)}
+    end
 
     # Whether and when it goes out. Editing a scheduled email makes it a draft
     # again (Campaign), so each save answers with this too.

@@ -21,7 +21,8 @@ module EmailBlocks
   # What `compile` returns. `checks` are the editor's warnings, each
   # {"level" => "stop" | "fix", "id", "title", "detail"}, plus "legal" => true on
   # the unsubscribe link and address, which CampaignSendCheck judges itself.
-  Compiled = Struct.new(:html, :checks, keyword_init: true)
+  # `held` is what held_pictures answers.
+  Compiled = Struct.new(:html, :checks, :held, keyword_init: true)
 
   # CLIP in compile.js.
   GMAIL_CUTS_AT = 102 * 1024
@@ -43,7 +44,7 @@ module EmailBlocks
     end
 
     def compile(campaign)
-      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: waiting_pictures(campaign)}
+      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: AcceptedPicture.waiting(campaign, pictures(campaign.body_blocks)), held: {}}
       key = Digest::SHA256.hexdigest(request.to_json)
       known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
       raise Error, known.problems if known.is_a?(Error)
@@ -58,7 +59,24 @@ module EmailBlocks
       found.grep(String).compact_blank.uniq
     end
 
-    def waiting_pictures(campaign) = AcceptedPicture.waiting(campaign, pictures(campaign.body_blocks))
+    def waiting_pictures(campaign)
+      all = pictures(campaign.body_blocks)
+      held = held_pictures(campaign)
+      waiting = AcceptedPicture.waiting(campaign, all)
+      all.select { |address| waiting.include?(address) || held.key?(address) }
+    end
+
+    # Pictures someone said yes to whose address no longer means what it did,
+    # because the email itself gives a name in it another value: {address =>
+    # name}. They wait until that is taken out.
+    def held_pictures(campaign)
+      tagged = pictures(campaign.body_blocks).grep(AcceptedPicture::MERGE_TAG)
+      return {} if tagged.empty?
+
+      compile(campaign).held
+    rescue Error
+      tagged.index_with { nil }
+    end
 
     # The team's brand kit, with its name and saved address.
     def brand_for(team)
@@ -125,9 +143,28 @@ module EmailBlocks
       end
       raise Error, problems.uniq if problems.any?
 
-      Compiled.new(html: MergeTags.check!(reply.fetch("html")).freeze, checks: reply.fetch("checks"))
+      html = MergeTags.check!(reply.fetch("html"))
+      held = request[:held].presence || renamed(html, pictures(request[:doc]) - request[:waiting])
+      return compile_now({**request, held: held}) if held != request[:held]
+
+      Compiled.new(html: html.freeze, checks: reply.fetch("checks"), held: held)
     rescue MergeTags::Invalid => e
       raise Error, "the merge tags don't add up: #{e.message}"
+    end
+
+    # Read from the finished email, as Liquid will see it, so it makes no
+    # difference where or how the other value was written.
+    def renamed(html, addresses)
+      tagged = addresses.grep(AcceptedPicture::MERGE_TAG)
+      return {} if tagged.empty?
+
+      set = MergeTags.names_set(html)
+      return {} if set.empty?
+      tagged.filter_map do |address|
+        read = MergeTags.names_read(address)
+        name = read.include?(nil) ? set.first : (read & set).first
+        [address, name] if name
+      end.to_h
     end
 
     def remember(key, compiled)

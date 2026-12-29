@@ -3,6 +3,8 @@
 import {useEffect, useId, useRef, useState} from "react"
 import {COLOR_ROLES, roleHex} from "../email_blocks/brand.js"
 import {resolve} from "../email_blocks/compile.js"
+import {heldFor} from "../email_blocks/checks.js"
+import {ANY_SITE, fixedSite, hasTag} from "../email_blocks/document.js"
 import {Seg, Svg, useEditor} from "./parts.jsx"
 
 const ALIGN = {left: "M2 4h12M2 8h7M2 12h10", center: "M2 4h12M4.5 8h7M3 12h10", right: "M2 4h12M7 8h7M4 12h10"}
@@ -51,7 +53,7 @@ function ColorField({field, value, onSet, reset}) {
 function ImageField({block, field, value, onSet: save}) {
   // Whatever someone puts in here themselves is a picture they said yes to.
   const editor = useEditor(), onSet = (v) => { if (save(v) === false) return false; if (v) editor.accept(v) }
-  const {images} = editor.state, waiting = value && !editor.shows(value), picker = useRef(null), id = useId()
+  const {images} = editor.state, waiting = value && !editor.shows(value), held = waiting && Object.hasOwn(editor.held, value), picker = useRef(null), id = useId()
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState(null), [over, setOver] = useState(false)
   const take = async (file) => {
     if (!file) return
@@ -64,10 +66,11 @@ function ImageField({block, field, value, onSet: save}) {
       <span>{busy ? "One moment" : "or drop a picture here"}</span>
       <input ref={picker} type="file" accept="image/*" hidden aria-label="Upload a picture" onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
     </div>
-    {waiting && <div className="waiting"><p>This picture is waiting for you. Nothing loads it, and the email can’t be sent, until you choose.</p><code>{value}</code>
-      <div className="row"><button type="button" className="btn tiny primary" onClick={() => editor.accept(value)}>Use it</button><button type="button" className="btn tiny" onClick={() => editor.removePicture(block.id)}>Remove</button></div></div>}
+    {waiting && <div className="waiting"><p>{held ? `${heldFor(editor.held[value])} Take that out, or use another picture.` : "This picture is waiting for you. Nothing loads it, and the email can’t be sent, until you choose."}</p><code>{value}</code>
+      <div className="row">{!held && <button type="button" className="btn tiny primary" onClick={() => editor.accept(value)}>Use it</button>}<button type="button" className="btn tiny" onClick={() => editor.removePicture(block.id)}>Remove</button></div></div>}
     {problem && <p className="problem" role="alert">{problem}</p>}
     <DraftInput inputMode="url" placeholder="or paste an address, https://" aria-label="Picture address" value={value || ""} onApply={(v) => onSet(v.trim())} />
+    {value && hasTag(value) && !fixedSite(value) && <p className="quiet">{ANY_SITE}</p>}
     {images.length > 0 && <div className="photos" role="group" aria-label="Pictures you have used">{images.map(({url, name}) =>
       <button key={url} type="button" aria-pressed={url === value} aria-label={name || "Picture"} title={name} onClick={() => onSet(url)}><img src={url} alt="" loading="lazy" /></button>)}</div>}
   </div>

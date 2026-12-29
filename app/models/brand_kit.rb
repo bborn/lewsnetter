@@ -11,7 +11,7 @@
 # emails that aren't made of blocks need it too.
 class BrandKit < ApplicationRecord
   # An address that can go in an email as it is: no quotes, markup or merge tags.
-  PICTURE = %r{\Ahttps://[^\s"'<>{}\\]+\z}
+  PICTURE = %r{\A(?!.*%7[Bb]%7[Bb])https://[^\s"'<>{}\\]+\z}
   LOGO_WIDTHS = 40..400
   # Whether the logo itself is dark or light, which decides where it can be seen.
   TONES = %w[dark light mixed].freeze

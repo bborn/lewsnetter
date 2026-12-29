@@ -6,8 +6,12 @@ import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {clean, plain, TAG} from "./markup.js"
 
-// `waiting` are addresses of pictures a person has not said yes to yet.
-export function check(doc, baseBrand, html = "", {waiting = []} = {}) {
+// Why someone's yes to a picture doesn't count in an email.
+export const heldFor = (name) => `The email gives ${name ? `“${name}”` : "a merge tag in the address"} another value with an assign, capture or for tag, so the address isn’t the one that was agreed to.`
+
+// `waiting` are addresses of pictures a person has not said yes to yet, `held`
+// those with a name in them that this email gives another value.
+export function check(doc, baseBrand, html = "", {waiting = [], held = {}} = {}) {
   const brand = brandFor(baseBrand, doc), out = []
   const add = (level, id, title, detail, more) => out.push({level, id, title, detail, ...more})
   let footer = false, bg = "paper"
@@ -18,6 +22,7 @@ export function check(doc, baseBrand, html = "", {waiting = []} = {}) {
     if (b.type === "footer") footer = true
     if (b.type === "image") {
       if (!b.props.src) add("stop", b.id, "Image block is empty", "Pick an image or delete the block.")
+      else if (Object.hasOwn(held, b.props.src)) add("stop", b.id, "A picture’s address changes in this email", `${heldFor(held[b.props.src])} Take that out, or use another picture: ${b.props.src}`)
       else if (waiting.includes(b.props.src)) add("stop", b.id, "A picture is waiting for a person", `Look at the address, then choose Use it or Remove in the editor: ${b.props.src}`)
       if (b.props.src && !b.props.alt?.trim()) add("fix", b.id, "Image has no alt text", "Say what is in the picture for people who cannot see it.")
     }

@@ -172,6 +172,22 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal 1, AcceptedPicture.count
   end
 
+  test "saves and reloads say when the email changes the address of a picture someone agreed to" do
+    photo = "https://a.example/{{ photo }}.png"
+    blocks = @campaign.body_blocks.deep_dup
+    blocks["blocks"].unshift({"id" => "mine", "type" => "image", "props" => {"src" => photo, "alt" => "{% assign photo = email %}"}, "style" => {}, "mobile" => {}})
+    @campaign.update!(body_blocks: blocks)
+    post editor_picture_account_campaign_url(@campaign), params: {address: photo}, as: :json
+
+    save(subject: "Changed")
+    assert_equal({photo => "photo"}, response.parsed_body["held"])
+    refute_includes response.parsed_body["pictures"], photo
+    blocks["blocks"].first["props"]["alt"] = "Bowls"
+    save(body_blocks: blocks)
+    assert_empty response.parsed_body["held"]
+    assert_includes response.parsed_body["pictures"], photo
+  end
+
   test "a token for the tools can't say yes to a picture" do
     sign_out @user
     app = Platform::Application.create!(name: "Tools", team: @team, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", uid: SecureRandom.hex, secret: SecureRandom.hex)

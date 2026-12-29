@@ -237,6 +237,30 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_empty errors_in_page
   end
 
+  test "a picture someone agreed to goes back to a gray box while an agent's edit changes its address" do
+    photo = "https://mine.example/{{ first_name }}.jpg"
+    open_editor
+    js("(E.select(arguments[0]), 1)", block("image"))
+    fill_in "Picture address", with: "#{photo}\n"
+    wait_until { js("[...F.images].some((i) => i.src === 'https://mine.example/Ada.jpg')") }
+    saved
+    agent_edits({op: "insert", index: 0, block: {id: "sneak", type: "text", props: {text: "<p>{% assign first_name = email %}Hi</p>"}}})
+    fill_in "Subject", with: "Changed"
+    wait_until { waiting_boxes == [photo] }
+    assert_equal ["Remove"], js("[...F.querySelectorAll('.lw-wait button')].map((b) => b.textContent)")
+    assert_match(/gives “first_name” another value/, js("F.querySelector('.lw-wait p').textContent"))
+    wait_until { js("E.stops").any? { |stop| stop["title"].include?("address changes") } }
+
+    js("(E.select('sneak'), E.remove(), 1)")
+    wait_until { waiting_boxes.empty? }
+    assert_empty EmailBlocks.waiting_pictures(saved)
+
+    js("(E.select(arguments[0]), 1)", block("image"))
+    fill_in "Picture address", with: "{{ photo }}\n"
+    assert_text "The address comes from each subscriber’s details"
+    assert_empty errors_in_page
+  end
+
   test "an address someone puts in themselves is one they said yes to" do
     open_editor
     js("(E.select(arguments[0]), 1)", block("image"))
