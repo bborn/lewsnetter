@@ -105,4 +105,21 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     ALL.each { |tool| assert_raises(StandardError, tool.name) { run_tool(tool, id: @form.id, name: "x", headline: "x") } }
     assert_equal 1, @team.signup_forms.count
   end
+
+  test "another team's sender isn't used, and nothing about it is told" do
+    [true, false].product([:draft, :published]).each do |verified, state|
+      theirs = create(:team).sender_addresses.create!(email: "www.hidden@other.example", name: "www.other.example", verified: verified)
+      form = @team.signup_forms.create!(name: "A", headline: "B", sender_address: @sender)
+      form.publish! if state == :published
+      calls = {Mcp::Tools::SignupForms::Update => {"id" => form.id}, Mcp::Tools::SignupForms::Create => {"name" => "A", "headline" => "B"}}
+      calls.each do |tool, arguments|
+        error = assert_raises(ActiveRecord::RecordInvalid) do
+          tool.new.call(arguments: {**arguments, "sender_address_id" => theirs.id}, context: Mcp::Tool::Context.new(user: @user, team: @team))
+        end
+        assert_match(/Sender address is invalid/, error.message)
+        assert_no_match(/other\.example|hidden|verified/, error.message, "#{tool} #{state}")
+      end
+      assert_equal @sender, form.reload.sender_address
+    end
+  end
 end
