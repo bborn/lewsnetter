@@ -261,6 +261,15 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     assert_empty @calls
   end
 
+  test "extra answers that aren't a list of answers are ignored" do
+    @form.update!(extra_fields: [{key: "city", label: "City"}])
+    ["x", ["a"], ["a", "b"]].each do |fields|
+      sign_up "new@list.example", fields: fields
+      assert_response :see_other, fields.inspect
+    end
+    assert_equal [{}], Signup.distinct.pluck(:fields)
+  end
+
   # ----- Limits -----
 
   test "a visitor has 20 tries on a form in 10 minutes and 30 a day" do
