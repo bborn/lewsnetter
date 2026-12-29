@@ -172,7 +172,7 @@ Cleanest. One SNS topic receives everything for all sends from this configuratio
 
 Older approach. SNS topic per identity (`yourdomain.com`), per event type — so usually two topics minimum (Bounce + Complaint). Set these up under SES → **Verified identities → your domain → Notifications**. Subscribe Lewsnetter to each topic individually and paste each ARN into its matching field on the Email Sending settings page.
 
-Either wiring works. Lewsnetter's SNS webhook (`app/controllers/webhooks/ses/sns_controller.rb`) parses both shapes — the legacy form uses `notificationType` and the event-publishing form uses `eventType`.
+Either wiring works, with one difference: only option A settles emails SES never answered for ("Not confirmed"). Lewsnetter puts the number of its own record on each email as a message tag named `delivery`, and SES leaves tags out of option B's notifications. Lewsnetter's SNS webhook (`app/controllers/webhooks/ses/sns_controller.rb`) parses both shapes — the legacy form uses `notificationType` and the event-publishing form uses `eventType`.
 
 **Can I send from multiple domains?**
 Not from a single team — Lewsnetter's UI assumes one verified domain per team. You can work around this by creating multiple teams, each with its own SES configuration. Multi-domain-per-team is a known gap.

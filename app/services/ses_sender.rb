@@ -355,6 +355,8 @@ class SesSender
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.
           send_args[:configuration_set_name] = configuration_set_name if configuration_set_name.present?
+          # A test send has no row.
+          send_args[:email_tags] = [{name: Delivery::SES_TAG, value: delivery.id.to_s}] if delivery
           # A sequence step has a queue of others behind it.
           patient = subscriber.persisted? && !campaign.sequence?
           response = send_email(client, send_args, delivery: delivery, pace: pace, subscriber: subscriber,
@@ -580,12 +582,15 @@ class SesSender
     end
 
     # Stamp the row as sent + tag with the SES (or stub) message id. Uses
-    # update_columns to skip validations/callbacks — we already validated on
+    # update_all to skip validations/callbacks — we already validated on
     # create and don't want to re-fire any per-save side effects.
+    #
+    # A row that has a message id got it from an SES event, which knows more.
+    # The same goes for mark_delivery_failed.
     def finalize_sent_delivery(delivery, ses_message_id:)
       return if delivery.nil?
       with_database_retries do
-        delivery.update_columns(
+        Delivery.where(id: delivery.id, ses_message_id: nil).update_all(
           ses_message_id: ses_message_id,
           sent_at: Time.current,
           status: "sent",
@@ -625,7 +630,7 @@ class SesSender
     def mark_delivery_failed(delivery, error_message, kind)
       return if delivery.nil?
       with_database_retries do
-        delivery.update_columns(
+        Delivery.where(id: delivery.id, ses_message_id: nil).update_all(
           status: "failed",
           failure_kind: kind,
           error_message: error_message,
