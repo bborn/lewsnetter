@@ -116,6 +116,9 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     SendCampaignJob.perform_now(resent.id)
     assert_equal first, resent.reload.scheduled_for, "pressing Send again keeps its place"
 
+    resent.update!(scheduled_for: 1.minute.ago)
+    assert_equal "scheduled", resent.reload.status, "only the time changed"
+
     # It started after the page was loaded.
     stale = Campaign.find(resent.id)
     resent.update_columns(status: "sending")
