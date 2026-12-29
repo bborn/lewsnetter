@@ -799,6 +799,21 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The stalled run woke up after the takeover and is still building c's email
+  # when the run that took over reaches the end of the list.
+  test "a run that finishes leaves a stalled run's unsent row, so that run can still send it" do
+    c = campaign
+    live = nil
+    ses do |email, _|
+      live = c.deliveries.create!(subscriber: @c, status: "preparing") if email == "a@example.com"
+      nil
+    end
+    SendCampaignJob.perform_now(c.id)
+
+    assert_equal ["sent", %w[a b]], [c.reload.status, @calls.map { it[0] }]
+    assert live.start_sending!, "c's row is gone, so the stalled run skips c and nobody mails them"
+  end
+
   test "a stalled run that breaks leaves the campaign to the run that took over" do
     ses do
       Campaign.update_all(sending_job_id: "another")
