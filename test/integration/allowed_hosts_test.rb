@@ -236,6 +236,16 @@ class AllowedHostsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a host the team used before still answers for emails already sent, and for nothing else" do
+    @team.ses_configuration.update!(unsubscribe_host: "new.brand.example")
+    [TEAM_HOST, "new.brand.example"].each do |host|
+      ask :get, @unsubscribe, host
+      assert_response :success
+      ask :get, "/account", host
+      assert_refused host
+    end
+  end
+
   test "a team's host can't lend its access to another name" do
     [["evil.example", TEAM_HOST], [TEAM_HOST, "evil.example"]].each do |host, forwarded|
       ask :post, @unsubscribe, host, "X-Forwarded-Host" => forwarded

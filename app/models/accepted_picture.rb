@@ -18,7 +18,6 @@ class AcceptedPicture < ApplicationRecord
   # What the block rules take for a picture (imageOk in email_blocks/document.js).
   # On one line, so what a person is shown is all of it.
   ADDRESS = /\A(https:\/\/[^\s"<>]|\{[{%])[^[:cntrl:]]*\z/i
-  UPLOAD = %r{\Ahttps://[^/?#]+/e/([^/?#]+)\z}
 
   belongs_to :team
   belongs_to :campaign, optional: true
@@ -44,13 +43,7 @@ class AcceptedPicture < ApplicationRecord
     team = campaign.team or return addresses
     known = where(team: team, campaign_id: [nil, campaign.id].uniq, digest: addresses.map { |address| digest(address) }).pluck(:digest).to_set
     logos = [team.brand_kit&.logo_url, team.brand_kit&.logo_dark_url]
-    addresses.reject { |address| known.include?(digest(address)) || logos.include?(address) || uploaded?(team, address) }
-  end
-
-  # The whole address has to be the one we gave the picture.
-  def self.uploaded?(team, address)
-    token = address[UPLOAD, 1] or return false
-    image = EmailImage.find_by_token(token)
-    image.present? && image.team_id == team.id && image.public_url == address
+    rest = addresses.reject { |address| known.include?(digest(address)) || logos.include?(address) }
+    rest - EmailImage.addresses_of(team, rest)
   end
 end

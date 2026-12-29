@@ -103,7 +103,11 @@ class SesSender
     # campaign: Campaign with a sender_address + body
     # subscribers: enumerable of Subscriber records
     # stopping: called before each email; true when the app is shutting down
-    def send_bulk(campaign:, subscribers:, preview_identity: nil, stopping: nil)
+    def send_bulk(campaign:, **options)
+      EmailBlocks.with_same_pictures(campaign) { send_batch(campaign: campaign, **options) }
+    end
+
+    private def send_batch(campaign:, subscribers:, preview_identity: nil, stopping: nil)
       subscribers = Array(subscribers)
       check_preview_identity!(campaign, subscribers, preview_identity) if preview_identity
       if subscribers.empty?

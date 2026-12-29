@@ -12,8 +12,13 @@ class Team::SesConfiguration < ApplicationRecord
   # 🚅 add has_one associations above.
 
   STATUSES = %w[unconfigured verifying verified failed].freeze
+  FORMER_HOSTS = 20
 
   scope :verified, -> { where(status: "verified") }
+  # Teams whose email links use this host, or did.
+  scope :with_link_host, ->(host) {
+    where("LOWER(unsubscribe_host) = :host OR EXISTS (SELECT 1 FROM json_each(former_unsubscribe_hosts) WHERE value = :host)", host: host.downcase)
+  }
   # 🚅 add scopes above.
 
   validates :region, presence: true
@@ -33,6 +38,12 @@ class Team::SesConfiguration < ApplicationRecord
   # Other keys can belong to another AWS account.
   before_save(if: -> { encrypted_access_key_id_changed? || encrypted_secret_access_key_changed? }) do
     self.aws_account_id = nil unless aws_account_id_changed?
+  end
+
+  # Emails already written, and those in inboxes, still link to the old host.
+  before_save(if: :unsubscribe_host_changed?) do
+    hosts = [unsubscribe_host_was, *former_unsubscribe_hosts].compact_blank.map(&:downcase).uniq
+    self.former_unsubscribe_hosts = (hosts - [unsubscribe_host.to_s.downcase]).first(FORMER_HOSTS)
   end
   # 🚅 add callbacks above.
 

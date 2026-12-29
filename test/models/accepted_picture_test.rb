@@ -20,6 +20,17 @@ class AcceptedPictureTest < ActiveSupport::TestCase
     image.tap(&:save!)
   end
 
+  def each_image(doc, &block)
+    doc["blocks"].flat_map { |b| [b, *b["columns"]&.flatten(1)] }.each { |b| block.call(b["props"]) if b["type"] == "image" }
+  end
+
+  def picture_queries(&block)
+    count = 0
+    watch = ->(*, payload) { count += 1 if payload[:sql].match?(/accepted_pictures|email_images|active_storage/) && !payload[:cached] }
+    ActiveSupport::Notifications.subscribed(watch, "sql.active_record", &block)
+    count
+  end
+
   test "a yes counts for the exact address, for the whole team, and for nobody else" do
     others = ["#{OUTSIDE}?a=1", "https://cdn.example/Bowls.jpg", "https://cdn.example/other.jpg"]
     campaign = picture_email(OUTSIDE, *others)
@@ -117,6 +128,35 @@ class AcceptedPictureTest < ActiveSupport::TestCase
 
     changed = [image.public_url + "?x=1", image.public_url + "#x", image.public_url.sub("https://", "https://x."), upload(@stranger).public_url]
     assert_equal changed, waiting(picture_email(*changed))
+  end
+
+  test "an upload keeps counting when the team's link host changes, on hosts the team has had and no others" do
+    config = @team.create_ses_configuration!(physical_postal_address: "118 Quay Street, Duluth, MN 55802")
+    image = upload
+    addresses = ["", "mail.first.example", "mail.second.example"].map { |host| config.update!(unsubscribe_host: host) && EmailImage.find(image.id).public_url }
+    assert_equal 3, addresses.uniq.size
+    assert_empty waiting(picture_email(*addresses))
+    elsewhere = image.public_url.sub(%r{//[^/]+}, "//ada-example-com.elsewhere.example")
+    assert_equal [elsewhere], waiting(picture_email(elsewhere))
+  end
+
+  test "a scheduled email with uploads goes out after the link host changes, and looks them up once" do
+    config = @team.create_ses_configuration!(physical_postal_address: "118 Quay Street, Duluth, MN 55802", unsubscribe_host: "mail.first.example")
+    doc = JSON.parse(file_fixture("email_blocks/shop.json").read)
+    each_image(doc) { |props| props["src"] = upload.public_url }
+    sender = @team.sender_addresses.create!(email: "from@example.com", name: "Sender", verified: true, ses_status: "verified")
+    campaign = @team.campaigns.create!(subject: "Bowls", body_blocks: doc, sender_address: sender, status: "scheduled", scheduled_for: 1.minute.ago, all_subscribers_confirmed: true)
+    assert_operator EmailBlocks.pictures(doc).size, :>, 2
+    people = Array.new(5) { |i| @team.subscribers.create!(email: "p#{i}@example.com", external_id: "p#{i}", subscribed: true) }
+    config.update!(unsubscribe_host: "mail.second.example")
+
+    asked = ->(count) { picture_queries { SesSender.send_bulk(campaign: Campaign.find(campaign.id), subscribers: people.first(count)) } }
+    counts = [1, 5].map { |count| asked.call(count) }
+    assert_equal [2, 2], counts
+
+    @team.subscribers.create!(email: "last@example.com", external_id: "last", subscribed: true)
+    SendCampaignJob.perform_now(campaign.id, from_scheduler: true)
+    assert_equal ["sent", 6], [campaign.reload.status, campaign.deliveries.where(status: "sent").count]
   end
 
   test "a waiting picture's address isn't in the email, and stops the send until someone says yes" do

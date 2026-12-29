@@ -9,8 +9,8 @@ require "uri"
 #
 # Set, Rails' own HostAuthorization turns every other host away with a bare
 # 404, before any part of the app runs. The hosts of BASE_URL, APP_BASE_URL and
-# MARKETING_BASE_URL are always allowed. A team's own link host is allowed only
-# for what the people it emails open.
+# MARKETING_BASE_URL are always allowed. A team's own link host, and those it
+# used before, are allowed only for what the people it emails open.
 #
 # This file is required from config/application.rb and kept out of the
 # autoloader, because an initializer uses it.
@@ -129,7 +129,7 @@ module AllowedHosts
       return false unless host.match?(/\A[a-z0-9.-]+\z/)
 
       authorities.key?(host) ||
-        Team::SesConfiguration.where("LOWER(unsubscribe_host) = ?", host).exists?
+        Team::SesConfiguration.with_link_host(host).exists?
     end
 
     def entries

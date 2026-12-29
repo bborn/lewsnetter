@@ -55,6 +55,12 @@ module UnsubscribeUrlHelper
       Rails.application.config.action_mailer.default_url_options&.dig(:host)
   end
 
+  # Every host this team's links have used, and the app's own.
+  def self.hosts_for(team:)
+    own = team&.ses_configuration
+    [own&.unsubscribe_host, *own&.former_unsubscribe_hosts, host_for(team: nil)].compact_blank.map(&:downcase).uniq
+  end
+
   # @param subscriber [Subscriber] the recipient
   # @param default_host [String, nil] fallback hostname; if nil we read
   #   Rails.application.config.action_mailer.default_url_options[:host]

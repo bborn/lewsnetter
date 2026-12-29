@@ -52,6 +52,24 @@ class EmailImage < ApplicationRecord
     find_signed(token.to_s, purpose: SIGNED_ID_PURPOSE)
   end
 
+  # Which of these addresses are this team's own pictures, on any host its links
+  # have used. The whole address has to be one we would have given out.
+  ADDRESS = %r{\Ahttps://([^/?#\s]+)/e/([^/?#\s]+)\z}
+
+  def self.addresses_of(team, addresses)
+    hosts = nil
+    ids = addresses.filter_map do |address|
+      host, token = address.match(ADDRESS)&.captures
+      next unless host && (hosts ||= UnsubscribeUrlHelper.hosts_for(team: team)).include?(host.downcase)
+      id = signed_id_verifier.verified(token, purpose: combine_signed_id_purposes(SIGNED_ID_PURPOSE))
+      [address, id] if id
+    end.to_h
+    return [] if ids.empty?
+
+    own = where(team: team, id: ids.values).pluck(:id).to_set
+    ids.filter_map { |address, id| address if own.include?(id.to_i) }
+  end
+
   # The permanent URL baked into `<mj-image src>` / `![](…)` and shipped to
   # inboxes. It points at the Rails redirect route (GET /e/:id), NOT directly
   # at storage:

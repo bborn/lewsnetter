@@ -44,11 +44,23 @@ module EmailBlocks
     end
 
     def compile(campaign)
-      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: AcceptedPicture.waiting(campaign, pictures(campaign.body_blocks)), held: {}}
+      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: not_accepted(campaign), held: {}}
       key = Digest::SHA256.hexdigest(request.to_json)
       known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
       raise Error, known.problems if known.is_a?(Error)
       known
+    end
+
+    # Looks up once which of the campaign's pictures wait, for all the emails
+    # built in the block. A send builds one per recipient.
+    def with_same_pictures(campaign)
+      return yield unless campaign.body_blocks?
+
+      before = Thread.current[:email_blocks_pictures]
+      Thread.current[:email_blocks_pictures] = {campaign: campaign}
+      yield
+    ensure
+      Thread.current[:email_blocks_pictures] = before if campaign.body_blocks?
     end
 
     # Addresses of pictures in the email, and those a person hasn't said yes to
@@ -62,7 +74,7 @@ module EmailBlocks
     def waiting_pictures(campaign)
       all = pictures(campaign.body_blocks)
       held = held_pictures(campaign)
-      waiting = AcceptedPicture.waiting(campaign, all)
+      waiting = not_accepted(campaign)
       all.select { |address| waiting.include?(address) || held.key?(address) }
     end
 
@@ -116,6 +128,12 @@ module EmailBlocks
     end
 
     private
+
+    def not_accepted(campaign)
+      kept = Thread.current[:email_blocks_pictures]
+      kept = {} unless kept && kept[:campaign].equal?(campaign)
+      kept[campaign.body_blocks] ||= AcceptedPicture.waiting(campaign, pictures(campaign.body_blocks))
+    end
 
     # An email that is refused is remembered too, so asking again is free. A
     # compiler that is down says nothing about the email, and one that was slow
