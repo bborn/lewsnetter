@@ -142,6 +142,9 @@ env:
     LEWSNETTER_ABUSE_EMAIL: "abuse@lewsnetter.dev"
     # The company named in the terms, privacy policy and DPA.
     LEWSNETTER_LEGAL_ENTITY: "Whiny Nil, LLC"
+    # A newly connected AI app has to renew its access every 30 days. Apps that
+    # are already connected keep what they had.
+    MCP_ACCESS_TOKEN_MINUTES: "43200"
     HIDE_THINGS: "true"
     HIDE_EXAMPLES: "true"
     # Run a SINGLE Puma worker. The MCP server (fast-mcp RackTransport) keeps
