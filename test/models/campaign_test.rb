@@ -378,6 +378,27 @@ class CampaignTest < ActiveSupport::TestCase
     assert_equal "plain_text", @campaign.delivery_format
   end
 
+  test "another team's template gives the same errors whatever it holds" do
+    other = create(:team)
+    full = other.email_templates.create!(name: "Full", mjml_body: "<mjml><mj-body></mj-body></mjml>")
+    empty = other.email_templates.create!(name: "Empty", mjml_body: "")
+    missing_id = EmailTemplate.maximum(:id) + 1000
+
+    messages = [full.id, empty.id, missing_id].map do |template_id|
+      campaign = @team.campaigns.new(subject: "Hi", email_template_id: template_id, status: "draft")
+      assert_not campaign.valid?
+      campaign.errors.full_messages.sort
+    end
+
+    assert_equal messages[0], messages[1]
+    assert_equal messages[0], messages[2]
+  end
+
+  test "a campaign with no body of its own is valid with the team's own template" do
+    campaign = @team.campaigns.new(subject: "Hi", email_template: @template, status: "draft")
+    assert campaign.valid?, campaign.errors.full_messages.to_sentence
+  end
+
   test "delivery_format reports the selected template id" do
     assert_equal @template.id.to_s, @campaign.delivery_format
   end

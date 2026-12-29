@@ -744,8 +744,15 @@ class Campaign < ApplicationRecord
   end
 
   def body_present_in_some_form
-    return if body_blocks? || body_markdown.present? || body_mjml.present? || email_template&.mjml_body.present?
+    return if body_blocks? || body_markdown.present? || body_mjml.present? || own_template_has_body?
     errors.add(:base, "Campaign needs a body (markdown), a raw MJML body, or an email template with body content.")
+  end
+
+  # Only the team's own template counts: an id from another team is for the
+  # scope validation to refuse, and must not change what else is reported.
+  def own_template_has_body?
+    return false if email_template_id.blank?
+    team.email_templates.where(id: email_template_id).where.not(mjml_body: [nil, ""]).exists?
   end
 
   # See the `before_validation` above — keeps plain-text campaigns from also
