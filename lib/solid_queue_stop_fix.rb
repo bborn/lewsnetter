@@ -17,6 +17,13 @@
 # Puma calls stop inside its signal handler, where Ruby allows no locks. A stop
 # hook that takes one (RubyLLM's does) raises, and Puma exits without stopping
 # the jobs at all. So stop runs in a thread of its own.
+#
+# OwnWorker is about the question a long job asks as it goes: is my worker
+# stopping? A campaign then hands the rest over. Solid Queue has one answer for
+# the whole process, and once a worker has stopped it is yes for good. That
+# suits a process per worker. Here a worker thread that dies is replaced and the
+# app runs on, so a job looks at the threads that run it instead. This part has
+# to stay until Solid Queue does that itself.
 module SolidQueueStopFix
   EXTRA_WAIT = 10 # seconds
   USED = %i[terminate_gracefully perform_graceful_termination process_instances all_processes_terminated? standalone?].freeze
@@ -24,10 +31,40 @@ module SolidQueueStopFix
   def self.apply!
     supervisor = SolidQueue::AsyncSupervisor
     missing = USED.reject { |name| supervisor.method_defined?(name) || supervisor.private_method_defined?(name) }
+    missing << :executor unless SolidQueue::Pool.private_method_defined?(:executor)
     raise "lib/solid_queue_stop_fix.rb doesn't fit this version of Solid Queue: no #{missing.join(", ")}" if missing.any?
 
     supervisor.before_shutdown :terminate_gracefully, unless: :standalone?
     supervisor.prepend(self)
+    OwnWorker.apply!
+  end
+
+  module OwnWorker
+    KEY = :solid_queue_pool
+
+    Tagged = Struct.new(:execution, :pool) do
+      def perform
+        Thread.current[KEY] = pool
+        execution.perform
+      ensure
+        Thread.current[KEY] = nil
+      end
+    end
+
+    module Pool
+      def post(execution) = super(Tagged.new(execution, self))
+
+      def stopping? = !executor.running?
+    end
+
+    module Adapter
+      def stopping? = !!Thread.current[KEY]&.stopping?
+    end
+
+    def self.apply!
+      SolidQueue::Pool.prepend(Pool)
+      ActiveJob::QueueAdapters::SolidQueueAdapter.prepend(Adapter)
+    end
   end
 
   def stop

@@ -57,14 +57,33 @@ class OneProcessTest < ActiveSupport::TestCase
   test "a dead worker is replaced, and a dead supervisor stops Puma" do
     boot
     workers = -> { queue("select count(*) from solid_queue_processes where kind = 'Worker'") }
-    assert_equal [[1]], workers.call
+    assert_equal [[2]], workers.call
     visit "/kill/worker-"
-    wait_for("another worker") { workers.call == [[2]] } # the dead one's row stays
+    wait_for("two more workers") { workers.call == [[4]] } # the dead ones' rows stay
     visit "/enqueue/after/0"
     wait_for("a job on the new worker") { notes.include?("end after") }
 
     visit "/kill/supervisor"
     refute wait_for_exit.success?
+  end
+
+  test "a job hands over when its own worker stops, also after another was replaced" do
+    boot
+    %w[default campaigns].each { visit "/send/#{it}" }
+    wait_for("both sends") { notes.sort == ["start campaigns", "start default"] }
+
+    # The worker for ordinary jobs dies. Only its own send hands over.
+    visit "/kill/first-worker"
+    wait_for("the send to start again") { notes.count("start default") == 2 }
+    sleep 1
+    assert_equal ["start campaigns"], notes.grep(/campaigns/)
+    assert_equal 1, notes.count("hand-over default")
+
+    # A real stop still reaches both, the replaced worker included.
+    assert_operator stop, :<, 5
+    assert_equal ["hand-over campaigns", "hand-over default", "hand-over default"], notes.grep(/hand-over/).sort
+    assert_equal [[2]], queue("select count(*) from solid_queue_ready_executions")
+    assert_empty queue("select id from solid_queue_failed_executions")
   end
 
   # Solid Queue isn't pinned. This is the reminder to look at the fix again.
@@ -89,7 +108,7 @@ class OneProcessTest < ActiveSupport::TestCase
       "bundle", "exec", "puma", "-C", "config/puma.rb", RACKUP, chdir: Rails.root.to_s, out: [log, "a"], err: [log, "a"])
     wait_for("Puma to start", 60) do
       Process.wait(@pid, Process::WNOHANG) && flunk(File.read(log).last(3000))
-      queue("select count(*) from solid_queue_processes") == [[3]] && visit("/")
+      queue("select count(*) from solid_queue_processes") == [[4]] && visit("/")
     end
   end
 

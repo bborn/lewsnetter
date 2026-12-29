@@ -22,11 +22,30 @@ class OneProcessTestJob < ActiveJob::Base
   end
 end
 
+# Asks like a campaign does, and hands over to a new job.
+class OneProcessTestLongSend < OneProcessTestJob
+  def perform(name)
+    self.class.note("start #{name}")
+    ignore = queue_adapter.stopping?
+    600.times do
+      sleep 0.1
+      next if ignore || !queue_adapter.stopping?
+
+      self.class.note("hand-over #{name}")
+      return self.class.set(queue: queue_name).perform_later(name)
+    end
+  end
+end
+
 run lambda { |env|
   _, action, name, seconds = env["PATH_INFO"].split("/")
   case action
+  when "send" then OneProcessTestLongSend.set(queue: name).perform_later(name)
   when "enqueue" then OneProcessTestJob.perform_later(name, seconds.to_f)
-  when "kill" then Thread.list.select { |thread| thread.name.to_s.start_with?(name) }.each(&:kill)
+  when "kill"
+    # The first one in config/queue.yml, which runs the default queue.
+    name = ObjectSpace.each_object(SolidQueue::Worker).find { it.queues.include?("default") }.name if name == "first-worker"
+    Thread.list.select { |thread| thread.name.to_s.start_with?(name) }.each(&:kill)
   end
   [200, {"content-type" => "text/plain"}, ["ok"]]
 }
