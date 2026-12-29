@@ -85,6 +85,19 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     assert_equal 1, events("message_full").count { |e| e["role"] == "user" }
   end
 
+  test "a turn's events are numbered in the order they were sent, its approval included" do
+    ask_to_delete_campaign
+    perform :approve, tool_call_id: pending_approval.id
+    stub_replies "Hello."
+    perform :send_message, content: "hi"
+
+    all = broadcasts(ChatChannel.broadcasting_for(ChatChannel.stream_key(@chat))).map { |payload| JSON.parse(payload) }
+    turns = all.chunk_while { |a, b| a["turn"] == b["turn"] }.to_a
+    assert_equal 2, turns.size
+    turns.each { |events| assert_equal (0...events.size).to_a, events.map { |e| e["n"] } }
+    assert_includes turns.first.map { |e| e["type"] }, "approval_decided"
+  end
+
   test "approving twice runs the call once" do
     ask_to_delete_campaign
     id = pending_approval.id

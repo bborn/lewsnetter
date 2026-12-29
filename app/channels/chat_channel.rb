@@ -20,6 +20,10 @@
 #   {type: "approval_request",  tool_call_id, html}                   — Approve/Decline card
 #   {type: "approval_decided",  tool_call_id, approved}               — the card's buttons go
 #   {type: "error",          html}                                    — turn-level failure
+#
+# Action Cable delivers broadcasts on several threads, so events can overtake
+# each other. Each carries its `turn` and its place in that turn, `n`, and the
+# page puts them back in order (app/javascript/chat_events.js).
 class ChatChannel < ApplicationCable::Channel
   # What the model gets in place of a declined call's result.
   DECLINED_NOTE = "The user declined this call, so it did not run."
@@ -50,6 +54,8 @@ class ChatChannel < ApplicationCable::Channel
 
     content = data["content"].to_s
     return if content.blank?
+
+    start_turn
 
     unless ::Llm::Configuration.current.usable?
       user_msg = @chat.messages.create!(role: "user", content: content)
@@ -190,6 +196,13 @@ class ChatChannel < ApplicationCable::Channel
     @user_message_broadcast = user_message_broadcast
   end
 
+  # Numbers the events that follow from 0. Answering an approval carries on the
+  # turn it belongs to.
+  def start_turn
+    @turn = SecureRandom.hex(4)
+    @event_number = -1
+  end
+
   def tool_context
     Mcp::Tool::Context.new(user: @chat.user, team: @chat.team)
   end
@@ -264,7 +277,8 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   def broadcast(payload)
-    ChatChannel.broadcast_to(self.class.stream_key(@chat), payload.merge(chat_id: @chat.id))
+    start_turn if @turn.nil?
+    ChatChannel.broadcast_to(self.class.stream_key(@chat), payload.merge(chat_id: @chat.id, turn: @turn, n: @event_number += 1))
   end
 
   def render_message_html(message)
