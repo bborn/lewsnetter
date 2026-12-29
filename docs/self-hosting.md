@@ -236,7 +236,7 @@ env:
     BRAND_ICON: "/brand/icon.png"
 ```
 
-The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later. A mounted `BRAND_LOGO` is attached to every system email, so it can be at most 1 MB. A symbolic link has to point to a file inside `public/`.
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later. A mounted `BRAND_LOGO` other than an SVG is attached to every system email, so it can be at most 1 MB. A symbolic link has to point to a file inside `public/`.
 
 Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 

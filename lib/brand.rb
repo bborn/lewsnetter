@@ -158,7 +158,7 @@ module Brand
           "#{key} is #{value}, but there is no file at #{public_file(value)}"
         elsif !inside_public?(public_file(value))
           "#{key} is #{value}, but that is a link to a file outside #{PUBLIC_PATH}"
-        elsif key == "BRAND_LOGO" && File.size(public_file(value)) > MAX_EMAIL_LOGO_BYTES
+        elsif key == "BRAND_LOGO" && email_logo && File.size(email_logo) > MAX_EMAIL_LOGO_BYTES
           "BRAND_LOGO is attached to every email, so it must be at most 1 MB"
         end
       end

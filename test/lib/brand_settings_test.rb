@@ -113,6 +113,14 @@ class BrandSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a big SVG logo is fine, because emails leave it out" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.binwrite("#{dir}/logo.svg", "0" * (Brand::MAX_EMAIL_LOGO_BYTES + 1))
+      set "BRAND_LOGO" => "/#{File.basename(dir)}/logo.svg"
+      Brand.validate!
+    end
+  end
+
   test "refuses a link to a file outside public/" do
     Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
       name = File.basename(dir)
