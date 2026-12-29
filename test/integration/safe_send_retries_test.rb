@@ -871,11 +871,13 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
 
   # The compiler, except that an email with SLOW in it takes too long and one
   # with DIED in it ends Node. Gives the number of builds for no real person.
-  def compiling
+  # `trouble` gets each email's MJML first, and may return an error to raise.
+  def compiling(trouble = nil)
     call = EmailBlocks::Compiler.method(:call)
     placeholders = 0
     EmailBlocks::Compiler.define_singleton_method(:call) do |request, **options|
       placeholders += 1 if request[:mjml].include?("Preview Recipient")
+      error = trouble&.call(request[:mjml]) and raise error
       raise EmailBlocks::Worker::TooSlow if request[:mjml].include?("SLOW")
       raise EmailBlocks::Worker::Died, "it stopped" if request[:mjml].include?("DIED")
       call.call(request, **options)
@@ -907,7 +909,8 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
       compiling do |placeholders|
         SendCampaignJob.perform_now(c.id)
         assert_equal [%w[b e], "failed", [1, 3]], [@calls.map { it[0] }.uniq, c.reload.status, c.stats.values_at("sent", "failed")]
-        assert_operator placeholders.call, :<=, 2, "built again for each such person"
+        # Once in the check before the send and once in the batch.
+        assert_equal 2, placeholders.call, "built again for each such person" if what == "too large"
         # One more turns out that way before it carries on.
         e.update!(custom_attributes: details)
         ses
@@ -926,6 +929,46 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
       compiling { travel(1.minute) { [one, two].each { SequenceStepSendJob.perform_now(it.id, 0) } } }
       assert_equal [%w[b], 1, 1], [@calls.map { it[0] }, one.reload.attempts, two.reload.current_step]
       assert_nil sequence.steps.first.reload.sending_blocked_reason
+    end
+  end
+
+  {"Node starts to die" => EmailBlocks::Worker::Died, "the server gets too slow" => EmailBlocks::Worker::TooSlow}.each do |what, error|
+    test "#{what} after one person's email was too large: the send stops, and a resume mails everyone else once" do
+      six_people
+      @b.update!(custom_attributes: HARD_TO_BUILD["too large"])
+      c = campaign(plain_text_only: false, body_markdown: nil, email_template: template_with("{{note}}" * 7))
+      ses
+      # From the third accepted email on, nothing compiles.
+      compiling(->(_) { error if @calls.size >= 3 }) { SendCampaignJob.perform_now(c.id) }
+      assert_equal [%w[a c d], "failed", [3, 1]], [@calls.map { it[0] }, c.reload.status, c.stats.values_at("sent", "failed")]
+      assert_equal %w[a b c d], rows(c).map(&:first), "someone healthy was given up on"
+      assert_equal error == EmailBlocks::Worker::Died, c.resume_at.present?
+
+      SendCampaignJob.perform_now(c.id, resume: true)
+      assert_equal [%w[a c d e f], "sent", [5, 1]], [@calls.map { it[0] }, c.reload.status, c.stats.values_at("sent", "failed")]
+    end
+
+    test "#{what} for a moment: nobody is given up on" do
+      c = campaign(plain_text_only: false, body_markdown: nil, email_template: template_with(""))
+      ses
+      failures = 0
+      compiling(->(_) { error if @calls.size == 1 && (failures += 1) == 1 }) { SendCampaignJob.perform_now(c.id) }
+      assert_equal [%w[a b c], "sent", 0], [@calls.map { it[0] }, c.reload.status, c.stats["failed"]]
+    end
+  end
+
+  test "what was found for a too slow email or a dead Node isn't used for a too large one" do
+    ses
+    [@a, @b, @c].zip(["too slow", "ends Node", "too large"]) { |person, what| person.update!(custom_attributes: HARD_TO_BUILD[what]) }
+    c = campaign(plain_text_only: false, body_markdown: nil, email_template: template_with("{{note}}" * 7))
+    compiling do |placeholders|
+      result = SesSender.send_bulk(campaign: c, subscribers: [@a, @b])
+      before = placeholders.call
+      assert_equal [@a, @b], result.failed.pluck(:subscriber)
+      c.deliveries.destroy_all
+      result = SesSender.send_bulk(campaign: c, subscribers: [@a, @b, @c])
+      assert_equal [@a, @b, @c], result.failed.pluck(:subscriber)
+      assert_equal before + 1, placeholders.call - before
     end
   end
 

@@ -145,7 +145,7 @@ class SesSender
       unknown_in_a_row = 0
       unverified = []
       unverified_in_a_row = 0
-      build_problem = :not_asked
+      only_theirs_when_too_large = false
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -216,6 +216,7 @@ class SesSender
         # Test sends and previews go to the author, who may still be writing
         # the footer, so only a real recipient's email has to pass the check.
         problems = []
+        tried_again = false
         rendered =
           begin
             CampaignRenderer.new(
@@ -225,15 +226,25 @@ class SesSender
             end
           rescue MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow, EmailBlocks::Worker::Died => e
             # Their own details can cause this, and then only they miss out. If
-            # it happens to everyone, the send stops. Asked once per batch.
+            # it happens to everyone, the send stops. Whether everyone's email
+            # is too large can't change during a batch, so that is asked once.
+            # Node can start to die or slow down at any moment, so that is
+            # asked each time.
             Rails.logger.error("[SesSender] couldn't build the email for subscriber=#{subscriber.id} campaign=#{campaign.id}: #{e.message}")
-            build_problem = CampaignSendCheck.build_problem(campaign) if build_problem == :not_asked
+            too_large = e.is_a?(MjmlCompiler::TooLarge)
+            build_problem = CampaignSendCheck.build_problem(campaign) unless too_large && only_theirs_when_too_large
             if build_problem
               refusal = build_problem
               retry_later = refusal == CampaignSendCheck::COMPILER_DOWN
               refused = subscribers.drop(index)
               discard_delivery(delivery)
               break
+            end
+            only_theirs_when_too_large ||= too_large
+            # The trouble may have passed just before the other email was built.
+            if !too_large && !tried_again
+              tried_again = true
+              retry
             end
             failed << {subscriber: subscriber, error: "render_failed: #{e.message}", kind: "not_rendered"}
             mark_delivery_failed(delivery, "render_failed: #{e.message}", "not_rendered")
