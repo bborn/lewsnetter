@@ -76,19 +76,31 @@ class Team < ApplicationRecord
 
   # The only paywalled action is connecting SES (saving AWS credentials).
   # Everything else in the app is free. A team passes the gate if it has
-  # an active billing subscription, or if any of its members matches the
-  # comma-separated BILLING_EXEMPT_EMAILS allowlist (operator accounts).
+  # an active billing subscription, or if any member with a verified email
+  # matches the comma-separated BILLING_EXEMPT_EMAILS allowlist (operator
+  # accounts).
   #
   # Each entry is either:
-  #   - an exact email           e.g. "jane@example.com"
+  #   - an exact email           e.g. "jane@example.com" (compared whole)
   #   - or a domain wildcard     e.g. "@example.com" (matches any address
   #                                    ending in that domain — used in tests)
   def billing_exempt?
     entries = ENV.fetch("BILLING_EXEMPT_EMAILS", "").split(",").map { |e| e.strip.downcase }.reject(&:blank?)
-    return false if entries.empty?
-    patterns = entries.map { |e| e.start_with?("@") ? "%#{e}" : e }
-    clause = (["LOWER(email) LIKE ?"] * patterns.length).join(" OR ")
-    users.where(clause, *patterns).exists?
+    exact, domains = entries.partition { |e| !e.start_with?("@") }
+    domains = domains.reject { |d| d == "@" }
+    return false if exact.empty? && domains.empty?
+
+    clauses = []
+    binds = []
+    if exact.any?
+      clauses << "LOWER(users.email) IN (?)"
+      binds << exact
+    end
+    domains.each do |domain|
+      clauses << "LOWER(users.email) LIKE ? ESCAPE '\\'"
+      binds << "%#{self.class.sanitize_sql_like(domain)}"
+    end
+    users.where.not(email_verified_at: nil).where(clauses.join(" OR "), *binds).exists?
   end
 
   # Every way of deleting a team ends up here. Stripe keeps charging until told
