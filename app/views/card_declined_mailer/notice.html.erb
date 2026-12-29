@@ -1,10 +1,10 @@
 <% stops_at = l(@stops_at, format: "%A, %B %-d at %-I:%M %p %Z") %>
 <% if @soon %>
 <h1>Sending stops on <%= l(@stops_at, format: "%A, %B %-d") %></h1>
-<p style="margin: 0 0 12px;">The card for the <%= @team.name %> subscription still doesn't work. Until <%= stops_at %>, your campaigns and sequences go out as normal. After that, nothing goes out until the subscription is paid.</p>
+<p style="margin: 0 0 12px;">The card for the <%= @team.name %> subscription <%= @ended ? "didn't work, so the subscription has ended" : "still doesn't work" %>. Until <%= stops_at %>, your campaigns and sequences go out as normal. After that, nothing goes out until <%= @ended ? "you subscribe again" : "the subscription is paid" %>.</p>
 <% else %>
 <h1>Your card was declined</h1>
-<p style="margin: 0 0 12px;">We couldn't charge the card for the <%= @team.name %> subscription. Your campaigns and sequences keep going out as normal until <%= stops_at %>. After that, nothing goes out until the subscription is paid.</p>
+<p style="margin: 0 0 12px;">We couldn't charge the card for the <%= @team.name %> subscription<%= ", so it has ended" if @ended %>. Your campaigns and sequences keep going out as normal until <%= stops_at %>. After that, nothing goes out until <%= @ended ? "you subscribe again" : "the subscription is paid" %>.</p>
 <% end %>
 <p style="margin: 0 0 12px;">Nothing gets deleted: your subscribers and emails stay where they are.</p>
 <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0">
@@ -13,7 +13,7 @@
       <table border="0" cellspacing="0" cellpadding="0">
         <tr>
           <td>
-            <a href="<%= @url %>" class="button" target="_blank">Update your card</a>
+            <a href="<%= @url %>" class="button" target="_blank"><%= @ended ? "Subscribe again" : "Update your card" %></a>
           </td>
         </tr>
       </table>

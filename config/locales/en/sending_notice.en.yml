@@ -5,6 +5,10 @@ en:
         title: Card declined
         text: "Your emails go out as normal until %{date}. After that, nothing goes out until the subscription is paid."
         button: Update your card
+      ended:
+        title: Subscription ended
+        text: "The card didn't work, so the subscription has ended. Your emails go out as normal until %{date}. After that, nothing goes out until you subscribe again."
+        button: Subscribe again
       stopped:
         title: Sending has stopped
         text: "Emails need a paid subscription, and this team doesn't have one right now. Nothing was deleted."

@@ -144,7 +144,17 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     assert_equal ["canceled", 9.days.from_now], [subscription.reload.status, @team.sending_stops_at]
     assert_empty mails(stripe: "canceled")
     travel 6.days
-    assert_match(/\ASending stops on /, mails(stripe: "canceled").sole.subject)
+    mail = mails(stripe: "canceled").sole
+    assert_match(/\ASending stops on /, mail.subject)
+    [mail.html_part, mail.text_part].each do |part|
+      text = Nokogiri::HTML(part.decoded).text.squish
+      assert_includes text, "didn't work, so the subscription has ended"
+      assert_includes text, "Subscribe again"
+      assert_not_includes text, "Update your card"
+    end
+    create_stripe_subscription(@team, status: "initiated") # a new checkout, not paid yet
+    get account_team_campaigns_path(@team)
+    assert_select "a[href='#{account_team_billing_subscriptions_path(@team)}']", text: "Subscribe again"
     assert_empty mails(stripe: "canceled")
 
     travel 1.day

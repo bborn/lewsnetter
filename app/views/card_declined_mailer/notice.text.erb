@@ -2,15 +2,15 @@
 <% if @soon -%>
 Sending stops on <%= l(@stops_at, format: "%A, %B %-d") %>
 
-The card for the <%= @team.name %> subscription still doesn't work. Until <%= stops_at %>, your campaigns and sequences go out as normal. After that, nothing goes out until the subscription is paid.
+The card for the <%= @team.name %> subscription <%= @ended ? "didn't work, so the subscription has ended" : "still doesn't work" %>. Until <%= stops_at %>, your campaigns and sequences go out as normal. After that, nothing goes out until <%= @ended ? "you subscribe again" : "the subscription is paid" %>.
 <% else -%>
 Your card was declined
 
-We couldn't charge the card for the <%= @team.name %> subscription. Your campaigns and sequences keep going out as normal until <%= stops_at %>. After that, nothing goes out until the subscription is paid.
+We couldn't charge the card for the <%= @team.name %> subscription<%= ", so it has ended" if @ended %>. Your campaigns and sequences keep going out as normal until <%= stops_at %>. After that, nothing goes out until <%= @ended ? "you subscribe again" : "the subscription is paid" %>.
 <% end -%>
 
 Nothing gets deleted: your subscribers and emails stay where they are.
 
-Update your card: <%= @url %>
+<%= @ended ? "Subscribe again" : "Update your card" %>: <%= @url %>
 
 You get this email because you're an admin of <%= @team.name %>.
