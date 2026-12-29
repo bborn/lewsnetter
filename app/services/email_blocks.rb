@@ -42,7 +42,9 @@ module EmailBlocks
     def compile(campaign)
       request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX)}
       key = Digest::SHA256.hexdigest(request.to_json)
-      @cache_lock.synchronize { @cache[key] } || remember(key, compile_now(request))
+      known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
+      raise Error, known.problems if known.is_a?(Error)
+      known
     end
 
     # The team's name and saved address on a plain look, until brand kits exist.
@@ -65,6 +67,16 @@ module EmailBlocks
     end
 
     private
+
+    # An email that is refused is remembered too, so asking again is free. A
+    # compiler that is down says nothing about the email.
+    def compile_or_problems(request)
+      compile_now(request)
+    rescue Worker::Unavailable
+      raise
+    rescue Error => e
+      e
+    end
 
     def compile_now(request)
       reply = Worker.instance.call(action: "compile", **request)

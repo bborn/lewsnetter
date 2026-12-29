@@ -224,11 +224,26 @@ class EmailBlocksTest < ActiveSupport::TestCase
     end
   end
 
+  test "checking the same blocks again asks the compiler nothing, also when they're wrong" do
+    [text_block("<p>Hi {{ first_name }}</p>"), text_block("<p>{% if x %}</p>"), text_block("<p>x</p>").merge("style" => {"size" => 900})].each do |block|
+      @campaign.body_blocks = with_blocks(block.merge("id" => "n#{SecureRandom.hex(4)}"))
+      first = nil
+      assert_equal ["compile"], compiler_calls { first = EmailBlocks.errors(@campaign) }
+      assert_empty compiler_calls { assert_equal first, EmailBlocks.errors(@campaign) }
+    end
+  end
+
+  test "a compiler that is down isn't remembered as a problem with the email" do
+    @campaign.body_blocks = with_blocks(text_block("<p>#{SecureRandom.hex}</p>"))
+    compiler_calls(-> { raise EmailBlocks::Worker::Unavailable, "down" }) { assert_raises(EmailBlocks::Worker::Unavailable) { EmailBlocks.errors(@campaign) } }
+    assert_empty EmailBlocks.errors(@campaign)
+  end
+
   test "a subject has a limit, and an old longer one can't slow the compiler" do
-    refute @campaign.tap { |c| c.subject = "x" * 1_001 }.valid?
-    @campaign.reload.update_column(:subject, "x" * 5_000)
+    refute @campaign.tap { |c| c.subject = "x" * 10_001 }.valid?
+    @campaign.reload.update_column(:subject, "x" * 50_000)
     assert @campaign.reload.valid?
-    assert_operator EmailBlocks.compile(@campaign).html[/<title>(.*?)<\/title>/m, 1].strip.size, :<=, 1_000
+    assert_operator EmailBlocks.compile(@campaign).html[/<title>(.*?)<\/title>/m, 1].strip.size, :<=, 10_000
   end
 
   test "an email that can't be rendered for a test recipient is held back" do

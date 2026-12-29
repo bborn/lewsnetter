@@ -55,8 +55,9 @@ class Campaign < ApplicationRecord
   scope :due_for_sending, ->(now = Time.current) { scheduled.where(scheduled_for: ..now) }
   # 🚅 add scopes above.
 
-  # Inboxes show about 60 characters. The room above that is for merge tags.
-  SUBJECT_MAX = 1_000
+  # Inboxes show about 60 characters. The room above that is for merge tags:
+  # a subject that picks its wording with if/elsif can run to thousands.
+  SUBJECT_MAX = 10_000
   validates :subject, presence: true
   validates :subject, length: {maximum: SUBJECT_MAX}, if: :will_save_change_to_subject?
   validates :status, inclusion: {in: STATUSES}
