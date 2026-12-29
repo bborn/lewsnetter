@@ -9,7 +9,7 @@ import { read, write, forget, forgetAll } from "../unsaved_campaigns"
 //   older   a draft whose campaign was saved somewhere else since. It is
 //           offered in a notice and never put over the saved version by itself.
 //
-// Account::CampaignsHelper#unsaved_campaign_data has the values, and
+// UnsavedCampaignHelper#unsaved_campaign_data has the values, and
 // ForgetUnsavedCampaignController removes the copy after a save, send or delete.
 export default class extends Controller {
   static targets = ["draftNotice", "olderNotice"]
