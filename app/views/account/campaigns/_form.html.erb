@@ -347,7 +347,8 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   value: scheduled_value,
                   class: "campaign-edit-input" %>
             <p class="campaign-edit-field-hint">
-              Leave blank to send immediately when you hit Send. Times are in
+              <%= "Saving a date doesn't schedule the campaign yet." unless campaign.scheduled? %>
+              Send always sends right away. Times are in
               <span class="campaign-edit-field-hint__mono"><%= Time.zone.name %></span>.
             </p>
           </div>
