@@ -107,6 +107,11 @@ class CampaignScheduleSystemTest < ApplicationSystemTestCase
     card = find(".campaign-show-hero").evaluate_script("this.getBoundingClientRect().right")
     assert_operator right, :<=, card - 16
     assert page.evaluate_script("document.documentElement.scrollWidth === document.documentElement.clientWidth"), "it scrolls sideways"
+
+    # In a wider font, like the one a page has until ours is there.
+    page.execute_script("document.head.insertAdjacentHTML('beforeend', '<style>button { letter-spacing: 4px }</style>')")
+    assert_operator button.evaluate_script("this.getBoundingClientRect().right"), :<=, card - 16
+    assert_operator button.evaluate_script("this.scrollWidth"), :<=, button.evaluate_script("this.clientWidth")
   end
 
   private

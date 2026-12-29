@@ -1,7 +1,9 @@
 require "test_helper"
+require "support/swaps_methods"
 
 class Account::BrandKitsControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include SwapsMethods
 
   setup do
     @user = FactoryBot.create(:onboarded_user)
@@ -29,6 +31,15 @@ class Account::BrandKitsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     get account_team_brand_url(@team)
     assert_equal ["Northlight", {"colors" => {"primary" => "#7c2d12"}}, 0], page_data["kit"].values_at("name", "look", "lock_version")
+  end
+
+  test "a save while the rules can't be checked says to try again, and nothing changes" do
+    swapping(EmailBlocks::Compiler, :call, ->(*, **) { raise EmailBlocks::Worker::Unavailable }) do
+      save(name: "Northlight", look: {colors: {primary: "#7c2d12"}}, lock_version: nil)
+    end
+    assert_response :unprocessable_entity
+    assert_equal ["Look couldn't be checked just now. Try again in a minute."], response.parsed_body["errors"]
+    assert_nil BrandKit.find_by(team: @team)
   end
 
   test "says how many scheduled emails a change reaches" do
