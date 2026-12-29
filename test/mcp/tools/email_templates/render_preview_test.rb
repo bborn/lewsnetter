@@ -45,6 +45,15 @@ module Mcp
           assert_match(/style=/, result[:html])
         end
 
+        test "warns when {{body}} would leave MJML tags in the email" do
+          assert_empty RenderPreview.new.invoke(arguments: {"id" => @template.id}, context: @ctx)[:warnings]
+
+          @template.update!(mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{body}}</mj-text></mj-column></mj-section></mj-body></mjml>")
+          result = RenderPreview.new.invoke(arguments: {"id" => @template.id}, context: @ctx)
+          assert_equal [EmailTemplateCheck::STRAY_TAGS], result[:warnings]
+          assert_includes result[:html], "<mj-section>"
+        end
+
         test "other team's template is not accessible (raises RecordNotFound)" do
           other_team = create(:team)
           other_template = other_team.email_templates.create!(

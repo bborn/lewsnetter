@@ -62,8 +62,8 @@ module Teams
 
     def seed_email_template
       @team.email_templates.create!(
-        name: "Welcome (sample)",
-        mjml_body: sample_mjml
+        name: SampleTemplate::NAME,
+        mjml_body: SampleTemplate::MJML
       )
     end
 
@@ -72,42 +72,16 @@ module Teams
         email_template: template,
         subject: "Hello from #{Brand.name} 👋",
         preheader: "A sample campaign to get you started.",
-        body_mjml: sample_mjml,
         body_markdown: sample_markdown,
         status: "draft"
       )
     end
 
-    def sample_mjml
-      <<~MJML
-        <mjml>
-          <mj-body background-color="#fafafa">
-            <mj-section>
-              <mj-column>
-                <mj-text font-family="-apple-system, system-ui, sans-serif" font-size="22px" font-weight="600" color="#18181b">
-                  Welcome, {{ subscriber.name | default: "friend" }}.
-                </mj-text>
-                <mj-text font-family="-apple-system, system-ui, sans-serif" font-size="15px" color="#52525b" line-height="1.5">
-                  This is a sample campaign — edit it however you like. The body uses Liquid for personalization, so anything you push to <code>subscriber.attributes</code> from your source app is available here.
-                </mj-text>
-                <mj-button background-color="#ea580c" font-family="-apple-system, system-ui, sans-serif" border-radius="6px">
-                  Open the editor
-                </mj-button>
-                <mj-text align="center" font-family="-apple-system, system-ui, sans-serif" font-size="12px" color="#71717a">
-                  <a href="{{unsubscribe_url}}" style="color: #71717a;">Unsubscribe</a>
-                </mj-text>
-              </mj-column>
-            </mj-section>
-          </mj-body>
-        </mjml>
-      MJML
-    end
-
     def sample_markdown
       <<~MD
-        Welcome, {{ subscriber.name | default: "friend" }}.
+        ## Welcome, {{ first_name | default: "friend" }}.
 
-        This is a sample campaign — edit it however you like. The body uses Liquid for personalization, so anything you push to `subscriber.attributes` from your source app is available here.
+        This is a sample campaign — edit it however you like. The body uses Liquid for personalization, so any attribute you push from your source app is available here.
       MD
     end
   end

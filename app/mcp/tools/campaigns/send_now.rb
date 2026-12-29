@@ -6,6 +6,7 @@ module Mcp
       class SendNow < Mcp::Tool::Base
         include Mcp::Tools::Serializers
         include Mcp::Tool::AudienceGuard
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_send_now"
 
@@ -17,7 +18,9 @@ module Mcp
           or scheduled campaigns are sendable — any other status returns an error.
           Returns the enqueued status and the expected status_after ("sending") plus the
           subscriber count that will receive the campaign. Refuses, with what to fix, when
-          the email has no unsubscribe link or postal address or the team has no SES.
+          the campaign has no sender address, the email has no unsubscribe link or postal
+          address, its template is still the untouched sample, or the team has no SES.
+          warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
           type: "object",
@@ -42,7 +45,7 @@ module Mcp
           end
 
           require_audience!(campaign, arguments)
-          if (problem = CampaignSendCheck.new(campaign).problem)
+          if (problem = send_problem(campaign))
             return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
           end
 
@@ -54,7 +57,8 @@ module Mcp
             enqueued: true,
             campaign_id: campaign.id,
             status_after: "sending",
-            subscriber_count: subscriber_count
+            subscriber_count: subscriber_count,
+            warnings: template_warnings(campaign)
           }
         end
       end
