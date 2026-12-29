@@ -3,8 +3,28 @@
 A form is a page where people add themselves to a team's list. They get one
 email asking them to confirm, and are added when they press its button.
 
-Off for every team until `teams.signup_forms_enabled` is set (Avo: Teams → edit,
-or `Team.find(id).update!(signup_forms_enabled: true)`).
+Every team has them. To turn them off for one, take the tick out of
+`signup_forms_enabled` (Avo: Teams → edit, or
+`Team.find(id).update!(signup_forms_enabled: false)`). Its pages then answer 404,
+its public forms too.
+
+To stop every form of every team at once, without a deploy, run this in the
+console. All pages answer 404, and no confirmation email goes out, not even for
+sign-ups that are waiting for theirs. Those stay blocked, so people have to sign
+up again later.
+
+    Team.update_all(signup_forms_enabled: false)
+
+A form can be made and changed at any time. To publish it, a team needs Amazon
+SES out of its sandbox and a verified sender. While `ALLOWED_HOSTS` is set and
+`CUSTOMER_DOMAIN` isn't, it also needs a link host of its own, so that no
+customer's page is on the host where people sign in. A form whose team removes
+its link host closes, with that as its reason. The setup page lists what is
+missing, with a link to where it's done.
+
+People who manage the team set forms up under Audience → Sign-up forms, or with
+the `signup_forms_*` tools. The preview there draws the real pages and email
+(`Signups::Preview`).
 
 A form only adds people. It can't send a campaign. The confirmation email's
 subject, message and button can't hold a web address, because it goes to any
@@ -52,6 +72,27 @@ starts a job. The job decides:
 Someone who is on the list already gets the form's tags and any details they
 hadn't given. Nothing the team knows is replaced.
 
+## Questions
+
+Up to 10, in the owner's order, in `signup_forms.extra_fields`. The rules are in
+`SignupForm::Question`. An answer becomes the custom attribute `key`.
+
+| Kind | Saved as | Rules |
+|---|---|---|
+| `short_text` | Text | 100 characters, no web addresses |
+| `long_text` | Text | 1,000 characters, no web addresses |
+| `choose_one` | Text | One of the form's choices |
+| `choose_several` | A list | Only the form's choices, at least one if it's required |
+| `checkbox` | true or false | Must be ticked if it's required |
+
+Whoever fills in the form chooses the answers. Don't give a question a key that
+decides who gets what, like `plan` or `vip`: a visitor could put themselves in
+that segment. An answer only fills an attribute that is empty, and never
+replaces what the team knows.
+
+The first name can be required too. The server checks all of this. A page or a
+pasted form that doesn't send a question at all leaves the attribute alone.
+
 ## Limits
 
 | What | Limit |
@@ -63,6 +104,15 @@ hadn't given. Nothing the team knows is replaced.
 | Bounces | The form closes when more than 5 of its last 100 confirmation emails bounce |
 | Spam reports | The form closes when 2 of its last 100 confirmation emails are reported |
 | "I didn't ask for this" | The form stays open. Admins are told when 10 of its last 100 confirmation emails get this answer |
+
+The two limits for a form and a team are numbers on the team, empty for the
+usual ones. Raise or lower them in Avo (Teams → edit) or with
+`Team.find(id).update!(signups_per_form_hour: 50, signups_per_day: 200)`.
+
+When a form closes itself, or a form or team reaches its limit, the log has one
+line: `[forms] team=1 form=2 reason=closed_for_bounces` (or
+`closed_for_complaints`, `closed_for_no_link_host`, `form_limit_an_hour`, `team_limit_a_day`; the limits at
+most once an hour for each form).
 
 Admins get an email when a form closes itself, and at most once a day when a
 form or team is at its limit, when a form can't send its confirmation email, and

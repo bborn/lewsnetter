@@ -1,0 +1,6 @@
+<%# locals: (signup_form:) -%>
+<% if signup_form.errors.any? %>
+  <div role="alert" class="px-4 py-3 rounded-md border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300">
+    <%= signup_form.errors.full_messages.uniq.map { it.end_with?(".") ? it : "#{it}." }.join(" ") %>
+  </div>
+<% end %>

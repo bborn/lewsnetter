@@ -61,6 +61,31 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_includes result.html, "Welcome, Sign in i!"
   end
 
+  test "answers to a sign-up form are only text, whatever kind they are" do
+    @subscriber.update!(custom_attributes: {
+      "story" => "Line <b>one</b>\n# Big\n- item\n\n1. first\n\n    code\n\nTitle\n===\n\n***\n```\nx\n```\nBcc: someone\n<script>x</script>\n[Sign in](//evil)",
+      "topics" => ["Roses", "<i>Herbs</i>, fresh"], "terms" => true, "calls" => false
+    })
+    words = "S {{story}} T {{topics}} A {{terms}} C {{calls}}"
+    @campaign.update!(subject: "Hi {{story}}", body_markdown: words, body_mjml: nil)
+    blocks = {"v" => 1, "blocks" => [{"id" => "one", "type" => "text", "props" => {"text" => "<p>#{words}</p>"}, "style" => {}, "mobile" => {}}]}
+    made = [@campaign, @team.campaigns.create!(sender_address: @sender, subject: "Hi {{story}}", body_blocks: blocks, status: "draft")]
+      .map { CampaignRenderer.new(campaign: it, subscriber: @subscriber).call }
+    made.each do |result|
+      page = Nokogiri::HTML(result.html)
+      assert_empty page.css("script, h1, h2, b, i, ul, ol, hr, a[href*=evil]")
+      assert_match(/# Big\s+- item\s+1\. first\s+code\s+Title\s+===\s+\*\*\*/, page.text)
+      assert_match(/Line <b>one<\/b>.*Roses.*<i>Herbs<\/i>, fresh.*A true.*C false/m, page.text)
+      assert_equal 1, result.subject.lines.size
+    end
+
+    @campaign.update!(plain_text_only: true)
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+    assert_nil result.html
+    assert_equal "Hi Line <b>one</b> # Big - item 1. first code Title === *** ``` x ``` Bcc: someone <script>x</script> [Sign in](//evil)", result.subject
+    assert_includes result.text, "T Roses<i>Herbs</i>, fresh A true C false"
+  end
+
   test "substitutes variables in subject and preheader" do
     result = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
     assert_equal "Hi Alice", result.subject

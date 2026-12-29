@@ -21,7 +21,7 @@ module Signups
 
     def call(to:, url:, subject: nil)
       problem = CampaignSendCheck.team_problem(@team)
-      problem ||= CampaignSendCheck::NO_SENDER if @form.sender_address.nil?
+      problem ||= SignupForm::NO_SENDER if @form.sender_address.nil?
       problem ||= @form.web_address_problems.first
       return Result.new(:later, nil, MUCH_LATER, problem) if problem
 
@@ -37,6 +37,12 @@ module Signups
     rescue EmailBlocks::Error => e
       Rails.logger.error("[Signups] couldn't build the confirmation email of signup_form=#{@form.id}: #{e.message}")
       Result.new(:later, nil, LATER, e.message)
+    end
+
+    # The same email to somebody on the team. Its button leads to a page that
+    # says there's nothing there.
+    def test(user)
+      call(to: user.email, url: "https://#{@form.host}/confirm/test", subject: "[TEST] #{@form.confirmation_subject}")
     end
 
     private

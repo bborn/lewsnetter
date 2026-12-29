@@ -9,7 +9,6 @@ class Signups::BaseController < ActionController::Base
   layout "signups"
 
   before_action :lock_down
-  helper_method :look, :sender_line
 
   private
 
@@ -38,8 +37,4 @@ class Signups::BaseController < ActionController::Base
   def page_missing = render("signups/missing", status: :not_found)
 
   def look = @form ? Signups::Look.for(@form.team) : Signups::Look.plain
-
-  def sender_line
-    [@form.team.name, PostalAddress.one_line(@form.team.ses_configuration&.physical_postal_address)].compact_blank.join(" · ") if @form
-  end
 end

@@ -44,6 +44,11 @@ class SignupJob < ApplicationJob
       signup.lock!
       next false unless signup.received?
 
+      # Read again: whoever turns forms off means now, also for a job that has started.
+      unless SignupForm.published.joins(:team).exists?(id: signup.signup_form_id, teams: {signup_forms_enabled: true})
+        signup.block!("form_closed")
+        next false
+      end
       if (reason = enough_emails(signup, address))
         signup.block!(reason)
         next false

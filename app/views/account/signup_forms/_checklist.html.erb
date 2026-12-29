@@ -1,0 +1,24 @@
+<%# locals: (signup_form:) -%>
+<% checks = signup_form.publish_checks %>
+<% done = checks.count { it[:problem].nil? } %>
+<% title = if signup_form.status_in_database == "published" then (done == checks.size) ? "All set" : "Needs fixing"
+   else (done == checks.size) ? "Ready to publish" : "Before you can publish"
+   end %>
+<% links = {sending: ["Set up sending", account_team_email_sending_path(signup_form.team)], sender: ["Sender addresses", account_team_sender_addresses_path(signup_form.team)], address: ["Add a link host", account_team_email_sending_path(signup_form.team)], words: []} %>
+<header class="flex items-center justify-between gap-4 px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+  <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50"><%= title %></h2>
+  <span class="badge <%= (done == checks.size) ? "badge-success" : "badge-neutral" %>"><%= done %> of <%= checks.size %></span>
+</header>
+<ul class="px-4 py-2">
+  <% checks.each do |check| %>
+    <li class="flex items-baseline gap-2.5 py-1.5 text-[14px] text-zinc-700 dark:text-zinc-300">
+      <% if check[:problem] %>
+        <span class="badge badge-warn shrink-0">To do</span>
+        <span class="min-w-0 break-words"><%= check[:problem] %><% if (label, path = links[check[:about]]) && path %> <%= link_to label, path, class: "whitespace-nowrap text-orange-700 dark:text-orange-400 underline" %><% end %></span>
+      <% else %>
+        <span class="badge badge-success shrink-0">Done</span>
+        <span class="min-w-0 break-words"><%= check[:done] %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

@@ -11,13 +11,26 @@ module Mcp
       # can turn that off, in the web app.
       SETTINGS = {
         name: {type: "string", description: "For the team only, except that the page's address is made from it"},
+        public_name: {type: "string", description: "Optional. What people sign up for, like \"the Sunday notes\". Used in \"Add sam@example.com to the Sunday notes?\" and in the confirmation email."},
         headline: {type: "string"},
         intro: {type: "string"},
-        ask_first_name: {type: "boolean", description: "Ask for a first name. Visitors can leave it empty."},
+        ask_first_name: {type: "boolean", description: "Ask for a first name. Visitors can leave it empty unless first_name_required."},
+        first_name_required: {type: "boolean", description: "Only matters with ask_first_name"},
         extra_fields: {
-          type: "array", maxItems: ::SignupForm::MAX_EXTRA_FIELDS,
-          description: "More questions with a short text answer. Each answer is saved as the custom attribute `key`.",
-          items: {type: "object", additionalProperties: false, required: %w[key label], properties: {key: {type: "string"}, label: {type: "string"}}}
+          type: "array", maxItems: ::SignupForm::MAX_QUESTIONS,
+          description: "More questions, in this order. Each answer is saved as the custom attribute `key`: choose_several as a list, " \
+            "checkbox as true or false, the others as text. Sending this replaces all the questions, so start from what signup_forms_get says. " \
+            "Visitors choose the answers, so never use a key that decides who gets what, like plan or vip.",
+          items: {
+            type: "object", additionalProperties: false, required: %w[key label],
+            properties: {
+              key: {type: "string", description: "Small letters, digits and _. Keep it when you change a question"},
+              label: {type: "string"},
+              kind: {type: "string", enum: ::SignupForm::Question::KINDS.keys, default: "short_text"},
+              required: {type: "boolean", default: false},
+              choices: {type: "array", maxItems: ::SignupForm::Question::MAX_CHOICES, items: {type: "string"}, description: "For choose_one and choose_several: 2 or more"}
+            }
+          }
         },
         button_label: {type: "string"},
         consent_line: {type: "string", description: "Under the button: what people agree to. Saved with each sign-up."},

@@ -14,25 +14,28 @@ import { Turbo } from "@hotwired/turbo-rails"
 const DIALOG_ID = "turbo-confirm"
 const DESTRUCTIVE_TEXT = /\b(delete|destroy|remove|unsubscribe|purge|cancel\s+account|sign\s+out|logout)\b/i
 
-function isDestructive(element) {
+// A form with several buttons goes by the one that was pressed: "Close form" is
+// no delete because a "Remove" button sits next to it.
+function isDestructive(element, submitter) {
   if (!element) return false
   const m = element.dataset?.turboMethod || element.getAttribute?.("method") || ""
   if (m.toLowerCase() === "delete") return true
   // Forms with method=post but a hidden _method=delete (Rails button_to)
   const hidden = element.querySelector?.('input[name="_method"][value="delete"]')
   if (hidden) return true
-  const label = (element.innerText || element.value || "").trim()
+  const pressed = submitter || element
+  const label = (pressed.innerText || pressed.value || "").trim()
   return DESTRUCTIVE_TEXT.test(label)
 }
 
-Turbo.setConfirmMethod((message, element) => {
+Turbo.setConfirmMethod((message, element, submitter) => {
   const dialog = document.getElementById(DIALOG_ID)
   if (!dialog) {
     // Fallback to native confirm if the dialog isn't on the page.
     return Promise.resolve(window.confirm(message))
   }
 
-  const destructive = isDestructive(element)
+  const destructive = isDestructive(element, submitter)
   dialog.classList.toggle("is-destructive", destructive)
   dialog.querySelector("[data-eyebrow]").textContent = destructive ? "Confirm" : "Confirm"
   dialog.querySelector("[data-message]").textContent = message

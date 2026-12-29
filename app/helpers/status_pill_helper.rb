@@ -17,6 +17,9 @@ module StatusPillHelper
     "sending" => "warn",
     "sent" => "success",
     "failed" => "error",
+    # Sign-up form statuses, with draft
+    "published" => "success",
+    "closed" => "warn",
     # Subscribers::Import statuses
     "processing" => "warn",
     "completed" => "success",

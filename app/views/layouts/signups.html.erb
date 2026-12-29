@@ -9,7 +9,12 @@
       <meta name="robots" content="noindex">
     <% end %>
     <%= yield :head %>
-    <link rel="stylesheet" href="<%= @form ? "/f/#{@form.slug}/style.css" : "/confirm/style.css" %>">
+    <% if @preview_style %>
+      <%# Only in the owner's preview. See Signups::Preview. %>
+      <style><%= @preview_style.html_safe %></style>
+    <% else %>
+      <link rel="stylesheet" href="<%= @form ? "/f/#{@form.slug}/style.css" : "/confirm/style.css" %>">
+    <% end %>
   </head>
   <body>
     <% if @form %>
@@ -17,8 +22,8 @@
     <% end %>
     <%= yield %>
     <footer>
-      <% if sender_line %>
-        <p><%= sender_line %></p>
+      <% if @form %>
+        <p><%= signup_sender(@form) %></p>
       <% end %>
       <p>Sent with <%= link_to_if app_home, Brand.name, app_home %></p>
     </footer>
