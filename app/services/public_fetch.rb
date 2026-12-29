@@ -99,13 +99,13 @@ class PublicFetch
     uri = URI.parse(Addressable::URI.parse(address.to_s.strip).normalize.to_s)
     ok = uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.nil? && uri.port == uri.default_port
     ok ? uri : raise(Unreachable)
-  rescue URI::Error, Addressable::URI::InvalidURIError, ArgumentError
+  rescue URI::Error, Addressable::URI::InvalidURIError, ArgumentError, EncodingError
     raise Unreachable
   end
 
   def join(uri, location)
     Addressable::URI.join(uri.to_s, location.to_s.scrub).to_s
-  rescue Addressable::URI::InvalidURIError, ArgumentError
+  rescue Addressable::URI::InvalidURIError, ArgumentError, EncodingError
     raise Unreachable
   end
 

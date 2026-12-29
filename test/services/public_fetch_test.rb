@@ -109,7 +109,7 @@ class PublicFetchTest < ActiveSupport::TestCase
   end
 
   test "checks every redirect again" do
-    ["http://127.0.0.1/", "http://169.254.169.254/", "http://[::1]/", "file:///etc/passwd", "https://example.com:8443/", "//10.0.0.1/", "gopher://x"].each do |target|
+    ["http://127.0.0.1/", "http://169.254.169.254/", "http://[::1]/", "file:///etc/passwd", "https://example.com:8443/", "//10.0.0.1/", "gopher://x", "http://\xFF/", "http://%FF/"].each do |target|
       first = serve { |client| client << "HTTP/1.1 302 Found\r\nLocation: #{target}\r\nContent-Length: 0\r\n\r\n" }
       # The first address is let through. The real checks run on the second.
       fetch = PublicFetch.new
