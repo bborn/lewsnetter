@@ -91,6 +91,120 @@ html.dark a:hover,
   border-collapse: separate;
 }
 
+/* The Markdown box takes the card and text colours, where EasyMDE is black on
+   white in both schemes. They are set on our own wrapper and inherited, so the
+   box looks like the rest of the form. */
+.markdown-box {
+  color: rgb(24 24 27);  /* zinc-900 */
+  background-color: #fff;
+}
+.dark .markdown-box {
+  color: rgb(244 244 245);  /* zinc-100 */
+  background-color: rgb(24 24 27);  /* zinc-900 */
+  border-color: rgb(63 63 70);  /* zinc-700 */
+}
+.markdown-box .EasyMDEContainer,
+.markdown-box .EasyMDEContainer .CodeMirror,
+.markdown-box .editor-toolbar.fullscreen {
+  color: inherit;
+  background: inherit;
+}
+.dark .markdown-box .EasyMDEContainer,
+.dark .markdown-box .EasyMDEContainer .CodeMirror,
+.dark .markdown-box .editor-toolbar {
+  border-color: inherit;
+}
+.markdown-box .CodeMirror-cursor {
+  border-left-color: currentColor;
+}
+.dark .markdown-box .editor-toolbar button.active,
+.dark .markdown-box .editor-toolbar button:hover {
+  background: rgb(255 255 255 / 0.1);
+  border-color: transparent;
+}
+.dark .markdown-box .editor-toolbar i.separator {
+  border-left-color: rgb(255 255 255 / 0.2);
+  border-right-color: transparent;
+}
+/* White fades at the ends of the full screen toolbar. */
+.dark .markdown-box .editor-toolbar.fullscreen::before,
+.dark .markdown-box .editor-toolbar.fullscreen::after {
+  background: none;
+}
+.dark .markdown-box .CodeMirror .CodeMirror-selected,
+.dark .markdown-box .CodeMirror-line::selection,
+.dark .markdown-box .CodeMirror-line > span::selection,
+.dark .markdown-box .CodeMirror-line > span > span::selection {
+  background: rgb(255 255 255 / 0.15);
+}
+/* Markdown and HTML marks, at 4.5:1 or better on the box. */
+.markdown-box .cm-s-easymde .cm-link,
+.markdown-box .cm-s-easymde .cm-url,
+.markdown-box .cm-s-easymde .cm-quote {
+  color: #52525B;  /* zinc-600 */
+}
+.markdown-box .cm-s-easymde .cm-tag {
+  color: #047857;  /* emerald-700 */
+}
+.markdown-box .cm-s-easymde .cm-attribute {
+  color: #6D28D9;  /* violet-700 */
+}
+.dark .markdown-box .cm-s-easymde .cm-link,
+.dark .markdown-box .cm-s-easymde .cm-url,
+.dark .markdown-box .cm-s-easymde .cm-quote {
+  color: #A1A1AA;  /* zinc-400 */
+}
+.dark .markdown-box .cm-s-easymde .cm-tag {
+  color: #6EE7B7;  /* emerald-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-attribute {
+  color: #C4B5FD;  /* violet-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-string {
+  color: #93C5FD;  /* blue-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-comment {
+  background: rgb(255 255 255 / 0.08);
+}
+/* The toolbar's preview shows the email, so it is dark on white in dark mode
+   too. These are the prose class's own colours, repeated here so that nothing
+   that recolours the app reaches them. */
+.markdown-box .editor-preview {
+  --tw-prose-body: #374151;
+  --tw-prose-headings: #111827;
+  --tw-prose-links: #111827;
+  --tw-prose-bold: #111827;
+  --tw-prose-code: #111827;
+  --tw-prose-quotes: #111827;
+  --tw-prose-counters: #6B7280;
+  --tw-prose-captions: #6B7280;
+  --tw-prose-bullets: #D1D5DB;
+  --tw-prose-hr: #E5E7EB;
+  --tw-prose-quote-borders: #E5E7EB;
+  --tw-prose-th-borders: #D1D5DB;
+  --tw-prose-td-borders: #E5E7EB;
+}
+.markdown-box .editor-preview a {
+  color: var(--tw-prose-links);
+}
+
+/* On a phone a long breadcrumb scrolls by itself, so the Search button beside
+   it stays on screen. The end fades out where there is more to scroll to, and
+   the padding keeps the fade off a breadcrumb that fits. */
+@media (max-width: 1023px) {
+  nav > .breadcrumb {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px 16px 4px 4px;
+    margin: -4px 8px -4px -4px;
+    mask-image: linear-gradient(to left, transparent, #000 16px);
+  }
+  nav > .search-palette-chip {
+    flex-shrink: 0;
+  }
+}
+
 /* ✅ YOUR APPLICATION'S CSS */
 /* If you need to customize your application's CSS, this is the place to do it. This helps
    avoid merge conflicts in the future when Rails or Bullet Train update their own CSS.
