@@ -10,6 +10,9 @@
 #   LITESTREAM_REPLICA_REGION           auto
 #   LITESTREAM_REPLICA_ACCESS_KEY_ID    R2 access key (secret)
 #   LITESTREAM_REPLICA_SECRET_ACCESS_KEY R2 secret (secret)
+#   LITESTREAM_REPLICA_PREFIX           optional folder in the bucket, for a
+#                                       second install (empty by default).
+#                                       bin/docker-entrypoint adds the slash.
 
 # Retention: Litestream 0.3's default is 24h, and its retention pass deletes
 # every generation with no snapshot inside that window. That left about one
@@ -23,7 +26,7 @@ dbs:
     replicas:
       - type: s3
         bucket: ${LITESTREAM_REPLICA_BUCKET}
-        path: primary
+        path: ${LITESTREAM_REPLICA_PREFIX}primary
         endpoint: ${LITESTREAM_REPLICA_ENDPOINT}
         access-key-id: ${LITESTREAM_REPLICA_ACCESS_KEY_ID}
         secret-access-key: ${LITESTREAM_REPLICA_SECRET_ACCESS_KEY}
@@ -37,7 +40,7 @@ dbs:
     replicas:
       - type: s3
         bucket: ${LITESTREAM_REPLICA_BUCKET}
-        path: queue
+        path: ${LITESTREAM_REPLICA_PREFIX}queue
         endpoint: ${LITESTREAM_REPLICA_ENDPOINT}
         access-key-id: ${LITESTREAM_REPLICA_ACCESS_KEY_ID}
         secret-access-key: ${LITESTREAM_REPLICA_SECRET_ACCESS_KEY}
@@ -51,7 +54,7 @@ dbs:
     replicas:
       - type: s3
         bucket: ${LITESTREAM_REPLICA_BUCKET}
-        path: cable
+        path: ${LITESTREAM_REPLICA_PREFIX}cable
         endpoint: ${LITESTREAM_REPLICA_ENDPOINT}
         access-key-id: ${LITESTREAM_REPLICA_ACCESS_KEY_ID}
         secret-access-key: ${LITESTREAM_REPLICA_SECRET_ACCESS_KEY}

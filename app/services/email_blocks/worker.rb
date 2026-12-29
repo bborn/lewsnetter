@@ -17,7 +17,9 @@ module EmailBlocks
     private_constant :LOCK
 
     def self.instance
-      LOCK.synchronize { @instance ||= new }
+      LOCK.synchronize do
+        @instance ||= new.tap { |worker| at_exit { worker.stop } }
+      end
     end
 
     def initialize(command: nil, timeout: TIMEOUT)
@@ -76,6 +78,10 @@ module EmailBlocks
     end
 
     def start
+      # Node ends when its input closes, when we stop it, or when this process
+      # is gone: worker.mjs watches for that, because a forked child can hold
+      # the input open.
+      #
       # Nothing in the compiler needs our environment, which holds secrets.
       @stdin, @stdout, @process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
       @stdin.sync = true

@@ -83,6 +83,12 @@ Rails.application.routes.draw do
     run ->(env) { Mcp::Server.rack_app.call(env) }
   } => "/mcp"
 
+  # Email verification. The GET is the link in the email; the POST sends
+  # a fresh link. Both need the signed-in user. See
+  # EmailVerificationsController.
+  get "/verify_email", to: "email_verifications#show", as: :verify_email
+  post "/verify_email", to: "email_verifications#create", as: :resend_email_verification
+
   # See `config/routes/*.rb` to customize these configurations.
   draw "concerns"
   draw "devise"

@@ -1,6 +1,6 @@
 # Self-hosting Lewsnetter
 
-The hosted version at app.lewsnetter.dev costs $10/month per team and just works. Self-hosting costs at least that in time + ops — you're trading dollars for control.
+The hosted version at app.lewsnetter.dev costs $9/month per team and just works. Self-hosting costs at least that in time + ops — you're trading dollars for control.
 
 **Choose self-host if:**
 - You want full code control (security audit, custom features, integrate with internal systems)
@@ -10,7 +10,7 @@ The hosted version at app.lewsnetter.dev costs $10/month per team and just works
 
 **Use the hosted version if:**
 - You just want it to work
-- $10/month is less than your time
+- $9/month is less than your time
 
 OK, you're self-hosting. Here's the walkthrough.
 
@@ -103,9 +103,11 @@ STRIPE_SECRET_KEY=
 STRIPE_WEBHOOKS_ENDPOINT_SECRET=
 SENTRY_DSN=
 
-# Your own account email gets instance admin access (/admin/avo).
+# Your own account email gets instance admin access (/admin/avo) once
+# the address is verified.
 DEVELOPER_EMAILS=you@example.com
-# Optional: operator emails whose teams connect SES without a subscription.
+# Optional: verified operator emails whose teams connect SES without a
+# subscription. "@yourdomain.com" covers every verified address there.
 BILLING_EXEMPT_EMAILS=
 
 ORIGIN_CERT='-----BEGIN CERTIFICATE-----
@@ -132,6 +134,8 @@ LITESTREAM_REPLICA_SECRET_ACCESS_KEY=<r2-secret-key>
 
 You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket, and (for Active Storage uploads on R2) add `cloudflare.r2_uploads.*` to your encrypted credentials (`bin/rails credentials:edit`). See `config/storage.yml`.
 
+**Running more than one copy of the app?** Two copies that write to the same place in the same bucket overwrite each other's backups. Give each copy its own bucket, with a key that can only reach that bucket. If they have to share one, set `env.clear.LITESTREAM_REPLICA_PREFIX` to a different folder name for each copy (for example `staging`). Leave it unset on a copy that already has backups: after a change, the app looks for its backups in the new folder and the old ones stay where they were.
+
 ## Step 5: Edit `config/deploy.yml`
 
 The shipped config is for the hosted Lewsnetter deployment. You'll want to change:
@@ -142,7 +146,9 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.MARKETING_BASE_URL` → drop it unless you split marketing + app onto two hosts; single-host deployments leave it unset
 - `env.clear.BRANDED_HOST_CNAME_TARGET` → drop it unless tenants brand their unsubscribe/tracking subdomains; if you keep it, point it at a DNS-only host that resolves straight to your origin. Unset, it falls back to the `BASE_URL` host
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
+- `env.clear.LEWSNETTER_LEGAL_ENTITY` → your company's legal name, used in the terms, privacy policy and DPA (and `LEWSNETTER_LEGAL_ADDRESS` to show its address). Replace or remove the value in the shipped `deploy.yml`
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Apps that are already connected keep what they had
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 
@@ -152,7 +158,21 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 bundle exec kamal setup    # first run only — installs Docker, builds + pushes image, starts containers
 ```
 
-About 5-15 minutes later, your app is live at https://your-domain.com. Creating a team account does not grant instance admin access. Sign in with the account listed in `DEVELOPER_EMAILS`. If you opened public signups to create it, set `LEWSNETTER_PUBLIC_SIGNUPS` back to `false` and redeploy.
+About 5-15 minutes later, your app is live at https://your-domain.com. Creating a team account does not grant instance admin access. Sign up with the address listed in `DEVELOPER_EMAILS`, then verify it. If you opened public signups to create it, set `LEWSNETTER_PUBLIC_SIGNUPS` back to `false` and redeploy.
+
+### Verify your operator email
+
+`DEVELOPER_EMAILS` and `BILLING_EXEMPT_EMAILS` only count an account whose email address is verified, so whoever signs up first with your address can't take over the instance. Every new account gets a verification link by email when it signs up and again whenever its email changes. Until then the account works normally, without operator access.
+
+If outgoing mail is set up (`system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
+
+On a fresh install, mail usually isn't set up yet. Verify your account from the server instead:
+
+```sh
+bundle exec kamal app exec --reuse 'bin/rails "users:verify_email[you@example.com]"'
+```
+
+After that, `/admin/avo` opens for that account.
 
 Subsequent deploys:
 
@@ -170,8 +190,8 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 - `LITESTREAM_REPLICA_ACCESS_KEY_ID` + `_SECRET_ACCESS_KEY` — **optional** (Path B only); leave unset for a volume-only deploy and the workflow writes empty values
 - `STRIPE_PUBLISHABLE_KEY` + `_SECRET_KEY` + `_WEBHOOKS_ENDPOINT_SECRET` (only if you enable billing)
 - `SENTRY_DSN` (optional; leave unset if you do not use Sentry)
-- `DEVELOPER_EMAILS` — your account email, for instance admin access
-- `BILLING_EXEMPT_EMAILS` (optional)
+- `DEVELOPER_EMAILS` — your account email, for instance admin access (the account's email has to be verified)
+- `BILLING_EXEMPT_EMAILS` (optional; also requires a verified email)
 - `KAMAL_EXTRA_PROXY_HOSTS` (optional; comma-separated tenant-branded hosts)
 
 Add those, push to master, and CI redeploys on every commit.
@@ -198,6 +218,12 @@ The hosted Lewsnetter splits `lewsnetter.dev` (marketing) and `app.lewsnetter.de
 
 ```sh
 litestream restore -config /etc/litestream.yml /rails/storage/lewsnetter_production.sqlite3
+```
+
+If you set `LITESTREAM_REPLICA_PREFIX`, put it in front of that command with a slash at the end, which the app otherwise adds for you at boot:
+
+```sh
+LITESTREAM_REPLICA_PREFIX=staging/ litestream restore -config /etc/litestream.yml /rails/storage/lewsnetter_production.sqlite3
 ```
 
 Test this BEFORE you need it. Spin up a second server, restore from R2, verify the restored DB opens cleanly.
