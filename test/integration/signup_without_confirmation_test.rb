@@ -8,7 +8,10 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
   include SignupForms
   include Turnstile
 
+  teardown { ENV["BASE_URL"] = @original_base_url }
   setup do
+    # Browser tests leave theirs behind.
+    @original_base_url = ENV.delete("BASE_URL")
     @form.update_columns(confirmation_required: false)
     # Not a new team, which has a limit of its own.
     @team.update_columns(created_at: 1.year.ago)

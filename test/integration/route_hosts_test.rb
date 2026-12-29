@@ -11,7 +11,7 @@ class RouteHostsTest < ActiveSupport::TestCase
   # A path, or with a slash at the end everything under it.
   KINDS = {
     app: %w[
-      /.well-known/ /_system_test_entrypoint /account /account/ /admin/ /api/ /developers/ /docs/showcase /invitation /mailkick /mcp /oauth/
+      /.well-known/ /_system_test_entrypoint /account /account/ /admin/ /api/ /check/ /developers/ /docs/showcase /invitation /mailkick /mcp /oauth/
       /rails/action_mailbox/ /rails/active_storage/blobs/ /rails/active_storage/direct_uploads /rails/active_storage/representations/
       /rails/conductor/ /recede_historical_location /refresh_historical_location /resume_historical_location
       /testing/ /users /users/ /verify_email /webhooks/
