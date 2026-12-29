@@ -5,6 +5,7 @@ module Mcp
     module Campaigns
       class Update < Mcp::Tool::Base
         include Mcp::Tools::Serializers
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_update"
 
@@ -15,6 +16,7 @@ module Mcp
           ActiveRecord::RecordInvalid); create a new campaign instead. Set plain_text_only: true to send a pure plain-text
           email (body_markdown sent verbatim, no HTML part, template, or tracking).
           Validation errors raise ActiveRecord::RecordInvalid.
+          warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
           type: "object",
@@ -48,7 +50,7 @@ module Mcp
             end
           end
           campaign.update!(attrs)
-          {campaign: serialize_campaign(campaign)}
+          {campaign: serialize_campaign(campaign), warnings: template_warnings(campaign)}
         end
       end
     end

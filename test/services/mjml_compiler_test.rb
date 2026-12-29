@@ -7,7 +7,7 @@ class MjmlCompilerTest < ActiveSupport::TestCase
 
   # Pages, and MJML the compiler refuses.
   TEMPLATES = {
-    "sample campaign" => -> { Teams::SampleDataSeeder.allocate.send(:sample_mjml) },
+    "sample campaign" => -> { Teams::SampleTemplate::MJML },
     "variables" => -> { page(%(<mj-raw>{% if vip %}</mj-raw>#{ROW}<mj-raw>{% endif %}</mj-raw><mj-section background-url="{{bg}}"><mj-column><mj-text>{{{raw}}}</mj-text></mj-column></mj-section>)) },
     "non-ASCII" => -> { page("<mj-section><mj-column><mj-text>Zażółć 日本語 👩‍👩‍👧 \u2028 \u2029 \u00a0 &#xD800; ‏عربي</mj-text></mj-column></mj-section>", "<mj-title>Ünï</mj-title>") },
     "large" => -> { page(ROW * 300) },

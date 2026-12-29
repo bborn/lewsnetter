@@ -327,6 +327,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     segment = @team.segments.create!(name: "Some", definition: {"predicate" => "external_id = 'x'"})
     segmented = @team.campaigns.create!(subject: "Seg", body_markdown: "Hi", status: "draft", segment: segment, all_subscribers_confirmed: true)
     @campaign.update_columns(all_subscribers_confirmed: false)
+    segmented.update!(sender_address: @sender)
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
     begin

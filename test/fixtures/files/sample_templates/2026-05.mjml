@@ -1,0 +1,17 @@
+<mjml>
+  <mj-body background-color="#fafafa">
+    <mj-section>
+      <mj-column>
+        <mj-text font-family="-apple-system, system-ui, sans-serif" font-size="22px" font-weight="600" color="#18181b">
+          Welcome, {{ subscriber.name | default: "friend" }}.
+        </mj-text>
+        <mj-text font-family="-apple-system, system-ui, sans-serif" font-size="15px" color="#52525b" line-height="1.5">
+          This is a sample campaign — edit it however you like. The body uses Liquid for personalization, so anything you push to <code>subscriber.attributes</code> from your source app is available here.
+        </mj-text>
+        <mj-button background-color="#ea580c" font-family="-apple-system, system-ui, sans-serif" border-radius="6px">
+          Open the editor
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
