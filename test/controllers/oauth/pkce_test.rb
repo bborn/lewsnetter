@@ -15,6 +15,8 @@ module Oauth
     VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 
     setup do
+      # Registrations are rate limited per IP, and other tests register clients too.
+      Rails.cache.clear
       @user = FactoryBot.create(:onboarded_user)
       sign_in @user
 
