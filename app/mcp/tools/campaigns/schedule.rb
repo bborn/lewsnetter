@@ -17,8 +17,11 @@ module Mcp
           Schedules a campaign for future delivery by setting status to "scheduled" and
           recording the scheduled_for datetime. The scheduled_for argument must be an
           ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, if
-          the time has already passed (use campaigns_send_now to send right away), or if the campaign has no sender address, the email has no unsubscribe link or postal
-          address, its template is still the untouched sample, or the team has no SES.
+          the time has already passed (use campaigns_send_now to send right away), if the
+          campaign has no sender address, the email has no unsubscribe link or postal
+          address, its template is still the untouched sample, or the team has no SES, or if
+          it has more recipients than the AWS account may send to in 24 hours and
+          spread_over_days isn't true.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
@@ -28,7 +31,8 @@ module Mcp
           properties: {
             id: {type: "integer"},
             scheduled_for: {type: "string", description: "ISO8601 datetime string"},
-            all_subscribers: Mcp::Tool::AudienceGuard::ALL_SUBSCRIBERS_PROPERTY
+            all_subscribers: Mcp::Tool::AudienceGuard::ALL_SUBSCRIBERS_PROPERTY,
+            spread_over_days: Mcp::Tool::SendGuard::SPREAD_PROPERTY
           }
         )
 
@@ -43,7 +47,11 @@ module Mcp
           end
 
           begin
-            campaign.schedule!(at: parsed_time, all_subscribers: arguments["all_subscribers"] == true)
+            campaign.schedule!(
+              at: parsed_time,
+              all_subscribers: arguments["all_subscribers"] == true,
+              spread: arguments["spread_over_days"] == true
+            )
           rescue ::Campaign::NotScheduled => e
             raise Mcp::Tool::ArgumentError, "Not scheduled. #{send_problem(campaign, e.problems)}"
           end

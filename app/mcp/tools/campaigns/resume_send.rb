@@ -19,7 +19,9 @@ module Mcp
           subscribers who don't already have a delivery for this campaign are mailed, so
           nobody gets it twice. Any other status returns an error. Returns the number of
           subscribers still to be sent. A campaign with no segment that wasn't sent with
-          all_subscribers: true needs all_subscribers: true here too.
+          all_subscribers: true needs all_subscribers: true here too. Refuses when more
+          people are left than the AWS account may still send to today, unless
+          spread_over_days is true or the campaign was already being spread.
         DESC
         arguments_schema(
           type: "object",
@@ -27,7 +29,8 @@ module Mcp
           required: ["id"],
           properties: {
             id: {type: "integer"},
-            all_subscribers: Mcp::Tool::AudienceGuard::ALL_SUBSCRIBERS_PROPERTY
+            all_subscribers: Mcp::Tool::AudienceGuard::ALL_SUBSCRIBERS_PROPERTY,
+            spread_over_days: Mcp::Tool::SendGuard::SPREAD_PROPERTY
           }
         )
 
@@ -51,6 +54,12 @@ module Mcp
             return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
           end
 
+          spread = arguments.fetch("spread_over_days", campaign.spread_over_days?)
+          if (problem = daily_limit_problem(campaign, {"spread_over_days" => spread}))
+            return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
+          end
+          campaign.update_column(:spread_over_days, spread)
+
           unless campaign.audience_confirmed?
             campaign.update_column(:all_subscribers_confirmed, true)
           end
@@ -63,7 +72,8 @@ module Mcp
             campaign_id: campaign.id,
             status_after: campaign.room_to_send? ? "sending" : "failed",
             waiting_for_other_campaigns: !campaign.room_to_send?,
-            remaining_count: remaining
+            remaining_count: remaining,
+            spread_over_days: spread
           }
         end
       end

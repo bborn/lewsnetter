@@ -193,18 +193,36 @@ class Campaign < ApplicationRecord
   # Due, and only kept back by other campaigns.
   def waiting_for_room? = (send_due? || resume_due?) && !room_to_send?
 
+  # Why it doesn't fit in what its AWS account may send in a day, or nil.
+  # `later`: for a send on another day.
+  def daily_limit_problem(later: false)
+    limit = Ses::DailyLimit.for(self)
+    people = remaining_recipient_count if limit
+    limit.problem(people, later: later) if people
+  end
+
+  # For Ses::DailyLimit. SendCampaignJob keeps left_today while it sends.
+  def still_to_send_today
+    [remaining_recipient_count.to_i, (stats["left_today"] if spread_over_days?)].compact.min
+  end
+
+  # Spread over several days, with a part sent and the next one still to come.
+  # A send that stopped for another reason says so in blocked_reason.
+  def between_parts? = spread_over_days? && failed? && resume_at.present? && stats["blocked_reason"].blank?
+
   def send_due? = scheduled? && scheduled_for.present? && scheduled_for <= Time.current
 
   # Someone pressed Send. The campaign says so right away, so that putting it
   # back to draft before a worker gets to it still stops it. Pressing Send
   # twice doesn't put it at the back of the line. False when it can't be sent.
-  def send_now!
+  # `spread`: over as many days as the AWS account needs.
+  def send_now!(spread: false)
     # What the person was looking at. Under the lock the campaign is read
     # again, and a segment removed meanwhile must not mean "send to everyone".
     everyone = segment_id.nil?
     started = with_lock do
       next false unless sendable?
-      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone)
+      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone, spread_over_days: spread)
       true
     end
     SendCampaignJob.perform_later(id, from_scheduler: true) if started
@@ -227,20 +245,25 @@ class Campaign < ApplicationRecord
 
   # It goes out at `at`, by ScheduledCampaignDispatchJob. The page and the MCP
   # tool both come through here. `seen` is the segment and date that were on
-  # the screen of the person who confirmed them.
+  # the screen of the person who confirmed them. `spread`: over as many days as
+  # the AWS account needs. Without it, one that is bigger than a day's limit
+  # isn't scheduled.
   #
   # Raises NotScheduled, or RecordInvalid for one that has started.
-  def schedule!(at:, all_subscribers:, seen: nil)
+  def schedule!(at:, all_subscribers:, spread: false, seen: nil)
     # Before the lock, because it renders the email. A change since then is
     # caught when the campaign starts.
     problems = CampaignSendCheck.new(self).problems
     raise NotScheduled.new(*problems) if problems.any?
+    Ses::Pace.refresh(team) unless spread
 
     with_lock do
       raise NotScheduled, CHANGED_SINCE if seen && seen != {segment_id: segment_id, scheduled_for: scheduled_for&.to_i}
       raise NotScheduled, NOBODY_CONFIRMED if segment_id.nil? && !all_subscribers
       raise NotScheduled, DATE_PASSED if at <= Time.current
-      update!(status: "scheduled", scheduled_for: at, all_subscribers_confirmed: all_subscribers)
+      too_big = daily_limit_problem(later: true) unless spread
+      raise NotScheduled, too_big if too_big
+      update!(status: "scheduled", scheduled_for: at, all_subscribers_confirmed: all_subscribers, spread_over_days: spread)
     end
   end
 
@@ -324,6 +347,10 @@ class Campaign < ApplicationRecord
   def remaining_recipient_count
     unsent_audience.count
   rescue Segment::InvalidPredicate
+    nil
+  rescue ActiveRecord::StatementInvalid => e
+    # The predicate again. A busy database is something else.
+    raise unless segment_id && e.cause.is_a?(SQLite3::SQLException)
     nil
   end
 
@@ -649,7 +676,7 @@ class Campaign < ApplicationRecord
   # The row is read again because it may have started since this one was loaded.
   def stop_waiting_when_edited
     return unless status_in_database == "scheduled" && send_due? && scheduled_for_in_database&.past?
-    return if (changed - %w[status scheduled_for all_subscribers_confirmed updated_at]).empty?
+    return if (changed - %w[status scheduled_for all_subscribers_confirmed spread_over_days updated_at]).empty?
     return unless self.class.uncached { self.class.scheduled.exists?(id) }
     assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: EDITED_WHILE_WAITING)
   end

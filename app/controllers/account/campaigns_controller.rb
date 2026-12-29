@@ -164,10 +164,12 @@ class Account::CampaignsController < Account::ApplicationController
   # Gated on Campaign#sendable? so we don't allow a re-send of a campaign
   # that's already in flight, completed, or failed. The job itself sets
   # `sent_at` + `status = 'sent'` on success.
+  # `spread_over_days`: as much a day as the AWS account may send.
   def send_now
-    return if @campaign.sendable? && refuse_unsendable!
+    spread = params[:spread_over_days].present?
+    return if @campaign.sendable? && (refuse_unsendable! || refuse_too_big!(spread: spread))
 
-    if @campaign.send_now!
+    if @campaign.send_now!(spread: spread)
       redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
@@ -183,8 +185,10 @@ class Account::CampaignsController < Account::ApplicationController
   # campaign, so nobody already sent to gets it twice.
   def resume_send
     if @campaign.resumable?
-      return if refuse_unsendable!(resume: true)
+      spread = params[:spread_over_days].present? || @campaign.spread_over_days?
+      return if refuse_unsendable!(resume: true) || refuse_too_big!(spread: spread)
       confirm_audience!
+      @campaign.update_column(:spread_over_days, spread)
       SendCampaignJob.perform_later(@campaign.id, resume: true)
       redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
     else
@@ -206,11 +210,11 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/campaigns/:id/schedule
   #
   # The form sends the date and segment that were on the page, because those
-  # are what the person confirmed.
+  # are what the person confirmed. `spread_over_days` as in send_now.
   def schedule
     at = Time.iso8601(params[:at].to_s)
     segment_id = params[:segment_id].presence&.to_i
-    @campaign.schedule!(at: at, all_subscribers: segment_id.nil?, seen: {segment_id: segment_id, scheduled_for: at.to_i})
+    @campaign.schedule!(at: at, all_subscribers: segment_id.nil?, spread: params[:spread_over_days].present?, seen: {segment_id: segment_id, scheduled_for: at.to_i})
     redirect_to [:account, @campaign], notice: "Scheduled for #{person_time.long(at)}, #{person_time.zone.name}."
   rescue Campaign::NotScheduled => e
     redirect_to [:account, @campaign], alert: "Not scheduled. #{e.message}"
@@ -383,6 +387,21 @@ class Account::CampaignsController < Account::ApplicationController
 
     @campaign.block_resume!(problem) if resume
     redirect_to [:account, @campaign], alert: "Not sent. #{problem}"
+    true
+  end
+
+  # More people than the AWS account may still send to today. The page then
+  # says so, and offers to spread it.
+  def refuse_too_big!(spread:)
+    return false if spread
+
+    Ses::Pace.refresh(@campaign.team)
+    problem = @campaign.daily_limit_problem
+    return false if problem.nil?
+
+    # The page of a campaign scheduled for later is about that day.
+    details = problem if @campaign.scheduled? && !@campaign.send_due?
+    redirect_to [:account, @campaign], alert: ["Not sent. This is more than your AWS account can send right now.", details].compact.join(" ")
     true
   end
 

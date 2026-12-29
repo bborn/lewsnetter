@@ -61,8 +61,10 @@ module StatusPillHelper
   end
 
   # A scheduled campaign whose time has come is starting, or waiting for the
-  # ones that are going out now.
+  # ones that are going out now. One that is spread over several days is
+  # "failed" between two parts, but nothing went wrong.
   def campaign_status_pill(campaign)
+    return status_pill("sending", label: "In parts") if campaign.between_parts?
     return status_pill(campaign.status) unless campaign.send_due?
     status_pill(campaign.status, label: campaign.waiting_for_room? ? "Waiting" : "Starting")
   end
