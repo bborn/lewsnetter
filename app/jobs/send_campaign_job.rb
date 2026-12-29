@@ -18,6 +18,16 @@
 # where a later recipient's email comes out without them: it stops there, and
 # a resume carries on once the email is fixed.
 #
+# When SES turns the whole account away for now (too fast, no connection, no
+# answers), the send stops as failed and carries on by itself after the next of
+# RESUME_WAITS: ScheduledCampaignDispatchJob resumes it at campaign.resume_at.
+# Nobody is lost and nobody is mailed twice, because the people SES turned
+# away have no Delivery. Editing the campaign, its template, sender or segment
+# clears resume_at, so a half-finished edit never goes out by itself. A change
+# made while the send was still running does the same, in stop_for_now.
+#
+# A busy database stops the send the same way, after a few tries.
+#
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
 # Delivery with status "skipped", which keeps a resume from mailing them
@@ -27,6 +37,9 @@
 # back instead of skipping the people that run never reached.
 class SendCampaignJob < ApplicationJob
   BATCH_SIZE = 50
+  # Counted from the last time the send got anywhere.
+  RESUME_WAITS = [5.minutes, 15.minutes, 1.hour, 3.hours].freeze
+  CHANGED = "Its template, sender or segment changed while it was sending, so it waits for you to press Resume."
 
   queue_as :default
 
@@ -44,6 +57,11 @@ class SendCampaignJob < ApplicationJob
     end
 
     send_claimed_campaign(campaign)
+  rescue ActiveRecord::RecordInvalid => e
+    # Something it needs was removed since it stopped. Say so and wait for a
+    # person, or the scheduler would try again every minute.
+    raise unless resume && campaign.reload.failed?
+    campaign.block_resume!(e.message)
   end
 
   private
@@ -57,6 +75,9 @@ class SendCampaignJob < ApplicationJob
     duplicate_count = campaign.stats["duplicates"].to_i
     gap_skipped_count = campaign.stats["gap_skipped"].to_i
     errors = Array(campaign.stats["errors"])
+    sent_before = sent_count
+    # Loads them too, so the whole run uses these versions.
+    made_of = campaign.made_of
     gap = MarketingSendGap.new(campaign.team)
 
     # One address, one send. A person can exist as multiple subscriber rows
@@ -86,7 +107,7 @@ class SendCampaignJob < ApplicationJob
       end
 
       if unique_batch.any?
-        claim = gap.claim(unique_batch.map(&:id), campaign: campaign)
+        claim = database { gap.claim(unique_batch.map(&:id), campaign: campaign) }
         sendable, too_soon = unique_batch.partition { |subscriber| claim.claimed?(subscriber.id) }
         gap_skipped_count += record_gap_skips(campaign, too_soon)
 
@@ -95,7 +116,8 @@ class SendCampaignJob < ApplicationJob
         rescue
           # Give back the slot of everyone this batch never reached, or the
           # resume would skip them as emailed too recently.
-          reached = campaign.deliveries.where(subscriber_id: sendable.map(&:id)).pluck(:subscriber_id)
+          reached = campaign.deliveries.where(subscriber_id: sendable.map(&:id))
+            .where.not(status: "preparing").pluck(:subscriber_id)
           gap.release(claim, sendable.map(&:id) - reached)
           raise
         end
@@ -105,9 +127,9 @@ class SendCampaignJob < ApplicationJob
         duplicate_count += Array(result.already_delivered).size
         errors.concat(result.failed.map { |f| "#{f[:subscriber]&.email}: #{f[:error]}" })
 
-        gap.release(claim, not_sent_ids(result))
-        gap.release(claim, Array(result.already_delivered).map(&:id), already_delivered: true)
-        bump_last_contacted!(sendable, result)
+        database { bump_last_contacted!(sendable, result) }
+        database { gap.release(claim, not_sent_ids(result)) }
+        database { gap.release(claim, Array(result.already_delivered).map(&:id), already_delivered: true) }
       end
 
       stats = campaign.stats.dup
@@ -118,20 +140,64 @@ class SendCampaignJob < ApplicationJob
       stats["gap_skipped"] = gap_skipped_count
       stats["errors"] = errors
       stats["blocked_reason"] = result.refusal if result&.refusal
-      campaign.update_column(:stats, stats)
-      return campaign.update!(status: "failed") if result&.refusal
+      database { campaign.update_column(:stats, stats) }
+      if result&.refusal
+        return stop_for_now(campaign, retry_later: result.retry_later, progress: sent_count > sent_before, made_of: made_of)
+      end
     end
 
-    campaign.update!(status: "sent", sent_at: Time.current)
+    finish(campaign)
   rescue Segment::InvalidPredicate => e
     Rails.logger.error("[SendCampaignJob] #{e.message}")
     record_failure(campaign, e.message)
   rescue => e
     Rails.logger.error("[SendCampaignJob] Failed to send campaign #{campaign.id}: #{e.class}: #{e.message}")
     Rails.logger.error(e.backtrace.first(10).join("\n")) if e.backtrace
-    Campaign.where(id: campaign.id).update_all(status: "failed")
+    if e.is_a?(ActiveRecord::StatementTimeout) && made_of
+      # Busy, not broken. The error still goes up, so somebody hears of it.
+      campaign.stats = campaign.stats.merge("blocked_reason" => SesSender::NOT_RECORDED)
+      stop_for_now(campaign, retry_later: true, progress: sent_count > sent_before, made_of: made_of)
+    else
+      Campaign.where(id: campaign.id).update_all(status: "failed")
+    end
     raise
   end
+
+  # A Delivery can still say "sending" when SES took the email and the message
+  # id couldn't be saved. Without the id SES's events never find it, so all we
+  # know is that it may have arrived.
+  def finish(campaign)
+    stats = campaign.stats
+    database do
+      campaign.transaction do
+        unconfirmed = campaign.deliveries.in_progress.settle_interrupted!
+        campaign.update!(status: "sent", sent_at: Time.current, stats: stats.merge(
+          "sent" => stats["sent"].to_i - unconfirmed, "failed" => stats["failed"].to_i + unconfirmed
+        ))
+      end
+    end
+  end
+
+  # Fails the send, to carry on by itself if retry_later. The comparison and
+  # the write share a transaction, so an edit to the template, sender or
+  # segment is either seen here or clears resume_at right after.
+  def stop_for_now(campaign, retry_later:, progress:, made_of:)
+    stats = campaign.stats
+    tries = progress ? 0 : stats["automatic_resumes"].to_i
+    wait = RESUME_WAITS[tries] if retry_later
+    database do
+      Campaign.transaction do
+        if wait && Campaign.uncached { Campaign.find(campaign.id).made_of } != made_of
+          wait = nil
+          stats = stats.merge("blocked_reason" => [stats["blocked_reason"], CHANGED].compact.join(" "))
+        end
+        campaign.update_columns(status: "failed", resume_at: wait&.from_now, updated_at: Time.current,
+          stats: stats.merge("automatic_resumes" => tries + (wait ? 1 : 0)))
+      end
+    end
+  end
+
+  def database(&) = SesSender.with_database_retries(&)
 
   # Row lock so overlapping scheduler ticks, a manual Send and a Resume
   # can't all start the same campaign. Every path re-checks the audience
@@ -142,10 +208,14 @@ class SendCampaignJob < ApplicationJob
     campaign.with_lock do
       next false unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
+      # Nothing of an earlier run is alive: it either failed or has been quiet
+      # for Campaign::STUCK_SENDING_AFTER. A failed campaign can also have been
+      # put back to draft, so a fresh send can find rows too.
+      unconfirmed = campaign.deliveries.in_progress.settle_interrupted!
       if resume
-        campaign.update!(status: "sending", updated_at: Time.current, stats: campaign.stats.except("blocked_reason").merge(recovered_counts(campaign)))
+        campaign.update!(status: "sending", resume_at: nil, updated_at: Time.current, stats: campaign.stats.except("blocked_reason").merge(recovered_counts(campaign)))
       else
-        campaign.update!(status: "sending", stats: campaign.stats.except("blocked_reason").merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
+        campaign.update!(status: "sending", resume_at: nil, stats: campaign.stats.except("blocked_reason", "automatic_resumes").merge("sent" => 0, "failed" => unconfirmed, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
       end
       true
     end
@@ -153,7 +223,7 @@ class SendCampaignJob < ApplicationJob
 
   def claimable?(campaign, resume:, from_scheduler:)
     return false unless campaign.audience_confirmed?
-    return campaign.resumable? if resume
+    return campaign.resumable? && (!from_scheduler || campaign.resume_due?) if resume
 
     from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
   end
@@ -162,6 +232,15 @@ class SendCampaignJob < ApplicationJob
   # its author can edit and send again.
   def refuse_send(campaign, problem, resume:, from_scheduler:)
     Rails.logger.warn("[SendCampaignJob] Campaign #{campaign.id} not sent: #{problem}")
+    if resume && from_scheduler && problem == CampaignSendCheck::COMPILER_DOWN
+      made_of = campaign.made_of
+      return campaign.with_lock do
+        next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
+
+        campaign.stats = campaign.stats.merge("blocked_reason" => problem)
+        stop_for_now(campaign, retry_later: true, progress: false, made_of: made_of)
+      end
+    end
     return campaign.block_resume!(problem) if resume
 
     campaign.with_lock do
@@ -186,6 +265,8 @@ class SendCampaignJob < ApplicationJob
       "suppressed" => rows.where(status: "suppressed"),
       "gap_skipped" => rows.skipped
     }.to_h { |key, scope| [key, [campaign.stats[key].to_i, scope.count].max] }
+      # These have no row, so a resume finds and counts them all again.
+      .merge("duplicates" => 0)
   end
 
   # Jobs enqueued by ScheduledCampaignDispatchJob carry scheduling intent;
@@ -222,16 +303,20 @@ class SendCampaignJob < ApplicationJob
   # were recorded; one that already has a row was handled by another run.
   def record_gap_skips(campaign, subscribers)
     subscribers.count do |subscriber|
-      Delivery.create!(campaign: campaign, subscriber: subscriber, status: "skipped",
-        error_message: "inside the team's marketing send gap")
+      database do
+        Delivery.create!(campaign: campaign, subscriber: subscriber, status: "skipped",
+          error_message: "inside the team's marketing send gap")
+      end
       true
-    rescue ActiveRecord::RecordNotUnique
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey
+      # Another run handled them, or they were deleted a moment ago.
       false
     end
   end
 
+  # Leaves out the people who may have been mailed: their slot stays taken.
   def not_sent_ids(result)
-    result.failed.map { |f| f[:subscriber]&.id }.compact + (result.suppressed + Array(result.refused)).map(&:id)
+    (result.failed.map { |f| f[:subscriber] } - result.unconfirmed + result.suppressed + Array(result.refused)).compact.map(&:id)
   end
 
   # Stamp `last_contacted_at` + bump `times_contacted` for everyone in the

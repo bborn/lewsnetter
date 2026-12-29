@@ -16,7 +16,18 @@ class Delivery < ApplicationRecord
   #
   # `skipped` is set by SendCampaignJob for a subscriber inside the team's
   # marketing send gap (see MarketingSendGap): never sent, by design.
-  STATUSES = %w[sent delivered bounced complained failed suppressed skipped].freeze
+  #
+  # A row is `preparing` while SesSender builds the email and `sending` from
+  # just before it goes to SES until SES answers. A worker that dies leaves it
+  # there. `preparing` proves nothing was sent, so the next run starts over.
+  # `sending` doesn't, so the next run marks it failed and unknown.
+  STATUSES = %w[preparing sending sent delivered bounced complained failed suppressed skipped].freeze
+
+  # Why a `failed` row failed. `refused`: SES said no to this email.
+  # `not_rendered`: it couldn't be built. `unknown`: SES never said, so the
+  # person may have it and is never mailed again. Nil on older rows.
+  FAILURE_KINDS = %w[refused not_rendered unknown].freeze
+  INTERRUPTED = "The send was interrupted, so we can't tell whether this email went out."
 
   # 🚅 add attribute accessors above.
 
@@ -47,11 +58,19 @@ class Delivery < ApplicationRecord
   scope :bounced, -> { where.not(bounced_at: nil).or(where(status: "bounced")) }
   scope :complained, -> { where.not(complained_at: nil).or(where(status: "complained")) }
   scope :failed, -> { where(status: "failed") }
+  scope :unconfirmed, -> { failed.where(failure_kind: "unknown") }
+  scope :preparing, -> { where(status: "preparing") }
+  scope :in_progress, -> { where(status: %w[preparing sending]) }
+  # The person got the email or may have it, so it must not be sent again. The
+  # rest are rows that prove nothing went out, and older failures, which never
+  # said why.
+  scope :may_have_arrived, -> { where.not(status: %w[preparing suppressed skipped failed]).or(unconfirmed) }
   scope :skipped, -> { where(status: "skipped") }
   scope :suppressed, -> { where(status: "suppressed") }
   # 🚅 add scopes above.
 
   validates :status, presence: true, inclusion: {in: STATUSES}
+  validates :failure_kind, inclusion: {in: FAILURE_KINDS}, allow_nil: true
   # campaign + subscriber presence is enforced by the belongs_to defaults.
   # 🚅 add validations above.
 
@@ -59,6 +78,30 @@ class Delivery < ApplicationRecord
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
+
+  # Clears up what a dead run left behind in these rows. Only call this once
+  # that run can't be sending any more. Returns how many people may have been
+  # mailed.
+  def self.settle_interrupted!
+    preparing.delete_all
+    where(status: "sending").update_all(status: "failed", failure_kind: "unknown",
+      error_message: INTERRUPTED, updated_at: Time.current)
+  end
+
+  # Takes the row from `preparing` to `sending`. False when another run has
+  # dealt with it since, and then this one must not send.
+  def start_sending!
+    won = self.class.where(id: id).preparing.update_all(status: "sending", updated_at: Time.current)
+    won == 1
+  end
+
+  # SES said it didn't take the email, and we'll try again.
+  def back_to_preparing!
+    won = self.class.where(id: id, status: "sending").update_all(status: "preparing", updated_at: Time.current)
+    won == 1
+  end
+
+  def unconfirmed? = failed? && failure_kind == "unknown"
 
   def opened?
     opened_at.present?

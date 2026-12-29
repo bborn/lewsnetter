@@ -10,14 +10,17 @@ module Ses
   class ClientFor
     class NotConfigured < StandardError; end
 
-    def self.call(team)
+    # retries: false for sending an email. The AWS library repeats a call that
+    # got no answer, and SES would then mail the person twice.
+    def self.call(team, retries: true)
       config = team.ses_configuration
       raise NotConfigured, "Team #{team.id} has no SES configured" unless config&.configured?
 
       Aws::SESV2::Client.new(
         access_key_id: config.encrypted_access_key_id,
         secret_access_key: config.encrypted_secret_access_key,
-        region: config.region
+        region: config.region,
+        **(retries ? {} : {retry_mode: "legacy", retry_limit: 0})
       )
     end
 

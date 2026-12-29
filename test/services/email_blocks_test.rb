@@ -71,6 +71,17 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_includes html, render(@campaign, evil).unsubscribe_url
   end
 
+  test "an ordinary block email keeps its HTML exactly as compiled" do
+    html = render.html
+    assert_equal html, CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).send(:neutralize_unsafe_hrefs, html)
+  end
+
+  test "deeply nested HTML doesn't stop the links from being checked" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
+    html = "<html><body>#{"<div>" * 1000}<a href=\"https://example.com\">go</a></body></html>"
+    assert_equal html, renderer.send(:neutralize_unsafe_hrefs, html)
+  end
+
   test "opens and clicks are tracked, and the unsubscribe link is left alone" do
     delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent")
     result = render(delivery: delivery)
