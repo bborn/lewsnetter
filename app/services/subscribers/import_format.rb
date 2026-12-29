@@ -65,8 +65,9 @@ class Subscribers::ImportFormat
   def initialize(columns, filename: "")
     @columns = columns.map(&:to_sym)
     @filename = plain(filename)
-    # The name that Mailchimp itself gives to the file of who unsubscribed.
+    # The names that Mailchimp itself gives to two of its files.
     @mailchimps_unsubscribed = filename.match?(/\Aunsubscribed_.*export/i)
+    @mailchimps_cleaned = filename.match?(/\Acleaned_.*export/i) && mailchimp?
     @seen = Hash.new { |seen, column| seen[column] = {known: false, unknown: [], regions: false} }
     @dated = false
   end
@@ -188,9 +189,12 @@ class Subscribers::ImportFormat
     @whole_file ||= [
       *(said_by_columns if mailchimp? && !@dated),
       *(said_by_name unless rows_have_a_status? || @dated),
-      (:unsubscribed if @mailchimps_unsubscribed && !rows_have_a_status?)
+      *(said_by_mailchimps_name unless rows_have_a_status?)
     ].compact
   end
+
+  # Also for a row without a date.
+  def said_by_mailchimps_name = [(:unsubscribed if @mailchimps_unsubscribed), (:bounced if @mailchimps_cleaned)]
 
   def said_by_columns = [(:unsubscribed if unsubscribed_column), (:bounced if cleaned_column)]
 

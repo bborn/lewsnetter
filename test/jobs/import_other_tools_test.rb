@@ -155,7 +155,7 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
 
   test "State with nothing but states and provinces is an address" do
     [%w[TX NV], %w[tx on], ["California", "new york"], ["Québec", "QUEBEC", "Que\u0301bec"], ["D.C.", "Washington, D.C.", "District of Columbia"],
-      %w[AA AE AP PR], ["Newfoundland and Labrador", "Yukon"], ["TX", "", "Puerto Rico"], ["", "BC"]].each do |values|
+      %w[AA AE AP PR], ["Newfoundland and Labrador", "Newfoundland", "Yukon"], ["TX", "", "Puerto Rico"], ["", "BC"]].each do |values|
       @team.subscribers.reload.destroy_all
       result = import(["email,State", *values.map.with_index { |value, i| %(p#{i}@example.com,"#{value}") }].join("\n") + "\n")
       assert_equal ["completed", 0, {}], result.values_at(:status, :not_subscribed_count, :unknown_statuses), values.inspect
@@ -348,6 +348,22 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
     assert_equal [true, true], [person("ben").unsubscribed_at?, person("cat").bounced_at?]
     import("email,UNSUB_TIME\ndan@example.com,\n", "unsubscribed.csv")
     assert_equal false, person("dan")[:subscribed], "the name of the file still counts"
+  end
+
+  test "Mailchimp's own name for who was cleaned counts for a row without a date" do
+    name = "cleaned_members_export_0a1b2c.csv"
+    rows = ["ann@example.com,,1,a1,", "ben@example.com,2024-03-04,2,a2,active"]
+    import("email,CLEAN_TIME,LEID,EUID\n#{rows.map { it[/.*(?=,)/] }.join("\n")}\n", name)
+    assert_equal({"ann" => false, "ben" => false}, list)
+    assert_equal [true, Time.utc(2024, 3, 4)], [person("ann").bounced_at?, person("ben").bounced_at]
+    assert_equal %w[ann@example.com ben@example.com], suppressed.map(&:first)
+
+    {"email,CLEAN_TIME,one,two,company" => name, "email,CLEAN_TIME,LEID,EUID,company" => "cleaned list export.csv", "email,CLEAN_TIME,LEID,EUID,subscribed" => name}.each do |headings, filename|
+      @team.subscribers.reload.destroy_all
+      @team.suppressions.reload.destroy_all
+      import("#{headings}\n#{rows.first}#{"true" if headings.end_with?("subscribed")}\n#{rows.last.sub("active", "true")}\n", filename)
+      assert_equal({"ann" => true, "ben" => false}, list, [headings, filename].inspect)
+    end
   end
 
   test "Mailchimp's own name for who unsubscribed counts for a row without a date" do
