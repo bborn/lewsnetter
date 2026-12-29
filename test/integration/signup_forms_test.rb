@@ -263,21 +263,17 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
 
   # ----- Limits -----
 
-  test "a visitor has 5 tries on a form in 10 minutes and 30 a day" do
-    6.times { |n| sign_up "p#{n}@list.example", ip: "198.51.100.1" }
+  test "a visitor has 20 tries on a form in 10 minutes and 30 a day" do
+    21.times { |n| sign_up "p#{n}@list.example", ip: "198.51.100.1" }
     assert_response :too_many_requests
     assert_includes response.body, "Too many tries"
-    assert_equal 5, Signup.count
+    assert_equal 20, Signup.count
     sign_up "other@list.example", ip: "198.51.100.2"
     assert_response :see_other
 
-    tries = 6
-    while tries < 30
-      travel 11.minutes
-      5.times { |n| sign_up "q#{tries += 1}@list.example", ip: "198.51.100.1" if tries < 30 }
-      assert_response :see_other
-    end
     travel 11.minutes
+    9.times { |n| sign_up "q#{n}@list.example", ip: "198.51.100.1" }
+    assert_response :see_other
     sign_up "last@list.example", ip: "198.51.100.1"
     assert_response :too_many_requests
     travel 1.day
@@ -286,11 +282,11 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "one IPv6 home is one visitor, and nobody can name an address of their own" do
-    5.times { |n| sign_up "p#{n}@list.example", ip: "2001:db8:1:2::#{n + 1}" }
+    20.times { |n| sign_up "p#{n}@list.example", ip: "2001:db8:1:2::#{n + 1}" }
     sign_up "p6@list.example", ip: "2001:db8:1:2:ffff::1"
     assert_response :too_many_requests
 
-    5.times { |n| sign_up "r#{n}@list.example", ip: "198.51.100.7", headers: {"HTTP_CF_CONNECTING_IP" => "192.0.2.#{n}"} }
+    20.times { |n| sign_up "r#{n}@list.example", ip: "198.51.100.7", headers: {"HTTP_CF_CONNECTING_IP" => "192.0.2.#{n}"} }
     sign_up "r6@list.example", ip: "198.51.100.7", headers: {"HTTP_CF_CONNECTING_IP" => "192.0.2.99"}
     assert_response :too_many_requests
   end

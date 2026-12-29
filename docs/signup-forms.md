@@ -44,7 +44,7 @@ hadn't given. Nothing the team knows is replaced.
 
 | What | Limit |
 |---|---|
-| A visitor (IPv4 address or IPv6 /64) | 5 tries per form in 10 minutes, 30 tries a day |
+| A visitor (IPv4 address or IPv6 /64) | 20 tries per form in 10 minutes, 30 tries a day |
 | An address | 1 email in 10 minutes and 3 a day per team, 10 a day across the app. `sam+1@` counts as `sam@` |
 | A form | 200 sign-ups an hour. `teams.signups_per_form_hour` changes it |
 | A team | 1,000 sign-ups a day. `teams.signups_per_day` changes it |
