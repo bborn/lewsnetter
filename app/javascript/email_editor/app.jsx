@@ -101,7 +101,7 @@ function Dock() {
   const open = sheet === "checks" ? "checks" : sheet && sheet !== "design" ? left : null
   const pick = (k, panel) => () => editor.update(open === k ? {sheet: null} : {sheet: k === "checks" ? "checks" : "add", ...panel})
   return <nav className="dock" aria-label="Tools">{selected && <BlockBar />}<div className="dock-row">
-    {[["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k, {left: k})}>{label}</button>)}
+    {[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k, {left: k})}>{label}</button>)}
     <button type="button" aria-pressed={open === "checks"} onClick={pick("checks", {right: "checks"})}>{issues.length ? `Checks ${issues.length}` : "Checks"}</button></div></nav>
 }
 

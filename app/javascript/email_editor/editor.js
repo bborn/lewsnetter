@@ -5,18 +5,20 @@
 // subject and preview text (`doc.meta`), so undo covers them; they are saved in
 // columns of their own.
 import {BLOCKS, make} from "../email_blocks/registry.js"
-import {History, InvalidEdit, copy, find, merge} from "../email_blocks/document.js"
+import {History, InvalidEdit, carry, copy, find, merge, same, walk} from "../email_blocks/document.js"
 import {toHtml, brandFor, kitFrom} from "../email_blocks/compile.js"
 import {recolor} from "../email_blocks/brand.js"
 import {check} from "../email_blocks/checks.js"
 import {reads} from "../email_blocks/markup.js"
 import {Autosave} from "./autosave.js"
+import {Agent} from "./agent.js"
 import {Canvas} from "./canvas.js"
 import {prepare} from "./images.js"
 
 const SMALL = "(max-width: 859px)"
 const csrf = (root = document) => root.querySelector("meta[name=csrf-token]")?.content || ""
 const opened = ({subject, preheader, body_blocks}) => ({...body_blocks, meta: {subject, preheader}})
+const saveable = ({meta, ...body_blocks}) => ({subject: meta.subject || "", preheader: meta.preheader || "", body_blocks})
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 const tagsIn = (doc) => [...JSON.stringify(doc).matchAll(/\{\{\s*([\w.]+)/g)].map((m) => m[1])
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
@@ -24,7 +26,7 @@ const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 export const nameOf = (block) => block.type === "heading" && reads(block.props.text) ? `“${reads(block.props.text).slice(0, 26)}”` : BLOCKS[block.type].label.toLowerCase()
 
 export class Editor {
-  constructor(page, mjml) {
+  constructor(page, mjml, cable = null) {
     this.page = page; this.mjml = mjml; this.urls = page.urls
     this.brand = kitFrom(page.brand)
     this.history = new History(opened(page.email))
@@ -32,16 +34,17 @@ export class Editor {
     const small = matchMedia(SMALL)
     this.state = {
       selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
-      left: "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
-      save: {status: "saved"}, conflict: null, pop: null, toast: null, review: false, dragging: null, moved: 0
+      left: page.agent.ready ? "agent" : "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
+      save: {status: "saved"}, conflict: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }
     this.canvas = new Canvas(this, mjml)
     this.autosave = new Autosave({
       url: page.urls.save, token: csrf(), revision: page.email.revision,
-      content: () => { const {meta, ...body_blocks} = this.doc; return {subject: meta.subject || "", preheader: meta.preheader || "", body_blocks} },
+      content: () => saveable(this.doc), takeIn: (newer) => this.takeIn(newer),
       onStatus: (status, detail) => this.update({save: {status, ...detail}, conflict: status === "conflict" ? detail : null}),
       reloadToken: async () => { const reply = await fetch(location.href, {credentials: "same-origin"}); return reply.redirected ? null : csrf(new DOMParser().parseFromString(await reply.text(), "text/html")) }
     })
+    this.agent = new Agent(this, cable)
     small.addEventListener("change", () => { this.update({small: small.matches, phone: small.matches, sheet: null, pop: null}); this.canvas.draw() })
     addEventListener("keydown", (e) => this.key(e))
     addEventListener("resize", () => { this.closePop(); this.moved() })
@@ -81,9 +84,9 @@ export class Editor {
     this.changed({typing}); return true
   }
 
-  changed({typing = false} = {}) {
+  changed({typing = false} = {}) { this.autosave.change(); this.redraw({typing}) }
+  redraw({typing = false} = {}) {
     if (this.state.selected && !find(this.doc, this.state.selected)) this.state.selected = null
-    this.autosave.change()
     if (typing) this.canvas.fit(); else this.canvas.draw()
     clearTimeout(this.measureTimer); this.measureTimer = setTimeout(() => this.measure(), 200)
     this.moved()
@@ -115,6 +118,55 @@ export class Editor {
     this.history[which](); this.changed(); this.say(`${which === "undo" ? "Undid" : "Redid"}: ${lower(label)}`)
   }
   restore(index) { this.history.restore(index); this.changed() }
+
+  /* ---------- Changes from somewhere else ---------- */
+
+  // Works a newer version of the email into this one, so an agent and a person
+  // can both be at it. False when someone changed the same things in both.
+  // An agent never wins from the person who is here.
+  takeIn({email, agent, by}, {label, run = null} = {}) {
+    const to = opened(email), {doc, kept} = carry(opened(this.autosave.base), to, this.doc)
+    if (kept.length && !agent) return false
+    const was = this.doc
+    if (!same(doc, was)) {
+      this.history.seal()
+      try { this.history.commit([{op: "replace", doc}], {label: label || (agent ? "An agent changed the email" : `${by || "Someone else"} changed the email`), by: agent ? "agent" : "someone", run}) } catch (e) { if (e instanceof InvalidEdit) return false; throw e }
+      this.redraw(); this.point(was, doc)
+      if (!run && !kept.length) this.say(agent ? "An agent changed this email. Its changes are in." : `${by === "you" ? "You" : by || "Someone else"} changed this email somewhere else. The changes are in.`)
+    }
+    if (kept.length) this.say("An agent changed something you changed too. Yours stayed.")
+    this.autosave.adopt(email, !same(saveable(this.doc), saveable(to)))
+    return true
+  }
+  // An agent saved a new version.
+  newer({revision, label, turn}) {
+    return this.autosave.alone(async () => {
+      if (revision === this.autosave.revision) return
+      const reply = await this.saved(); if (!reply || reply.email.revision === this.autosave.revision) return
+      if (this.takeIn({email: reply.email, agent: true}, {label, run: turn})) this.autosave.say(this.autosave.dirty ? "saving" : "saved")
+    })
+  }
+  saved() { return fetch(this.urls.email, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
+  async refreshBrand() {
+    const reply = await this.saved(); if (!reply) return
+    this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
+  }
+
+  // Shows for a moment which blocks changed.
+  point(was, doc) {
+    const flat = (d) => new Map(walk(d.blocks).map(({block: {columns, ...own}}) => [own.id, own])), before = flat(was)
+    const touched = [...flat(doc)].filter(([id, own]) => !same(before.get(id), own)).map(([id]) => id)
+    this.update({touched}); clearTimeout(this.pointTimer); this.pointTimer = setTimeout(() => this.update({touched: []}), 2600)
+    if (touched[0] && !this.canvas.text?.isFocused) this.reveal(touched[0])
+  }
+
+  canUndoTurn(run) { return this.history.entries.some((e, i) => i <= this.history.index && e.run === run) }
+  undoTurn(run) {
+    this.canvas.stopText(); const {kept} = this.history.undoRun(run); this.changed()
+    this.say(kept.length ? "Undone, except for what you changed since" : "Undone")
+  }
+
+  askAgent() { this.update({left: "agent", ...(this.state.small ? {sheet: "add"} : {})}); setTimeout(() => document.getElementById("agent-message")?.focus()) }
 
   type(id, text) { this.edit([{op: "update", id, props: {text}}], {label: `Typed in ${nameOf(find(this.doc, id).block)}`, merge: `type-${id}`, typing: true}) }
   setMeta(key, value) { this.edit([{op: "meta", patch: {[key]: value}}], {label: key === "subject" ? "Changed the subject" : "Changed the preview text", merge: `meta-${key}`, typing: true}) }

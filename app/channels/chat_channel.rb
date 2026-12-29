@@ -19,7 +19,15 @@
 #   {type: "tool_result",    tool_call_id, name, result_excerpt}      — "← result"
 #   {type: "approval_request",  tool_call_id, html}                   — Approve/Decline card
 #   {type: "approval_decided",  tool_call_id, approved}               — the card's buttons go
+#   {type: "turn_start"}                                              — editor chats only
+#   {type: "turn_end",       stopped, limit}                          — editor chats only
 #   {type: "error",          html}                                    — turn-level failure
+#
+# A chat about an email (EmailBlocks::EditorChat) runs the same way in the
+# email editor, which draws the conversation itself. It gets plain text
+# (`content`, `summary`) in place of the `html`, and `ok` with each tool_result.
+# Action Cable delivers broadcasts on several threads, so they can overtake
+# each other. Each carries its `turn` and its place in it, `n`, to sort by.
 class ChatChannel < ApplicationCable::Channel
   # What the model gets in place of a declined call's result.
   DECLINED_NOTE = "The user declined this call, so it did not run."
@@ -66,10 +74,17 @@ class ChatChannel < ApplicationCable::Channel
       # ruby_llm takes no new message while a call waits for an answer, so
       # treat the message as the user moving on.
       decline_pending_approvals(MOVED_ON_NOTE)
+      content = editor.request(content, selected: data["selected"], context: tool_context) if editor
       @chat.ask(content, &on_chunk)
     end
   rescue => e
     turn_failed(e)
+  end
+
+  # Stops the turn that is running, from this socket or another. What it
+  # already changed stays.
+  def stop
+    @chat.cancel if still_authorized?
   end
 
   def approve(data)
@@ -83,6 +98,10 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   private
+
+  def editor
+    @editor ||= EmailBlocks::EditorChat.new(@chat) if @chat.campaign_id
+  end
 
   # A subscription lives as long as the socket, so the check in
   # #subscribed goes stale once the user leaves the team.
@@ -125,7 +144,8 @@ class ChatChannel < ApplicationCable::Channel
   def authorized?(chat)
     chat.present? &&
       chat.user_id == current_user.id &&
-      Membership.exists?(team_id: chat.team_id, user_id: current_user.id)
+      Membership.exists?(team_id: chat.team_id, user_id: current_user.id) &&
+      (chat.campaign_id.nil? || EmailBlocks::EditorChat.new(chat).open?)
   end
 
   # Sets the chat up for a turn, yields the chunk handler to the block that
@@ -133,21 +153,32 @@ class ChatChannel < ApplicationCable::Channel
   # user. `new_message` is false when an approval resumes the turn, so the
   # last user message isn't broadcast twice.
   def run_turn(new_message:)
+    @turn, @event_number = SecureRandom.hex(4), 0 if new_message || @turn.nil?
+    @steps = 0
     ctx = tool_context
-    tools = Chats::ToolAdapter.adapt_all(context: ctx)
+    tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
 
-    @chat.with_instructions(system_prompt(ctx))
+    @chat.with_instructions(editor ? EmailBlocks::EditorChat::INSTRUCTIONS : system_prompt(ctx))
     @chat.with_tools(*tools) if tools.any?
 
     @streamed_message_id = nil
     @user_message_broadcast = !new_message
     register_broadcast_callbacks
+    broadcast(type: "turn_start") if editor
 
     yield method(:broadcast_chunk)
 
-    pending_approvals.each do |question|
-      broadcast(type: "approval_request", tool_call_id: question.id, html: render_approval_html(question))
+    if editor
+      editor.waiting.each { |ask| broadcast(type: "approval_request", tool_call_id: ask[:id], summary: ask[:text]) }
+    else
+      pending_approvals.each do |question|
+        broadcast(type: "approval_request", tool_call_id: question.id, html: render_approval_html(question))
+      end
     end
+  rescue RubyLLM::CancelledError
+    stopped = true
+  ensure
+    broadcast(type: "turn_end", stopped: stopped == true, limit: @steps.to_i > EmailBlocks::EditorChat::MAX_STEPS) if editor
   end
 
   # Chunk-by-chunk streaming. Each chunk has .content (text delta). The
@@ -191,7 +222,7 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   def tool_context
-    Mcp::Tool::Context.new(user: @chat.user, team: @chat.team)
+    Mcp::Tool::Context.new(user: @chat.user, team: @chat.team, turn: (@turn if editor))
   end
 
   # Wire ruby_llm callbacks to ActionCable broadcasts. The before_/after_
@@ -229,11 +260,13 @@ class ChatChannel < ApplicationCable::Channel
       next if role == "tool"
       next if role == "assistant" && record.content.to_s.strip.empty?
 
-      broadcast(type: "message_end", message_id: record.id, html: render_message_html(record))
+      broadcast(type: "message_end", message_id: record.id, **words(record))
       @streamed_message_id = nil
     end
 
     @chat.before_tool_call do |tool_call|
+      @steps += 1
+      @chat.cancel if editor && @steps > EmailBlocks::EditorChat::MAX_STEPS
       broadcast(
         type: "tool_call",
         tool_call_id: tool_call.id,
@@ -249,7 +282,8 @@ class ChatChannel < ApplicationCable::Channel
       excerpt = result.is_a?(String) ? result : result.to_json
       broadcast(
         type: "tool_result",
-        result_excerpt: excerpt.to_s.truncate(200)
+        result_excerpt: excerpt.to_s.truncate(200),
+        ok: !EmailBlocks::EditorChat.failed?(result)
       )
     end
   end
@@ -259,11 +293,20 @@ class ChatChannel < ApplicationCable::Channel
       type: "message_full",
       message_id: message.id,
       role: message.role,
-      html: render_message_html(message)
+      **words(message)
     )
   end
 
+  def words(message)
+    return {content: EmailBlocks::EditorChat.spoken(message.content)} if editor
+    {html: render_message_html(message)}
+  end
+
   def broadcast(payload)
+    if @turn && editor
+      payload = payload.merge(turn: @turn, n: @event_number)
+      @event_number += 1
+    end
     ChatChannel.broadcast_to(self.class.stream_key(@chat), payload.merge(chat_id: @chat.id))
   end
 

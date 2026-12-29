@@ -32,7 +32,7 @@ module Mcp
         )
 
         def approval_summary(arguments:, context:)
-          "Change the brand's #{arguments.keys.map { |key| key.humanize(capitalize: false) }.to_sentence}#{scheduled_note(context.team)}"
+          "Change the brand's #{arguments.map { |key, value| changed(key, value) }.to_sentence}#{scheduled_note(context.team)}"
         end
 
         def call(arguments:, context:)
@@ -51,6 +51,13 @@ module Mcp
         end
 
         private
+
+        # `colors (primary #112233)`. Text only: the agent wrote the values.
+        def changed(key, value)
+          name = key.humanize(capitalize: false)
+          return name unless value.is_a?(Hash) && value.any?
+          "#{name} (#{value.map { |part, to| "#{part.to_s.humanize(capitalize: false)} #{to.nil? ? "back to plain" : to}" }.join(", ").truncate(160)})"
+        end
 
         def scheduled(team) = team.campaigns.scheduled.where.not(body_blocks: nil).count
 

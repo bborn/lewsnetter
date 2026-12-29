@@ -20,6 +20,7 @@ module Mcp
           required: ["id", "revision", "ops"],
           properties: {
             id: ID,
+            label: {type: "string", maxLength: 80, description: "What this does, in the past tense and under eight words, like: Shortened the intro. The person sees it."},
             revision: {type: "string", description: "From emails_read, emails_create or your last edit."},
             ops: {
               type: "array", minItems: 1, maxItems: 60,
@@ -53,6 +54,7 @@ module Mcp
 
           case result.state
           when :saved
+            EmailChannel.changed(campaign, label: arguments["label"], turn: context.turn)
             {saved: true, id: campaign.id, revision: EmailBlocks::Autosave.revision(campaign), touched: touched, order: order(campaign), **checks(campaign), open_in_editor: editor_url(campaign)}
           when :conflict then changed_meanwhile(campaign)
           else refuse(result.messages)

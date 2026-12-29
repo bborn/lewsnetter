@@ -3,7 +3,7 @@
 class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
-  before_action :load_campaign, only: [:show, :people, :update]
+  before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :update]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -19,6 +19,28 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   # The people to view the email as, with every detail a tag can use.
   def people
     render json: {people: EmailBlocks::EditorPage.new(@campaign, routes: self).people}
+  end
+
+  # GET /account/campaigns/:id/editor/email (JSON)
+  #
+  # The email and the brand as saved, for an editor told that an agent changed them.
+  def email
+    render json: {email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team))}
+  end
+
+  # GET /account/campaigns/:id/editor/chat (JSON)
+  def chat
+    render json: chat_json(EmailBlocks::EditorChat.latest(@campaign, current_user))
+  end
+
+  # POST /account/campaigns/:id/editor/chat (JSON)
+  #
+  # A new conversation. The last one stays, but the panel shows only the newest.
+  def start_chat
+    chat = @campaign.chats.new(team: @team, user: current_user)
+    authorize! :create, chat
+    chat.save!
+    render json: chat_json(chat), status: :created
   end
 
   # POST /account/teams/:team_id/campaigns/editor
@@ -46,7 +68,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     when :saved
       render json: {revision: EmailBlocks::Autosave.revision(@campaign)}
     when :conflict
-      render json: {email: EmailBlocks::EditorPage.email(@campaign), by: last_editor, editable: @campaign.content_editable?}, status: :conflict
+      render json: {email: EmailBlocks::EditorPage.email(@campaign), by: last_editor, agent: last_editor_id.blank?, editable: @campaign.content_editable?}, status: :conflict
     else
       render json: {errors: result.messages, locked: !@campaign.content_editable?}, status: :unprocessable_entity
     end
@@ -75,8 +97,16 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     }
   end
 
+  def chat_json(chat)
+    return {id: nil, items: [], running: false} if chat.nil?
+    {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.running?}
+  end
+
+  # Blank when an agent saved it last (Mcp::Tools::Emails::Edit).
+  def last_editor_id = @campaign.versions.last&.whodunnit
+
   def last_editor
-    id = @campaign.versions.last&.whodunnit
+    id = last_editor_id
     return if id.blank?
     (id.to_s == current_user.id.to_s) ? "you" : User.find_by(id: id)&.name
   end

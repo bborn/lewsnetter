@@ -2,6 +2,7 @@
 // Account::Campaigns::EditorsController and Account::BrandKitsController. One
 // file, because both need React and the MJML compiler.
 import {createRoot} from "react-dom/client"
+import {createConsumer} from "@rails/actioncable"
 import mjmlModule from "mjml-browser"
 import {App} from "../email_editor/app.jsx"
 import {Editor} from "../email_editor/editor.js"
@@ -13,7 +14,7 @@ const page = (id) => JSON.parse(document.getElementById(`${id}-data`).textConten
 
 const root = document.getElementById("email-editor"), brand = document.getElementById("brand-kit")
 if (root) {
-  root.editor = new Editor(page("email-editor"), mjml) // for the system tests
+  root.editor = new Editor(page("email-editor"), mjml, createConsumer()) // for the system tests
   createRoot(root).render(<App editor={root.editor} />)
 }
 if (brand) createRoot(brand).render(<BrandKit page={page("brand-kit")} mjml={mjml} />)

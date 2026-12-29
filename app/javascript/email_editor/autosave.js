@@ -5,8 +5,9 @@
 const QUIET = 800, LONGEST = 5000, RETRY = [2000, 5000, 10000, 30000]
 
 export class Autosave {
-  constructor({url, token, revision, content, onStatus, fetch: send = (...a) => fetch(...a), reloadToken}) {
-    Object.assign(this, {url, token, revision, content, onStatus, send, reloadToken})
+  constructor({url, token, revision, content, onStatus, takeIn, fetch: send = (...a) => fetch(...a), reloadToken}) {
+    Object.assign(this, {url, token, revision, content, onStatus, takeIn, send, reloadToken})
+    this.base = content() // the email the server has, at `revision`
     this.status = "saved"; this.dirty = false; this.busy = null; this.since = 0; this.failures = 0
   }
 
@@ -37,23 +38,26 @@ export class Autosave {
 
   async save(retried = false) {
     this.dirty = false; this.since = 0
+    const sent = this.content()
     let reply, body
     try {
       reply = await this.send(this.url, {
         method: "PATCH", credentials: "same-origin",
         headers: {"Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": this.token},
-        body: JSON.stringify({revision: this.revision, ...this.content()})
+        body: JSON.stringify({revision: this.revision, ...sent})
       })
       body = await reply.json().catch(() => null)
     } catch { return this.again("offline") }
 
     if (reply.ok && body?.revision) {
-      this.revision = body.revision; this.failures = 0
+      this.revision = body.revision; this.base = sent; this.failures = 0
       return this.say(this.dirty ? "saving" : "saved")
     }
     if (reply.status === 409 && body) {
       this.dirty = true
-      return body.editable ? this.say("conflict", {email: body.email, by: body.by}) : this.say("locked")
+      if (!body.editable) return this.say("locked")
+      if (this.takeIn?.(body)) return this.say(this.dirty ? "saving" : "saved")
+      return this.say("conflict", {email: body.email, by: body.by})
     }
     if (reply.status === 422 && body?.errors) { this.dirty = true; return body.locked ? this.say("locked") : this.say("refused", {errors: body.errors}) }
     // Signing in again gives the page's token a new value.
@@ -67,6 +71,18 @@ export class Autosave {
   again(status) {
     this.dirty = true; this.say(status)
     this.later(RETRY[Math.min(this.failures++, RETRY.length - 1)])
+  }
+
+  // The page now holds the server's version, plus its own changes if `more`.
+  adopt({revision, ...email}, more) { this.revision = revision; this.base = email; this.dirty = more; if (more) this.since ||= Date.now() }
+
+  // Runs `work`, which may adopt a newer version, while nothing is being saved.
+  async alone(work) {
+    while (this.busy) await this.busy
+    if (this.status === "conflict" || this.status === "locked") return
+    this.busy = work()
+    try { await this.busy } finally { this.busy = null }
+    if (this.dirty) this.change()
   }
 
   // After a conflict: carry on from the server's version, with whatever the
