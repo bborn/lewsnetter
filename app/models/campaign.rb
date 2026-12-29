@@ -189,11 +189,29 @@ class Campaign < ApplicationRecord
 
   def send_due? = scheduled? && scheduled_for.present? && scheduled_for <= Time.current
 
+  # Someone pressed Send. The campaign says so right away, so that putting it
+  # back to draft before a worker gets to it still stops it. Pressing Send
+  # twice doesn't put it at the back of the line. False when it can't be sent.
+  def send_now!
+    # What the person was looking at. Under the lock the campaign is read
+    # again, and a segment removed meanwhile must not mean "send to everyone".
+    everyone = segment_id.nil?
+    started = with_lock do
+      next false unless sendable?
+      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone)
+      true
+    end
+    SendCampaignJob.perform_later(id, from_scheduler: true) if started
+    started
+  end
+
   # The person would rather not send it yet. False when it has already started.
   def unschedule!(reason = nil)
     with_lock do
       next false unless scheduled?
-      update!(status: "draft", scheduled_for: nil, unscheduled_reason: reason)
+      # Not validated: a campaign whose template is gone can't be valid.
+      assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: reason)
+      save!(validate: false)
     end
   end
 
@@ -547,13 +565,15 @@ class Campaign < ApplicationRecord
   SENDING_ATTRIBUTES = (SENT_CONTENT_ATTRIBUTES + %w[segment_id sender_address_id]).freeze
 
   def sent_content_is_permanent
-    return unless status_in_database.in?(%w[sending sent])
+    return unless SENDING_ATTRIBUTES.any? { |attr| will_save_change_to_attribute?(attr) }
 
-    fixed = (status_in_database == "sending") ? SENDING_ATTRIBUTES : SENT_CONTENT_ATTRIBUTES
+    # Read again: it may have started since the page was opened.
+    status_now = self.class.uncached { self.class.where(id: id).pick(:status) }
+    fixed = {"sending" => SENDING_ATTRIBUTES, "sent" => SENT_CONTENT_ATTRIBUTES}.fetch(status_now, [])
     changed = fixed.select { |attr| will_save_change_to_attribute?(attr) }
     return if changed.empty?
 
-    errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_in_database}; create a new campaign instead")
+    errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_now}; create a new campaign instead")
   end
 
   # Someone is working on a stopped campaign, so it waits for them to press

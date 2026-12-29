@@ -71,7 +71,8 @@ class Ses::Pace < ApplicationRecord
 
       rate = quota&.max_send_rate.to_f
       self.for(team).tap do |pace|
-        pace.update_columns({max_per_second: (rate if rate.positive?), checked_at: Time.current}.compact)
+        # Without an answer, another team on the account may still get one.
+        pace.update_columns(max_per_second: rate, checked_at: Time.current) if rate.positive?
       end
     rescue ActiveRecord::ActiveRecordError => e
       Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't save the account's limits: #{e.class}: #{e.message}")

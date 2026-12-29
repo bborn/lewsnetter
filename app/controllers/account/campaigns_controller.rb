@@ -146,14 +146,15 @@ class Account::CampaignsController < Account::ApplicationController
   # that's already in flight, completed, or failed. The job itself sets
   # `sent_at` + `status = 'sent'` on success.
   def send_now
-    if @campaign.sendable?
-      return if refuse_unsendable!
-      confirm_audience!
-      SendCampaignJob.perform_later(@campaign.id)
+    return if @campaign.sendable? && refuse_unsendable!
+
+    if @campaign.send_now!
       redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to [:account, @campaign], alert: "Not sent. #{e.record.errors.full_messages.to_sentence}"
   end
 
   # POST /account/campaigns/:id/resume_send
