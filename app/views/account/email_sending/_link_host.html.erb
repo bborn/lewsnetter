@@ -1,0 +1,39 @@
+<%# The record that shows a link host is the team's, and what the last check
+    found. `result` is there right after a save or a check. %>
+<%
+  host = ses_configuration.pending_unsubscribe_host.presence
+  just_done = result ? {controller: "focus-in-view"} : {}
+%>
+<% if host %>
+  <section class="mt-4 rounded-md border border-zinc-200 dark:border-zinc-800 p-4 outline-none scroll-mb-6" aria-labelledby="link-host-title" tabindex="-1" data-link-host="pending" <%= tag.attributes(data: just_done) %>>
+    <h4 id="link-host-title" class="text-sm font-semibold text-zinc-900 dark:text-zinc-50 break-words"><%= t(".title", host: host) %></h4>
+    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400"><%= t(".intro") %></p>
+
+    <% if result && LinkHostProof::MESSAGES.include?(result["status"]) %>
+      <p class="mt-3 text-sm text-amber-800 dark:text-amber-200 break-words" data-link-host-status="<%= result["status"] %>">
+        <%= t(".#{result["status"]}") %>
+        <% if result["value"] %><code class="font-mono break-all"><%= result["value"] %></code><% end %>
+      </p>
+    <% end %>
+
+    <dl class="mt-3 rounded-md border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800">
+      <% {type: "TXT", name: LinkHostProof.record_name(host), value: LinkHostProof.record_value(team, host)}.each do |part, text| %>
+        <div class="flex items-center gap-3 px-3 py-2" data-controller="clipboard" data-clipboard-copied-value="<%= t(".copied") %>">
+          <dt class="w-12 shrink-0 text-[11px] uppercase font-mono tracking-widest text-zinc-500 dark:text-zinc-400"><%= t(".#{part}") %></dt>
+          <dd class="flex-1 min-w-0 text-xs font-mono text-zinc-800 dark:text-zinc-100 break-all" data-clipboard-target="source"><%= text %></dd>
+          <dd class="shrink-0">
+            <button type="button" class="button-secondary button-smaller" data-action="clipboard#copy" data-clipboard-target="button" aria-label="<%= t(".copy_#{part}") %>"><%= t(".copy") %></button>
+            <span class="sr-only" role="status" data-clipboard-target="status"></span>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+
+    <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400"><%= t(".own_domain") %></p>
+    <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400 break-words"><%= t(".after", target: branded_host_cname_target) %> <%= (current = ses_configuration.link_host_now) ? t(".until", host: current) : t(".until_unnamed") %></p>
+    <%# Its form is outside the settings form this panel is in. %>
+    <button type="submit" form="check-link-host" class="button-secondary mt-4"><%= t(".check") %></button>
+  </section>
+<% elsif result && result["status"] == "found" %>
+  <p class="mt-3 text-sm text-emerald-700 dark:text-emerald-300 break-words outline-none scroll-mb-6" tabindex="-1" data-link-host-status="found" <%= tag.attributes(data: just_done) %>><%= t(".found", host: ses_configuration.unsubscribe_host) %></p>
+<% end %>

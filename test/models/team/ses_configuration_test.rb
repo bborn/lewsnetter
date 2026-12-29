@@ -124,6 +124,63 @@ class Team::SesConfigurationTest < ActiveSupport::TestCase
     assert_equal 1, Team::SesConfiguration.count
   end
 
+  test "a deleted team's host goes to the team that proves it, once" do
+    config_with(HOST).team.destroy!
+    first, second = Array.new(2) { create(:team).create_ses_configuration!(region: "us-east-1", pending_unsubscribe_host: HOST) }
+    assert_equal true, first.prove_link_host(HOST)
+    assert_equal [[nil, true], [first.team_id, false]], LinkHost.order(:id).pluck(:team_id, :duplicate)
+    assert_equal false, second.prove_link_host(HOST)
+    assert_equal [TAKEN], second.errors[:unsubscribe_host]
+    assert_equal [nil, HOST], second.values_at(:unsubscribe_host, :pending_unsubscribe_host)
+    refute second.update(unsubscribe_host: HOST), "not without the proof either"
+
+    config_with("old.example").team.destroy!
+    refute first.update(unsubscribe_host: "old.example"), "one proof is for one host"
+  end
+
+  test "a host of a team that exists stays refused, proof or not" do
+    config_with(HOST).team.destroy!
+    LinkHost.create!(team: create(:team), host: HOST, duplicate: true)
+    @config.save!
+    @config.update_columns(pending_unsubscribe_host: HOST)
+    assert_equal false, @config.prove_link_host(HOST)
+    assert_equal 2, LinkHost.count
+  end
+
+  test "two proofs at once: the unique index decides, and nothing is half done" do
+    config_with(HOST).team.destroy!
+    @config.update!(pending_unsubscribe_host: HOST)
+    other = create(:team)
+    LinkHost.define_singleton_method(:create!) do |**attributes|
+      singleton_class.remove_method(:create!)
+      LinkHost.connection.execute(LinkHost.sanitize_sql(["INSERT INTO link_hosts (team_id, host, created_at) VALUES (?, ?, ?)", other.id, HOST, Time.current]))
+      create!(**attributes)
+    end
+    assert_equal false, @config.prove_link_host(HOST)
+    assert_equal [TAKEN], @config.errors[:unsubscribe_host]
+    assert_equal [nil, HOST], @config.reload.values_at(:unsubscribe_host, :pending_unsubscribe_host)
+    assert_equal [[nil, false]], LinkHost.pluck(:team_id, :duplicate), "the mark is undone with the row"
+  end
+
+  test "a proof doesn't touch the row another team got a moment before" do
+    config_with(HOST).team.destroy!
+    @config.update!(pending_unsubscribe_host: HOST)
+    other = create(:team)
+    looks = 0
+    original = LinkHost.method(:taken?)
+    LinkHost.define_singleton_method(:taken?) do |*args, **options|
+      original.call(*args, **options).tap do
+        next if (looks += 1) < 2
+        LinkHost.where(host: HOST).update_all(duplicate: true)
+        LinkHost.create!(team: other, host: HOST)
+      end
+    end
+    assert_equal false, @config.prove_link_host(HOST)
+    assert_equal [[nil, true], [other.id, false]], LinkHost.order(:id).pluck(:team_id, :duplicate)
+  ensure
+    LinkHost.define_singleton_method(:taken?, original)
+  end
+
   test "a save that fails leaves no row behind" do
     @config.save!
     @config.define_singleton_method(:_update_record) { |*| raise ActiveRecord::StatementInvalid, "full" }

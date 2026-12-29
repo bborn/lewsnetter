@@ -6,12 +6,16 @@ import { Controller } from "@hotwired/stimulus"
 // the OS clipboard via the async Clipboard API → briefly swaps the
 // button label to "Copied!" for visible feedback.
 //
+// With a `status` target (role="status") and a `copied` value, a screen reader
+// hears that it worked, because the new label of a button isn't always read.
+//
 // Falls back to a synchronous selection+execCommand path on the rare
 // browsers (mostly older mobile WebKit) where `navigator.clipboard` is
 // undefined. We deliberately don't pull in a clipboard.js dep — the
 // native API has been available everywhere we care about for years.
 export default class extends Controller {
-  static targets = ["source", "button"]
+  static targets = ["source", "button", "status"]
+  static values = { copied: { type: String, default: "Copied!" } }
 
   copy(event) {
     if (event) event.preventDefault()
@@ -20,7 +24,7 @@ export default class extends Controller {
     const text = (this.sourceTarget.textContent || "").trim()
     if (!text) return
 
-    const onSuccess = () => this._flash("Copied!")
+    const onSuccess = () => this._flash(this.copiedValue)
     const onFailure = (err) => {
       console.warn("[clipboard] copy failed", err)
       this._flash("Copy failed", { error: true })
@@ -67,10 +71,12 @@ export default class extends Controller {
 
     btn.textContent = label
     btn.dataset.copyState = error ? "error" : "copied"
+    if (this.hasStatusTarget) this.statusTarget.textContent = label
 
     this._restoreTimer = setTimeout(() => {
       btn.textContent = this._originalLabel
       delete btn.dataset.copyState
+      if (this.hasStatusTarget) this.statusTarget.textContent = ""
       this._restoreTimer = null
     }, 1500)
   }
