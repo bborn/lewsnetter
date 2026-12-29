@@ -16,9 +16,14 @@
 # in unscheduled_reason, which the campaign page shows.
 #
 # It also resumes sends that Amazon SES turned away for a while (see
-# SendCampaignJob), once their resume_at has passed.
+# SendCampaignJob), once their resume_at has passed, and sends whose worker
+# died without a word (Campaign#abandoned?). A run that stalled, woke up after
+# another one had finished the campaign, and then died can leave someone
+# "preparing" for good: those rows are closed, so the campaign page shows them.
 class ScheduledCampaignDispatchJob < ApplicationJob
   queue_as :default
+
+  LEFT_BEHIND_AFTER = 1.hour
 
   UNCONFIRMED_REASON = "This campaign was scheduled without a segment and without confirming it should go to " \
     "every subscribed contact, so it wasn't sent. Add a segment, or schedule it again for all subscribers."
@@ -35,6 +40,13 @@ class ScheduledCampaignDispatchJob < ApplicationJob
     Campaign.due_to_resume(now).order(:resume_at).each do |campaign|
       SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
     end
+
+    Campaign.where(status: "sending").select(&:abandoned?).each do |campaign|
+      SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
+    end
+
+    recently_sent = Campaign.sent.where(sent_at: (now - 1.day)..(now - LEFT_BEHIND_AFTER)).select(:id)
+    Delivery.preparing.where(campaign_id: recently_sent, created_at: ..(now - LEFT_BEHIND_AFTER)).close_unsent!
   end
 
   private
