@@ -156,6 +156,8 @@ module Brand
           "#{key} must be an https:// URL or the path of an image under public/, like /brand/logo.svg"
         elsif !File.file?(public_file(value))
           "#{key} is #{value}, but there is no file at #{public_file(value)}"
+        elsif !inside_public?(public_file(value))
+          "#{key} is #{value}, but that is a link to a file outside #{PUBLIC_PATH}"
         elsif key == "BRAND_LOGO" && File.size(public_file(value)) > MAX_EMAIL_LOGO_BYTES
           "BRAND_LOGO is attached to every email, so it must be at most 1 MB"
         end
@@ -173,6 +175,12 @@ module Brand
 
     def public_file(path)
       File.join(PUBLIC_PATH, path)
+    end
+
+    # Links are followed first: the file is served to anyone and attached to
+    # emails, so one pointing elsewhere could give away a private file.
+    def inside_public?(file)
+      File.realpath(file).start_with?("#{File.realpath(PUBLIC_PATH)}/")
     end
   end
 end

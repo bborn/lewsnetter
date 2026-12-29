@@ -113,6 +113,31 @@ class BrandSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  test "refuses a link to a file outside public/" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      name = File.basename(dir)
+      File.symlink(Rails.root.join("config/database.yml"), "#{dir}/file.png")
+      %w[BRAND_LOGO BRAND_ICON].each do |key|
+        set key => "/#{name}/file.png"
+        error = assert_raises(Brand::InvalidSetting) { Brand.validate! }
+        assert_match(/#{key} .* outside/, error.message)
+        set key => nil
+      end
+
+      # A folder that is a link, with an image in it that isn't.
+      Dir.mktmpdir do |outside|
+        FileUtils.cp(Rails.public_path.join("icon.png"), "#{outside}/logo.png")
+        File.symlink(outside, "#{dir}/elsewhere")
+        set "BRAND_LOGO" => "/#{name}/elsewhere/logo.png"
+        assert_raises(Brand::InvalidSetting) { Brand.validate! }
+      end
+
+      File.symlink(Rails.public_path.join("icon.png"), "#{dir}/inside.png")
+      set "BRAND_LOGO" => "/#{name}/inside.png"
+      Brand.validate!
+    end
+  end
+
   test "an SVG logo is left out of emails" do
     set "BRAND_LOGO" => "/icon.svg"
     assert_nil Brand.email_logo
