@@ -23,12 +23,14 @@
             <thead>
               <tr>
                 <%= render "shared/tables/select_all" %>
-                <th><%= t('.fields.subject.heading') %></th>
-                <th>Status</th>
-                <th>Recipients</th>
-                <th>Date</th>
+                <th class="max-[480px]:!pl-6 max-[480px]:!pr-1"><%= t('.fields.subject.heading') %></th>
+                <th class="max-[480px]:!px-1">Status</th>
+                <th class="max-[480px]:!pl-1 max-[480px]:!pr-3">Recipients</th>
+                <%# On a phone only what fits: the campaign's own page has its
+                    dates, Edit and Delete. %>
+                <th class="max-[480px]:hidden">Date</th>
                 <%# 🚅 super scaffolding will insert new field headers above this line. %>
-                <th class="text-right"></th>
+                <th class="text-right max-[480px]:hidden"></th>
               </tr>
             </thead>
             <tbody>
