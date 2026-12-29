@@ -33,7 +33,7 @@
               <td class="px-4 sm:px-6 py-3.5 align-top">
                 <%= status_pill(form.status) %>
                 <% if form.closed_reason %>
-                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= (form.closed_reason == SignupForm::BOUNCES) ? "Too many bounces" : "Reported as spam" %></div>
+                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= {SignupForm::BOUNCES => "Too many bounces", SignupForm::COMPLAINTS => "Reported as spam", SignupForm::NO_LINK_HOST => "No link host"}[form.closed_reason] %></div>
                 <% end %>
               </td>
               <td class="px-4 sm:px-6 py-3.5 align-top font-mono text-[13px] tabular-nums text-right text-zinc-900 dark:text-zinc-100">

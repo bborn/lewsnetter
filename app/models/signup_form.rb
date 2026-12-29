@@ -10,6 +10,7 @@ class SignupForm < ApplicationRecord
   # `closed_reason` when we closed it, not the owner.
   BOUNCES = "bounces"
   COMPLAINTS = "complaints"
+  NO_LINK_HOST = "no_link_host"
   BOUNCES_ALLOWED = 5
   COMPLAINTS_ALLOWED = 1
   # "I didn't ask for this". The form stays open, but its admins hear about it.
@@ -81,7 +82,7 @@ class SignupForm < ApplicationRecord
   def valid_sender_addresses = team.sender_addresses
 
   # Takes sign-ups now.
-  def open? = published? && team.signup_forms_enabled?
+  def open? = published? && team.signup_forms_enabled? && address_problem.nil?
 
   def url = "https://#{host}/f/#{slug}"
 
@@ -107,11 +108,20 @@ class SignupForm < ApplicationRecord
     [
       {about: :sending, done: "Amazon SES is connected and can email anyone", problem: sending_problem},
       {about: :sender, done: "#{sender_address&.email} is verified", problem: sender_problem},
+      ({about: :address, done: "It's on your own web address, #{host}", problem: address_problem} if needs_own_address?),
       *web_address_problems.map { {about: :words, problem: it} }
-    ]
+    ].compact
   end
 
   def publish_problems = publish_checks.filter_map { it[:problem] }
+
+  # A page a customer makes mustn't be on the host where people sign in. With
+  # CUSTOMER_DOMAIN every team has another one. Without ALLOWED_HOSTS the install
+  # doesn't tell its hosts apart, which is how people run it for themselves.
+  def needs_own_address? = AllowedHosts.on? && AllowedHosts.customer_domain.nil?
+
+  # The team took its link host away while the form was on the web.
+  def close_without_address! = (close_by_itself(NO_LINK_HOST) if published? && address_problem)
 
   # Not once somebody has signed up: it holds what they agreed to.
   def deletable? = !published? && signups.none?
@@ -229,6 +239,12 @@ class SignupForm < ApplicationRecord
     team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
       SignupFormMailer.public_send(what, self, user, *details).deliver_later
     end
+  end
+
+  def address_problem
+    return unless needs_own_address? && host == UnsubscribeUrlHelper.host_for(team: nil)
+
+    "The page needs a web address of your own, like email.example.com. Add it as your link host."
   end
 
   def sending_problem

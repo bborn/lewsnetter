@@ -50,6 +50,8 @@
     <div class="mb-6 px-4 py-3 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-[14px] text-amber-800 dark:text-amber-200">
       <% if form.closed_reason == SignupForm::BOUNCES %>
         We closed this form because too many of its confirmation emails went to addresses that don't exist. That is usually a bot.
+      <% elsif form.closed_reason == SignupForm::NO_LINK_HOST %>
+        We closed this form because your team's link host was removed, and the page needs a web address of your own.
       <% else %>
         We closed this form because people marked its confirmation email as spam. Usually that means somebody typed in addresses that weren't theirs.
       <% end %>
@@ -166,6 +168,8 @@
                 <a href="<%= form.url %>" target="_blank" rel="noopener" class="text-orange-700 dark:text-orange-400 underline">Open the page</a>
               <% elsif status == "closed" %>
                 The page says the form is closed.
+              <% elsif form.publish_checks.any? { it[:about] == :address && it[:problem] } %>
+                This changes to your own web address when you add your link host.
               <% else %>
                 It opens when you publish the form.
               <% end %>

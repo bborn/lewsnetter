@@ -16,7 +16,10 @@ up again later.
     Team.update_all(signup_forms_enabled: false)
 
 A form can be made and changed at any time. To publish it, a team needs Amazon
-SES out of its sandbox and a verified sender. The setup page lists what is
+SES out of its sandbox and a verified sender. While `ALLOWED_HOSTS` is set and
+`CUSTOMER_DOMAIN` isn't, it also needs a link host of its own, so that no
+customer's page is on the host where people sign in. A form whose team removes
+its link host closes, with that as its reason. The setup page lists what is
 missing, with a link to where it's done.
 
 People who manage the team set forms up under Audience → Sign-up forms, or with
@@ -108,7 +111,7 @@ usual ones. Raise or lower them in Avo (Teams → edit) or with
 
 When a form closes itself, or a form or team reaches its limit, the log has one
 line: `[forms] team=1 form=2 reason=closed_for_bounces` (or
-`closed_for_complaints`, `form_limit_an_hour`, `team_limit_a_day`; the limits at
+`closed_for_complaints`, `closed_for_no_link_host`, `form_limit_an_hour`, `team_limit_a_day`; the limits at
 most once an hour for each form).
 
 Admins get an email when a form closes itself, and at most once a day when a

@@ -52,6 +52,7 @@ class Team::SesConfiguration < ApplicationRecord
     errors.add(:unsubscribe_host, ANOTHER_TEAMS_HOST)
     throw :abort
   end
+  after_save(if: :saved_change_to_unsubscribe_host?) { SignupForm.published.where(team_id: team_id).find_each(&:close_without_address!) }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
