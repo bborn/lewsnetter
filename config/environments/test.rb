@@ -74,8 +74,9 @@ Rails.application.configure do
     config.cache_classes = true
   end
 
-  # Use the same random port base as Capybara for system tests
-  base_port = (ENV["CAPYBARA_BASE_PORT"] ||= rand(10000..60000).to_s).to_i
+  # Use the same random port base as Capybara for system tests. From 32768 on,
+  # Linux takes ports for its own connections.
+  base_port = (ENV["CAPYBARA_BASE_PORT"] ||= rand(10000..32000).to_s).to_i
   config.action_mailer.default_url_options = {host: "localhost", port: base_port + ENV["TEST_ENV_NUMBER"].to_i}
   config.i18n.raise_on_missing_translations = true
 
