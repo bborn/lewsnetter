@@ -39,6 +39,8 @@ module Mcp
           # Read again, so a kit saved a moment ago isn't put back.
           kit = ::BrandKit.find_by(team: context.team) || ::BrandKit.new(team_id: context.team.id)
           kit.assign_attributes(arguments.slice(*WORDS))
+          new_logos = kit.changes.slice("logo_url", "logo_dark_url").values.filter_map(&:last)
+          refuse(["logo: the address can't have a merge tag"]) if new_logos.any? { |address| EmailBlocks::MergeTags.tag?(address) }
           look = arguments.except(*WORDS)
           within_size("look", look)
           kit.look = by_the_rules { EmailBlocks::Agent.restyle(kit.look, look.deep_stringify_keys) } if look.any?

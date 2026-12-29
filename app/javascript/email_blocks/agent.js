@@ -166,7 +166,7 @@ const ADVICE = {
   logo: "One at the top. It shows the logo from the brand kit, or the brand's name.",
   heading: "One level 1 heading per email, under about eight words, saying the news itself. Level 2 opens a section. Level 3 is for columns.",
   text: "Two or three short paragraphs at most between other blocks. Write <p>…</p>. Allowed tags: p strong em u a ul ol li br.",
-  image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image.",
+  image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image. src is a whole address without merge tags. If a picture's address in the email has one, leave it, and don't set the name in it with assign, capture or for.",
   button: "The label says what happens next. One main button per email; use variant outline for a second. href must be an address the person gave or one already in the email. If you don't know it, leave it \"\" and tell the person.",
   columns: "Holds other blocks, one level deep. The number of columns is fixed once made: to change it, insert a new columns block and remove the old one. Never leave a column empty. stack keep holds columns side by side on phones, right for a pair of small photos. Form: {type: 'columns', columns: [[block, …], [block, …]]}. Give the columns block the space above and below; the first and last block of a column sit flush. Three photos want gap 16; a photo beside words wants gap 32 and valign middle.",
   quote: "Only words a real person said. Never invent one. On a primary background give it 48 above and below.",

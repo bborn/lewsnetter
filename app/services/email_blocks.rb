@@ -86,6 +86,13 @@ module EmailBlocks
       texts.compact.join(" ").gsub(/<[^>]+>/, " ").then { |text| CGI.unescapeHTML(text) }.squish
     end
 
+    # Addresses of the pictures in it.
+    def pictures(doc)
+      found = []
+      each_block(doc) { |block| found << block.dig("props", "src") if block["type"] == "image" }
+      found.grep(String).compact_blank.uniq
+    end
+
     def footer?(doc)
       found = false
       each_block(doc) { |block| found ||= block["type"] == "footer" }

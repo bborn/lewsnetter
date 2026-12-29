@@ -14,16 +14,40 @@ module EmailBlocks
       meta = {subject: campaign.subject.to_s, preheader: campaign.preheader.to_s}
       reply = ask(action: "edit", doc: campaign.body_blocks.merge(meta: meta), ops: ops, brand: EmailBlocks.brand_for(campaign.team))
       doc = reply.fetch("doc")
+      check_pictures(doc.except("meta"), campaign)
       [doc.delete("meta").slice("subject", "preheader").merge("body_blocks" => doc), reply.fetch("touched"), reply.fetch("removed")]
     end
 
     # A whole email from a list of blocks, with a footer if it has none.
-    def start(blocks) = ask(action: "start", blocks: blocks).fetch("doc")
+    def start(blocks) = ask(action: "start", blocks: blocks).fetch("doc").tap { |doc| check_addresses(EmailBlocks.pictures(doc)) }
 
     def guide(types, team) = ask(action: "guide", types: types, brand: EmailBlocks.brand_for(team)).fetch("guide")
 
     # A brand kit's look with some settings changed.
     def restyle(look, patch) = ask(action: "restyle", look: look, patch: patch).fetch("look")
+
+    # A person decides which details go into a picture's address, and what they
+    # stand for. Addresses that are in the email already can stay and be copied.
+    def check_pictures(doc, campaign)
+      pictures = EmailBlocks.pictures(doc)
+      check_addresses(pictures - EmailBlocks.pictures(campaign.body_blocks))
+
+      kit = campaign.team.brand_kit
+      read = [*pictures, kit&.logo_url, kit&.logo_dark_url].compact.select { |address| MergeTags.tag?(address) }.flat_map { |address| MergeTags.names_read(address) }
+      return if read.empty?
+      now = values_set(doc, campaign)
+      names = now.map(&:first)
+      clash = read.include?(nil) ? names.first : (names & read).first
+      return if clash.nil? || (now - values_set(campaign.body_blocks, campaign)).empty?
+      raise Error, ["ops: the address of a picture in this email uses “#{clash}”, and the email gives that a value of its own. assign, capture and for can't be added or changed then. Use other names, or let the person do it in the editor"]
+    end
+
+    def check_addresses(addresses)
+      return unless (address = addresses.find { |one| MergeTags.tag?(one) })
+      raise Error, ["image props.src: can't have a merge tag, got #{address.truncate(200)}. Give the whole address, or let the person put it in in the editor"]
+    end
+
+    def values_set(doc, campaign) = MergeTags.values_set(EmailBlocks.compile_doc(doc, team: campaign.team, subject: campaign.subject).html)
 
     def ask(request)
       reply = Compiler.call(request, source: request[:doc] || request)

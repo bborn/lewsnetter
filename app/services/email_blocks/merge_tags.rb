@@ -76,6 +76,47 @@ module EmailBlocks
       raise Invalid, "#{name} is filled in for you and can't be changed" if name.to_s.match?(RESERVED)
     end
 
+    # Whether an address holds the start of a tag, however it is written.
+    def tag?(address)
+      4.times do
+        return true if address.match?(/\{[{%]/)
+        address = Nokogiri::HTML5.fragment(%(<a href="#{address.gsub('"', "&quot;")}">)).at_css("a")["href"].gsub(/%7b/i, "{").gsub("%25", "%")
+      end
+      address.match?(/\{[{%]/)
+    end
+
+    # What a template gives a value of its own: [name, how] for every assign,
+    # capture and for. Takes tags the way Liquid needs them, as check! returns
+    # them: decoding one twice can turn it into another.
+    def values_set(template)
+      found = []
+      source = lambda do |node|
+        next node if node.is_a?(String)
+        [(node.raw if node.respond_to?(:raw)), *(node.nodelist&.map(&source) if node.respond_to?(:nodelist))].compact.join("\n")
+      end
+      walk = lambda do |node|
+        name = node.is_a?(Liquid::For) ? node.variable_name : node.instance_variable_get(:@to)
+        found << [name.to_s, source.call(node)] if node.is_a?(Liquid::Tag) && name
+        node.nodelist.each(&walk) if node.respond_to?(:nodelist) && node.nodelist
+      end
+      walk.call(parse(template).root)
+      found
+    end
+
+    # The names an address reads, as it is and with its tags decoded once, like
+    # check! does. Nil among them stands for any name.
+    def names_read(address)
+      [address, address.gsub(TAG) { |tag| CGI.unescapeHTML(tag) }].uniq.flat_map do |template|
+        found = []
+        Liquid::ParseTreeVisitor.for(parse(template).root).add_callback_for(Liquid::VariableLookup) { |lookup| found << (lookup.name if lookup.name.is_a?(String)) }.visit
+        found
+      rescue Liquid::Error
+        [nil]
+      end.uniq
+    end
+
+    def parse(template) = Liquid::Template.parse(CampaignRenderer.liquid_source(template), error_mode: :lax)
+
     # Liquid's messages are for programmers.
     def explain(message, html)
       case message
