@@ -16,6 +16,8 @@
   # Once its time has come, the page says "Starting" or "Waiting its turn".
   scheduled_label = person_time.long(@campaign.scheduled_for) if @campaign.scheduled_for && !@campaign.send_due?
   schedulable = @campaign.draft? && @campaign.scheduled_for&.future?
+  # On a phone it takes two lines, with the date and time together.
+  schedule_text = tag.span(safe_join(["Schedule for ", tag.span(scheduled_label, class: "whitespace-nowrap")])) if schedulable
   date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
@@ -68,19 +70,19 @@
                         class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
                         title="<%= zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
-                  <%= schedulable ? "Schedule for #{scheduled_label}" : send_label %>
+                  <%= schedulable ? schedule_text : send_label %>
                 </button>
               <% else %>
                 <% confirm_count = "#{recipient_count || "all subscribed team"} subscriber#{"s" unless recipient_count == 1}" %>
                 <% if schedulable %>
-                  <%= button_to "Schedule for #{scheduled_label}",
+                  <%= button_to schedule_text,
                         schedule_account_campaign_path(@campaign),
                         method: :post,
                         params: { at: @campaign.scheduled_for.utc.iso8601, segment_id: @campaign.segment_id.to_s },
                         class: "btn-editorial btn-editorial--primary max-md:whitespace-normal",
                         form: { class: "inline" },
                         data: { turbo_confirm: "This campaign goes out on #{scheduled_label}, #{person_time.zone.name}, to #{confirm_count} as of now. Schedule it?" } %>
-                  <span class="text-[13px] text-zinc-500 dark:text-zinc-400" data-note="time-zone">
+                  <span class="text-[13px] text-zinc-500 dark:text-zinc-400 max-md:basis-full" data-note="time-zone">
                     <%= person_time.zone.name %>
                     <%= link_to "Set your time zone", edit_account_user_path(current_user), class: "underline" unless person_time.source == :person %>
                   </span>
