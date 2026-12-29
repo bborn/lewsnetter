@@ -222,7 +222,10 @@ module AllowedHosts
       return false unless host.match?(/\A[a-z0-9.-]+\z/)
       return true if authorities.key?(host)
 
-      teams = LinkHost.where(host: host).pluck(:team_id)
+      # A host saved by the release before this one, while a deploy runs, isn't
+      # in the list, but it is still the team's link host.
+      teams = LinkHost.where(host: host).pluck(:team_id) |
+        Team::SesConfiguration.where("LOWER(unsubscribe_host) = ?", host).pluck(:team_id)
       request.set_header(LINK_HOST_TEAMS, teams)
       !teams.empty?
     end

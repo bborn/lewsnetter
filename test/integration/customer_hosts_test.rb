@@ -167,6 +167,17 @@ class CustomerHostsTest < ActionDispatch::IntegrationTest
     assert delivery.reload.opened_at
   end
 
+  # The old release, still answering during a deploy, saves a host without
+  # adding it to the list.
+  test "a team's current link host opens even when the list doesn't have it" do
+    @acme.create_ses_configuration!(region: "us-east-1").update_columns(unsubscribe_host: "news.acme.example")
+    image = image_path(@acme)
+    ask :get, image, "news.acme.example"
+    assert_response :found
+    ask :get, image, OWN_HOST
+    assert_response :not_found
+  end
+
   test "two teams with the same own host can both use it" do
     @acme.create_ses_configuration!(region: "us-east-1", unsubscribe_host: OWN_HOST)
     [@acme, @brand].each do |team|
