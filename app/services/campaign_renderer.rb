@@ -199,23 +199,37 @@ class CampaignRenderer
   end
 
   SAFE_HREF_SCHEMES = %w[http https mailto tel sms].freeze
-  HREF_ATTRIBUTE = /(\shref\s*=\s*)(["'])(.*?)\2/mi
+  START_TAG = /<[a-z](?>[^"'>]+|"[^"]*"|'[^']*')*+(?:>|["'].*\z|\z)/mi
+  ATTRIBUTE = /(?<=[\s"'\/])([^\s>\/=]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>][^\s>]*)/
+  # Outlook reads tags inside some comments. A comment or stylesheet ends where
+  # it ends, whatever quotes are in it.
+  TAG_OR_ASIDE = /<!--.*?(?:-->|\z)|<style\b.*?(?:<\/style|\z)|#{START_TAG}/mi
 
-  # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". The
-  # value is decoded and stripped of whitespace/control characters first,
-  # because browsers ignore those inside a scheme ("java&#9;script:"). An HTML
-  # parser does the decoding, so every entity a browser knows is read here too.
+  # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". Only
+  # attributes of tags count: the same letters in the words of an email, or
+  # inside another attribute, are text and stay as they are.
   def neutralize_unsafe_hrefs(html)
-    html.gsub(HREF_ATTRIBUTE) do
-      prefix, quote, value = $1, $2, $3
-      decoded = Nokogiri::HTML5.fragment("<a href=#{quote}#{value}#{quote}>").at_css("a")["href"].gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")
-      scheme = decoded[/\A([a-z][a-z0-9+.-]*):/i, 1]
-      if scheme && !SAFE_HREF_SCHEMES.include?(scheme.downcase)
-        "#{prefix}#{quote}##{quote}"
-      else
-        "#{prefix}#{quote}#{value}#{quote}"
+    html.gsub(TAG_OR_ASIDE) do |part|
+      part.gsub(START_TAG) do |tag|
+        tag.gsub(ATTRIBUTE) do |attribute|
+          name, equals, value = $1, $2, $3
+          next attribute if !name.casecmp?("href") || safe_href?(value)
+          quote = value[/\A["']/] || '"'
+          "#{name}#{equals}#{quote}##{quote}"
+        end
       end
     end
+  end
+
+  # The value is decoded and stripped of whitespace/control characters first,
+  # because browsers ignore those inside a scheme ("java&#9;script:"). An HTML
+  # parser does the decoding, so every entity a browser knows is read here too.
+  # A value it can't read counts as unsafe.
+  def safe_href?(value)
+    href = Nokogiri::HTML5.fragment("<a href=#{value}>").at_css("a")&.[]("href")
+    return false unless href
+    scheme = href.gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")[/\A([a-z][a-z0-9+.-]*):/i, 1]
+    scheme.nil? || SAFE_HREF_SCHEMES.include?(scheme.downcase)
   end
 
   # ──────────────────────────────────────────────────────────────────────
