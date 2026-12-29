@@ -46,6 +46,9 @@ class SignupForm::Question
 
   def choices? = kind.in?(%w[choose_one choose_several])
 
+  # Many choices are a menu, a few are all in sight.
+  def menu? = kind == "choose_one" && choices.size > 5
+
   def max_length = MAX_LENGTH[kind]
 
   def to_h

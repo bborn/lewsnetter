@@ -18,7 +18,7 @@
   </head>
   <body>
     <% if @form %>
-      <p class="name"><%= @form.team.name %></p>
+      <p class="name"><%= signup_logo(@form, preview: @preview_style.present?) || @form.brand_name %></p>
     <% end %>
     <%= yield %>
     <footer>

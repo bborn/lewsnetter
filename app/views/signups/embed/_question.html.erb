@@ -1,0 +1,25 @@
+<%# locals: (embed:, question:) -%>
+<% name = "fields[#{question.key}]" %>
+<% optional = tag.span(" (optional)", style: embed.style(:optional)) unless question.required? %>
+<% case question.kind %>
+<% when "checkbox" %>
+  <%# The first one says no when the box isn't ticked. %>
+  <input type="hidden" name="<%= name %>" value="0">
+  <%= tag.label style: embed.style(:pick) do %><%= tag.input type: "checkbox", name: name, value: "1", required: question.required?, style: embed.style(:tick) %><%= question.label %><% end %>
+<% when "long_text" %>
+  <%= tag.label style: embed.style(:label) do %><%= question.label %><%= optional %> <%= tag.textarea name: name, rows: 4, maxlength: question.max_length, required: question.required?, style: embed.style(:box) %><% end %>
+<% when "choose_one", "choose_several" %>
+  <% if question.menu? %>
+    <%= tag.label style: embed.style(:label) do %><%= question.label %><%= optional %> <%= tag.select name: name, required: question.required?, style: embed.style(:box) do %><%= tag.option "Choose one", value: "" %><% question.choices.each do |choice| %><%= tag.option choice, value: choice %><% end %><% end %><% end %>
+  <% else %>
+    <%# A browser can't check that at least one of several is ticked. The server does. %>
+    <%= tag.fieldset style: embed.style(:group) do %>
+      <%= tag.legend style: embed.style(:label)&.sub("margin:0 0 14px", "margin:0 0 2px") do %><%= question.label %><%= optional %><% end %>
+      <% question.choices.each do |choice| %>
+        <%= tag.label style: embed.style(:pick) do %><%= tag.input type: ((question.kind == "choose_one") ? "radio" : "checkbox"), name: ((question.kind == "choose_one") ? name : "#{name}[]"), value: choice, required: question.kind == "choose_one" && question.required?, style: embed.style(:tick) %><%= choice %><% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% else %>
+  <%= render "signups/embed/box", embed: embed, label: question.label, name: name, required: question.required?, maxlength: question.max_length %>
+<% end %>

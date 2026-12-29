@@ -1,0 +1,19 @@
+<%# locals: (form:, embed:) -%>
+<%# Each label is on one line: old WordPress editors put a <br> at every line end. %>
+<%= tag.form action: form.url, method: "post", target: "_blank", "accept-charset": "utf-8", style: embed.style(:form) do %>
+  <%= tag.h3 form.headline, style: embed.style(:heading) %>
+  <% (form.intro || "").split(/(?:\r?\n){2,}/).each do |paragraph| %>
+    <%= tag.p signup_lines(paragraph), style: embed.style(:text) %>
+  <% end %>
+  <% if form.ask_first_name? %>
+    <%= render "signups/embed/box", embed: embed, label: "First name", name: "first_name", required: form.first_name_required?, autocomplete: "given-name", maxlength: Signup::MAX_TEXT %>
+  <% end %>
+  <%= render "signups/embed/box", embed: embed, label: "Email", name: "email", type: "email", required: true, autocomplete: "email", maxlength: 254, placeholder: "you@example.com" %>
+  <% form.questions.each do |question| %>
+    <%= render "signups/embed/question", embed: embed, question: question %>
+  <% end %>
+  <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input type="text" name="<%= Signups::PagesController::TRAP %>" tabindex="-1" autocomplete="off"></label></div>
+  <input type="hidden" name="embed" value="<%= embed.note %>">
+  <%= tag.button form.button_label, type: "submit", style: embed.style(:button) %>
+  <%= tag.p style: embed.style(:small) do %><small style="font-size:inherit"><%= signup_lines form.consent_line %></small><% end %>
+<% end %>

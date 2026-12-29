@@ -7,7 +7,7 @@ const WIDTHS = { computer: 640, phone: 390 }
 
 export default class extends Controller {
   static targets = ["form", "stage", "frame", "bar", "note", "checklist", "message", "url", "questions", "question", "questionTemplate", "addQuestion",
-    "tags", "tag", "tagTemplate", "newTag"]
+    "tags", "tag", "tagTemplate", "newTag", "codes"]
   static values = { url: String, tab: { type: String, default: "page" }, device: { type: String, default: "computer" }, maxQuestions: Number }
 
   connect() {
@@ -125,6 +125,13 @@ export default class extends Controller {
   questionOf(element) { return element.closest("[data-signup-form-target=question]") }
 
   countQuestions() { this.addQuestionTarget.hidden = this.questionTargets.length >= this.maxQuestionsValue }
+
+  // Card or Plain, for the owner's own site.
+  code({ params }) {
+    const codes = [...this.codesTarget.querySelectorAll("[data-code]")]
+    codes.forEach(one => { one.hidden = one.dataset.code !== params.name })
+    codes.find(one => !one.hidden).querySelector("[aria-pressed=true]").focus()
+  }
 
   addTag(event) {
     event.preventDefault() // Enter in this box must not save the form
