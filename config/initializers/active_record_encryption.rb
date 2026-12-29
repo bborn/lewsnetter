@@ -1,30 +1,28 @@
-# Active Record Encryption keys.
+# Active Record encryption keys (Team::SesConfiguration's AWS credentials,
+# Subscriber#email, Suppression#email).
 #
-# Rails 7+ `encrypts` (used by Team::SesConfiguration for AWS credentials)
-# requires a primary key, deterministic key, and key-derivation salt. In
-# production these MUST come from Rails encrypted credentials or env vars —
-# leaking these keys would expose every tenant's AWS access key/secret.
-#
-# Dev/test fallback: we ship a known development key set so a fresh checkout
-# works without any setup. NEVER reuse these keys in production. When we set
-# up the Hetzner/Kamal deploy we'll generate fresh keys via
-# `bin/rails db:encryption:init` and write them to credentials.
-DEV_AR_ENCRYPTION_KEYS = {
-  primary_key: "AKwB7gwGt9Cey0OMKrOwKqG6h0znY6E4",
-  deterministic_key: "mUh08z2ICEro058D1ulGSMOplw7Wm2Xs",
-  key_derivation_salt: "vAOB5XiD4juLclEzpDbh9hwRzjNz2bvX"
-}.freeze
+# Keys come from credentials (`active_record_encryption.*`) or the
+# AR_ENCRYPTION_* env vars. Development and test fall back to public keys
+# committed in this repository; production refuses to boot without real ones
+# unless the database already holds data under the public keys. All of that
+# lives in lib/active_record_encryption_keys.rb.
+require Rails.root.join("lib/active_record_encryption_keys").to_s
+
+resolution = ActiveRecordEncryptionKeys.resolve(
+  credentials: Rails.application.credentials.active_record_encryption,
+  env: ENV
+)
 
 Rails.application.config.active_record.encryption.tap do |enc|
-  creds = Rails.application.credentials.active_record_encryption || {}
+  enc.primary_key = resolution.keys[:primary_key]
+  enc.deterministic_key = resolution.keys[:deterministic_key]
+  enc.key_derivation_salt = resolution.keys[:key_derivation_salt]
+end
 
-  enc.primary_key = creds[:primary_key].presence ||
-    ENV["AR_ENCRYPTION_PRIMARY_KEY"].presence ||
-    DEV_AR_ENCRYPTION_KEYS[:primary_key]
-  enc.deterministic_key = creds[:deterministic_key].presence ||
-    ENV["AR_ENCRYPTION_DETERMINISTIC_KEY"].presence ||
-    DEV_AR_ENCRYPTION_KEYS[:deterministic_key]
-  enc.key_derivation_salt = creds[:key_derivation_salt].presence ||
-    ENV["AR_ENCRYPTION_KEY_DERIVATION_SALT"].presence ||
-    DEV_AR_ENCRYPTION_KEYS[:key_derivation_salt]
+if resolution.public? &&
+    ActiveRecordEncryptionKeys.check_needed?(rails_env: Rails.env, env: ENV)
+  # After initialization, so the models and the database are available.
+  Rails.application.config.after_initialize do
+    ActiveRecordEncryptionKeys.verify!(resolution, env: ENV)
+  end
 end

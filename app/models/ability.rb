@@ -36,6 +36,12 @@ class Ability
 
       if billing_enabled?
         apply_billing_abilities user
+
+        # Prices are chosen when a subscription is created and kept in sync by
+        # Stripe webhooks, so these records are read-only for team members.
+        cannot [:create, :update, :destroy], Billing::Subscriptions::IncludedPrice
+        cannot [:create, :update, :destroy], Billing::Stripe::Subscription
+        cannot :update, Billing::Subscription
       end
 
       if user.developer?

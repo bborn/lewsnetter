@@ -30,7 +30,7 @@ The team has no sent campaigns yet. There's nothing to analyze. Suggest the user
 ## What the numbers mean
 
 - **Sent vs delivered** — `sent` is what SES accepted; bounces happen later. A 2-5% bounce rate is normal-ish for a list with stale entries.
-- **Open rate** — only meaningful if open tracking is set up. Currently Lewsnetter does NOT track opens (Apple Mail Privacy Protection broke this metric anyway). Treat `opened` as undercounted.
+- **Open rate** — only meaningful if open tracking is set up. Currently <%= Brand.name %> does NOT track opens (Apple Mail Privacy Protection broke this metric anyway). Treat `opened` as undercounted.
 - **Click rate** — link clicks proxy through `/r/<token>` (if rewriting is enabled). Counts here are reliable.
 - **Unsubscribe rate** — > 0.5% is worth flagging. > 1% means you misjudged the audience or content.
 

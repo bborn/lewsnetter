@@ -55,7 +55,11 @@ class Campaign < ApplicationRecord
   scope :due_for_sending, ->(now = Time.current) { scheduled.where(scheduled_for: ..now) }
   # 🚅 add scopes above.
 
+  # Inboxes show about 60 characters. The room above that is for merge tags:
+  # a subject that picks its wording with if/elsif can run to thousands.
+  SUBJECT_MAX = 10_000
   validates :subject, presence: true
+  validates :subject, length: {maximum: SUBJECT_MAX}, if: :will_save_change_to_subject?
   validates :status, inclusion: {in: STATUSES}
   validates :email_template, scope: true
   validates :segment, scope: true
@@ -104,9 +108,9 @@ class Campaign < ApplicationRecord
     return raw unless raw.include?("{%")
 
     protected_outputs = raw.gsub(/\{\{.*?\}\}/m) { |tag| "{% raw %}#{tag}{% endraw %}" }
-    rendered = Liquid::Template.parse(protected_outputs, error_mode: :lax).render({}).squish
+    rendered = LimitedLiquid.render(Liquid::Template.parse(protected_outputs, error_mode: :lax)).squish
     (rendered.blank? || rendered.include?("Liquid error")) ? raw : rendered
-  rescue Liquid::Error
+  rescue Liquid::Error, LimitedLiquid::TooMuchWork
     raw
   end
 

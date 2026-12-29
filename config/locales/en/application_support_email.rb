@@ -6,9 +6,7 @@
 {
   en: {
     application: {
-      support_email: ENV["SUPPORT_EMAIL"].presence ||
-        Rails.application.credentials.dig(:system_mail, :from).presence ||
-        "system@example.com"
+      support_email: Brand.support_email
     }
   }
 }

@@ -76,18 +76,23 @@ class CampaignSendCheck
   end
 
   # An email that can't be rendered isn't judged here: the send records the
-  # render error for each recipient.
+  # render error for each recipient. One whose merge tags do too much work is,
+  # because it would hold up the queue for every recipient in turn.
   def content_problems
     return [] unless @campaign.marketing?
 
     rendered = render
     rendered ? self.class.content_problems(@campaign, rendered) : []
+  rescue LimitedLiquid::TooMuchWork => e
+    ["#{e.message} Simplify them, then send again."]
   end
 
   private
 
   def render
     CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
+  rescue LimitedLiquid::TooMuchWork
+    raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
     nil

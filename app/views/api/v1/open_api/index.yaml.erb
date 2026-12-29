@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: <%= t("application.name") %> API
+  title: <%= raw yaml_scalar("#{t("application.name")} API") %>
   description: |
     <%= t("application.description") %>
   license:

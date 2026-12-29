@@ -75,6 +75,7 @@ Avo.configure do |config|
   # config.field_wrapper_layout = true
 
   ## == Branding ==
+  config.branding = {logo: Brand.logo, logomark: Brand.icon || Brand.logo, favicon: Brand.icon}.compact
   # config.branding = {
   #   colors: {
   #     background: "248 246 242",

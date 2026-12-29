@@ -9,7 +9,7 @@
           ============================================================ %>
       <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg p-6">
         <h2 class="text-lg font-semibold text-zinc-900 dark:text-zinc-50 mb-1">
-          Push subscribers from your app into Lewsnetter
+          Push subscribers from your app into <%= Brand.name %>
         </h2>
         <p class="text-sm text-zinc-600 dark:text-zinc-300">
           Use the <code class="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-[12px]">lewsnetter-rails</code> gem to mirror your users' data into this team. Every save in your source app pushes within seconds; nightly catch-up handles anything missed.
@@ -150,11 +150,13 @@ class Lewsnetter::UserMapper
 end</pre>
           </div>
 
-          <p class="text-xs text-zinc-500 dark:text-zinc-400 pt-2">
-            See the full gem README at
-            <a href="https://github.com/bborn/lewsnetter/tree/master/gems/lewsnetter-rails" target="_blank" rel="noopener" class="underline">github.com/bborn/lewsnetter</a>
-            for the nightly-backfill helper and other options.
-          </p>
+          <% if Brand.source_links? %>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 pt-2">
+              See the full gem README at
+              <a href="<%= Brand.source_repo_url %>/tree/master/gems/lewsnetter-rails" target="_blank" rel="noopener" class="underline"><%= Brand.source_repo_url.delete_prefix("https://") %></a>
+              for the nightly-backfill helper and other options.
+            </p>
+          <% end %>
         </div>
       </div>
 
