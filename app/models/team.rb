@@ -118,5 +118,13 @@ class Team < ApplicationRecord
       errors.add(:send_window_time_zone, "isn't a valid time zone")
     end
   end
+
+  # The team's name under CUSTOMER_DOMAIN, made at first use. Nil without the
+  # setting. Kept, because every link in an email asks for it.
+  def customer_host
+    return unless persisted? && (domain = AllowedHosts.customer_domain)
+
+    @customer_host ||= LinkHost.customer_host(self, domain)
+  end
   # 🚅 add methods above.
 end
