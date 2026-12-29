@@ -7,16 +7,22 @@ module Subscribers::DownloadColumns
   # Text has no ending, unless its name would then look like something else.
   ENDINGS = {number: " (number)", yes_no: " (yes/no)", json: " (JSON)", text: " (text)"}.freeze
 
-  # A spreadsheet runs a cell that starts with one of these. The apostrophe
-  # stops that. Cells that have apostrophes before it already get one more, so
-  # taking one off always gives back what was there.
-  COULD_RUN = /\A'*[=+\-@\t\r\n]/
+  # A spreadsheet runs a cell that starts with = + - or @. The apostrophe stops
+  # that. With German or French settings it also splits our cells at each
+  # semicolon, quoted or not, so every place where a cell could start gets one.
+  # Text that has apostrophes there already gets one more, so taking one off
+  # always gives back what was there.
+  #
+  # These match places and not the separators themselves. After an empty match
+  # gsub moves on by a character, and would miss the second place in "\n=1".
+  CELL_START = /(?:\A|(?<=[;\t\r\n]))/
+  COULD_RUN = /(?=['"]*[=+\-@\t\r\n])/
 
   module_function
 
-  def guard(text) = text&.match?(COULD_RUN) ? "'#{text}" : text
+  def guard(text) = text&.gsub(/#{CELL_START}#{COULD_RUN}/o, "'")
 
-  def unguard(text) = (text&.start_with?("'") && text.match?(COULD_RUN)) ? text[1..] : text
+  def unguard(text) = text&.gsub(/#{CELL_START}'#{COULD_RUN}/o, "")
 
   def heading(name, kind)
     plain = kind == :text && name.present? && !name.end_with?(*ENDINGS.values) && !FIXED.include?(name.strip.downcase)
@@ -47,7 +53,8 @@ module Subscribers::DownloadColumns
     case kind
     when :text then guard(value)
     when :yes_no then value ? "yes" : "no"
-    else JSON.generate(value)
+    when :number then JSON.generate(value)
+    else guard(JSON.generate(value))
     end
   end
 
@@ -58,7 +65,8 @@ module Subscribers::DownloadColumns
     case kind
     when :text then unguard(text)
     when :yes_no then {"yes" => true, "no" => false}.fetch(text.strip.downcase, text)
-    else JSON.parse(text)
+    when :number then JSON.parse(text)
+    else JSON.parse(unguard(text))
     end
   rescue JSON::ParserError
     text

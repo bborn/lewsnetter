@@ -143,6 +143,61 @@ class DownloadSubscribersTest < ActionDispatch::IntegrationTest
     assert_includes cells, "-5"
   end
 
+  # With German or French settings Excel splits at semicolons, also inside quotes.
+  test "nothing runs when a spreadsheet splits the cells at semicolons" do
+    texts = ["x;=1+1", "x;=1+1;y", "x;@SUM(1)", ";+1", "x;\"=1+1;y", "x;\"=1+1\";y", "x\n=1+1;y", "\n=1", "x;\n\n=1", "x;'=1"]
+    texts.each_with_index do |bad, i|
+      @team.subscribers.create!(email: "p#{i}@example.com", external_id: bad, name: bad, tags: [bad, "b"],
+        custom_attributes: {"text" => bad, "json" => [bad, {bad => -5}], "mixed" => i.even? ? bad : -i, "less" => -5, bad => "x", "#{bad} 2" => -1})
+    end
+    csv = download
+    assert_nothing_runs csv
+    assert_equal texts.size, table(csv).drop(1).count { |row| row.include?("-5") }
+
+    import(csv, other = create(:team))
+    same = %w[external_id email name tags custom_attributes]
+    assert_equal(*[@team, other].map { |team| team.subscribers.reload.order(:id).map { it.attributes.slice(*same) } })
+  end
+
+  test "any text comes back the same and can't run" do
+    columns = Subscribers::DownloadColumns
+    random = Random.new(1)
+    texts = Array.new(3000) { Array.new(random.rand(9)) { "x;'\"=+-@\t\n\r, ".chars.sample(random:) }.join }
+    texts.each do |text|
+      assert_equal text, columns.unguard(columns.guard(text))
+      assert_equal [text], columns.read_cell(columns.cell([text], :json), :json)
+      assert_equal [text, :text], columns.read_heading(columns.heading(text, :text))
+    end
+    assert_nothing_runs texts.map { |text| ["1", columns.guard(text), columns.cell([text], :json), columns.heading(text, :text), columns.tags_cell([text, "b"]), "z"].to_csv }.join
+  end
+
+  # The whole file, headings too, with each separator a spreadsheet may use.
+  def assert_nothing_runs(csv)
+    csv = csv.delete_prefix("\uFEFF")
+    assert_equal CSV.parse(csv).map { |row| row.map(&:to_s) }, spreadsheet_rows(csv, ",")
+    [",", ";", "\t"].each do |separator|
+      cells = spreadsheet_rows(csv, separator).flatten
+      cells.reject! { it.match?(/\A-\d+\z/) } if separator == ","
+      assert_empty cells.select { it.delete_prefix('"').start_with?("=", "+", "-", "@") }, "split at #{separator.inspect}"
+    end
+    # And however quotes are read: nothing right after a place where a cell can start.
+    assert_empty csv.scan(/(?:\A|[;\t\r\n])"*[=+\-@].{0,9}/)
+  end
+
+  # Ruby's CSV refuses our file with another separator. A spreadsheet doesn't:
+  # a quote counts only at the start of a cell, and what comes after the
+  # closing one still belongs to the cell.
+  def spreadsheet_rows(csv, separator)
+    rows = [[]]
+    text = StringScanner.new(csv)
+    until text.eos?
+      cell = text.skip(/"/) ? text.scan(/(?:[^"]|"")*/).gsub('""', '"').tap { text.skip(/"/) } : +""
+      rows.last << cell + text.scan(/[^#{separator}\r\n]*/)
+      rows << [] if text.scan(/#{separator}|\r?\n|\r/) != separator
+    end
+    rows.reject(&:empty?)
+  end
+
   test "nobody we refuse to email is called subscribed" do
     reasons = {hard_bounce: "bounced", repeated_soft_bounce: "bounced", complaint: "complained", manual: "unsubscribed", gdpr_request: "unsubscribed"}
     assert_equal Suppression::REASONS.sort, reasons.keys.map(&:to_s).sort
