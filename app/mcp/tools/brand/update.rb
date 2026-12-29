@@ -15,7 +15,7 @@ module Mcp
         description <<~DESC
           Changes how all the team's emails made of blocks look, scheduled ones included. Only do
           this when the person asked for a change to their brand. For one email, use a theme
-          operation in emails_edit. Send only what changes. null goes back to the plain look.
+          operation in emails_edit. Send only what changes; everything else stays. null goes back to the plain look.
         DESC
         arguments_schema(
           type: "object",

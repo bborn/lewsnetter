@@ -25,11 +25,15 @@ module Mcp
         test "starts from an example, or from an earlier email" do
           assert_equal "logo", call(Create, subject: "New")[:email][:blocks].first["type"]
 
-          earlier = draft(preheader: "Back on the shelf")
+          sender = @team.sender_addresses.create!(email: "ruth@example.com", name: "Ruth", verified: true, ses_status: "verified")
+          segment = @team.segments.create!(name: "Regulars")
+          earlier = draft(preheader: "Back on the shelf", sender_address: sender, segment: segment)
           earlier.update_columns(status: "sent")
           copied = call(Create, subject: "Next", copy_from: earlier.id)[:email]
           assert_equal ["draft", "Next", "Back on the shelf"], copied.values_at(:status, :subject, :preheader)
           assert_equal earlier.body_blocks["blocks"].size, copied[:blocks].size
+          assert_equal [sender.id, nil], @team.campaigns.find(copied[:id]).values_at(:sender_address_id, :segment_id)
+          assert_equal [sender.id, segment.id], @team.campaigns.find(call(Create, subject: "Hi", sender_address_id: sender.id, segment_id: segment.id)[:email][:id]).values_at(:sender_address_id, :segment_id)
         end
 
         test "refuses what an email can't hold, and saves nothing" do
@@ -40,9 +44,16 @@ module Mcp
           end
         end
 
-        test "another team's email can't be copied" do
+        test "nothing of another team's can be used" do
           theirs = draft(@stranger)
           assert_raises(ActiveRecord::RecordNotFound) { call(Create, subject: "Hi", copy_from: theirs.id) }
+
+          sender = @stranger.sender_addresses.create!(email: "bob@example.com", name: "Bob", verified: true, ses_status: "verified")
+          segment = @stranger.segments.create!(name: "Theirs")
+          assert_no_difference -> { Campaign.count } do
+            refusal(Create, subject: "Hi", sender_address_id: sender.id)
+            refusal(Create, subject: "Hi", segment_id: segment.id)
+          end
         end
 
         test "someone who may only read can't create" do

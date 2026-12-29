@@ -27,7 +27,9 @@ module Mcp
               type: "array", minItems: 1, items: {type: "object"},
               description: "Top to bottom, each {type, props, style, mobile}, and columns for a columns block. Leave out anything that should follow the brand."
             },
-            copy_from: {type: "integer", description: "The id of an email made of blocks to copy."}
+            copy_from: {type: "integer", description: "The id of an email made of blocks to copy. Its sender comes along, its audience doesn't."},
+            sender_address_id: {type: "integer", description: "From sender_addresses_list."},
+            segment_id: {type: "integer", description: "Who gets it, from segments_list."}
           }
         )
 
@@ -36,7 +38,13 @@ module Mcp
 
           original = find_email(context, arguments["copy_from"]) if arguments["copy_from"]
           doc = original&.body_blocks || (arguments["blocks"] ? by_the_rules { EmailBlocks::Agent.start(arguments["blocks"].map(&:deep_stringify_keys)) } : EmailBlocks.starter)
-          campaign = context.team.campaigns.new(subject: arguments["subject"], preheader: arguments["preheader"] || original&.preheader, body_blocks: doc)
+          campaign = context.team.campaigns.new(
+            subject: arguments["subject"],
+            preheader: arguments["preheader"] || original&.preheader,
+            body_blocks: doc,
+            sender_address_id: arguments["sender_address_id"] || original&.sender_address_id,
+            segment_id: arguments["segment_id"]
+          )
           # Checked before the save opens a transaction, because the rules run in Node.
           refuse(campaign.errors.full_messages) unless campaign.valid? && campaign.save
 

@@ -93,10 +93,11 @@ function position(index, at) {
   return {index}
 }
 
-function build(raw, at) {
+function build(raw, at, inside = false) {
   if (!isMap(raw) || !Object.hasOwn(BLOCKS, raw.type)) throw bad(`${at}.type`, `must be one of ${list(Object.keys(BLOCKS))}, got ${JSON.stringify(raw?.type)}`)
   for (const k of Object.keys(raw)) if (!["id", "type", "props", "style", "mobile", "columns"].includes(k)) throw bad(`${at}.${k}`, "is not part of a block. A block is {id, type, props, style, mobile}, plus columns for a columns block")
   for (const k of ["props", "style", "mobile"]) if (raw[k] !== undefined && !isMap(raw[k])) throw bad(`${at}.${k}`, "must be an object")
+  if (inside && raw.type === "columns") throw bad(at, "columns cannot go inside columns")
   if (raw.columns !== undefined && raw.type !== "columns") throw bad(`${at}.columns`, "only a columns block holds other blocks")
 
   const b = make(raw.type, {...raw.props}, {...raw.style}, {...raw.mobile})
@@ -104,7 +105,7 @@ function build(raw, at) {
   if (typeof b.props.text === "string" && BLOCKS[raw.type].text !== "plain") b.props.text = clean(b.props.text)
   if (raw.type === "columns") {
     if (!Array.isArray(raw.columns) || !raw.columns.every(Array.isArray)) throw bad(`${at}.columns`, "must be a list of 2 to 4 lists of blocks")
-    b.columns = raw.columns.map((blocks, c) => blocks.map((x, j) => build(x, `${at}.columns[${c}][${j}]`)))
+    b.columns = raw.columns.map((blocks, c) => blocks.map((x, j) => build(x, `${at}.columns[${c}][${j}]`, true)))
   }
   return b
 }

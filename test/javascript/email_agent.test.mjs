@@ -44,6 +44,7 @@ test("says what went wrong", () => {
     [{op: "insert", block: {type: "constructor"}}, /block\.type: must be one of/],
     [{op: "insert", block: {type: "columns"}}, /must be a list of 2 to 4 lists/],
     [{op: "insert", block: {type: "columns", columns: [[text("a1")]]}}, /needs 2 to 4 columns/],
+    [{op: "insert", block: {type: "columns", columns: [[{type: "columns", columns: [[], []]}], []]}}, /block\.columns\[0\]\[0\]: columns cannot go inside columns/],
     [{op: "insert", block: text("x1"), after: "nope"}, /ops\[0\]\.after: no block "nope"/],
     [{op: "insert", block: text("x1"), after: "footer1", index: 0}, /takes one of after, into or index/],
     [{op: "insert", block: text("x1"), index: -1}, /must be a whole number/],
