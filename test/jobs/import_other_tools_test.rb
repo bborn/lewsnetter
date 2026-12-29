@@ -155,7 +155,7 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
   test "State with nothing but states and provinces is an address" do
     [%w[TX NV], %w[tx on], ["California", "new york"], ["Québec", "QUEBEC", "Que\u0301bec"], ["D.C.", "Washington, D.C.", "District of Columbia"],
       %w[AA AE AP PR], ["Newfoundland and Labrador", "Yukon"], ["TX", "", "Puerto Rico"], ["", "BC"]].each do |values|
-      @team.subscribers.destroy_all
+      @team.subscribers.reload.destroy_all
       result = import(["email,State", *values.map.with_index { |value, i| %(p#{i}@example.com,"#{value}") }].join("\n") + "\n")
       assert_equal ["completed", 0, {}], result.values_at(:status, :not_subscribed_count, :unknown_statuses), values.inspect
       values.each_with_index { |value, i| assert_equal [value.presence], person("p#{i}").custom_attributes.values_at("state") }
@@ -315,8 +315,8 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
     ["email,UNSUB_TIME,CLEAN_TIME,LEID,EUID", "email,UNSUB_TIME,CLEAN_TIME,one,two"].each do |headings|
       [COMBINED, COMBINED.reverse].each do |rows|
         ["people.csv", "subscribed and unsubscribed.csv", "unsubscribed and cleaned export.csv"].each do |filename|
-          @team.subscribers.destroy_all
-          @team.suppressions.destroy_all
+          @team.subscribers.reload.destroy_all
+          @team.suppressions.reload.destroy_all
           @team.subscribers.create!(email: "ann@example.com")
           result = import([headings, *rows].join("\n") + "\n", filename)
           assert_equal({"ann" => true, "ben" => false, "cat" => false, "dan" => false}, list, [headings, filename].inspect)

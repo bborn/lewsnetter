@@ -35,8 +35,8 @@ class ImportPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "the result says why nothing was imported" do
-    upload("email,State\na@example.com,Texas\n")
-    assert_select "p", /the column "state" has no status we know \(Texas\)/
+    upload("email,State\na@example.com,Bavaria\n")
+    assert_select "p", /the column "state" has no status we know \(Bavaria\)/
     assert_equal 0, @team.subscribers.count
   end
 end
