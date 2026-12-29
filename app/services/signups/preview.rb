@@ -14,7 +14,7 @@ module Signups
       {
         page: {html: page("show", signup: @form.signups.new), bar: @form.url.delete_prefix("https://")},
         email: {html: email, bar: "Subject: #{@form.confirmation_subject}"},
-        done: {html: page("welcome"), bar: @form.redirect_url || "#{@form.url.delete_prefix("https://")}/welcome"}
+        done: {html: page("welcome", at_once: !@form.confirmation_required?), bar: @form.redirect_url || "#{@form.url.delete_prefix("https://")}/welcome"}
       }
     end
 

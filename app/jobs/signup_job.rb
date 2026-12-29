@@ -20,7 +20,7 @@ class SignupJob < ApplicationJob
     end
     # Only the person can change what a team has about their address, and
     # without a confirmation email nobody knows who is asking.
-    return signup.block!("already_known") unless form.confirmation_required? || address.new?
+    return signup.block!("already_known") unless form.confirmation_required? || address.new? || address.left?
     return signup.block!("no_mail") unless Signups::MailDomain.receives_mail?(signup.domain)
     return if add_at_once(signup)
     return unless claim(signup, address)

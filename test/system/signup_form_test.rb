@@ -1,12 +1,14 @@
 require "application_system_test_case"
 require "support/host_settings"
 require "support/signup_forms"
+require "support/turnstile"
 
 # The whole way on a customer's host, in a browser: its policy could stop the
 # style, the button, or the step to the owner's own page.
 class SignupFormSystemTest < ApplicationSystemTestCase
   include SignupForms
   include HostSettings
+  include Turnstile
 
   setup do
     set("CUSTOMER_DOMAIN" => "links.localhost")
@@ -38,5 +40,30 @@ class SignupFormSystemTest < ApplicationSystemTestCase
     # Nothing answers there, so the browser shows its own error for the address.
     Timeout.timeout(15) { sleep 0.1 until page.current_url.start_with?("https://shop.invalid/thanks") || page.has_text?("shop.invalid", wait: 0) && page.has_no_text?("Continue to", wait: 0) }
     assert @team.subscribers.with_email("maya@list.example").sole.subscribed
+  end
+
+  # Cloudflare itself is out of reach here, as it is for some visitors.
+  test "the check for bots goes on by itself, or shows a button when Cloudflare's script is blocked" do
+    @form.update_columns(confirmation_required: false)
+    turnstile(Turnstile::KEYS) { {success: true} }
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: ["*challenges.cloudflare.com*"])
+    signup = @form.signups.create!(team: @team, email: "maya@list.example")
+    check = "http://localhost:#{@server.port}/check/#{signup.generate_token_for(:check)}"
+    set("BASE_URL" => "http://localhost:#{@server.port}")
+    visit check
+    assert_button "Send me the email"
+    assert_no_text "We're finishing"
+
+    # What Cloudflare's script does when it's sure.
+    execute_script(<<~JS)
+      const answer = Object.assign(document.createElement("input"), { type: "hidden", name: "cf-turnstile-response", value: "token" })
+      document.getElementById("check").append(answer)
+      passed()
+    JS
+    Timeout.timeout(10) { sleep 0.1 until signup.reload.added? }
+    assert_empty @calls
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
   end
 end

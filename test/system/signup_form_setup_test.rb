@@ -61,4 +61,22 @@ class SignupFormSetupTest < ApplicationSystemTestCase
     assert_text "Your form is closed."
     assert_equal "closed", form.reload.status
   end
+
+  test "turning the confirmation email off asks first" do
+    login_as(@user, scope: :user)
+    visit edit_account_signup_form_path(@form)
+    find("button[value=confirmation_off]").click
+    within("#turbo-confirm") { click_on "Cancel" }
+    assert @form.reload.confirmation_required
+    find("button[value=confirmation_off]").click
+    within("#turbo-confirm") do
+      assert_text "people can sign up somebody else"
+      click_on "Yes, continue"
+    end
+    assert_text "The confirmation email is off."
+    assert_not @form.reload.confirmation_required
+    find("button[value=confirmation_on]").click
+    assert_text "The confirmation email is on."
+    assert @form.reload.confirmation_required
+  end
 end

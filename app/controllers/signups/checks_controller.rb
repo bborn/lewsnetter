@@ -60,7 +60,7 @@ class Signups::ChecksController < Signups::BaseController
   # Back to the form's own host.
   def go_on(page)
     path = "/f/#{form.slug}/#{page}"
-    path += "?go=#{Signups::PagesController.forward_token(form)}" if page == "welcome"
+    path += "?go=#{Signups::PagesController.forward_token(form)}&at_once=1" if page == "welcome"
     go_to(elsewhere? ? "https://#{form.host}#{path}" : path)
   end
 

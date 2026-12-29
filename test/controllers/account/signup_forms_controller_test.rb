@@ -129,6 +129,26 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[role=alert]", text: /Headline can't be blank/
   end
 
+  test "a person turns the confirmation off and on, unless too many emails came back" do
+    get edit_account_signup_form_url(@form)
+    assert_select "button[value=confirmation_off][data-turbo-confirm*='sign up somebody else']"
+    patch account_signup_form_url(@form), params: {signup_form: {headline: "New words"}, then: "confirmation_off"}
+    assert_equal ["New words", false], @form.reload.values_at(:headline, :confirmation_required)
+    follow_redirect!
+    assert_select ".badge", text: "Off"
+    assert_select "h2", "After they sign up"
+    patch account_signup_form_url(@form), params: {signup_form: {headline: "New words"}, then: "confirmation_on"}
+    assert @form.reload.confirmation_required
+
+    2.times { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "added", confirmation_sent_at: Time.current, complained_at: Time.current) }
+    get edit_account_signup_form_url(@form)
+    assert_select "button[value=confirmation_off]", false
+    assert_includes response.body, "has to stay on for now"
+    patch account_signup_form_url(@form), params: {signup_form: {headline: "New words"}, then: "confirmation_off"}
+    assert @form.reload.confirmation_required
+    assert_match "has to stay on", flash[:alert]
+  end
+
   test "saving keeps everything on the page, and never touches the confirmation" do
     save public_name: "the Sunday notes", headline: "H", intro: "I", ask_first_name: "0", button_label: "B", consent_line: "C",
       confirmation_subject: "S", confirmation_message: "M", confirmation_button: "Yes", thanks_heading: "T", thanks_message: "TM",

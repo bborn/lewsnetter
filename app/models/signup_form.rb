@@ -105,7 +105,7 @@ class SignupForm < ApplicationRecord
   # Somebody who signs up now is added without a confirmation email. Counts
   # saved rows, so it says nothing about any address.
   def adds_at_once?
-    return false if confirmation_required?
+    return false if confirmation_required? || Signups::BotCheck.missing?
 
     !new_team? || signups.where(state: "added", created_at: 1.day.ago..).count < NEW_TEAM_ADDED_PER_DAY
   end
@@ -231,14 +231,16 @@ class SignupForm < ApplicationRecord
 
   # Whether people have to confirm. Only a person changes this, in the web app.
   def confirm!(required)
-    errors.add(:base, CONFIRMATION_STAYS) if !required && !confirmation_can_be_off?
+    errors.add(:base, came_back_too_often? ? CONFIRMATION_STAYS : "The confirmation email can't be turned off here.") if !required && !confirmation_can_be_off?
     raise ActiveRecord::RecordInvalid, self if errors.any?
 
     update!(confirmation_required: required)
   end
 
   # Counts over closing and publishing again, or that would be the way around it.
-  def confirmation_can_be_off? = too_many(all_emails).nil?
+  def confirmation_can_be_off? = !Signups::BotCheck.missing? && !came_back_too_often?
+
+  def came_back_too_often? = !too_many(all_emails).nil?
 
   private
 

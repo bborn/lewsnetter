@@ -5,7 +5,7 @@ require "open3"
 require "tmpdir"
 
 class ServiceSettingsTest < ActiveSupport::TestCase
-  KEYS = [*ServiceSettings::SYSTEM_MAIL.values, *ServiceSettings::UPLOADS.values,
+  KEYS = [*ServiceSettings::SYSTEM_MAIL.values, *ServiceSettings::UPLOADS.values, *ServiceSettings::BOT_CHECK.values,
     "SUPPORT_EMAIL", "LITESTREAM_REPLICA_BUCKET", "LITESTREAM_REPLICA_ENDPOINT"].freeze
 
   # Every value a message must not repeat has "s3cret" in it.
@@ -154,6 +154,20 @@ class ServiceSettingsTest < ActiveSupport::TestCase
     credentials(system_mail: {from: "help@acme.example"})
     ServiceSettings.validate!
     assert_nil ServiceSettings.system_mail
+  end
+
+  test "the check for bots needs both keys, and production needs its own" do
+    keys = {"TURNSTILE_SITE_KEY" => "own-site", "TURNSTILE_SECRET_KEY" => "s3cret"}
+    assert_nil ServiceSettings.bot_check
+    ENV["TURNSTILE_SITE_KEY"] = "own-site"
+    assert_match "Missing: TURNSTILE_SECRET_KEY", assert_raises(ServiceSettings::InvalidSetting) { ServiceSettings.validate! }.message
+    ENV.update(keys)
+    ServiceSettings.validate!
+    assert_equal({site_key: "own-site", secret_key: "s3cret"}, ServiceSettings.bot_check)
+    [{"TURNSTILE_SITE_KEY" => "1x00000000000000000000BB"}, {"TURNSTILE_SECRET_KEY" => "1x0000000000000000000000000000000AA"}].each do |test_key|
+      ENV.update(keys.merge(test_key))
+      assert_match "published test keys", assert_raises(ServiceSettings::InvalidSetting) { ServiceSettings.validate! }.message
+    end
   end
 
   # These start the real app in production mode, side by side to save time.

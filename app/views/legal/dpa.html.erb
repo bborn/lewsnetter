@@ -54,7 +54,7 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, CDN, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %><%= ", bot check on sign-up forms (Turnstile)" if @bot_check %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry for deployment images</td><td>USA</td></tr>
 <%= render "legal/optional_subprocessors" %>
   </tbody>

@@ -20,6 +20,10 @@ module Signups
 
       def on? = keys.present?
 
+      # An app that others pay for never adds anybody unchecked. People who run it
+      # for themselves may: docs/self-hosting.md warns them.
+      def missing? = !on? && billing_enabled?
+
       # Where the page with the check is. Nil: on whatever host was asked.
       def origin
         address = ENV["BASE_URL"].to_s

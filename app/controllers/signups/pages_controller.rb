@@ -57,7 +57,7 @@ class Signups::PagesController < Signups::BaseController
     return go_to("/f/#{@form.slug}/check?for=#{@signup.generate_token_for(:check)}") if checked_first
 
     start_job(@signup)
-    at_once ? go_to("/f/#{@form.slug}/welcome?go=#{self.class.forward_token(@form)}") : finish
+    at_once ? go_to("/f/#{@form.slug}/welcome?go=#{self.class.forward_token(@form)}&at_once=1") : finish
   end
 
   # On to the check for bots, at the app's own address. A page in between,
@@ -75,6 +75,8 @@ class Signups::PagesController < Signups::BaseController
   # on these pages stops a form that ends up on another site. Only right after
   # the button: a bare link to this page forwards nobody.
   def welcome
+    # Everybody reads it, because the page can't say who has been here before.
+    @at_once = params[:at_once].present?
     @forward = @form.redirect_url if @form.redirect_url && forward_verifier.verified(params[:go].to_s) == @form.id
   end
 

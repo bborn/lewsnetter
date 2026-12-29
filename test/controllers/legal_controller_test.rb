@@ -35,6 +35,18 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "privacy points to Cloudflare's addendum when sign-up forms check for bots" do
+    get "/privacy"
+    assert_no_match(/Turnstile/, response.body)
+    ENV.update("TURNSTILE_SITE_KEY" => "site", "TURNSTILE_SECRET_KEY" => "secret")
+    get "/privacy"
+    assert_select "a[href='https://www.cloudflare.com/turnstile-privacy-policy/']"
+    get "/dpa"
+    assert_match "Turnstile", response.body
+  ensure
+    %w[TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY].each { ENV.delete(it) }
+  end
+
   test "the agreements name the legal company and the titles keep the brand" do
     ENV["LEWSNETTER_LEGAL_ENTITY"] = "Example Holdings LLC"
     ENV["LEWSNETTER_LEGAL_ADDRESS"] = "1 Example Street"

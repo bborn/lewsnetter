@@ -187,6 +187,7 @@ Every secret can come from an environment setting instead of `config/credentials
 | `UPLOADS_ENDPOINT` | clear | `https://<account id>.r2.cloudflarestorage.com`, without a bucket name at the end |
 | `UPLOADS_BUCKET` | clear | Bucket for uploaded files |
 | `UPLOADS_EMAIL_MEDIA_BUCKET` | clear | Bucket for images in emails. Keep both buckets private |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | secret | Optional, but set both before you turn off the confirmation email of a sign-up form. See [below](#sign-up-forms-without-a-confirmation-email) |
 | `ANTHROPIC_API_KEY` | secret | Optional. Turns on the AI features |
 | `CF_AIG_TOKEN` | secret | Optional. Cloudflare AI Gateway token |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_DEFAULT_MODEL` | clear | Optional. Which AI provider, URL and model to use |
@@ -235,6 +236,16 @@ env:
 ```
 
 Write real values in `.kamal/secrets`, not a command that makes a new one, or every deploy changes your keys. List a name under `env.secret` only if it has a line in `.kamal/secrets`, even an empty one: Kamal stops on a missing one.
+
+### Sign-up forms without a confirmation email
+
+A sign-up form asks people to confirm by email. Whoever manages a team can turn that off for a form. The app then uses [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) to keep bots out:
+
+1. In the Cloudflare dashboard, make a Turnstile widget in **invisible** mode. Its hostname is the one in your `BASE_URL`. Customers' link hosts don't have to be on it.
+2. Put its two keys in `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. With only one of them, or with Cloudflare's published test keys, the app refuses to start in production.
+3. Invisible mode asks you to point to Cloudflare's [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) in your privacy policy. The app's own `/privacy` page does that once the keys are set.
+
+> **Without the keys, nothing keeps bots out of such a form.** Anybody can write a script that puts hundreds of other people's addresses on your list every day, and your next campaign goes to all of them. Enough bounces and spam reports, and Amazon stops all email from your account, for every team on it. Leave the confirmation email on until you have the keys. If you take payments for the app (`STRIPE_SECRET_KEY`), it can't be turned off without them.
 
 ## Step 5: Edit `config/deploy.yml`
 

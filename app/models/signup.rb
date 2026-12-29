@@ -26,7 +26,7 @@ class Signup < ApplicationRecord
     "too_many_emails" => "The address was sent too many confirmation emails",
     "refused" => "Amazon SES refused the address",
     "not_sent" => "The confirmation email couldn't be sent for a day",
-    "already_known" => "You already had this address. A form without a confirmation email leaves those as they are",
+    "already_known" => "You already had this address, and without a confirmation email nobody knows who typed it",
     "form_closed" => "The form was closed before the confirmation email went out"
   }.freeze
 
