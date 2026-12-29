@@ -216,8 +216,19 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
   test "when two columns disagree, the one that says no wins" do
     import("email,status,subscribed,email_disabled\nann@example.com,unsubscribed,true,false\nben@example.com,active,false,false\ncat@example.com,active,true,true\ndan@example.com,active,true,false\n")
     assert_equal({"ann" => false, "ben" => false, "cat" => false, "dan" => true}, list)
-    import("email,status\neve@example.com,active\n", "unsubscribed.csv")
-    assert_equal false, person("eve")[:subscribed]
+  end
+
+  test "the name of a file only counts when the file doesn't say it itself" do
+    name = "subscribed and unsubscribed.csv"
+    {"status" => %w[active unsubscribed], "State" => %w[active cancelled], "subscribed" => %w[true false], "email_disabled" => %w[false true]}.each do |column, (yes, no)|
+      @team.subscribers.destroy_all
+      @team.subscribers.create!(email: "ann@example.com")
+      import("email,#{column}\nann@example.com,#{yes}\nben@example.com,#{yes}\ncat@example.com,#{no}\n", name)
+      assert_equal({"ann" => true, "ben" => true, "cat" => false}, list, column)
+    end
+    import("email\ndan@example.com\n", name)
+    import("email,State\neve@example.com,\n", name)
+    assert_equal [false, false], [person("dan"), person("eve")].map { it[:subscribed] }
   end
 
   test "tags are added, and never replace what's there" do

@@ -129,11 +129,25 @@ class Subscribers::ImportFormat
   # Mailchimp has no status column. It gives one file per status.
   def whole_file
     @whole_file ||= [
-      (:unsubscribed if unsubscribed_column || @filename.include?("unsubscribed")),
+      (:unsubscribed if unsubscribed_column),
+      (:bounced if cleaned_column),
+      *(said_by_name unless rows_have_a_status?)
+    ].compact
+  end
+
+  # Only for a file that says nothing itself: people give their files any name,
+  # such as "subscribed and unsubscribed.csv".
+  def said_by_name
+    [
+      (:unsubscribed if @filename.include?("unsubscribed")),
       (:doubtful if @filename.include?("nonsubscribed")),
       # People also call a list "cleaned" after tidying it up.
-      (:bounced if cleaned_column || (mailchimp? && @filename.include?("cleaned")))
-    ].compact
+      (:bounced if mailchimp? && @filename.include?("cleaned"))
+    ]
+  end
+
+  def rows_have_a_status?
+    email_disabled_column.present? || status_columns.any? { it != state_column || @seen.key?(it) }
   end
 
   def mailchimp? = column("leid").present? && column("euid").present?
