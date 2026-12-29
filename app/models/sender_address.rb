@@ -8,6 +8,7 @@ class SenderAddress < ApplicationRecord
 
   has_many :campaigns, dependent: :nullify
   has_many :sequences, dependent: :nullify
+  has_many :signup_forms, dependent: :nullify
   # 🚅 add has_many associations above.
 
   # 🚅 add has_one associations above.
@@ -61,6 +62,8 @@ class SenderAddress < ApplicationRecord
       errors.add(:base, "A scheduled or sending campaign uses this sender address. Cancel the schedule or wait for delivery to finish before deleting it.")
     elsif sequences.active.exists?
       errors.add(:base, "An active sequence uses this sender address. Pause the sequence or choose another sender before deleting it.")
+    elsif signup_forms.published.exists?
+      errors.add(:base, "A published sign-up form uses this sender address. Choose another sender for the form before deleting it.")
     else
       return
     end

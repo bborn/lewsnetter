@@ -43,7 +43,8 @@ module ActiveRecordEncryptionKeys
     ["Team::SesConfiguration", :encrypted_access_key_id],
     ["Team::SesConfiguration", :encrypted_secret_access_key],
     ["Subscriber", :email],
-    ["Suppression", :email]
+    ["Suppression", :email],
+    ["Signup", :email]
   ].freeze
 
   # Encrypted values are JSON envelopes that start with this.

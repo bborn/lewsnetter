@@ -159,8 +159,9 @@ class Webhooks::Ses::SnsController < ApplicationController
     return configs.first.team if configs.one?
     return nil if message_id.blank?
 
-    Team.joins(campaigns: :deliveries)
-      .find_by(id: configs.map(&:team_id), deliveries: {ses_message_id: message_id})
+    teams = configs.map(&:team_id)
+    Team.joins(campaigns: :deliveries).find_by(id: teams, deliveries: {ses_message_id: message_id}) ||
+      Signup.find_by(team_id: teams, ses_message_id: message_id)&.team
   end
 
   def configs_for_topic(topic_arn)
@@ -209,6 +210,7 @@ class Webhooks::Ses::SnsController < ApplicationController
 
     return unless bounce_type == "Permanent"
 
+    note_signup_bounce(team, message_id)
     Array(bounce["bouncedRecipients"]).each do |recipient|
       email = recipient["emailAddress"].to_s.downcase
       next if email.blank?
@@ -225,6 +227,15 @@ class Webhooks::Ses::SnsController < ApplicationController
         Rails.logger.info("[SNS:bounce] team=#{team.id} email=#{email} unsubscribed (permanent)")
       end
     end
+  end
+
+  # The message was the confirmation email of a sign-up form.
+  def note_signup_bounce(team, message_id)
+    return if message_id.blank?
+    signup = Signup.find_by(team_id: team.id, ses_message_id: message_id)
+    return if signup.nil? || signup.confirmation_bounced_at
+    signup.update!(confirmation_bounced_at: Time.current)
+    signup.signup_form.close_if_bouncing!
   end
 
   # Transient bounce: no action on its own, but once the same address has

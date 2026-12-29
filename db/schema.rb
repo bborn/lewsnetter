@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_200000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -743,6 +743,68 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.index ["account_key"], name: "index_ses_paces_on_account_key", unique: true
   end
 
+  create_table "signup_forms", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.string "name", null: false
+    t.string "slug"
+    t.string "status", default: "draft", null: false
+    t.string "closed_reason"
+    t.datetime "published_at"
+    t.string "headline", null: false
+    t.text "intro"
+    t.string "button_label", null: false
+    t.text "consent_line", null: false
+    t.boolean "ask_first_name", default: true, null: false
+    t.json "extra_fields", default: [], null: false
+    t.json "tags", default: [], null: false
+    t.boolean "confirmation_required", default: true, null: false
+    t.string "confirmation_subject", null: false
+    t.text "confirmation_message", null: false
+    t.string "confirmation_button", null: false
+    t.string "thanks_heading", null: false
+    t.text "thanks_message"
+    t.string "redirect_url"
+    t.integer "sender_address_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sender_address_id"], name: "index_signup_forms_on_sender_address_id"
+    t.index ["slug"], name: "index_signup_forms_on_slug", unique: true
+    t.index ["team_id"], name: "index_signup_forms_on_team_id"
+  end
+
+  create_table "signups", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.integer "signup_form_id", null: false
+    t.integer "subscriber_id"
+    t.string "email", null: false
+    t.string "mailbox_digest", null: false
+    t.string "first_name"
+    t.json "fields", default: {}, null: false
+    t.string "state", default: "received", null: false
+    t.string "block_reason"
+    t.json "wording", default: {}, null: false
+    t.string "source_host"
+    t.string "ip"
+    t.string "user_agent"
+    t.datetime "next_try_at"
+    t.datetime "confirmation_sent_at"
+    t.datetime "confirmation_bounced_at"
+    t.string "ses_message_id"
+    t.datetime "confirmed_at"
+    t.string "confirmed_ip"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_signups_on_created_at"
+    t.index ["mailbox_digest", "confirmation_sent_at"], name: "index_signups_on_mailbox_digest_and_confirmation_sent_at"
+    t.index ["next_try_at"], name: "index_signups_on_next_try_at", where: "next_try_at IS NOT NULL"
+    t.index ["ses_message_id"], name: "index_signups_on_ses_message_id"
+    t.index ["signup_form_id", "confirmation_sent_at"], name: "index_signups_on_signup_form_id_and_confirmation_sent_at"
+    t.index ["signup_form_id", "created_at"], name: "index_signups_on_signup_form_id_and_created_at"
+    t.index ["subscriber_id"], name: "index_signups_on_subscriber_id"
+    t.index ["team_id", "created_at"], name: "index_signups_on_team_id_and_created_at"
+    t.index ["team_id", "email"], name: "index_signups_on_team_id_and_email"
+  end
+
   create_table "subscribers", force: :cascade do |t|
     t.integer "team_id", null: false
     t.string "external_id"
@@ -864,6 +926,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.string "send_window_time_zone"
     t.datetime "deletion_requested_at"
     t.string "deletion_error"
+    t.boolean "signup_forms_enabled", default: false, null: false
+    t.integer "signups_per_form_hour"
+    t.integer "signups_per_day"
+    t.datetime "signup_limit_told_at"
   end
 
   create_table "users", force: :cascade do |t|
@@ -1054,6 +1120,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
   add_foreign_key "sequences", "segments", column: "trigger_segment_id", on_delete: :nullify
   add_foreign_key "sequences", "sender_addresses", on_delete: :nullify
   add_foreign_key "sequences", "teams"
+  add_foreign_key "signup_forms", "sender_addresses", on_delete: :nullify
+  add_foreign_key "signup_forms", "teams"
+  add_foreign_key "signups", "signup_forms", on_delete: :cascade
+  add_foreign_key "signups", "subscribers", on_delete: :cascade
+  add_foreign_key "signups", "teams", on_delete: :cascade
   add_foreign_key "subscribers", "companies"
   add_foreign_key "subscribers", "teams"
   add_foreign_key "subscribers_imports", "teams"

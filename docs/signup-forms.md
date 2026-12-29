@@ -1,0 +1,58 @@
+# Sign-up forms
+
+A form is a page where people add themselves to a team's list. They get one
+email asking them to confirm, and are added when they press its button.
+
+Off for every team until `teams.signup_forms_enabled` is set (Avo: Teams → edit,
+or `Team.find(id).update!(signup_forms_enabled: true)`).
+
+A form only adds people. It can't send a campaign.
+
+## Addresses
+
+| | |
+|---|---|
+| `GET /f/:slug` | The form |
+| `POST /f/:slug` | Saves the sign-up, starts `SignupJob`, goes to `/sent` |
+| `GET /f/:slug/sent` | "Check your email" |
+| `GET /f/:slug/welcome` | "You're in", or on to the owner's own page |
+| `GET /confirm/:token` | Asks "add this address?" |
+| `POST /confirm/:token` | Adds the person |
+
+They're served on the team's link host: its own, its name under
+`CUSTOMER_DOMAIN`, or the app's host if there is neither. No page sets a cookie
+or runs a script. A slug is never used for a second form.
+
+## One answer for every address
+
+`POST /f/:slug` never looks the address up, so the answer can't show who is on
+a list. It checks how the address is written, saves a row in `signups` and
+starts a job. The job decides:
+
+| The address is | What happens |
+|---|---|
+| New, already waiting, or subscribed | Confirmation email |
+| Unsubscribed | Confirmation email. Pressing the button subscribes them again |
+| Marked an email as spam | Nothing, ever |
+| Bounced, blocked by the owner, or erased on request | Nothing, until the owner removes the suppression |
+| Suppressed after repeated soft bounces | One confirmation email. Pressing the button lifts the suppression |
+
+Someone who is on the list already gets the form's tags and any details they
+hadn't given. Nothing the team knows is replaced.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| A visitor (IPv4 address or IPv6 /64) | 5 tries per form in 10 minutes, 30 tries a day |
+| An address | 1 email in 10 minutes and 3 a day per team, 10 a day across the app. `sam+1@` counts as `sam@` |
+| A form | 200 sign-ups an hour. `teams.signups_per_form_hour` changes it |
+| A team | 1,000 sign-ups a day. `teams.signups_per_day` changes it |
+| Bounces | The form closes when more than 5 of its last 100 confirmation emails bounce |
+
+Admins get an email when a form or team is at its limit (at most once a day),
+and when a form closes itself.
+
+`SignupUpkeepJob` runs every five minutes. It tries again what Amazon SES
+couldn't take, gives up after a day, and deletes sign-ups nobody confirmed
+within 30 days. Deleting a subscriber deletes their sign-ups too.

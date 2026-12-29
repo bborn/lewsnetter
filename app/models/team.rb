@@ -10,6 +10,8 @@ class Team < ApplicationRecord
 
   # Before subscribers/segments so enrollments go first on team destroy.
   has_many :sequences, dependent: :destroy
+  has_many :signup_forms, dependent: :destroy
+  has_many :signups
   has_many :subscribers, dependent: :destroy
   has_many :companies, dependent: :destroy
   has_many :events, dependent: :destroy
@@ -48,6 +50,7 @@ class Team < ApplicationRecord
   validates :marketing_send_gap_hours, numericality: {only_integer: true, greater_than: 0, less_than_or_equal_to: 24 * 365}, allow_nil: true
   validates :send_window_start_hour, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 23}
   validates :send_window_end_hour, numericality: {only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 24}
+  validates :signups_per_form_hour, :signups_per_day, numericality: {only_integer: true, greater_than: 0}, allow_nil: true
   validate :send_window_is_coherent
   # 🚅 add validations above.
 

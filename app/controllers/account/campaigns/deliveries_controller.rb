@@ -129,7 +129,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
           s = d.subscriber
           csv << [
             s&.email,
-            s&.name,
+            text_cell(s&.name),
             s&.external_id,
             d.status,
             d.sent_at&.iso8601,
@@ -147,4 +147,8 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
         end
     end
   end
+
+  # Strangers choose their own name on a sign-up form, and a spreadsheet runs
+  # a cell that starts like a formula. The ' makes it text.
+  def text_cell(text) = text&.match?(/\A[=+\-@\t\r]/) ? "'#{text}" : text
 end

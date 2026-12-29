@@ -87,6 +87,19 @@ module Mcp
           @_required_ability = [action, subject]
         end
 
+        # For a feature that is off unless the team has it: a boolean on teams.
+        # Without it, #invoke refuses with the message, and the in-app agent
+        # doesn't see the tool.
+        def team_switch(column, off_message)
+          @_team_switch = [column, off_message]
+        end
+
+        # Why this team can't use the tool, nil when it can.
+        def switched_off(team)
+          column, message = @_team_switch
+          message if column && !team[column]
+        end
+
         # Tracks every subclass so the loader doesn't have to walk the
         # filesystem twice.
         def descendants
@@ -113,6 +126,8 @@ module Mcp
       # this — never #call directly — so schema validation is centralized.
       def invoke(arguments:, context:)
         authorize!(context)
+        off = self.class.switched_off(context.team)
+        raise Mcp::Tool::ArgumentError, off if off
         validate!(arguments)
         call(arguments: arguments, context: context)
       end

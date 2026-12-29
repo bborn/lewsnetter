@@ -1,0 +1,186 @@
+# A form people use to add themselves to a team's list. Strangers see it at
+# /f/<slug> (Signups::PagesController). What they send is a Signup.
+#
+# A form only ever adds people. It never sends a campaign, and the one email it
+# causes asks an address to confirm (Signups::ConfirmationEmail).
+#
+# Off for every team without `teams.signup_forms_enabled`.
+class SignupForm < ApplicationRecord
+  STATUSES = %w[draft published closed].freeze
+  # `closed_reason` when we closed it, not the owner.
+  BOUNCES = "bounces"
+  BOUNCES_ALLOWED = 5
+  BOUNCES_COUNTED_IN = 100
+  MAX_EXTRA_FIELDS = 3
+  MAX_TAGS = 10
+
+  # No vowels, so no words, and nothing that looks like something else.
+  SLUG_LETTERS = "23456789bcdfghjkmnpqrstvwxyz".chars.freeze
+  SLUG_NUMBERS = SLUG_LETTERS.size**4
+  # Shares no factor with SLUG_NUMBERS, so every id gets an ending of its own.
+  SLUG_STEP = 368_297
+
+  FIELD_KEY = /\A[a-z][a-z0-9_]{0,39}\z/
+  # An address that can go into a page as it is.
+  REDIRECT = %r{\Ahttps://[^\s"'<>\\]+\z}
+  MERGE_TAG = /\{[{%]/
+
+  belongs_to :team
+  belongs_to :sender_address, optional: true
+  has_many :signups, dependent: :delete_all
+
+  scope :published, -> { where(status: "published") }
+
+  normalizes :name, :headline, :button_label, :confirmation_subject, :confirmation_button, :thanks_heading, with: ->(text) { text.squish }
+  normalizes :intro, :consent_line, :confirmation_message, :thanks_message, :redirect_url, with: ->(text) { text.strip.presence }
+
+  before_validation :fill_in_wording
+  before_validation { self.tags = Array(tags).map { it.to_s.squish }.reject(&:empty?).uniq }
+  after_create { update_columns(slug: self.class.slug_for(name, id)) }
+
+  validates :status, inclusion: {in: STATUSES}
+  validates :name, :headline, :confirmation_subject, :thanks_heading, presence: true, length: {maximum: 120}
+  validates :button_label, :confirmation_button, presence: true, length: {maximum: 40}
+  validates :consent_line, :confirmation_message, presence: true, length: {maximum: 500}
+  validates :intro, :thanks_message, length: {maximum: 1000}
+  validates :sender_address, scope: true
+  validate :words_have_no_merge_tags
+  validate :redirect_must_be_a_web_page, if: -> { redirect_url.present? }
+  validate :extra_fields_must_make_sense
+  validate :tags_must_make_sense
+  validate :ready_to_publish, if: -> { published? && (status_changed? || sender_address_id_changed?) }
+
+  STATUSES.each { |name| define_method("#{name}?") { status == name } }
+
+  class << self
+    # "sunday-notes-4k9q". The ending is made from the id, and ids are never
+    # used twice, so a slug never comes back for another form.
+    def slug_for(name, id)
+      times, rest = id.divmod(SLUG_NUMBERS)
+      ending = in_slug_letters(rest * SLUG_STEP % SLUG_NUMBERS).rjust(4, SLUG_LETTERS.first)
+      ending += in_slug_letters(times) if times.positive?
+      "#{name.parameterize.first(40).delete_suffix("-").presence || "form"}-#{ending}"
+    end
+
+    private
+
+    def in_slug_letters(number)
+      number.digits(SLUG_LETTERS.size).reverse.map { SLUG_LETTERS[it] }.join
+    end
+  end
+
+  def valid_sender_addresses = team.sender_addresses
+
+  # Takes sign-ups now.
+  def open? = published? && team.signup_forms_enabled?
+
+  def url = "https://#{host}/f/#{slug}"
+
+  def host = UnsubscribeUrlHelper.host_for(team: team)
+
+  # The exact words a visitor sees, saved with each sign-up.
+  def wording
+    {headline: headline, intro: intro, button: button_label, consent: consent_line}.compact.stringify_keys
+  end
+
+  # What has to be fixed before it can go on the web.
+  def publish_problems = [sending_problem, sender_problem].compact
+
+  def publish! = update!(status: "published", closed_reason: nil, published_at: Time.current)
+
+  def close!(reason = nil) = update!(status: "closed", closed_reason: reason)
+
+  # Has it, or its team, had as many tries as it may? Counts saved rows, so it
+  # says nothing about any address.
+  def full?
+    signups.where(created_at: 1.hour.ago..).count >= (team.signups_per_form_hour || Signup::PER_FORM_HOUR) ||
+      team.signups.where(created_at: 1.day.ago..).count >= (team.signups_per_day || Signup::PER_TEAM_DAY)
+  end
+
+  # Once a day for a team, however many people are turned away.
+  def tell_admins_it_is_full
+    return if team.signup_limit_told_at&.after?(1.day.ago)
+
+    told = Team.where(id: team_id, signup_limit_told_at: team.signup_limit_told_at).update_all(signup_limit_told_at: Time.current)
+    tell_admins(:full) if told == 1
+  end
+
+  # Addresses that don't exist hurt the team's name with Amazon, which can stop
+  # all of its email. So a form that keeps collecting them closes itself.
+  def close_if_bouncing!
+    return unless published?
+
+    recent = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(BOUNCES_COUNTED_IN)
+    return if recent.pluck(:confirmation_bounced_at).compact.size <= BOUNCES_ALLOWED
+    closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: BOUNCES, updated_at: Time.current)
+    tell_admins(:closed_for_bounces) if closed == 1
+  end
+
+  private
+
+  def tell_admins(what)
+    team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
+      SignupFormMailer.public_send(what, self, user).deliver_later
+    end
+  end
+
+  def sending_problem
+    config = team.ses_configuration
+    CampaignSendCheck.team_problem(team) ||
+      ("Amazon SES is still in its sandbox, so it can't email people who sign up. Ask Amazon for production access." if config&.configured? && config.sandbox?)
+  end
+
+  def sender_problem
+    if sender_address.nil?
+      "The form has no sender address. Choose who the confirmation email is from."
+    elsif !sender_address.verified?
+      "#{sender_address.email} isn't verified yet, so it can't send the confirmation email."
+    end
+  end
+
+  def ready_to_publish
+    publish_problems.each { errors.add(:base, it) }
+  end
+
+  def fill_in_wording
+    self.button_label = button_label.presence || "Sign up"
+    self.consent_line ||= "You'll get emails from #{team&.name}. You can unsubscribe from any of them."
+    self.confirmation_subject = confirmation_subject.presence || "Please confirm your email"
+    self.confirmation_message ||= "Press the button and you're on the list."
+    self.confirmation_button = confirmation_button.presence || "Yes, add me"
+    self.thanks_heading = thanks_heading.presence || "You're in."
+  end
+
+  # Nobody's details are filled in on these pages or in the email, so a tag
+  # would show up as it was typed.
+  def words_have_no_merge_tags
+    %i[headline intro button_label consent_line confirmation_subject confirmation_message confirmation_button thanks_heading thanks_message].each do |words|
+      errors.add(words, "can't have merge tags like {{first_name}}") if self[words].to_s.match?(MERGE_TAG)
+    end
+  end
+
+  def redirect_must_be_a_web_page
+    uri = URI.parse(redirect_url) if redirect_url.match?(REDIRECT) && redirect_url.length <= 2000
+    return if uri.is_a?(URI::HTTPS) && uri.host.to_s.include?(".") && uri.userinfo.nil?
+    errors.add(:redirect_url, "must be the address of a web page, starting https://")
+  rescue URI::InvalidURIError
+    errors.add(:redirect_url, "must be the address of a web page, starting https://")
+  end
+
+  def extra_fields_must_make_sense
+    fields = extra_fields
+    unless fields.is_a?(Array) && fields.all? { it.is_a?(Hash) && it.keys.map(&:to_s).sort == %w[key label] }
+      return errors.add(:extra_fields, "must be a list of fields, each with a key and a label")
+    end
+    fields = fields.map(&:with_indifferent_access)
+    errors.add(:extra_fields, "can be at most #{MAX_EXTRA_FIELDS}") if fields.size > MAX_EXTRA_FIELDS
+    errors.add(:extra_fields, "can't use a key twice") if fields.uniq { it[:key] }.size < fields.size
+    errors.add(:extra_fields, "need keys of small letters, digits and _, starting with a letter") unless fields.all? { it[:key].to_s.match?(FIELD_KEY) }
+    errors.add(:extra_fields, "need labels of 1 to 60 characters") unless fields.all? { it[:label].is_a?(String) && it[:label].strip.length.between?(1, 60) }
+  end
+
+  def tags_must_make_sense
+    errors.add(:tags, "can be at most #{MAX_TAGS}") if tags.size > MAX_TAGS
+    errors.add(:tags, "can be at most 50 characters each") if tags.any? { it.length > 50 }
+  end
+end

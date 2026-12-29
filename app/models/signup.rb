@@ -1,0 +1,113 @@
+# One try at a SignupForm, kept apart from the subscribers until the person
+# confirms. It is also the record of what they agreed to, when and from where.
+#
+#   received   Saved by the web request. The job hasn't looked at it yet.
+#   waiting    The confirmation email went out, or may have.
+#   confirmed  They pressed the button, and `subscriber` is theirs.
+#   added      Added at once, on a form without a confirmation email.
+#   blocked    Nothing will be sent. `block_reason` says why.
+#
+# The web request saves the same row for every address. Whatever depends on the
+# address happens in SignupJob, so a stranger can't find out who is on a list.
+class Signup < ApplicationRecord
+  STATES = %w[received waiting confirmed added blocked].freeze
+  UNCONFIRMED = %w[received waiting blocked].freeze
+
+  # What the owner reads about a blocked one.
+  BLOCK_REASONS = {
+    "complaint" => "They marked an earlier email as spam",
+    "hard_bounce" => "Their address bounced before",
+    "repeated_soft_bounce" => "Their mailbox keeps bouncing, and one confirmation email has already been sent",
+    "manual" => "The address is on your suppression list",
+    "gdpr_request" => "They asked to have their data erased",
+    "no_mail" => "The address's domain can't receive email",
+    "too_many_emails" => "The address was sent too many confirmation emails",
+    "refused" => "Amazon SES refused the address",
+    "not_sent" => "The confirmation email couldn't be sent for a day",
+    "form_closed" => "The form was closed before the confirmation email went out"
+  }.freeze
+
+  # Starting values. The first two can be raised for a team.
+  PER_FORM_HOUR = 200
+  PER_TEAM_DAY = 1000
+  EMAIL_AGAIN_AFTER = 10.minutes
+  EMAILS_PER_TEAM_DAY = 3
+  EMAILS_PER_DAY = 10
+
+  LINK_WORKS_FOR = 7.days
+  KEEP_UNCONFIRMED_FOR = 30.days
+  # The job is asked again if it hasn't looked at the row by then.
+  JOB_LOST_AFTER = 10.minutes
+
+  MAX_TEXT = 100
+  # Can't start with =, + or -: a spreadsheet would read it as a formula.
+  EMAIL = /\A(?![=+-])[a-z0-9.!\#$%&'*+\/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]\z/
+  # Anything a mail app could turn into a link. What a stranger types here can
+  # end up in the owner's emails.
+  LINK = %r{//|www\.|[\p{L}\d-]\.\p{L}{2,}}i
+  UNSEEN = /[\p{C}\p{Zl}\p{Zp}]+/
+
+  encrypts :email, deterministic: true, support_unencrypted_data: true
+  normalizes :email, with: ->(email) { email.strip.downcase }
+
+  belongs_to :team
+  belongs_to :signup_form
+  belongs_to :subscriber, optional: true
+
+  scope :due, ->(now = Time.current) { where(next_try_at: ..now) }
+
+  generates_token_for :confirmation
+
+  before_validation { self.mailbox_digest = self.class.mailbox_digest(email) if email }
+
+  validates :state, inclusion: {in: STATES}
+  validates :block_reason, inclusion: {in: BLOCK_REASONS.keys}, allow_nil: true
+  validate :email_must_be_an_address, on: :typed
+  validate :typed_text_must_be_plain, on: :typed
+
+  class << self
+    # Spaces and characters nobody can see are taken out, not refused.
+    def tidy(text) = text.is_a?(String) ? text.scrub("").gsub(UNSEEN, " ").squish : ""
+
+    # One mailbox has many spellings: "sam+1@", and dots at Gmail. They share
+    # the limits, or a stranger could fill somebody's inbox with them.
+    def mailbox_digest(email)
+      local, domain = email.to_s.strip.downcase.split("@", 2)
+      local = local.to_s.sub(/(?<=.)\+.*\z/, "")
+      if %w[gmail.com googlemail.com].include?(domain)
+        local = local.delete(".")
+        domain = "gmail.com"
+      end
+      OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, "signup-mailbox:#{local}@#{domain}")
+    end
+  end
+
+  STATES.each { |name| define_method("#{name}?") { state == name } }
+
+  def confirmation_token = generate_token_for(:confirmation)
+
+  def confirmation_url = "https://#{signup_form.host}/confirm/#{confirmation_token}"
+
+  def link_expired? = confirmation_sent_at.nil? || confirmation_sent_at < LINK_WORKS_FOR.ago
+
+  def block!(reason)
+    update!(state: "blocked", block_reason: reason, next_try_at: nil)
+  end
+
+  private
+
+  def email_must_be_an_address
+    return if email.to_s.length <= 254 && email.to_s.match?(EMAIL)
+    errors.add(:email, email.blank? ? "Type your email address." : "That doesn't look like an email address.")
+  end
+
+  def typed_text_must_be_plain
+    {"first_name" => first_name, **fields.transform_keys { "fields.#{it}" }}.each do |field, text|
+      if text.to_s.length > MAX_TEXT
+        errors.add(field, "Keep this under #{MAX_TEXT} characters.")
+      elsif text.to_s.match?(LINK)
+        errors.add(field, "Leave out web addresses.")
+      end
+    end
+  end
+end

@@ -1,0 +1,151 @@
+# A form's own pages, at /f/<slug>.
+#
+# A stranger gets the same answer for every address, so nothing here may look
+# an address up: `create` checks how it is written, saves a row and starts
+# SignupJob, which does the rest. The limits count tries, and never say which
+# address was tried.
+class Signups::PagesController < Signups::BaseController
+  TRIES = 5
+  TRIES_WITHIN = 10.minutes
+  TRIES_A_DAY = 30
+  # Nobody reads a form and fills it in faster. A page left open gets a new stamp.
+  TOO_FAST = 2.seconds
+  STAMP_LASTS = 1.day
+  FORWARD_WITHIN = 10.minutes
+  # The hidden field that only machines fill in. Browsers know names like
+  # "website" and would fill those in for a person.
+  TRAP = :notes_2
+
+  before_action :find_form
+  before_action :must_be_open, only: %i[show create]
+  # The day first: past it, nothing more is counted or stored for the visitor.
+  rate_limit to: TRIES_A_DAY, within: 1.day, by: -> { client_ip_bucket }, name: "day", only: :create, with: -> { too_many_tries }
+  rate_limit to: TRIES, within: TRIES_WITHIN, by: -> { "#{@form.id}:#{client_ip_bucket}" }, name: "form", only: :create, with: -> { too_many_tries }
+
+  helper_method :stamp, :trap
+
+  def show
+    return redirect_to(@form.url, allow_other_host: true) if belongs_on_own_host?
+    @signup = @form.signups.new
+  end
+
+  def create
+    return finish if params[TRAP].present?
+
+    @signup = @form.signups.new(typed)
+    @again = stamp_problem
+    return render(:show, status: :unprocessable_content) if @again || !@signup.valid?(:typed)
+    return busy if @form.full?
+
+    @signup.save!
+    start_job(@signup)
+    finish
+  end
+
+  def sent
+  end
+
+  # Where the confirmation button leads. A form can send people on to a page of
+  # the owner's. From here and not from the button itself, because the policy
+  # on these pages stops a form that ends up on another site. Only right after
+  # the button: a bare link to this page forwards nobody.
+  def welcome
+    @forward = @form.redirect_url if @form.redirect_url && forward_verifier.verified(params[:go].to_s) == @form.id
+  end
+
+  def style
+    response.set_header("Cache-Control", "public, max-age=300")
+    render plain: look.css, content_type: "text/css"
+  end
+
+  def self.forward_token(form)
+    Rails.application.message_verifier(:signup_forward).generate(form.id, expires_in: FORWARD_WITHIN)
+  end
+
+  private
+
+  # A draft was never on the web, so it doesn't exist for anybody else.
+  def find_form
+    @form = SignupForm.includes(team: :ses_configuration).find_by(slug: params[:slug])
+    @form = nil if @form && (@form.draft? || !here?(@form))
+    page_missing unless @form
+  end
+
+  def must_be_open
+    render :closed, status: :not_found unless @form.open?
+  end
+
+  # A page strangers made shouldn't be on the host people sign in to when the
+  # team has one of its own. A post still works there, for forms already pasted.
+  def belongs_on_own_host?
+    AllowedHosts.on? && request.get_header(AllowedHosts::LINK_HOST_TEAMS).nil? &&
+      UnsubscribeUrlHelper.host_for(team: @form.team, default_host: request.host) != request.host
+  end
+
+  def typed
+    asked = @form.extra_fields.map { it["key"] }
+    extra = params[:fields].respond_to?(:slice) ? params[:fields].slice(*asked).to_unsafe_h : {}
+    {
+      team: @form.team,
+      email: Signup.tidy(params[:email]),
+      first_name: (Signup.tidy(params[:first_name]).presence if @form.ask_first_name?),
+      fields: extra.transform_values { Signup.tidy(it) }.compact_blank,
+      wording: @form.wording,
+      source_host: source_host,
+      ip: client_ip,
+      user_agent: request.user_agent.to_s.scrub("").first(300),
+      next_try_at: Signup::JOB_LOST_AFTER.from_now
+    }
+  end
+
+  # The site the form was on, never the page.
+  def source_host
+    URI.parse(request.headers["Origin"].presence || request.referer.to_s).host&.first(253)
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # Says when the page was made and with which words, so the consent we save is
+  # what the person read. A page shown again keeps its stamp, or somebody who
+  # presses the button again at once would be too fast each time.
+  def stamp
+    return params[:stamp] if @stamp_holds
+    stamp_verifier.generate([@form.id, words_digest, Time.current.to_i], expires_in: STAMP_LASTS)
+  end
+
+  def stamp_problem
+    form_id, words, made_at = stamp_verifier.verified(params[:stamp].to_s)
+    @stamp_holds = form_id == @form.id && words == words_digest
+    if form_id != @form.id || made_at > TOO_FAST.ago.to_i
+      "Please press the button once more."
+    elsif words != words_digest
+      "This form has just changed. Have a look, then press the button again."
+    end
+  end
+
+  def words_digest = Digest::SHA256.hexdigest(@form.wording.to_json).first(16)
+
+  def stamp_verifier = Rails.application.message_verifier(:signup_page)
+
+  def forward_verifier = Rails.application.message_verifier(:signup_forward)
+
+  def trap = TRAP
+
+  # The row is saved. If the queue is busy, SignupUpkeepJob finds it.
+  def start_job(signup)
+    SignupJob.perform_later(signup.id)
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError => e
+    Rails.logger.error("[Signups] couldn't start the job for signup=#{signup.id}: #{e.message}")
+  end
+
+  def finish = go_to("/f/#{@form.slug}/sent")
+
+  def too_many_tries
+    render :too_many, status: :too_many_requests
+  end
+
+  def busy
+    @form.tell_admins_it_is_full
+    render :busy, status: :too_many_requests
+  end
+end
