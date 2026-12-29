@@ -87,6 +87,14 @@
                     data: { turbo_confirm: "Send to the #{remaining_count || "remaining"} subscriber#{"s" unless remaining_count == 1} who haven't received this campaign? Anyone already sent to is skipped." } %>
             <% end %>
 
+            <% if @campaign.scheduled? && can?(:update, @campaign) %>
+              <%= button_to "Back to draft",
+                    unschedule_account_campaign_path(@campaign),
+                    method: :post,
+                    class: "btn-editorial btn-editorial--secondary",
+                    form: { class: "inline" } %>
+            <% end %>
+
             <% if @campaign.failed? && @campaign.resume_at && can?(:update, @campaign) %>
               <%= button_to "Don't resume by itself",
                     cancel_resume_account_campaign_path(@campaign),
@@ -159,7 +167,7 @@
       <% if @campaign.scheduled? && waiting_for_room %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="waiting-for-room">
           <strong>Waiting its turn.</strong>
-          Other campaigns are going out now. This one starts by itself when one of them has finished.
+          Other campaigns are going out now. This one starts by itself when one of them has finished. If you edit it first, it goes back to draft.
         </aside>
       <% end %>
 

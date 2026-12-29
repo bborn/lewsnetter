@@ -45,19 +45,17 @@ class Ses::Pace < ApplicationRecord
     # so when Amazon doesn't say, the send goes ahead with what we knew.
     def refresh(team)
       return if Rails.application.config.try(:ses_client) == :stub
-      record(team, Ses::ClientFor.call(team, quick: true).get_account)
-    rescue Ses::ClientFor::NotConfigured
-      nil
-    # ArgumentError: a region that doesn't exist.
-    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, ArgumentError, ActiveRecord::Encryption::Errors::Base => e
-      Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't read the account's limits: #{e.class}: #{e.message}")
+      record(team, ask_limits(team)) if team.ses_configuration&.configured?
+    rescue ActiveRecord::Encryption::Errors::Base => e
+      Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't read the team's keys: #{e.class}: #{e.message}")
       nil
     end
 
-    # `account`: SES's answer to GetAccount.
+    # `account`: SES's answer to GetAccount. Without one, the account number is
+    # still worth having: it's what tells that two teams share an account.
     def record(team, account)
       config = team.ses_configuration
-      quota = account.send_quota
+      quota = account&.send_quota
       known = {
         aws_account_id: config.aws_account_id || Ses::ClientFor.account_id_for(team),
         quota_max_send_24h: quota&.max_24_hour_send&.to_i,
@@ -77,6 +75,16 @@ class Ses::Pace < ApplicationRecord
       end
     rescue ActiveRecord::ActiveRecordError => e
       Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't save the account's limits: #{e.class}: #{e.message}")
+      nil
+    end
+
+    private
+
+    # ArgumentError: a region that doesn't exist.
+    def ask_limits(team)
+      Ses::ClientFor.call(team, quick: true).get_account
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, ArgumentError => e
+      Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't read the account's limits: #{e.class}: #{e.message}")
       nil
     end
   end

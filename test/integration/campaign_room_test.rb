@@ -100,6 +100,80 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     assert_equal ["sent", 3], [c.reload.status, @calls.size]
   end
 
+  test "a waiting campaign that is edited goes back to draft instead of going out half done" do
+    busy = [going_out, going_out]
+    c, moved, resent = Array.new(3) { campaign }
+    [c, moved, resent].each { SendCampaignJob.perform_now(it.id) }
+    # The form sends the time along, without its seconds.
+    patch account_campaign_url(c), params: {campaign: {subject: "Half", scheduled_for: c.reload.scheduled_for.strftime("%Y-%m-%dT%H:%M")}}
+    assert_equal ["draft", nil, Campaign::EDITED_WHILE_WAITING], c.reload.values_at(:status, :scheduled_for, :unscheduled_reason)
+
+    moved.reload.update!(subject: "Tomorrow", scheduled_for: 1.day.from_now)
+    assert_equal "scheduled", moved.reload.status
+
+    first = resent.reload.scheduled_for
+    travel 5.minutes
+    SendCampaignJob.perform_now(resent.id)
+    assert_equal first, resent.reload.scheduled_for, "pressing Send again keeps its place"
+
+    # It started after the page was loaded.
+    stale = Campaign.find(resent.id)
+    resent.update_columns(status: "sending")
+    stale.update!(subject: "Too late")
+    assert_equal "sending", resent.reload.status
+
+    busy.each { it.update_columns(status: "sent") }
+    scheduler
+    assert_equal ["draft", "scheduled"], [c.reload.status, moved.reload.status]
+  end
+
+  test "a scheduled campaign can go back to draft, until it has started" do
+    c = campaign
+    c.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    get account_campaign_url(c)
+    assert_select "form[action='#{unschedule_account_campaign_path(c)}'] button", "Back to draft"
+    post unschedule_account_campaign_url(c)
+    assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
+    get account_campaign_url(c)
+    assert_select "form[action='#{unschedule_account_campaign_path(c)}']", 0
+
+    c.update_columns(status: "sending")
+    post unschedule_account_campaign_url(c)
+    assert_equal "sending", c.reload.status
+    assert_includes flash[:alert], "nothing to cancel"
+  end
+
+  test "someone on another team can't take a campaign off the schedule" do
+    c = campaign
+    c.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    sign_out @user
+    sign_in create(:onboarded_user)
+    post unschedule_account_campaign_url(c)
+    assert_equal "scheduled", c.reload.status
+  end
+
+  test "half-sent campaigns get the next free place before new ones" do
+    fresh, resuming, stuck = Array.new(3) { campaign }
+    fresh.update_columns(status: "scheduled", scheduled_for: 2.hours.ago)
+    resuming.update_columns(status: "failed", resume_at: 1.minute.ago)
+    stuck.update_columns(status: "sending", updated_at: 1.hour.ago)
+    ScheduledCampaignDispatchJob.perform_now
+    assert_equal [resuming, stuck, fresh].map(&:id), enqueued_jobs.map { it["arguments"].first }
+  end
+
+  test "agents are told when a send has to wait" do
+    context = Mcp::Tool::Context.new(user: @user, team: @team)
+    failed = campaign
+    failed.update_columns(status: "failed")
+    calls = -> {
+      [Mcp::Tools::Campaigns::SendNow.new.call(arguments: {"id" => campaign.id, "all_subscribers" => true}, context: context),
+        Mcp::Tools::Campaigns::ResumeSend.new.call(arguments: {"id" => failed.id}, context: context)].map { it.values_at(:status_after, :waiting_for_other_campaigns) }
+    }
+    assert_equal [["sending", false], ["sending", false]], calls.call
+    2.times { going_out }
+    assert_equal [["scheduled", true], ["failed", true]], calls.call
+  end
+
   test "Amazon isn't asked for the limits every minute while a campaign waits" do
     2.times { going_out }
     asked = 0

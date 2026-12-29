@@ -86,6 +86,7 @@ class Campaign < ApplicationRecord
   before_validation :clear_template_when_plain_text
   before_save :clear_unscheduled_reason
   before_update :cancel_automatic_resume
+  before_update :stop_waiting_when_edited
   before_destroy :keep_while_step_exists, prepend: true
   # 🚅 add callbacks above.
 
@@ -184,9 +185,16 @@ class Campaign < ApplicationRecord
   end
 
   # Due, and only kept back by other campaigns.
-  def waiting_for_room?
-    due = (scheduled? && scheduled_for.present? && scheduled_for <= Time.current) || resume_due?
-    due && !room_to_send?
+  def waiting_for_room? = (send_due? || resume_due?) && !room_to_send?
+
+  def send_due? = scheduled? && scheduled_for.present? && scheduled_for <= Time.current
+
+  # The person would rather not send it yet. False when it has already started.
+  def unschedule!(reason = nil)
+    with_lock do
+      next false unless scheduled?
+      update!(status: "draft", scheduled_for: nil, unscheduled_reason: reason)
+    end
   end
 
   # A stopped send that carries on by itself: see SendCampaignJob.
@@ -553,6 +561,18 @@ class Campaign < ApplicationRecord
   def cancel_automatic_resume
     return if resume_at.nil? || (changed - %w[status stats resume_at sending_job_id sent_at updated_at]).empty?
     self.resume_at = nil
+  end
+
+  EDITED_WHILE_WAITING = "You edited this while it was waiting to go out, so it's a draft again. Press Send when it's ready."
+
+  # A scheduled campaign whose time has come waits for its turn, and could
+  # start halfway through someone's edits. Moving it to a later time is fine.
+  # The row is read again because it may have started since this one was loaded.
+  def stop_waiting_when_edited
+    return unless status_in_database == "scheduled" && send_due? && scheduled_for_in_database&.past?
+    return if (changed - %w[status scheduled_for all_subscribers_confirmed updated_at]).empty?
+    return unless self.class.uncached { self.class.scheduled.exists?(id) }
+    assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: EDITED_WHILE_WAITING)
   end
 
   # The dispatcher's "why this didn't send" note only describes the draft it

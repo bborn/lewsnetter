@@ -257,6 +257,28 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
     assert_equal 5, @calls.size
   end
 
+  test "steps that no worker has got to yet count as handed out" do
+    adapter = SequenceStepSendJob.queue_adapter
+    assert_equal 0, SequenceDispatchJob.backlog
+    asked = nil
+    original = SolidQueue::Queue.method(:new)
+    SolidQueue::Queue.define_singleton_method(:new) { |name| (asked = name) && Struct.new(:size).new(7) }
+    SequenceStepSendJob.define_singleton_method(:queue_adapter) { ActiveJob::QueueAdapters::SolidQueueAdapter.new }
+    assert_equal [7, "sequences"], [SequenceDispatchJob.backlog, asked]
+  ensure
+    SolidQueue::Queue.define_singleton_method(:new, original)
+    SequenceStepSendJob.define_singleton_method(:queue_adapter) { adapter }
+    SequenceStepSendJob.singleton_class.send(:remove_method, :queue_adapter)
+  end
+
+  test "the account number is looked up even when the keys may not ask for the limits" do
+    limits(rate: Aws::SESV2::Errors::ServiceError.new(Seahorse::Client::RequestContext.new, "denied"))
+    teams = [other_team, other_team(encrypted_access_key_id: "THIRD")]
+    teams.each { Ses::Pace.refresh(it) }
+    assert_equal ["444455556666:us-east-1"], teams.map { Ses::Pace.for(it).account_key }.uniq
+    assert_nil Ses::Pace.for(teams.first).max_per_second
+  end
+
   test "a team without Amazon SES still has its steps handed out" do
     @config.destroy!
     due(@team.reload, 3)
@@ -521,7 +543,7 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
   test "a region that doesn't exist, or a busy database, doesn't stop the limits from being asked" do
     assert_equal "us-east-1", @team.ses_configuration.tap { it.region = " US-East-1 " }.region
     @config.reload.update_columns(region: "no where")
-    assert_nil Ses::Pace.refresh(@team.reload)
+    assert_equal [10, "111122223333:no where"], [@pace.reload.max_per_second, Ses::Pace.refresh(@team.reload).account_key]
 
     @config.update_columns(region: "us-east-1")
     limits

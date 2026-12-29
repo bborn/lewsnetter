@@ -27,7 +27,7 @@ You're helping the user ship an email campaign on <%= Brand.name %>. The team yo
 5. **Create the campaign.** `campaigns_create` with `subject`, `body_markdown`, `email_template_id`, `segment_id`, `sender_address_id`. Status defaults to `draft`.
 6. **Preview it.** `email_templates_render_preview` with the campaign's template + a sample subscriber, OR just call `campaigns_get` to inspect the body.
 7. **Send a test.** `campaigns_send_test` with `recipient_email` (defaults to the calling user; only team members' addresses are accepted). The test email lands in their inbox prefixed `[TEST]`. Confirm it looks right.
-8. **Send for real.** `campaigns_send_now`. This enqueues a job that delivers to the segment. Status moves to `sending` → `sent` when complete.
+8. **Send for real.** `campaigns_send_now`. This enqueues a job that delivers to the segment. Status moves to `sending` → `sent` when complete. If the reply says `waiting_for_other_campaigns: true`, too many campaigns are going out right now: this one is `scheduled` (a resume stays `failed` with a `resume_at`) and starts by itself when another has finished. Don't send it again or copy it. Editing it first puts it back to `draft`.
 
 ## Common pitfalls
 

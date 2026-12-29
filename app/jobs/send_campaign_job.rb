@@ -308,7 +308,8 @@ class SendCampaignJob < ApplicationJob
   # ScheduledCampaignDispatchJob asks again every minute until there is room.
   def wait_for_room(campaign, resume:)
     return campaign.update_columns(status: "failed", resume_at: Time.current, updated_at: Time.current) if resume
-    campaign.update!(status: "scheduled", scheduled_for: Time.current)
+    # Pressing Send again doesn't put it at the back of the line.
+    campaign.update!(status: "scheduled", scheduled_for: Time.current) unless campaign.send_due?
   end
 
   def claimable?(campaign, resume:, from_scheduler:)
@@ -391,9 +392,7 @@ class SendCampaignJob < ApplicationJob
   # Jobs enqueued by ScheduledCampaignDispatchJob carry scheduling intent;
   # re-check it under the claim lock so a stale queue entry can't send early
   # or after the user cancelled or postponed.
-  def scheduler_sendable?(campaign)
-    campaign.scheduled? && campaign.scheduled_for.present? && campaign.scheduled_for <= Time.current
-  end
+  def scheduler_sendable?(campaign) = campaign.send_due?
 
   # The campaign's audience minus anyone who already has a Delivery for it.
   # Predicate validation lives on Segment#applies_to.
