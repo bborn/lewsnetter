@@ -114,6 +114,38 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     assert_empty mails
   end
 
+  # What Stripe tells us about sub_1.
+  def stripe_says(status, cancel_at_period_end: false)
+    current = stripe_subscription("sub_1", status:, cancel_at_period_end:)
+    stub_stripe(current)
+    create(:webhooks_incoming_stripe_webhook, data: {"type" => "customer.subscription.updated", "data" => {"object" => JSON.parse(current.to_json)}}).process
+  end
+
+  test "ending a subscription with a declined card neither keeps sending nor gets a new 14 days" do
+    freeze_time
+    subscribe("active")
+    stripe_says("past_due")
+    travel 10.days
+    [true, false, true].each do |ending|
+      stripe_says("past_due", cancel_at_period_end: ending)
+      assert_equal 4.days.from_now, @team.sending_stops_at
+    end
+    travel 5.days
+    assert_not @team.sending_paid_for?
+  end
+
+  test "a card declined on a subscription that is already ending gets 14 days, and paying keeps it to the end" do
+    freeze_time
+    subscription = subscribe("canceling")
+    stripe_says("past_due", cancel_at_period_end: true)
+    assert_equal 14.days.from_now, @team.sending_stops_at
+    assert_equal ["Your card was declined"], mails.map(&:subject)
+    stripe_says("active", cancel_at_period_end: true)
+    assert_equal ["canceling", nil], [subscription.reload.status, @team.sending_stops_at]
+    travel 20.days
+    assert @team.sending_paid_for?
+  end
+
   test "no email to an unverified admin, or when the team doesn't have to pay" do
     @user.update_columns(email_verified_at: nil)
     subscription = subscribe("overdue")
