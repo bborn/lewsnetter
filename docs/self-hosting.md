@@ -173,7 +173,7 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
 - `env.clear.LEWSNETTER_LEGAL_ENTITY` → your company's legal name, used in the terms, privacy policy and DPA (and `LEWSNETTER_LEGAL_ADDRESS` to show its address). Replace or remove the value in the shipped `deploy.yml`
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
-- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional; the shipped config has `"43200"`, 30 days) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 
@@ -261,7 +261,7 @@ env:
     BRAND_ICON: "/brand/icon.png"
 ```
 
-The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later.
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later. A mounted `BRAND_LOGO` other than an SVG is attached to every system email, so it can be at most 1 MB. A symbolic link has to point to a file inside `public/`.
 
 Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 

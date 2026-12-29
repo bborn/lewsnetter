@@ -165,12 +165,10 @@ class SesSender
         rendered =
           begin
             CampaignRenderer.new(
-              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
+              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity,
+              for_send: subscriber.persisted?
             ).call.tap do |result|
-              if subscriber.persisted?
-                raise CampaignSendCheck::TOO_LONG if CampaignSendCheck.too_long?(campaign, result)
-                problems = CampaignSendCheck.content_problems(campaign, result)
-              end
+              problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end
           rescue => e
             Rails.logger.warn(

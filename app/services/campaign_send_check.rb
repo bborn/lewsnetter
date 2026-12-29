@@ -23,10 +23,13 @@ class CampaignSendCheck
     "Add one, then send again."
   FOOTER_LOST = "The footer's unsubscribe link and postal address don't show in the finished email. " \
     "Check the merge tags around the Footer block, then send again."
-  TOO_LONG = "Gmail will cut this email short. With the merge tags filled in it is over 102 KB. " \
-    "Make it shorter, then send again."
   NOT_RENDERED = "This email couldn't be put together for a test recipient, so it wasn't sent. " \
     "Simplify the formatting or merge tags you changed last, then send again."
+  TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them, then send again."
+  TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting, then send again."
+  TOO_LONG = "#{CampaignRenderer::TOO_LONG} Make it shorter, then send again."
+  # What one person's own details can cause.
+  MAYBE_ONE_PERSON = [TOO_MUCH_WORK, TOO_DEEP, TOO_LONG, NOT_RENDERED].freeze
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -81,13 +84,6 @@ class CampaignSendCheck
       problems
     end
 
-    # Gmail hides the end of an email this long, and often the footer with it.
-    # Judged apart from the rest: one person's long details must not stop the
-    # email for everyone else.
-    def too_long?(campaign, rendered)
-      campaign.body_blocks? && rendered.html_bytes > EmailBlocks::GMAIL_CUTS_AT
-    end
-
     private
 
     # The Footer block is the one place where the link and address are known to
@@ -98,7 +94,10 @@ class CampaignSendCheck
       return [NO_POSTAL_ADDRESS] if saved_address(campaign).blank?
 
       shown = Nokogiri::HTML5(rendered.html, max_tree_depth: -1).css("a.footer-link").any? do |link|
-        link["href"] == rendered.unsubscribe_url && PostalAddress.include?(link.parent.xpath(".//text()").map(&:text).join(" "), saved_address(campaign))
+        # The address is on a line of its own. The words of the next line could
+        # change how it reads.
+        link["href"] == rendered.unsubscribe_url &&
+          link.parent.xpath("./text()").any? { |line| PostalAddress.include?(line.text, saved_address(campaign)) }
       end
       shown ? [] : [FOOTER_LOST]
     end
@@ -121,29 +120,39 @@ class CampaignSendCheck
     problems.join(" ").presence
   end
 
-  # A Markdown or MJML email that can't be rendered isn't judged here: the send
-  # records the render error for each recipient. One whose merge tags do too much work is,
-  # because it would hold up the queue for every recipient in turn.
+  # A Markdown or MJML email that can't be rendered isn't judged here: the send records the
+  # render error for each recipient. One whose merge tags do too much work is,
+  # because it would hold up the queue for every recipient in turn. If only the
+  # first recipient's own details cause it, only their email fails, so it has
+  # to happen for someone with no details too.
   def content_problems
     return [] unless @campaign.marketing? || @campaign.body_blocks?
 
-    rendered = render
-    return (@campaign.body_blocks? ? [NOT_RENDERED] : []) unless rendered
-
-    problems = self.class.content_problems(@campaign, rendered)
-    # The blocks alone may be too long already, which is one of their own checks.
-    known = problems.any? { |problem| problem.start_with?("Gmail will cut") }
-    problems << TOO_LONG if !known && self.class.too_long?(@campaign, rendered)
-    problems
-  rescue LimitedLiquid::TooMuchWork => e
-    ["#{e.message} Simplify them, then send again."]
+    problems = problems_for
+    return problems unless (problems & MAYBE_ONE_PERSON).any?
+    problems_for(@campaign.placeholder_preview_subscriber)
   end
 
   private
 
-  def render
-    CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
+  def problems_for(subscriber = nil)
+    rendered = render(subscriber)
+    return self.class.content_problems(@campaign, rendered) if rendered
+    @campaign.body_blocks? ? [NOT_RENDERED] : []
   rescue LimitedLiquid::TooMuchWork
+    [TOO_MUCH_WORK]
+  rescue CampaignRenderer::TooDeep
+    [TOO_DEEP]
+  rescue CampaignRenderer::TooLong
+    # The blocks alone may be too long already, which is one of their own checks.
+    problems = self.class.unfinished_blocks(@campaign)
+    (problems.any? { |problem| problem.start_with?("Gmail will cut") }) ? problems : problems << TOO_LONG
+  end
+
+  # Finding the first recipient can fail too, so that happens in here.
+  def render(subscriber)
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber || sample_subscriber, for_send: true).call
+  rescue LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep, CampaignRenderer::TooLong
     raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
