@@ -15,6 +15,19 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Email Sending/i, @response.body)
   end
 
+  test "show says when the background jobs stand still, and only then" do
+    get account_team_email_sending_path(@team)
+    assert_select "[data-note=jobs-stopped]", false
+    JobWatch.create!(id: 1, reported_at: Time.utc(2026, 12, 29, 14, 2), problem: "x")
+    get account_team_email_sending_path(@team)
+    assert_select "[data-note=jobs-stopped]", /Background jobs are stuck or far behind.*since 29 Dec 14:02/m
+    get rails_health_check_path
+    assert_response :success
+    JobWatch.find(1).over!
+    get account_team_email_sending_path(@team)
+    assert_select "[data-note=jobs-stopped]", false
+  end
+
   # Regression for B8 (deep QA 2026-05-13): the AWS field labels disappeared
   # because the form's `team_ses_configuration` scope didn't resolve a
   # `labels_for` lookup under the `email_sending.fields.*` locale namespace.

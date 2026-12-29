@@ -20,6 +20,9 @@ class Campaign < ApplicationRecord
   # is fine.
   ASSET_MAX_BYTES = 5.megabytes
 
+  # Set by the campaign form. The send itself also writes scheduled_for, with
+  # times that have just passed, so this can't be a rule for every save.
+  attr_accessor :date_picked_by_person
   # 🚅 add attribute accessors above.
 
   belongs_to :team
@@ -78,6 +81,7 @@ class Campaign < ApplicationRecord
   validate :plain_text_requires_markdown_body
   validate :body_blocks_are_valid
   validate :assets_must_be_images_under_max_size
+  validate :picked_date_is_ahead, if: :date_picked_by_person
   # 🚅 add validations above.
 
   # Single-axis invariant for the Format control: a plain-text campaign never
@@ -88,6 +92,7 @@ class Campaign < ApplicationRecord
   before_save :clear_unscheduled_reason
   before_update :cancel_automatic_resume
   before_update :stop_waiting_when_edited
+  before_update :draft_without_date
   before_destroy :keep_while_step_exists, prepend: true
   # 🚅 add callbacks above.
 
@@ -224,13 +229,64 @@ class Campaign < ApplicationRecord
     started
   end
 
+  # Why a campaign wasn't scheduled: `problems` says what to fix.
+  class NotScheduled < StandardError
+    attr_reader :problems
+
+    def initialize(*problems)
+      @problems = problems
+      super(problems.join(" "))
+    end
+  end
+
+  DATE_PASSED = "That time has already passed. Pick a later one."
+  NOBODY_CONFIRMED = "This campaign has no segment, so it would go to every subscribed contact, and nobody confirmed that."
+  CHANGED_SINCE = "Someone changed this campaign's date or who it goes to since you opened the page. Check both, then schedule it again."
+
+  # It goes out at `at`, by ScheduledCampaignDispatchJob. The page and the MCP
+  # tool both come through here. `seen` is the segment and date that were on
+  # the screen of the person who confirmed them. `spread`: over as many days as
+  # the AWS account needs. Without it, one that is bigger than a day's limit
+  # isn't scheduled.
+  #
+  # Raises NotScheduled, or RecordInvalid for one that has started.
+  def schedule!(at:, all_subscribers:, spread: false, seen: nil)
+    # Before the lock, because it renders the email. A change since then is
+    # caught when the campaign starts.
+    problems = CampaignSendCheck.new(self).problems
+    raise NotScheduled.new(*problems) if problems.any?
+    Ses::Pace.refresh(team) unless spread
+
+    with_lock do
+      raise NotScheduled, CHANGED_SINCE if seen && seen != {segment_id: segment_id, scheduled_for: scheduled_for&.to_i}
+      raise NotScheduled, NOBODY_CONFIRMED if segment_id.nil? && !all_subscribers
+      raise NotScheduled, DATE_PASSED if at <= Time.current
+      too_big = daily_limit_problem(later: true) unless spread
+      raise NotScheduled, too_big if too_big
+      update!(status: "scheduled", scheduled_for: at, all_subscribers_confirmed: all_subscribers, spread_over_days: spread)
+    end
+  end
+
   # The person would rather not send it yet. False when it has already started.
+  # A time that is still to come stays on the draft, so that it can be
+  # scheduled again. The lock decides: it can pass while the page is open.
   def unschedule!(reason = nil)
     with_lock do
       next false unless scheduled?
       # Not validated: a campaign whose template is gone can't be valid.
-      assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: reason)
+      assign_attributes(status: "draft", scheduled_for: (scheduled_for unless reason || send_due?), unscheduled_reason: reason)
       save!(validate: false)
+    end
+  end
+
+  # It was due and couldn't go out, so it's a draft again. Nobody may be
+  # looking at its page then.
+  def tell_admins_not_sent(due_at)
+    reason = unscheduled_reason
+    ActiveRecord.after_all_transactions_commit do
+      team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
+        CampaignMailer.not_sent(self, user, reason, due_at).deliver_later
+      end
     end
   end
 
@@ -613,7 +669,9 @@ class Campaign < ApplicationRecord
     return unless self.class.uncached { self.class.scheduled.exists?(id) }
 
     self.status = "draft"
-    self.scheduled_for = nil unless scheduled_for&.future?
+    # A past date that someone just typed is for picked_date_is_ahead to refuse.
+    just_picked = date_picked_by_person && will_save_change_to_scheduled_for?
+    self.scheduled_for = nil unless scheduled_for&.future? || just_picked
     self.unscheduled_reason = scheduled_for_in_database&.past? ? EDITED_WHILE_WAITING : EDITED_AFTER_SCHEDULING
   end
 
@@ -634,6 +692,28 @@ class Campaign < ApplicationRecord
     return if (changed - %w[status scheduled_for all_subscribers_confirmed spread_over_days updated_at]).empty?
     return unless self.class.uncached { self.class.scheduled.exists?(id) }
     assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: EDITED_WHILE_WAITING)
+  end
+
+  # A scheduled campaign without a date would never go out and never say so.
+  # One that has started since it was loaded keeps the date it had.
+  def draft_without_date
+    return unless status_in_database == "scheduled" && scheduled? && scheduled_for.nil? && scheduled_for_in_database
+
+    if self.class.uncached { self.class.scheduled.exists?(id) }
+      self.status = "draft"
+    else
+      restore_scheduled_for!
+    end
+  end
+
+  def picked_date_is_ahead
+    return unless will_save_change_to_scheduled_for?
+
+    if status_in_database.in?(%w[sending sent])
+      errors.add(:base, "The date can't change once a campaign is #{status_in_database}.")
+    elsif scheduled_for&.past?
+      errors.add(:scheduled_for, "has already passed. Pick a later time, or clear it.")
+    end
   end
 
   # The dispatcher's "why this didn't send" note only describes the draft it

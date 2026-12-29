@@ -22,12 +22,11 @@ module Mcp
       private
 
       # Nil when it fits in what the AWS account may send, or is spread.
-      def daily_limit_problem(campaign, arguments, later: false)
+      def daily_limit_problem(campaign, arguments)
         return if arguments["spread_over_days"]
 
         ::Ses::Pace.refresh(campaign.team)
-        problem = campaign.daily_limit_problem(later: later)
-        "#{problem} #{SPREAD_IT}" if problem
+        with_fixes([campaign.daily_limit_problem].compact).first
       end
 
       # Nil when the campaign can go out.
@@ -40,6 +39,7 @@ module Mcp
           case problem
           when CampaignSendCheck::NO_SENDER then "#{problem} #{SET_SENDER}"
           when EmailTemplateCheck::OLD_SAMPLE then "#{problem} #{SET_TEMPLATE}"
+          when ->(text) { ::Ses::DailyLimit.problem?(text) } then "#{problem} #{SPREAD_IT}"
           else problem
           end
         end

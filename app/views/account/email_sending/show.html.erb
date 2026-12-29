@@ -3,6 +3,13 @@
   <% page.body do %>
     <%= render 'account/email_sending/paywall_notice' %>
 
+    <% if (stopped = JobWatch.notice) %>
+      <aside class="campaign-show-callout campaign-show-callout--warn" data-note="jobs-stopped">
+        <strong><%= t('.jobs_stopped.header') %>.</strong>
+        <%= t('.jobs_stopped.description', since: l(stopped.reported_at, format: :short)) %>
+      </aside>
+    <% end %>
+
     <%= render 'account/shared/box', divider: true do |box| %>
       <% box.title t('.header') %>
       <% box.description do %>
