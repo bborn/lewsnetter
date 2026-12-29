@@ -19,7 +19,7 @@ module Mcp
           one can't be sent. Only put text here that belongs in every email.
           Example: <mjml><mj-body>{{body}}<mj-section><mj-column><mj-text><a
           href="{{unsubscribe_url}}">Unsubscribe</a></mj-text></mj-column></mj-section></mj-body></mjml>
-          Other merge tags go in words and links. A picture's address or a style can't have one.
+          Other merge tags go in words and links. A picture's address can't have one.
           Returns warnings: what is wrong with the saved template. Fix them before you use it.
         DESC
         arguments_schema(

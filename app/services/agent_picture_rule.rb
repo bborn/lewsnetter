@@ -1,166 +1,133 @@
 # frozen_string_literal: true
 
-# Which merge tags an agent may put in a campaign's Markdown or MJML, a template
-# or a sequence step. A person decides which details go into the address of a
-# picture, so an agent can't add a tag there, change what a name in one stands
-# for, or write a tag that could turn into markup. What the text already had
-# stays. Emails made of blocks have the same rule in EmailBlocks::Agent.
+# Stops an agent from putting a merge tag in a picture's address by mistake. A
+# person decides which details go there. Used for Markdown, MJML, templates and
+# sequence steps, and for block emails that have such an address already.
 #
-# It looks at the finished HTML. Every tag is swapped for a marker, the email is
-# built, and wherever a marker ends up, a subscriber's details would.
+# It builds the email the way a send does, for two made-up people who have
+# nothing in common, and compares what an email app would load by itself. An
+# address that isn't the same for both has somebody's details in it. What the
+# email had before stays. Nothing is downloaded.
 class AgentPictureRule
   Refused = Class.new(StandardError)
 
-  MARKER = /lwtag[0-9a-f]{16}/
-  # What an email app loads by itself. A link's href is followed by a person.
-  LOADS = %w[src srcset imagesrcset poster background background-url data dynsrc lowsrc href].freeze
-  LINKS = %w[a area mj-button mj-image mj-navbar-link mj-social-element mj-carousel-image].freeze
-  # These print what a tag gives them as it is.
-  PRINTS_SAFELY = %w[unsubscribe_url].freeze
+  TEMPLATE = "<mjml><mj-body>{{body}}</mj-body></mjml>"
+  LOADS = %w[src srcset imagesrcset poster background data dynsrc lowsrc o:href xlink:href].freeze
+  # A person follows any other href.
+  HREF_LOADS = %w[link base image use].freeze
+  CSS_LOADS = /url\(\s*(?:"[^"]*|'[^']*|[^)]*)|@import[^;]*|image-set\([^;}]*/i
 
-  Found = Struct.new(:where, :text)
+  class << self
+    # Raises Refused when `after` has something `before` didn't. `kind` is
+    # :markdown, :mjml or :template.
+    def check!(after, before: nil, kind: :mjml)
+      check_campaigns!(campaign(after, kind), (campaign(before, kind) if before.present?))
+    end
 
-  # Raises Refused when `after` has something `before` didn't. `kind` is
-  # :markdown, :mjml or :template.
-  def self.check!(after, before: nil, kind: :mjml) = new(after, kind).check!(new(before, kind))
+    def check_campaigns!(after, before = nil)
+      now = personal(after)
+      return if now.empty?
+      new = now.keys - (before ? personal(before).keys : [])
+      raise Refused, "a merge tag can't be in the address of a picture: #{now[new.first].squish.truncate(200)}" if new.any?
+    end
 
-  attr_reader :tags
+    private
 
-  def initialize(text, kind)
-    @text = CampaignRenderer.liquid_source(text.to_s)
-    @kind = kind
-    @tags = {}
-    @marked = mark(@text)
-  end
+    def campaign(text, kind)
+      case kind
+      when :markdown then Campaign.new(body_markdown: text, email_template: EmailTemplate.new(mjml_body: TEMPLATE))
+      when :mjml then Campaign.new(body_mjml: text)
+      when :template then Campaign.new(body_markdown: EmailTemplateCheck::SAMPLE_BODY, email_template: EmailTemplate.new(mjml_body: text))
+      end
+    end
 
-  def check!(before)
-    return if tags.empty?
+    # The addresses with details in them, each with how the author would write it.
+    def personal(campaign)
+      text = campaign.body_blocks? ? EmailBlocks.compile(campaign).html : [campaign.body_markdown, campaign.body_mjml, campaign.email_template&.mjml_body].compact.join("\n")
+      words = CampaignRenderer.liquid_source(text).scan(/\{\{.*?\}\}|\{%.*?%\}/m).flat_map { |tag| tag.scan(/[\w-]+\??/) }.uniq
+      return {} if words.empty?
 
-    raise_for(unsafe_tags - before.unsafe_tags) { |message, _| message }
-    raise_for(found - before.found) { |one| "#{one.where}: #{written(one.text).squish.truncate(160)}" }
-    check_names!(before)
-  end
+      # Once with everything filled in and once with only an email address,
+      # because an email can be different for people we know little about.
+      [words, nil].map { |known|
+        one, other = Person::PAIR.map { |ends| loaded(campaign, Person.new(ends, known)) }
+        (one - other).index_with { |address| Person.written(address) }
+      }.reduce(:merge)
+    end
 
-  # Where the tags end up, other than in words and links.
-  def found
-    # In Markdown <{{ url }}> is a link, and HTML is left out.
-    @found ||= [*(unquoted(@marked) unless @kind == :markdown), *look(html || @marked)].uniq
-  end
+    # Empty when it doesn't make an email: then there is nothing to send.
+    def loaded(campaign, person)
+      addresses(CampaignRenderer.new(campaign: campaign, subscriber: person).built_html).uniq
+    rescue EmailBlocks::Worker::Unavailable
+      raise
+    rescue EmailBlocks::Error, Mjml::Parser::ParseError, LimitedLiquid::TooMuchWork
+      []
+    end
 
-  # Tags that can print markup: [message, tag].
-  def unsafe_tags
-    @unsafe_tags ||= nodes.filter_map do |node|
-      message = problem(node)
-      [message, node.raw] if message
+    def addresses(html) = in_page(Nokogiri::HTML5(html, max_tree_depth: -1, max_attributes: -1))
+
+    def in_page(page)
+      page.xpath("//node()").flat_map do |node|
+        # Outlook reads the tags in some comments. They can start in the middle
+        # of a table, and the HTML5 parser would leave those out.
+        next in_page(Nokogiri::HTML4(node.content)) if node.comment? && node.content.match?(/\A\s*\[if/i)
+        next [] unless node.element?
+        css = [node["style"], (node.text if node.name == "style")].compact.flat_map { |rules| rules.scan(CSS_LOADS) }
+        node.attribute_nodes.select { |attribute| loads?(node, attribute) }.map(&:value) + css
+      end
+    end
+
+    def loads?(node, attribute)
+      name = [attribute.namespace&.prefix, attribute.node_name].compact.join(":").downcase
+      case name
+      when "href" then HREF_LOADS.include?(node.name)
+      when "content" then node["http-equiv"].present?
+      else LOADS.include?(name)
+      end
     end
   end
 
-  def values_set = @values_set ||= root ? EmailBlocks::MergeTags.values_set(@text) : []
+  # Stands in for a subscriber. Has a value for every word in the email's tags,
+  # and no two people share one: not its length, its ends, or its number.
+  class Person
+    PAIR = [%w[71 7], %w[482 2934]].freeze
 
-  private
+    # Has a value under any name, too, for {{ address.city }}.
+    class Detail < String
+      def key?(_name) = true
 
-  def raise_for(new)
-    raise Refused, yield(new.first) if new.any?
-  end
-
-  # A name a picture's address uses can't get another value.
-  def check_names!(before)
-    used = found.flat_map { |one| one.text.scan(MARKER) }.uniq.flat_map { |marker| EmailBlocks::MergeTags.names_read(tags.fetch(marker)) }
-    return if used.empty?
-
-    names = values_set.map(&:first)
-    clash = used.include?(nil) ? names.first : (names & used).first
-    return if clash.nil? || (values_set - before.values_set).empty?
-    raise Refused, "the address of a picture uses “#{clash}”, and the email gives that a value of its own. assign, capture and for can't be added or changed then"
-  end
-
-  # Liquid finds the tags, so nothing it reads as one is missed.
-  def mark(text)
-    tokens = Liquid::ParseContext.new.new_tokenizer(text)
-    out = +""
-    while (token = tokens.shift)
-      next out << token unless token.start_with?("{{", "{%")
-      marker = "lwtag#{Digest::SHA256.hexdigest(token).first(16)}"
-      tags[marker] = token
-      out << marker
+      def [](*args) = (args.one? && args.first.is_a?(String)) ? Detail.new("#{self}#{args.first}#{self}") : super
     end
-    out
-  end
 
-  def written(text) = text.gsub(MARKER) { |marker| tags.fetch(marker, marker) }
-
-  # Nil when it doesn't make an email. Then the source is looked at instead.
-  def html
-    return CampaignRenderer.markdown_html(@marked) if @kind == :markdown
-    MjmlCompiler.compile(@marked).presence
-  rescue EmailBlocks::Worker::Unavailable
-    raise
-  rescue EmailBlocks::Error, Mjml::Parser::ParseError
-    nil
-  end
-
-  def look(html)
-    unquoted(html) + Nokogiri::HTML5(html, max_tree_depth: -1, max_attributes: -1).xpath("//node()").flat_map do |node|
-      # Outlook reads the tags in some comments.
-      next look(node.content) if node.comment? && node.content.match?(MARKER)
-      next [] unless node.element?
-      css = [node["style"], (node.text if node.name.in?(%w[style mj-style]))].compact.flat_map { |rules| rules.split(/[;{}]/) }
-      node.attribute_nodes.filter_map { |attribute| Found.new("a merge tag can't be in the address of a picture", attribute.value) if loads?(node, attribute) && attribute.value.match?(MARKER) } +
-        css.grep(MARKER).map { |rule| Found.new("a merge tag can't be in a style, because a style can load a picture", rule.strip) }
+    def self.written(address)
+      start, finish = PAIR.first
+      address.gsub(/#{start}([a-z_][\w-]*?\??)#{finish}/i) { "{{ #{$1.downcase} }}" }
     end
-  end
 
-  def loads?(node, attribute)
-    name = attribute.name.downcase
-    return node.name == "meta" if name == "content"
-    LOADS.include?(name) && !(name == "href" && LINKS.include?(node.name))
-  end
-
-  # A tag in an HTML tag but outside quotes can add attributes of its own.
-  def unquoted(html)
-    html.gsub(/<(style|mj-style)\b.*?<\/\1/mi, "").scan(CampaignRenderer::START_TAG)
-      .select { |tag| tag.gsub(/"[^"]*"|'[^']*'/, "").match?(MARKER) }
-      .map { |tag| Found.new("a merge tag inside an HTML tag has to be in quotes", tag) }
-  end
-
-  # The renderer sends a text Liquid can't read as it is, with no details in it.
-  def root
-    return @root if defined?(@root)
-    @root = begin
-      Liquid::Template.parse(@text, error_mode: :lax).root
-    rescue Liquid::Error
-      nil
+    def initialize(ends, known)
+      @ends = ends
+      @known = known
     end
-  end
 
-  def nodes
-    all = []
-    walk = lambda do |node|
-      all << node if node.is_a?(Liquid::Tag) || node.is_a?(Liquid::Variable)
-      node.nodelist.each(&walk) if node.respond_to?(:nodelist) && node.nodelist
-    end
-    walk.call(root) if root
-    all
-  end
+    def email = detail("email")
 
-  def problem(node)
-    rules = EmailBlocks::MergeTags
-    if node.is_a?(Liquid::Tag)
-      return "{% #{node.tag_name} %} can't be used by an agent" unless rules::ALLOWED.include?(node.tag_name)
-      name = node.is_a?(Liquid::For) ? node.variable_name : node.instance_variable_get(:@to)
-      "#{name} is filled in for you and can't be changed" if name.to_s.match?(rules::RESERVED) || (@kind == :template && name.to_s == "body")
-    else
-      filters = Array(node.filters).map { |filter| Array(filter).first.to_s }
-      return "the raw filter can't be used by an agent" if filters.include?("raw") && !ours?(node, filters)
-      "#{(filters & rules::ESCAPES).first} has to be the last filter" if (filters[0...-1] & rules::ESCAPES).any?
-    end
-  end
+    def name = ("#{detail("first_name")} #{detail("last_name")}" if @known)
 
-  # {{ body | raw }} in a template and {{ unsubscribe_url | raw }} print what the
-  # app itself fills in.
-  def ours?(node, filters)
-    lookup = node.name
-    filters == ["raw"] && lookup.is_a?(Liquid::VariableLookup) && lookup.lookups.empty? &&
-      lookup.name.in?((@kind == :template) ? [*PRINTS_SAFELY, "body"] : PRINTS_SAFELY)
+    def external_id = (detail("external_id") if @known)
+
+    def custom_attributes = Array(@known).index_with { |word| detail(word) }
+
+    def company = nil
+
+    def team = nil
+
+    # Everybody's unsubscribe link is their own.
+    def persisted? = true
+
+    def to_sgid(**) = detail("unsubscribe_url")
+
+    private
+
+    def detail(word) = Detail.new(@ends.join(word))
   end
 end

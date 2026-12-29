@@ -24,7 +24,7 @@ module Mcp
           The subject and preheader of a scheduled email made of blocks can't change here. A person
           takes it off the schedule first.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
-          Merge tags go in words and links. A picture's address or a style can't get a new one.
+          Merge tags go in words and links. A picture's address can't get a new one.
         DESC
         arguments_schema(
           type: "object",

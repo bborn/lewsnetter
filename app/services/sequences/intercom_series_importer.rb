@@ -100,6 +100,14 @@ module Sequences
       end
     end
 
+    # The Markdown each step would get.
+    def bodies
+      entries.flat_map do |entry|
+        export = load_export(entry.fetch("intercom_id"))
+        Array(entry["steps"]).map { |step| email_content(export, step.fetch("email")).first[:body] }
+      end
+    end
+
     private
 
     def entries

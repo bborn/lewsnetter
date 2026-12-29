@@ -43,6 +43,16 @@ module Mcp
           assert_equal ["posts dropped"], row[:changes]
         end
 
+        test "a merge tag in a picture's address is refused, in a dry run too" do
+          export = JSON.parse(EXPORT.read.gsub('"blocks": [', '"blocks": [{"type": "image", "url": "https://cdn.example/{{ email }}.png", "alt": "x"}, '))
+          [true, false].each do |dry_run|
+            assert_no_difference ["Sequence.count", "SequenceStep.count", "Segment.count"] do
+              message = assert_raises(Mcp::Tool::ArgumentError) { invoke(series_json: export, dry_run: dry_run) }.message
+              assert_match(/\ANothing was changed\. .*cdn\.example/, message)
+            end
+          end
+        end
+
         test "a dry run needs no template but checks one that is given" do
           assert_equal "would_create", invoke(email_template_id: nil)[:results].sole[:status]
           assert_raises(ActiveRecord::RecordNotFound) do

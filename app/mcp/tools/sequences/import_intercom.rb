@@ -12,6 +12,8 @@ module Mcp
       # touches the team's sequences_enabled flag. A sequence whose name
       # already exists is skipped.
       class ImportIntercom < Mcp::Tool::Base
+        include Mcp::Tool::PictureRule
+
         tool_name "sequences_import_intercom"
         requires_ability :manage, ::Team
         description "Ports one Intercom Series export into a DRAFT sequence on the calling team, " \
@@ -55,6 +57,7 @@ module Mcp
             email_template_id: arguments["email_template_id"],
             dry_run: dry_run
           )
+          importer.bodies.each { |body| check_pictures("body_markdown" => body) }
           results = importer.call.map { serialize(it) }
           segments_key = dry_run ? :segments_to_create : :segments_created
           {dry_run: dry_run, sequences_enabled: context.team.sequences_enabled?, results: results}
