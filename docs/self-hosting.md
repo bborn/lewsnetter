@@ -134,6 +134,8 @@ LITESTREAM_REPLICA_SECRET_ACCESS_KEY=<r2-secret-key>
 
 You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket, and (for Active Storage uploads on R2) add `cloudflare.r2_uploads.*` to your encrypted credentials (`bin/rails credentials:edit`). See `config/storage.yml`.
 
+**Running more than one copy of the app?** Two copies that write to the same place in the same bucket overwrite each other's backups. Give each copy its own bucket, with a key that can only reach that bucket. If they have to share one, set `env.clear.LITESTREAM_REPLICA_PREFIX` to a different folder name for each copy (for example `staging`). Leave it unset on a copy that already has backups: after a change, the app looks for its backups in the new folder and the old ones stay where they were.
+
 ## Step 5: Edit `config/deploy.yml`
 
 The shipped config is for the hosted Lewsnetter deployment. You'll want to change:
@@ -215,6 +217,12 @@ The hosted Lewsnetter splits `lewsnetter.dev` (marketing) and `app.lewsnetter.de
 
 ```sh
 litestream restore -config /etc/litestream.yml /rails/storage/lewsnetter_production.sqlite3
+```
+
+If you set `LITESTREAM_REPLICA_PREFIX`, put it in front of that command with a slash at the end, which the app otherwise adds for you at boot:
+
+```sh
+LITESTREAM_REPLICA_PREFIX=staging/ litestream restore -config /etc/litestream.yml /rails/storage/lewsnetter_production.sqlite3
 ```
 
 Test this BEFORE you need it. Spin up a second server, restore from R2, verify the restored DB opens cleanly.
