@@ -190,8 +190,12 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_empty CampaignSendCheck.new(@campaign.reload).problems
     assert_empty CampaignSendCheck.new(markdown.reload).content_problems
 
-    # Someone already has it, so the rest of the list can go on.
+    # Slow ones: when there is no time to try them all, it isn't held back.
     others.last.update!(custom_attributes: story)
+    stub_const(CampaignSendCheck, :MORE_SECONDS, -1) { assert_empty CampaignSendCheck.new(@campaign.reload).problems }
+    assert_equal [CampaignSendCheck::TOO_LONG], CampaignSendCheck.new(@campaign.reload).problems
+
+    # Someone already has it, so the rest of the list can go on.
     Delivery.create!(campaign: @campaign, subscriber: subscriber("eve@example.com", "Eve"), status: "sent")
     assert_empty CampaignSendCheck.new(@campaign.reload).problems
   end
@@ -206,13 +210,13 @@ class EmailBlocksTest < ActiveSupport::TestCase
   end
 
   test "the room that the preheader and tracked links take counts toward the limit" do
-    ["", "Back on the shelf", "Bowls & plates " * 40].each do |preheader|
+    ["", "Back on the shelf", "Bowls & plates " * 40, "Bowls\u00a0" * 100].each do |preheader|
       @campaign.preheader = preheader
       renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, for_send: true,
         delivery: Delivery.find_or_create_by!(campaign: @campaign, subscriber: @subscriber, status: "sent"))
       [20, 90, 900].each do |length|
         links = Array.new(40) { |i| %(<a href="https://a.example/#{i}#{"x" * length}">x</a>) }.join
-        html = "<!doctype html><html><head></head><body>#{links}</body></html>"
+        html = "<!doctype html><html><head></head><body>#{links}#{"a\u00a0" * 5_000}</body></html>"
         sent = renderer.send(:inject_tracking, renderer.send(:add_preheader, html, preheader)).bytesize
         assert_includes sent..(sent * 1.1), renderer.send(:sent_size, html), "links of #{length}, preheader of #{preheader.length}"
       end
