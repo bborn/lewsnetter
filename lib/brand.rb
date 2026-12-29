@@ -129,8 +129,8 @@ module Brand
 
     private
 
-    # Without a UTF-8 locale, Ruby reads the environment as ASCII and "Café"
-    # can't be matched.
+    # Without a UTF-8 locale, Ruby reads the environment as raw bytes, and
+    # "Café" can't be joined to other text.
     def setting(key)
       ENV[key].to_s.dup.force_encoding(Encoding::UTF_8).scrub("").strip.presence
     end

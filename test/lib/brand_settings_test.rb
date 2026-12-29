@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 
 class BrandSettingsTest < ActiveSupport::TestCase
   KEYS = %w[BRAND_NAME BRAND_LOGO BRAND_LOGO_DARK BRAND_ICON BRAND_SENDER_NAME BRAND_MCP_NAME
@@ -73,10 +74,16 @@ class BrandSettingsTest < ActiveSupport::TestCase
     end
   end
 
-  test "names outside ASCII work without a UTF-8 locale" do
-    set "LEWSNETTER_COMPANY" => "Café".dup.force_encoding("US-ASCII")
-    Brand.validate!
-    assert_equal "Café", Brand.name
+  # Ruby picks the encoding of the environment when it starts. In a C locale
+  # it hands over raw bytes, which can't be joined to other text.
+  test "names outside ASCII work in a C locale, and a stray byte doesn't stop the boot" do
+    script = 'Brand.validate!; print "\\u2014 " + Brand.name'
+    {"C" => "Café", "C.UTF-8" => "Café\xFF"}.each do |locale, company|
+      out, err, status = Open3.capture3({"LC_ALL" => locale, "LEWSNETTER_COMPANY" => company},
+        RbConfig.ruby, "-r./lib/brand", "-e", script, chdir: Rails.root.to_s)
+      assert status.success?, err
+      assert_equal "— Café", out.dup.force_encoding("UTF-8")
+    end
   end
 
   test "a support address that can't take a sender name is used as it is" do
