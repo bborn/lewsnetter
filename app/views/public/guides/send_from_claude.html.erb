@@ -43,20 +43,20 @@ claude mcp list</code></pre>
     <blockquote><p>Make a segment of subscribers whose plan is "pro". Show me how many match and ten examples before you go on.</p></blockquote>
 
     <h3>Make a template, once</h3>
-    <blockquote><p>Create an email template called "Newsletter". Put {{body}} where the campaign text goes and a link to {{unsubscribe_url}} at the bottom.</p></blockquote>
-    <p>The template is the design around your text, and you can reuse it for every campaign. New teams start with one called “Welcome (sample)”. Don't use that one for real email, because its sample text would go out with yours.</p>
+    <blockquote><p>Create an email template called "Newsletter". Put {{body}} directly inside mj-body, where the campaign text goes, and a link to {{unsubscribe_url}} at the bottom.</p></blockquote>
+    <p>The template is the design around your text, and you can reuse it for every campaign. Templates are written in MJML, a markup language for email, and <code>mj-body</code> is its outer container. If <code>{{body}}</code> sits deeper inside, stray code ends up in the email. New teams start with one called “Welcome (sample)”. Don't use that one for real email, because its sample text would go out with yours.</p>
 
     <h3>Write the draft</h3>
     <blockquote><p>Draft a campaign to that segment announcing our new export feature. Use the "Newsletter" template and send from hello@example.com. Keep it under 200 words. Do not send anything.</p></blockquote>
-    <p>Name the template and the sender address. In our test, a draft without a template could not be sent until one was added, and no sender was chosen until we named one. Read the draft closely too, because the AI fills in details about your product that you did not give it.</p>
+    <p>Name the template and the sender address so neither gets left out. Say what is new, who can use it and where to find it, and give Claude a link. We left those out in our test, so Claude kept the email general and asked us for them. Read the draft closely before you go on.</p>
 
     <h3>Send yourself a test</h3>
     <blockquote><p>Send me a test of that campaign.</p></blockquote>
     <p>Tests only go to members of your team. Open it on your phone and check the links. The reply also tells you if the email still needs a postal address or an unsubscribe link.</p>
 
     <h3>Schedule it</h3>
-    <blockquote><p>Schedule it for Tuesday at 10:00 Central.</p></blockquote>
-    <p>Check the date, time and time zone in the request before you approve it. If the postal address is missing, <%= name %> refuses and says so. You can give Claude the address and ask again.</p>
+    <blockquote><p>Schedule it for Tuesday, January 5 at 10:00 Central.</p></blockquote>
+    <p>Give the full date. When we only said “Tuesday”, Claude asked which one. Check the date, time and time zone in the request before you approve it. If the postal address is missing, <%= name %> refuses and says so. You can give Claude the address and ask again.</p>
 
     <h3>Read the results a day or two later</h3>
     <blockquote><p>How did last week's campaign do? Separate real opens and clicks from scanners.</p></blockquote>
@@ -65,7 +65,7 @@ claude mcp list</code></pre>
     <h2>Stay in control</h2>
     <p>Claude can send real email with this connection, so have it ask you first.</p>
     <ul>
-      <li>Claude Code asks before it uses a tool. Keep that on for every <%= name %> tool that changes something. <code>campaigns_send_now</code>, <code>campaigns_schedule</code> and <code>campaigns_resume_send</code> send email to your list. <code>campaigns_update</code> can change a campaign that is already scheduled, and the <code>sequences_</code> tools can start automated emails.</li>
+      <li>Keep Claude Code in manual mode, shown under the prompt box, so it asks before it uses a tool. You can choose “don't ask again” for tools that only look things up. Keep it asking for every <%= name %> tool that changes something. <code>campaigns_send_now</code>, <code>campaigns_schedule</code> and <code>campaigns_resume_send</code> send email to your list. <code>campaigns_update</code> can change a campaign that is already scheduled, and the <code>sequences_</code> tools can start automated emails.</li>
       <li>Read the audience count before you approve. A sent email cannot be recalled.</li>
       <li>A campaign with no segment goes to everyone. <%= name %> refuses to send or schedule one unless the request confirms that it is for all subscribers.</li>
       <li>Claude reads what your subscribers type, such as names and custom fields. Be more careful if strangers can write into those fields, because text there could try to give Claude instructions.</li>
@@ -75,7 +75,7 @@ claude mcp list</code></pre>
     <p>It cannot connect Amazon SES, manage your suppression list, upload a CSV file or invite teammates. You do those in the web app. <%= name %> has no drag-and-drop email builder and no signup forms. If you want a visual editor and hosted forms, a tool like Flodesk, Kit or Mailchimp will suit you better.</p>
 
     <h2>How we tested this</h2>
-    <p>In December 2026 we connected Claude Code to a test copy of <%= name %> with the command above. We ran the prompts against a test team with a different AI assistant, OpenAI's Codex, and changed this guide to match what happened. Claude may word things differently or take the steps in another order.</p>
+    <p>In December 2026 we ran every prompt on this page with Claude Code (Opus 5.6), connected to a test copy of <%= name %> with sample subscribers. Sending was simulated, so no email went out. We changed the guide to match what happened. Claude may word things differently or take the steps in another order.</p>
 
     <p>Comparing tools? See <a href="<%= sending_cost_path %>">what it costs to send a newsletter</a>.</p>
   </article>
