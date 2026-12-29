@@ -284,6 +284,7 @@ The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop em
   --brand-label-case: none;
   --brand-label-spacing: 0;
   --brand-label-size: 12px;
+  --brand-label-weight: 500;
 
   --brand-button: #1D4ED8;
   --brand-button-hover: #1E40AF;
@@ -335,7 +336,7 @@ The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop em
 | `--brand-border`, `--brand-field-border` | Lines and card edges, and the edges of form fields |
 | `--brand-text`, `--brand-text-muted`, `--brand-label` | Text, quieter text, and table headings with other small labels |
 | `--brand-font`, `--brand-font-mono` | Text, and labels, numbers and code. Set both to use one font everywhere |
-| `--brand-label-case`, `--brand-label-spacing`, `--brand-label-size` | Small labels. `none`, `0` and `12px` turn the spaced capitals into plain text |
+| `--brand-label-case`, `--brand-label-spacing`, `--brand-label-size`, `--brand-label-weight` | Table headings and small labels. `none`, `0` and `12px` turn the spaced capitals into plain text. The weight is a number like `500` |
 
 Any CSS colour works, including see-through ones. Check that text has a contrast of at least 4.5:1 with what is behind it, in both modes. The file is ordinary CSS, so you can add rules of your own, but only the variables are meant to keep working after an upgrade.
 

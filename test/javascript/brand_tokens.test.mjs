@@ -54,6 +54,12 @@ test("see-through classes keep their opacity, and get the tint, not the solid co
   assert.match(css, /background-color: var\(--brand-accent-wash, rgb\(249 115 22 \/ 0\.2\)\)/)
 })
 
+test("a label's weight can be set, other weights can't", () => {
+  const weights = (css) => postcss([brandTokens()]).process(css, {from: undefined}).root.toString().match(/font-weight: [^;}]+/)[0].trim()
+  assert.equal(weights(".eyebrow { text-transform: uppercase; font-weight: 500 }"), "font-weight: var(--brand-label-weight, 500)")
+  assert.equal(weights(".title { font-weight: 600 }"), "font-weight: 600")
+})
+
 test("email previews stay white and other people's widgets are left alone", async () => {
   assert.doesNotMatch((await build("bg-[#fff]")).toString(), /var\(--brand/)
   const widget = ".CodeMirror { color: #000; background: #fff }"

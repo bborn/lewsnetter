@@ -209,6 +209,7 @@ const plugin = () => ({
         }
         if (prop === "text-transform" && decl.value === "uppercase") return void (decl.value = wrap(["--brand-label-case"], "uppercase"))
         if (prop === "letter-spacing" && parseFloat(decl.value) > 0) return void (decl.value = wrap(["--brand-label-spacing"], decl.value))
+        if (prop === "font-weight" && uppercase) return void (decl.value = wrap(["--brand-label-weight"], decl.value))
         if (prop === "font-size" && /^(10px|11px|0?\.65rem)$/.test(decl.value)) return void (decl.value = wrap(["--brand-label-size"], decl.value))
 
         const kind = kindOf(prop)
