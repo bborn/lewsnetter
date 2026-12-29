@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require "active_support"
+require "active_support/core_ext"
+require "uri"
+
+# The hosts an install answers on, from the ALLOWED_HOSTS setting. Unset, the
+# app answers on any host, as it always has. docs/self-hosting.md describes it.
+#
+# Set, Rails' own HostAuthorization turns every other host away with a bare
+# 404, before any part of the app runs. The hosts of BASE_URL, APP_BASE_URL and
+# MARKETING_BASE_URL are always allowed. A team's own link host is allowed only
+# for what the people it emails open.
+#
+# This file is required from config/application.rb and kept out of the
+# autoloader, because an initializer uses it.
+module AllowedHosts
+  class InvalidSetting < StandardError; end
+
+  HOST = /[a-z0-9-]+(?:\.[a-z0-9-]+)*/i
+  HOST_ONLY = /\A#{HOST}\z/
+  ADDRESS = %r{\Ahttps?://#{HOST}(?::\d{1,5})?/?\z}i
+  # BASE_URL comes first: its port wins when two of them share a host.
+  ADDRESS_SETTINGS = %w[BASE_URL APP_BASE_URL MARKETING_BASE_URL].freeze
+
+  HEALTH_CHECK = "/up"
+  UNSUBSCRIBE = "/unsubscribe/"
+  # The unsubscribe page, the tracking links, and images in emails. An image
+  # redirects to the disk path when uploads are kept on the server.
+  RECIPIENT_PATHS = [UNSUBSCRIBE, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
+  # No segment may start with a dot, so ".." can't climb out of public/.
+  FILE_PATH = %r{\A(?:/[\w@-][\w@.-]*)+\z}
+
+  # What every other host gets.
+  REFUSAL = lambda do |env|
+    Rails.logger&.info { "[hosts] 404 for a host not in ALLOWED_HOSTS: #{env["action_dispatch.blocked_hosts"].inspect.first(300)}" }
+    body = "Not Found\n"
+    headers = {"content-type" => "text/plain", "content-length" => body.bytesize.to_s}
+    [404, headers, (env["REQUEST_METHOD"] == "HEAD") ? [] : [body]]
+  end
+
+  # Runs right after HostAuthorization. Replaces what the request says about
+  # its host with the matching address from the settings, so everything after
+  # this, gems included, builds addresses from the settings.
+  class UseConfiguredAddress
+    def initialize(app)
+      @app = app
+      @authorities = AllowedHosts.authorities
+    end
+
+    def call(env)
+      host = env["action_dispatch.authorized_host"].to_s.downcase
+      # Not in the list: a team's link host, or anything at all on /up.
+      env["HTTP_HOST"] = @authorities[host] || host
+      %w[HTTP_X_FORWARDED_HOST HTTP_X_FORWARDED_PORT HTTP_FORWARDED].each { |header| env.delete(header) }
+      @app.call(env)
+    end
+  end
+
+  class << self
+    def on?
+      ENV["ALLOWED_HOSTS"].present?
+    end
+
+    # The address to publish for this install, like "https://app.example.com".
+    # Nil when the setting is off: callers then use the request, as before.
+    def origin
+      uri("BASE_URL").origin if on?
+    end
+
+    # Each allowed host with the port it is served on, if that isn't the usual.
+    def authorities
+      addresses = ADDRESS_SETTINGS.select { |name| ENV[name].present? }.map { |name| uri(name) }
+      port = addresses.first.authority[/:\d+\z/]
+      addresses.reverse.to_h { |address| [address.host, address.authority] }
+        .reverse_merge(entries.to_h { |host| [host.downcase, "#{host.downcase}#{port}"] })
+    end
+
+    # Called when the app boots.
+    def validate!
+      return unless on?
+
+      entries.each.with_index(1) do |entry, position|
+        next if entry.match?(HOST_ONLY)
+
+        raise InvalidSetting, "ALLOWED_HOSTS must be host names separated by commas, like " \
+          "app.example.com,www.example.com, without a scheme, path, port, wildcard or blank entry. " \
+          "Entry #{position} isn't one."
+      end
+
+      raise InvalidSetting, "ALLOWED_HOSTS needs BASE_URL to be set too" if ENV["BASE_URL"].blank?
+
+      ADDRESS_SETTINGS.each do |name|
+        next if ENV[name].blank? || ENV[name].match?(ADDRESS)
+
+        raise InvalidSetting, "#{name} must be an address like https://app.example.com when ALLOWED_HOSTS is set"
+      end
+    end
+
+    def protect(config)
+      config.hosts = authorities.keys
+      config.host_authorization = {exclude: method(:open_to_other_hosts?), response_app: REFUSAL}
+      config.middleware.insert_after ActionDispatch::HostAuthorization, UseConfiguredAddress
+      # Rack::Cors goes to the top of the stack and answers preflights itself.
+      config.middleware.move_before Rack::Cors, ActionDispatch::HostAuthorization
+    end
+
+    private
+
+    # HostAuthorization asks this only about a request it would refuse, so a
+    # request to an allowed host never costs a query.
+    def open_to_other_hosts?(request)
+      reading = %w[GET HEAD].include?(request.get_header("REQUEST_METHOD"))
+      return true if reading && request.path == HEALTH_CHECK
+      return false unless recipient_path?(request, reading)
+
+      [request.get_header("HTTP_HOST"), request.host].uniq.all? { |host| allowed_or_team_host?(host) }
+    end
+
+    def recipient_path?(request, reading)
+      path = request.path
+      return request.get_header("REQUEST_METHOD") == "POST" && path.start_with?(UNSUBSCRIBE) unless reading
+
+      path.start_with?(*RECIPIENT_PATHS) || (path.match?(FILE_PATH) && File.file?("#{Rails.public_path}#{path}"))
+    end
+
+    def allowed_or_team_host?(host)
+      host = host.to_s.sub(/:\d+\z/, "").downcase
+      return false unless host.match?(/\A[a-z0-9.-]+\z/)
+
+      authorities.key?(host) ||
+        Team::SesConfiguration.where("LOWER(unsubscribe_host) = ?", host).exists?
+    end
+
+    def entries
+      ENV["ALLOWED_HOSTS"].split(",", -1).map(&:strip)
+    end
+
+    def uri(name)
+      URI.parse(ENV[name].downcase)
+    end
+  end
+end

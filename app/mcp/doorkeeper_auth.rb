@@ -108,7 +108,8 @@ module Mcp
     # itself, so the two agree behind any chain of proxies.
     def resource_metadata_url(env)
       request = ActionDispatch::Request.new(env)
-      "#{request.protocol}#{request.host_with_port}/.well-known/oauth-protected-resource"
+      origin = AllowedHosts.origin || "#{request.protocol}#{request.host_with_port}"
+      "#{origin}/.well-known/oauth-protected-resource"
     end
   end
 end

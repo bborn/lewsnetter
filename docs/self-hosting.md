@@ -221,6 +221,14 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 
 Add those, push to master, and CI redeploys on every commit.
 
+## Answer only on your own hosts (optional)
+
+| Setting | What it does | Default |
+|---|---|---|
+| `ALLOWED_HOSTS` | Extra host names the app answers on, separated by commas, like `old.example.com,www.example.com`. Any other host gets a plain 404 | Unset: the app answers on any host |
+
+Add it to `env.clear` in `config/deploy.yml`, next to `BASE_URL`, which it needs. The hosts of `BASE_URL`, `APP_BASE_URL` and `MARKETING_BASE_URL` are always allowed, so if you have no others, set `ALLOWED_HOSTS` to the host of `BASE_URL` to turn the check on. A team's own link host keeps working without being listed, but only for what the people it emails open: unsubscribe, tracking links and images. `/up` answers on any host, for health checks. The addresses given to AI clients and to Amazon then always come from `BASE_URL`, never from the request. List names only, without `https://`, a path, a port or `*`; the app refuses to start on anything else. If a proxy in front of the app replaces the `Host` header with a name of its own, list that name too.
+
 ## Your own brand (optional)
 
 These settings put your name, logo, colours and font on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
