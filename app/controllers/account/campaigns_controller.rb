@@ -189,9 +189,10 @@ class Account::CampaignsController < Account::ApplicationController
   # Returns the rendered HTML preview of the campaign, suitable for embedding
   # in an iframe on the edit form.
   #
-  # GET renders the *persisted* campaign state — that's what direct iframe
-  # `src` access loads on first paint and the legacy "Refresh preview" button
-  # depended on. POST accepts the *in-memory* form values from the editor
+  # GET renders the *persisted* campaign state, for opening the preview on its
+  # own. The editor's iframe only uses POST.
+  #
+  # POST accepts the *in-memory* form values from the editor
   # (body_markdown, body_mjml, subject, preheader, email_template_id) and
   # renders without saving, so authors see their changes live without
   # round-tripping through update. Body is read as either JSON or
