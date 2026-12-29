@@ -17,6 +17,8 @@
   # Once its time has come, the page says "Starting" or "Waiting its turn".
   scheduled_label = person_time.long(@campaign.scheduled_for) if @campaign.scheduled_for && !@campaign.send_due?
   schedulable = @campaign.draft? && @campaign.scheduled_for&.future?
+  # Said once, in the "Not scheduled yet" note.
+  edited_since = schedulable && @campaign.unscheduled_reason.in?([Campaign::EDITED_AFTER_SCHEDULING, Campaign::EDITED_WHILE_WAITING])
   date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
@@ -261,7 +263,7 @@
         </aside>
       <% end %>
 
-      <% if @campaign.draft? && @campaign.unscheduled_reason.present? %>
+      <% if @campaign.draft? && @campaign.unscheduled_reason.present? && !edited_since %>
         <aside class="campaign-show-callout campaign-show-callout--warn">
           <strong>Not sent.</strong>
           <%= @campaign.unscheduled_reason %>
@@ -319,7 +321,8 @@
           </aside>
         <% elsif schedulable %>
           <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
-            <strong>Not scheduled yet.</strong>
+            <strong>Not scheduled <%= edited_since ? "any more" : "yet" %>.</strong>
+            <%= "It was edited after it was scheduled." if edited_since %>
             Nothing goes out until you press Schedule. It would go to <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %><%= ", over about #{days_then} days because of your AWS account's daily limit" if too_big_then %>: <%= audience_label %>.
           </aside>
         <% elsif recipient_count > 0 && !too_big_then %>

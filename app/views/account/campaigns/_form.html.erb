@@ -349,7 +349,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             <% end %>
             <p class="campaign-edit-field-hint">
               <% if campaign.status_in_database == "scheduled" %>
-                This campaign is scheduled. A later date moves it. Clearing the date makes it a draft again.
+                This campaign is scheduled. A later date moves it. Clearing the date or changing anything else makes it a draft again.
               <% else %>
                 A date alone doesn't send anything. After you save, press Schedule on the campaign's page.
               <% end %>

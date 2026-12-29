@@ -78,6 +78,25 @@ class CampaignScheduleSystemTest < ApplicationSystemTestCase
     assert_button "Schedule for #{@label}"
   end
 
+  test "scheduling over several days asks first, and the long buttons fit a phone" do
+    cdp "Emulation.setDeviceMetricsOverride", width: 375, height: 667, deviceScaleFactor: 1, mobile: true
+    @team.ses_configuration.update_columns(quota_max_send_24h: 10, quota_sent_last_24h: 0, quota_checked_at: Time.current, aws_account_id: "111122223333")
+    now = Time.current
+    Subscriber.insert_all!(Array.new(100) { |i| {team_id: @team.id, external_id: "p#{i}", email: "p#{i}@example.com", subscribed: true, created_at: now, updated_at: now} })
+    @user.update!(time_zone: "Eastern Time (US & Canada)")
+    c = campaign(scheduled_for: Time.utc(Time.current.year + 2, 11, 28, 17, 30))
+    visit account_campaign_path(c)
+    room = find(".campaign-show-hero__actions").evaluate_script("this.getBoundingClientRect().right")
+    [/\ASchedule for Nov 28, \d+, 12:30 PM, over 12 days\z/, "Send now over 12 days"].each do |label|
+      assert_operator find("button", text: label).evaluate_script("this.getBoundingClientRect().right"), :<=, room
+    end
+    assert page.evaluate_script("document.documentElement.scrollWidth === document.documentElement.clientWidth"), "it scrolls sideways"
+    find("button", text: /\ASchedule for/).click
+    answer "confirm", "goes to 103 subscribers as of now, over about 12 days. Each part goes out by itself. Schedule it?"
+    assert_text "Goes out over about 12 days."
+    assert_equal ["scheduled", true], c.reload.values_at(:status, :spread_over_days)
+  end
+
   test "the longest Schedule button fits a phone" do
     cdp "Emulation.setDeviceMetricsOverride", width: 375, height: 667, deviceScaleFactor: 1, mobile: false
     @user.update!(time_zone: "Eastern Time (US & Canada)")

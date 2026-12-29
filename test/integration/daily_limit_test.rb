@@ -28,14 +28,45 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
   end
 
   def people(count)
-    count -= @team.subscribers.count
+    there = @team.subscribers.count
     now = Time.current
-    Subscriber.insert_all!(Array.new(count) { |i| {team_id: @team.id, external_id: "p#{i}", email: "p#{i}@example.com", subscribed: true, created_at: now, updated_at: now} })
+    Subscriber.insert_all!((there...count).map { |i| {team_id: @team.id, external_id: "p#{i}", email: "p#{i}@example.com", subscribed: true, created_at: now, updated_at: now} })
   end
 
   def scheduler
     perform_enqueued_jobs(only: SendCampaignJob) { ScheduledCampaignDispatchJob.perform_now }
   end
+
+  # A draft for `count` people with 9:00 AM in New York as its date.
+  def dated(count, max: @max)
+    @max = max
+    travel_to Time.utc(2026, 12, 29, 12)
+    @user.update!(time_zone: "Eastern Time (US & Canada)")
+    @at = Time.utc(2027, 1, 5, 14)
+    people(count)
+    campaign(scheduled_for: @at, all_subscribers_confirmed: false)
+  end
+
+  # With what Amazon says now.
+  def page_of(campaign)
+    @team.ses_configuration.reload.update_columns(quota_checked_at: nil)
+    Ses::Pace.refresh(@team)
+    get account_campaign_url(campaign)
+    assert_response :ok
+  end
+
+  def buttons = css_select(".campaign-show-hero__actions form button").map { it.text.strip }
+
+  def confirmation(label) = css_select("button").find { it.text.strip == label }["data-turbo-confirm"]
+
+  # What the page put in that button's form.
+  def form_params(path)
+    css_select("form[action='#{path}']").sole.css("input[type=hidden]").to_h { [it["name"], it["value"]] }
+  end
+
+  def press_form(path) = post(path, params: form_params(path))
+
+  def press_schedule(campaign) = press_form(schedule_account_campaign_path(campaign))
 
   def press(action, campaign, **params)
     post public_send(:"#{action}_account_campaign_url", campaign), params: params
@@ -300,7 +331,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     Ses::Pace.refresh(@team)
     get account_campaign_url(c)
     assert_select "[data-note=too-big]", false
-    assert_select "form button", /Send over 2 days/
+    assert_select "form button", /Send now over 2 days/
     press(:send_now, c)
     assert_match(/Up to 60 people would get this.* It has 40 left now/, flash[:alert])
     assert_equal ["scheduled", []], [c.status, @calls]
@@ -310,8 +341,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     c.update!(spread_over_days: true)
     get account_campaign_url(c)
     assert_select "[data-note=spread]", /Goes out over about 2 days/
-    assert_select "form button", /Send over 3 days/
-    assert_select "form button", text: /Send to 60/, count: 0
+    assert_equal ["Send now over 3 days", "Unschedule"], buttons.first(2)
   end
 
   test "scheduling checks the whole day's limit only, and a spread one starts by itself" do
@@ -334,6 +364,133 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     travel 61.minutes
     scheduler
     assert_equal ["failed", 90, true], [c.reload.status, @calls.size, c.between_parts?]
+  end
+
+  test "a draft with a date that needs several days is scheduled over them, in one press" do
+    c = dated(1200, max: 450)
+    page_of c
+    assert_equal ["Schedule for Jan 5, 9:00 AM, over 3 days", "Send now over 3 days"], buttons.first(2)
+    assert_equal "This campaign starts on Jan 5, 9:00 AM, Eastern Time (US & Canada), and goes to 1,200 subscribers as of now, over about 3 days. Each part goes out by itself. Schedule it?", confirmation(buttons.first)
+    assert_match(/\AThis sends to 1,200 subscribers over about 3 days,.* and ignores the date, Jan 5, 9:00 AM\. The first part goes out now\./, confirmation(buttons.second))
+    assert_select ".campaign-show-callout", {text: /limit|schedule/i, count: 1}
+    assert_select "[data-note=not-scheduled]", /Not scheduled yet\..*It would go to 1,200 subscribers, over about 3 days because of your AWS account's daily limit:/m
+
+    press_schedule c
+    assert_equal ["scheduled", @at, true, true], c.reload.values_at(:status, :scheduled_for, :spread_over_days, :all_subscribers_confirmed)
+    page_of c
+    assert_equal ["Send now over 3 days", "Unschedule"], buttons.first(2)
+    assert_select "[data-note=spread]", /Goes out over about 3 days/
+
+    travel_to @at
+    scheduler
+    assert_equal ["failed", 405, true], [c.reload.status, @calls.size, c.between_parts?]
+  end
+
+  test "the number of days for now and for the date are each their own" do
+    c = dated(80)
+    @used = 100
+    page_of c
+    assert_equal ["Schedule for Jan 5, 9:00 AM", "Send now over 2 days"], buttons.first(2)
+    assert_match(/The first part goes out when enough of today's limit is free again/, confirmation(buttons.second))
+    assert_select "[data-note=too-big]", 0
+    assert_select "[data-note=not-scheduled]", {text: /days/, count: 0}
+    press_schedule c
+    assert_equal ["scheduled", false], c.reload.values_at(:status, :spread_over_days)
+
+    @used = 0
+    page_of c
+    assert_equal ["Send now", "Unschedule"], buttons.first(2)
+    @used = 90
+    c = dated(190)
+    page_of c
+    assert_equal ["Schedule for Jan 5, 9:00 AM, over 3 days", "Send now over 4 days"], buttons.first(2)
+  end
+
+  test "both buttons of a draft with a date do what they say when it needs several days" do
+    c = dated(120)
+    page_of c
+    press_form send_now_account_campaign_path(c)
+    perform_enqueued_jobs(only: SendCampaignJob)
+    assert_equal [true, 90], [c.reload.between_parts?, @calls.size]
+  end
+
+  test "one that grew while the page was open is refused, and then offered over several days" do
+    c = dated(80)
+    page_of c
+    form = form_params(schedule_account_campaign_path(c))
+    people(120)
+    post schedule_account_campaign_url(c), params: form
+    assert_equal "Not scheduled. Up to 120 people would get this, and this AWS account may send 100 emails in 24 hours.", flash[:alert]
+    assert_equal ["draft", @at, false], c.reload.values_at(:status, :scheduled_for, :spread_over_days)
+    follow_redirect!
+    assert_equal "Schedule for Jan 5, 9:00 AM, over 2 days", buttons.first
+    press_schedule c
+    assert_equal ["scheduled", true], c.reload.values_at(:status, :spread_over_days)
+  end
+
+  test "it asks Amazon first, so a limit that went down counts" do
+    c = dated(80)
+    page_of c
+    form = form_params(schedule_account_campaign_path(c))
+    @max = 50
+    travel 2.hours
+    post schedule_account_campaign_url(c), params: form
+    assert_match(/may send 50 emails/, flash[:alert])
+    assert_equal "draft", c.reload.status
+  end
+
+  test "moving the date keeps the choice, and scheduling again asks afresh" do
+    c = dated(120)
+    page_of c
+    press_schedule c
+    patch account_campaign_url(c), params: {campaign: {scheduled_for: "2027-01-06T09:00"}}
+    assert_equal ["scheduled", @at + 1.day, true], c.reload.values_at(:status, :scheduled_for, :spread_over_days)
+
+    post unschedule_account_campaign_url(c)
+    @max = 500
+    travel 2.hours
+    page_of c
+    assert_equal ["Schedule for Jan 6, 9:00 AM", "Send now"], buttons.first(2)
+    press_schedule c
+    assert_equal ["scheduled", false], c.reload.values_at(:status, :spread_over_days)
+  end
+
+  test "a scheduled one that grew says how to spread it" do
+    c = dated(80)
+    page_of c
+    press_schedule c
+    people(120)
+    page_of c
+    assert_equal ["Send now over 2 days", "Unschedule"], buttons.first(2)
+    assert_select "[data-note=too-big]", /To spread it over about 2 days, unschedule it and schedule it again/
+  end
+
+  test "without a limit, or when Amazon doesn't say, a date is as if it fits" do
+    c = dated(120)
+    [-1, 0].each do |max|
+      @max = max
+      page_of c
+      assert_equal ["Schedule for Jan 5, 9:00 AM", "Send now"], buttons.first(2)
+    end
+    @team.ses_configuration.update_columns(quota_max_send_24h: nil, quota_checked_at: nil)
+    Aws.config[:sesv2][:stub_responses][:get_account] = "InternalFailure"
+    get account_campaign_url(c)
+    assert_equal ["Schedule for Jan 5, 9:00 AM", "Send now"], buttons.first(2)
+    press_schedule c
+    assert_equal ["scheduled", false], c.reload.values_at(:status, :spread_over_days)
+  end
+
+  test "an agent's schedule is checked in the same place, and one that fits isn't spread" do
+    c = dated(120)
+    context = Mcp::Tool::Context.new(user: @user, team: @team)
+    schedule = ->(**more) { Mcp::Tools::Campaigns::Schedule.new.invoke(arguments: {"id" => c.id, "scheduled_for" => @at.iso8601, "all_subscribers" => true, **more.stringify_keys}, context: context) }
+    error = assert_raises(Mcp::Tool::ArgumentError) { schedule.call }
+    assert_equal "Not scheduled. Up to 120 people would get this, and this AWS account may send 100 emails in 24 hours. #{Mcp::Tool::SendGuard::SPREAD_IT}", error.message
+    assert_equal ["draft", false], c.reload.values_at(:status, :spread_over_days)
+    assert schedule.call(spread_over_days: true)[:campaign][:spread_over_days]
+    @max = 500
+    travel 2.hours
+    assert_equal false, schedule.call[:campaign][:spread_over_days]
   end
 
   test "the send and resume tools refuse one that is too big, or spread it" do

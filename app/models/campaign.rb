@@ -658,7 +658,9 @@ class Campaign < ApplicationRecord
     return unless self.class.uncached { self.class.scheduled.exists?(id) }
 
     self.status = "draft"
-    self.scheduled_for = nil unless scheduled_for&.future?
+    # A past date that someone just typed is for picked_date_is_ahead to refuse.
+    just_picked = date_picked_by_person && will_save_change_to_scheduled_for?
+    self.scheduled_for = nil unless scheduled_for&.future? || just_picked
     self.unscheduled_reason = scheduled_for_in_database&.past? ? EDITED_WHILE_WAITING : EDITED_AFTER_SCHEDULING
   end
 
