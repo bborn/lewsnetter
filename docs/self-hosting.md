@@ -280,7 +280,7 @@ Good to know:
 
 - Run the jobs in one place only. Any other container that shares the storage volume must not run `bin/jobs` or have `SOLID_QUEUE_IN_PUMA` set.
 - During a deploy the old and the new container run side by side for a short while, so keep room for two of them. One needs about 400 MB at rest and up to 800 MB with a big campaign, an import and Litestream at once.
-- `stop_timeout` gives open requests and running jobs time to end. Docker's default is 10 seconds. A job that is cut off there is marked failed and doesn't run again. A job that is still running 5 seconds after the requests are done goes back in the queue and starts over in the new container.
+- `stop_timeout` gives open requests and running jobs time to end. Docker's default is 10 seconds. A job that is still running 5 seconds after the requests are done goes back in the queue and starts over in the new container; a campaign carries on where it was. A job that is cut off by Docker is marked failed and doesn't run again, except a campaign, which carries on after about 15 minutes.
 - Pages get slower while a job works hard, such as a CSV import. If the jobs stop for good, the app stops too, so that Docker restarts it.
 - Any other value of `SOLID_QUEUE_IN_PUMA` runs the jobs in a separate process inside the web container, which saves little memory.
 
