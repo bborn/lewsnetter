@@ -117,7 +117,7 @@ class CustomerHostsTest < ActionDispatch::IntegrationTest
       ask :get, path, host, "Cookie" => "#{Rails.application.config.session_options[:key]}=forged"
       assert_nil response.headers["set-cookie"], path
       policy = response.headers["content-security-policy"]
-      ["default-src 'none'", "form-action 'none'", "frame-ancestors 'none'", "base-uri 'none'"].each { assert_includes policy, it, path }
+      ["default-src 'none'", "form-action 'self'", "frame-ancestors 'none'", "base-uri 'none'"].each { assert_includes policy, it, path }
       refute_match(/script-src|unsafe|\*/, policy)
       assert_equal "nosniff", response.headers["x-content-type-options"], path
       assert_equal "strict-origin", response.headers["referrer-policy"], path

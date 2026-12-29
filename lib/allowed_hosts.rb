@@ -40,11 +40,12 @@ module AllowedHosts
   # request names only the install's own hosts.
   LINK_HOST_TEAMS = "allowed_hosts.link_host_teams"
 
-  # Fonts and styles are what the unsubscribe page loads.
+  # Fonts and styles are what the unsubscribe page loads, and its button posts
+  # to the page's own address.
   CUSTOMER_HOST_HEADERS = {
     "content-security-policy" => "default-src 'none'; style-src 'self' https://rsms.me https://fonts.googleapis.com; " \
       "font-src 'self' https://rsms.me https://fonts.gstatic.com; img-src 'self' data:; " \
-      "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     "x-content-type-options" => "nosniff",
     # A tracked click tells the shop which site it came from, never the link.
     "referrer-policy" => "strict-origin"
