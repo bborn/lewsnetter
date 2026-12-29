@@ -1140,6 +1140,23 @@ class CampaignRendererTest < ActiveSupport::TestCase
     end
   end
 
+  test "code samples in the words of an email stay as written" do
+    html = render_mjml("Type href='page: one' or href=\"page: two\" in the box")
+    assert_includes Nokogiri::HTML5(html).text, "Type href='page: one' or href=\"page: two\" in the box"
+  end
+
+  test "a link the parser can't read becomes # and the email still renders" do
+    original = Nokogiri::HTML5.method(:fragment)
+    [original.call(""), original.call("<a>")].each do |unreadable|
+      Nokogiri::HTML5.define_singleton_method(:fragment) { |*| unreadable }
+      html = render_mjml(%(<a href="https://example.com/x">go</a>))
+      assert_includes html, 'href="#"'
+      refute_includes html, "https://example.com/x"
+    ensure
+      Nokogiri::HTML5.define_singleton_method(:fragment, original)
+    end
+  end
+
   test "loops of a normal size render, and one that is too long is reported before the send" do
     assert_includes render_mjml("{% for i in (1..3) %}{{ i }},{% endfor %}"), "1,2,3,"
     assert_raises(LimitedLiquid::TooMuchWork) { render_mjml("{% for i in (1..200000) %}{{ i }}{% endfor %}") }
