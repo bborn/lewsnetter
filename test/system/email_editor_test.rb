@@ -366,4 +366,25 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_field "Text size"
     assert_equal "name", js("E.hit.block.props.show")
   end
+
+  test "the footer stays last, and there is only one" do
+    open_editor
+    footer = block("footer")
+    js("E.select(arguments[0])", footer)
+    assert_no_button "Add a block below"
+    within(".blocks") { click_on "Divider" }
+    wait_until { doc["blocks"][-2]["type"] == "divider" }
+    assert_equal footer, doc["blocks"].last["id"]
+
+    within(".blocks") { click_on "Footer" }
+    assert_text "An email has one footer"
+    js("E.select(arguments[0])", footer)
+    within(".blockbar") { click_on "Up" }
+    assert_text "The footer always comes last"
+    within(".blockbar") { click_on "Duplicate" }
+    assert_text "An email has one footer"
+    assert_equal footer, js("E.state.selected")
+    assert_equal [footer], doc["blocks"].select { |b| b["type"] == "footer" }.map { |b| b["id"] }
+    assert_equal footer, saved.body_blocks["blocks"].last["id"]
+  end
 end

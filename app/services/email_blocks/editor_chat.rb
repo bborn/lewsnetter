@@ -9,6 +9,9 @@ module EmailBlocks
     TOOLS = %w[emails_read emails_edit emails_preview emails_block_guide brand_get brand_update campaigns_list team_custom_attribute_schema].freeze
     # These always work on the email that is open, whatever the agent asks.
     THIS_EMAIL = %w[emails_edit emails_preview].freeze
+    # Everything the agent writes goes on the person's screen at once, pictures
+    # included, so what one subscriber's details say must not reach it.
+    WITHHELD = {"emails_preview" => %w[subscriber_id]}.freeze
     # Tool calls in one turn. A person can always say to carry on.
     MAX_STEPS = 40
     # Sets off what the editor adds to a request from what the person wrote.
@@ -63,7 +66,7 @@ module EmailBlocks
     def tools(context)
       Mcp::Tool::Loader.load_all
         .select { |tool| tool.tool_name.in?(TOOLS) && tool.available_to?(context.team) && !tool.hidden_from_in_app_agent? }
-        .map { |tool| Chats::ToolAdapter.adapt(tool, context: context, fixed: tool.tool_name.in?(THIS_EMAIL) ? {"id" => @chat.campaign_id} : {}) }
+        .map { |tool| Chats::ToolAdapter.adapt(tool, context: context, fixed: tool.tool_name.in?(THIS_EMAIL) ? {"id" => @chat.campaign_id} : {}, withheld: WITHHELD.fetch(tool.tool_name, [])) }
     end
 
     # What the model gets for a request: the person's words, then where they

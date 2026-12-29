@@ -110,3 +110,10 @@ test("events that overtook each other are put back in order, and a lost one hold
   send("a", 9, 8); send("b", 0); assert.deepEqual(got.splice(0), ["a8", "a9", "b0"])
   send("a", 7); send("b", 1); assert.deepEqual(got, ["a7", "b1"])
 })
+
+test("an agent's new footer replaces the old one, below what the person added", () => {
+  const from = shop(), old = from.blocks.at(-1).id, next = make("footer")
+  const agent = apply(from, [{op: "remove", id: old}, {op: "insert", block: next, to: {}}]), mine = apply(from, [{op: "insert", block: make("text", {text: "<p>Mine</p>"}), to: {index: from.blocks.length - 1}}])
+  const {doc, kept} = carry(from, agent, mine)
+  assert.deepEqual(kept, []); assert.equal(doc.blocks.at(-1).id, next.id); assert.equal(find(doc, old), null); assert.match(JSON.stringify(doc), /Mine/)
+})

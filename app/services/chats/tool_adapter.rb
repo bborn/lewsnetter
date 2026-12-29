@@ -16,8 +16,9 @@ module Chats
       Mcp::Tool::Loader.load_all.select { |t| t.available_to?(context.team) && !t.hidden_from_in_app_agent? }.map { |t| adapt(t, context: context) }
     end
 
-    # `fixed` arguments are set here. The model isn't told about them and can't change them.
-    def adapt(tool_class, context:, fixed: {})
+    # `fixed` arguments are set here. The model isn't told about them and can't
+    # change them. A call with a `withheld` one is refused.
+    def adapt(tool_class, context:, fixed: {}, withheld: [])
       our_tool = tool_class
       ctx = context
 
@@ -26,7 +27,7 @@ module Chats
 
         # Hand ruby_llm the tool's JSON Schema as is, so the agent sees what
         # an MCP client gets from tools/list.
-        parameters(ToolAdapter.schema_without(our_tool.arguments_schema || EMPTY_ARGUMENTS_SCHEMA, fixed.keys))
+        parameters(ToolAdapter.schema_without(our_tool.arguments_schema || EMPTY_ARGUMENTS_SCHEMA, fixed.keys + withheld))
 
         # ruby_llm calls tool_instance.name to get the wire name. Override
         # the instance method so external clients see our snake_case names.
@@ -43,6 +44,8 @@ module Chats
         # any of them, so the MCP tool's own validation decides.
         define_method(:execute) do |**args|
           string_args = args.transform_keys(&:to_s).merge(fixed)
+          refused = string_args.keys & withheld
+          raise Mcp::Tool::ArgumentError, "#{refused.to_sentence} can't be used here." if refused.any?
           our_tool.new.invoke(arguments: string_args, context: ctx)
         rescue => e
           {error: Mcp::Server.tool_error_message(e, tool_name: our_tool.tool_name)}

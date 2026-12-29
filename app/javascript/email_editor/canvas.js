@@ -152,7 +152,7 @@ export class Canvas {
       const line = !all.length ? r.top + r.height / 2 : index < all.length ? all[index].y : all.at(-1).y + all.at(-1).h
       return {x: r.left, y: line, w: r.width, to: {parent: b.id, column: i, index}}
     }
-    const all = rects(doc.blocks)
+    const all = rects(this.editor.body)
     if (!all.length) return {x: 0, y: 20, w: 300, to: {index: 0}}
     const index = slot(all), r = all[Math.min(index, all.length - 1)]
     return {x: r.x, y: index < all.length ? r.y : r.y + r.h, w: r.w, to: {index}}

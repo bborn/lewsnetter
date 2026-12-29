@@ -24,7 +24,7 @@ module Mcp
             subject: {type: "string", minLength: 1},
             preheader: {type: "string", description: "The line inboxes show after the subject."},
             blocks: {
-              type: "array", minItems: 1, items: {type: "object"},
+              type: "array", minItems: 1, maxItems: 300, items: {type: "object"},
               description: "Top to bottom, each {type, props, style, mobile}, and columns for a columns block. Leave out anything that should follow the brand."
             },
             copy_from: {type: "integer", description: "The id of an email made of blocks to copy. Its sender comes along, its audience doesn't."},
@@ -33,7 +33,12 @@ module Mcp
           }
         )
 
+        # As in app/javascript/email_blocks/document.js. Checked here too, before
+        # anything goes to the one process that knows the rules.
+        MAX_BYTES = 500_000
+
         def call(arguments:, context:)
+          refuse(["blocks: must be under #{MAX_BYTES / 1000} KB"]) if arguments["blocks"].to_json.bytesize > MAX_BYTES
           raise Mcp::Tool::ArgumentError, "Give blocks or copy_from, not both." if arguments["blocks"] && arguments["copy_from"]
 
           original = find_email(context, arguments["copy_from"]) if arguments["copy_from"]

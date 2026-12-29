@@ -52,11 +52,13 @@ module Mcp
 
         private
 
-        # `colors (primary #112233)`. Text only: the agent wrote the values.
+        # "logo url to https://example.com/logo.png", "colors (primary to #112233)".
+        # Every value in full: this is what the person says yes to.
         def changed(key, value)
-          name = key.humanize(capitalize: false)
-          return name unless value.is_a?(Hash) && value.any?
-          "#{name} (#{value.map { |part, to| "#{part.to_s.humanize(capitalize: false)} #{to.nil? ? "back to plain" : to}" }.join(", ").truncate(160)})"
+          name = key.to_s.humanize(capitalize: false)
+          return "#{name} back to plain" if value.nil?
+          return "#{name} to #{value}" unless value.is_a?(Hash)
+          "#{name} (#{value.map { |part, to| changed(part, to) }.join(", ")})"
         end
 
         def scheduled(team) = team.campaigns.scheduled.where.not(body_blocks: nil).count

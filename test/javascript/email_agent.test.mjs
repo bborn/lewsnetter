@@ -3,8 +3,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import {AGENT_OPS, edit, guide, restyle, start} from "../../app/javascript/email_blocks/agent.js"
-import {InvalidEdit, find, merge, validate} from "../../app/javascript/email_blocks/document.js"
-import {BLOCKS} from "../../app/javascript/email_blocks/registry.js"
+import {History, InvalidEdit, apply, find, merge, validate} from "../../app/javascript/email_blocks/document.js"
+import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {PLAIN, contrast, recolor, textOn, roleHex} from "../../app/javascript/email_blocks/brand.js"
 
 const shop = () => ({...JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url))), meta: {subject: "Bowls", preheader: ""}})
@@ -93,4 +93,30 @@ test("the guide covers every block type and every setting", () => {
   }
   assert.match(refusal(() => guide(["video"], PLAIN)), /no block type video/)
   assert.equal(AGENT_OPS.length, 6)
+})
+
+test("an email has one footer, always last, whoever is editing", () => {
+  const doc = shop(), foot = doc.blocks.at(-1).id, first = doc.blocks[0].id, cols = make("columns", {columns: [[], []]})
+  const refused = (ops, words) => { assert.throws(() => apply(doc, ops), (e) => words.test(e.errors[0].message)); }
+  refused([{op: "insert", block: make("footer"), to: {}}], /one footer/)
+  refused([{op: "move", id: foot, to: {index: 0}}], /always comes last/)
+  refused([{op: "move", id: first, to: {after: foot}}], /always comes last/)
+  refused([{op: "insert", block: cols, to: {index: 0}}, {op: "move", id: foot, to: {parent: cols.id, column: 0}}], /outside any columns/)
+  assert.throws(() => edit(doc, [{op: "insert", block: {type: "footer"}}]), /one footer/)
+  assert.throws(() => start([{type: "footer"}, {type: "text", props: {text: "<p>Hi</p>"}}]), /always comes last/)
+  assert.deepEqual(validate(apply(doc, [{op: "remove", id: foot}])), [], "without one it can be saved, not sent")
+})
+
+test("undoing a run that swapped the footer puts the old one back at the end", () => {
+  const h = new History(shop()), old = h.doc.blocks.at(-1).id, run = {by: "agent", run: "r"}
+  h.commit([{op: "remove", id: old}, {op: "insert", block: make("footer"), to: {}}], run)
+  h.commit([{op: "insert", block: make("text", {text: "<p>Mine</p>"}), to: {index: h.doc.blocks.length - 1}}])
+  assert.deepEqual(h.undoRun("r").kept, []); assert.equal(h.doc.blocks.at(-1).id, old); assert.match(JSON.stringify(h.doc), /Mine/)
+})
+
+test("undoing a run keeps a block it had moved into new columns", () => {
+  const h = new History(shop()), moved = h.doc.blocks.find((b) => b.type === "text").id, cols = make("columns", {columns: [[], []]})
+  h.commit([{op: "insert", block: cols, to: {index: 0}}, {op: "move", id: moved, to: {parent: cols.id, column: 0}}], {by: "agent", run: "r"})
+  h.commit([{op: "meta", patch: {subject: "Mine"}}])
+  assert.deepEqual(h.undoRun("r").kept, []); assert.ok(find(h.doc, moved)); assert.equal(find(h.doc, cols.id), null)
 })

@@ -85,6 +85,26 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     refute_includes schema["required"], "id"
   end
 
+  test "it can't read the email as one real subscriber" do
+    reader = @team.subscribers.create!(email: "ada@example.com", name: "Ada", external_id: "a1", subscribed: true)
+    @campaign.update!(subject: "For {{ email }}")
+    preview = EmailBlocks::EditorChat.new(@chat).tools(@ctx).find { |tool| tool.new.name == "emails_preview" }.new
+    refute_includes preview.parameters_schema.to_json, "subscriber_id"
+
+    join
+    [{subscriber_id: reader.id}, {subscriber_id: nil}].each do |asked|
+      stub_replies tool_call(:emails_preview, **asked), "I can't."
+      perform :send_message, content: "Show it as Ada"
+    end
+    stub_replies tool_call(:emails_preview), "There."
+    perform :send_message, content: "Show it"
+
+    results = events.select { |e| e["type"] == "tool_result" }
+    assert_equal [false, false, true], results.map { |e| e["ok"] }
+    assert_match(/subscriber_id can't be used here/, results.first["result_excerpt"])
+    refute_match(/ada@example/, @chat.messages.pluck(:content).join)
+  end
+
   test "a brand change waits for a yes" do
     join
     stub_replies tool_call(:brand_update, colors: {"primary" => "#112233"}), "Your brand is blue now."

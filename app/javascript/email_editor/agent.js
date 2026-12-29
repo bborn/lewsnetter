@@ -110,6 +110,7 @@ export class Agent {
   }
 
   receive(event) {
+    if (event.type === "error") return this.fail(event.content || this.state.draft, event.message)
     const step = event.type === "tool_result" && this.state.items.findLast((i) => i.who === "step" && i.busy)
     this.editor.update({agent: reduce(this.state, event)}); this.watch()
     if (step && event.ok && step.name === "brand_update") this.editor.refreshBrand()

@@ -42,7 +42,9 @@ module Mcp
 
         test "the approval line says it reaches scheduled emails" do
           draft.update_columns(status: "scheduled")
-          assert_equal "Change the brand's colors and logo url, also in 1 scheduled email", Update.new.approval_summary(arguments: {"colors" => {}, "logo_url" => ""}, context: @ctx)
+          arguments = {"colors" => {"primary" => "#112233", "accent" => nil}, "logo_url" => "https://example.com/a/long/path/logo.png?v=2", "logo_tone" => nil}
+          assert_equal "Change the brand's colors (primary to #112233, accent back to plain), logo url to https://example.com/a/long/path/logo.png?v=2, and logo tone back to plain, also in 1 scheduled email",
+            Update.new.approval_summary(arguments: arguments, context: @ctx)
           assert_equal 1, call(Update, name: "New")[:scheduled_emails_changed]
         end
 

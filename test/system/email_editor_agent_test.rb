@@ -118,11 +118,11 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     open_editor
     fill_in "Message to the agent", with: "Make our brand blue"
     click_on "Send"
-    assert_text "Change the brand's colors (primary #112233)?"
+    assert_text "Change the brand's colors (primary to #112233)?"
     assert_nil BrandKit.find_by(team: @team)
     click_on "Yes, do it"
     assert_text "Your brand is blue."
-    assert_no_text "Change the brand's colors (primary #112233)?"
+    assert_no_text "Change the brand's colors (primary to #112233)?"
     wait_until { js("E.look.colors.primary") == "#112233" }
   end
 
