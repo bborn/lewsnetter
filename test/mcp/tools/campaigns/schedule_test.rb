@@ -13,6 +13,8 @@ module Mcp
           @campaign = @team.campaigns.create!(subject: "Schedule Me", status: "draft", body_markdown: "Hello")
         end
 
+        setup { @campaign.update!(sender_address: create(:sender_address, team: @team)) }
+
         test "sets status to scheduled and persists scheduled_for" do
           future = 3.days.from_now.iso8601
           result = Schedule.new.invoke(

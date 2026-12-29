@@ -45,6 +45,34 @@ module Mcp
       assert_equal "lewsnetter", payload.dig("result", "serverInfo", "name")
     end
 
+    # Streamable HTTP: 202 and no body. Codex drops the connection on
+    # anything else.
+    test "notifications and client responses get 202 with an empty body, and nothing on open streams" do
+      io = open_sse(@token)
+      before = io.string.dup
+      [
+        {method: "notifications/initialized"},
+        {method: "notifications/cancelled", params: {requestId: 1, reason: "timeout"}},
+        {method: "notifications/roots/list_changed"},
+        {method: "notifications/not_a_real_one"},
+        {id: 7, result: {}},
+        {id: 8, error: {code: -32601, message: "no"}}
+      ].each do |message|
+        post_mcp(jsonrpc: "2.0", **message)
+        assert_equal [202, "", nil], [response.status, response.body, response.media_type], message.inspect
+      end
+      assert_equal before, io.string.gsub(/: keep-alive \d+\n\n/, "")
+    end
+
+    test "requests, unknown methods and broken JSON still get an answer" do
+      post_mcp(jsonrpc: "2.0", id: 9, method: "ping")
+      assert_equal [200, 9, {}], [response.status, *JSON.parse(response.body).values_at("id", "result")]
+      post_mcp(jsonrpc: "2.0", id: 10, method: "no/such")
+      assert_equal [200, -32601], [response.status, JSON.parse(response.body).dig("error", "code")]
+      post "/mcp/messages", params: "{nope", headers: {"Authorization" => "Bearer #{@token.token}", "Content-Type" => "application/json"}
+      assert_equal [200, -32600], [response.status, JSON.parse(response.body).dig("error", "code")]
+    end
+
     test "tools/list includes team_get_current" do
       post_mcp(jsonrpc: "2.0", id: 2, method: "tools/list")
       assert_response :success

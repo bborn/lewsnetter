@@ -44,7 +44,7 @@ class Account::ChatsControllerTest < ActionDispatch::IntegrationTest
     get account_team_chats_url(@team)
 
     assert_response :success
-    assert_select "div", text: "NO CHATS YET"
+    assert_select "div", text: "No chats yet"
   end
 
   test "the show page renders the conversation and the reply box" do

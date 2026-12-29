@@ -67,6 +67,26 @@ module Mcp
 
       private
 
+      # FastMcp answers every POST with 200 and a JSON content type. The
+      # Streamable HTTP transport wants 202 and no body for a notification or
+      # a response, and strict clients (Codex) drop the connection otherwise.
+      def process_json_request_with_server(request, server)
+        message = parse_message(request)
+        status, headers, body = super
+        return [status, headers, body] unless Server.expects_no_reply?(message)
+
+        [202, {}, []]
+      end
+
+      def parse_message(request)
+        body = request.body.read
+        # A Rack 3 input can only be read once, and the gem reads it next.
+        request.env["rack.input"] = StringIO.new(body)
+        JSON.parse(body)
+      rescue JSON::ParserError
+        nil
+      end
+
       # FastMcp answers an error that escapes request handling with the
       # exception's message. Log it and send a generic one instead.
       def handle_internal_error(error)
@@ -135,6 +155,21 @@ module Mcp
         super
       end
 
+      # A notification gets no answer, not even "Method not found". The gem
+      # knows only notifications/initialized and would send that error, to
+      # the client's open streams too. The rest (cancelled, progress,
+      # roots/list_changed) are about things this server doesn't do.
+      def handle_request(json_str, **)
+        message = begin
+          JSON.parse(json_str)
+        rescue JSON::ParserError, TypeError
+          nil
+        end
+        return if Server.expects_no_reply?(message) && message["method"] != "notifications/initialized"
+
+        super
+      end
+
       # `arguments` must be an object; the gem calls symbolize_keys on it and
       # would otherwise raise and answer with a backtrace.
       def handle_tools_call(params, headers, id)
@@ -148,6 +183,15 @@ module Mcp
     end
 
     module_function
+
+    # Notifications (no id), and the client's responses to our own requests
+    # (the pings on an open stream).
+    def expects_no_reply?(message)
+      return false unless message.is_a?(Hash) && message["jsonrpc"] == "2.0"
+      return !message.key?("id") && message["method"].to_s.start_with?("notifications/") if message.key?("method")
+
+      message.key?("result") || message.key?("error")
+    end
 
     def log_internal_error(where, error)
       detail = if error.is_a?(Exception)

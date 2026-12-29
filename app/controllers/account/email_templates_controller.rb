@@ -1,6 +1,6 @@
 class Account::EmailTemplatesController < Account::ApplicationController
   account_load_and_authorize_resource :email_template, through: :team, through_association: :email_templates,
-    member_actions: [:preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:preview_frame, :replace_sample, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/email_templates
   # GET /account/teams/:team_id/email_templates.json
@@ -101,7 +101,7 @@ class Account::EmailTemplatesController < Account::ApplicationController
   def create
     respond_to do |format|
       if @email_template.save
-        format.html { redirect_to [:account, @email_template], notice: I18n.t("email_templates.notifications.created") }
+        format.html { redirect_to [:account, @email_template], notice: I18n.t("email_templates.notifications.created"), alert: rendering_warning }
         format.json { render :show, status: :created, location: [:account, @email_template] }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -115,12 +115,24 @@ class Account::EmailTemplatesController < Account::ApplicationController
   def update
     respond_to do |format|
       if @email_template.update(email_template_params)
-        format.html { redirect_to [:account, @email_template], notice: I18n.t("email_templates.notifications.updated") }
+        format.html { redirect_to [:account, @email_template], notice: I18n.t("email_templates.notifications.updated"), alert: rendering_warning }
         format.json { render :show, status: :ok, location: [:account, @email_template] }
       else
         format.html { render :edit, status: :unprocessable_entity }
         format.json { render json: @email_template.errors, status: :unprocessable_entity }
       end
+    end
+  end
+
+  # POST /account/email_templates/:id/replace_sample
+  #
+  # Swaps the old sample template's text for a layout with {{body}}. Only
+  # while nobody has edited it.
+  def replace_sample
+    if Teams::SampleTemplate.replace_old!(@email_template)
+      redirect_to [:account, @email_template], notice: "The sample text is gone. Your campaign's text now fills this template."
+    else
+      redirect_to [:account, @email_template], alert: "This template has been edited, so it wasn't changed."
     end
   end
 
@@ -216,6 +228,13 @@ class Account::EmailTemplatesController < Account::ApplicationController
 
   if defined?(Api::V1::ApplicationController)
     include strong_parameters_from_api
+  end
+
+  # What only shows once the template is compiled. The template's page says
+  # the rest every time it's opened.
+  def rendering_warning
+    check = EmailTemplateCheck.new(@email_template)
+    (check.warnings - check.quick_warnings).join(" ").presence
   end
 
   def process_params(strong_params)

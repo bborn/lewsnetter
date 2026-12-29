@@ -38,8 +38,10 @@
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <% end %>
-<meta name="theme-color" content="#EA580C" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#FB923C" media="(prefers-color-scheme: dark)" />
+<% unless Brand.stylesheet %>
+  <meta name="theme-color" content="#EA580C" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#FB923C" media="(prefers-color-scheme: dark)" />
+<% end %>
 
 <%= csrf_meta_tags %>
 
