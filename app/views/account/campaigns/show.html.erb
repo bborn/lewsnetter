@@ -1,3 +1,4 @@
+<%= render "account/campaigns/forget_unsaved" %>
 <%
   recipient_count = @campaign.recipient_count
   segment_name = @campaign.segment&.name
@@ -46,6 +47,9 @@
   <% page.title content_tag(:span, "Campaign overview: #{@campaign.display_subject.presence || 'untitled draft'}", class: "sr-only") %>
   <% page.body do %>
     <%= cable_ready_updates_for @campaign do %>
+      <%# Not when someone presses Send: a campaign that is waiting to start can
+          still go back to draft, and its unsaved text with it. %>
+      <%= render "account/campaigns/forget_unsaved", key: unsaved_campaign_key(@campaign, @campaign.team) unless keep_unsaved_campaign?(@campaign) %>
 
       <%# ============================================================
           Editorial hero — the send moment
@@ -83,6 +87,7 @@
                 </button>
               <% else %>
                 <% confirm_count = recipient_count || "all subscribed team" %>
+                <% ignored_date = " The date you set is ignored." if @campaign.draft? && @campaign.scheduled_for&.future? %>
                 <% if too_big %>
                   <%= button_to "Send over #{spread_days} days →".html_safe,
                         send_now_account_campaign_path(@campaign),
@@ -90,7 +95,7 @@
                         params: { spread_over_days: true },
                         class: "btn-editorial btn-editorial--primary",
                         form: { class: "inline" },
-                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{daily_limit.part(people_to_mail).positive? ? "now" : "when enough of today's limit is free again"}. Continue?" } %>
+                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{daily_limit.part(people_to_mail).positive? ? "now" : "when enough of today's limit is free again"}.#{ignored_date} Continue?" } %>
                 <% end %>
                 <% if fits_in_a_day %>
                   <%= button_to "#{send_label} →".html_safe,
@@ -98,7 +103,7 @@
                         method: :post,
                         class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
                         form: { class: "inline" },
-                        data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                        data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}.#{ignored_date} Cannot be undone. Continue?" } %>
                 <% end %>
               <% end %>
             <% end %>

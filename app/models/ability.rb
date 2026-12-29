@@ -16,7 +16,8 @@ class Ability
       can :manage, User, id: user.id
       can :read, User, id: user.collaborating_user_ids
       can :destroy, Membership, user_id: user.id
-      can :manage, Invitation, id: user.teams.map(&:invitations).flatten.map(&:id)
+      # Invitations come from the admin role (config/models/roles.yml). An invitation carries
+      # the roles an admin chose and its uuid is the accept token, so it is not granted to every member.
 
       can :create, Team
 

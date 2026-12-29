@@ -259,6 +259,32 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "choosing to spread one that is scheduled for later isn't an edit" do
+    people(120)
+    time = 1.day.from_now.change(usec: 0)
+    c = campaign(status: "scheduled", scheduled_for: time)
+    c.update!(spread_over_days: true)
+    assert_equal ["scheduled", time, nil], c.reload.values_at(:status, :scheduled_for, :unscheduled_reason)
+    c.update!(spread_over_days: false, subject: "Something else")
+    assert_equal ["draft", Campaign::EDITED_AFTER_SCHEDULING], c.reload.values_at(:status, :unscheduled_reason)
+  end
+
+  test "the browser keeps someone's unsaved text while a part can still be edited" do
+    people(120)
+    c = campaign
+    kept = -> { get(account_campaign_url(c)) && css_select("[data-controller=forget-unsaved-campaign]").empty? }
+    assert kept.call
+    press(:send_now, c, spread_over_days: true)
+    assert c.between_parts? && kept.call
+    press(:cancel_resume, c)
+    assert !c.between_parts? && kept.call
+    c.update_columns(spread_over_days: false)
+    press(:resume_send, c, spread_over_days: true)
+    assert c.between_parts? && kept.call, "Send the rest over N days"
+    travel(25.hours) { scheduler }
+    assert_equal ["sent", false], [c.reload.status, kept.call]
+  end
+
   test "spread: rows that share an address don't use up the part, or hold up the others" do
     @max = 20
     people(43)
