@@ -26,6 +26,10 @@ module Mcp
       token = Doorkeeper::AccessToken.by_token(match[1])
       return error(env, 401, "Invalid token") unless token&.acceptable?(nil)
 
+      # First use of a renewed token retires the one before it. Doorkeeper does
+      # this for its own controllers, which these requests don't go through.
+      token.revoke_previous_refresh_token!
+
       user = User.find_by(id: token.resource_owner_id)
       return error(env, 401, "Token resource owner not found") if user.nil?
 
