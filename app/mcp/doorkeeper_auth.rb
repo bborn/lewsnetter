@@ -11,6 +11,7 @@ module Mcp
   # can discover the auth flow automatically.
   class DoorkeeperAuth
     JSONRPC_INVALID_TOKEN = -32001
+    LAST_USED_INTERVAL = 1.hour
 
     def initialize(app)
       @app = app
@@ -58,6 +59,8 @@ module Mcp
         return error(env, 401, "Token's user is not a member of the application's team.")
       end
 
+      record_last_use(token)
+
       env["mcp.user"] = user
       env["mcp.team"] = team
       env["mcp.scopes"] = token.scopes.to_a
@@ -66,6 +69,27 @@ module Mcp
     end
 
     private
+
+    # Stamps last_used_at at most once per LAST_USED_INTERVAL, with a single
+    # conditional UPDATE, so most requests do no write (SQLite has one
+    # writer). A failed write is logged and ignored: it must never fail the
+    # request.
+    def record_last_use(token)
+      now = Time.current
+      # The token is already loaded, so a recent stamp costs no statement at
+      # all. The WHERE below only guards two requests racing on a stale one.
+      return if token.last_used_at && token.last_used_at >= now - LAST_USED_INTERVAL
+
+      stale_use_scope(token, now).update_all(last_used_at: now)
+    rescue => e
+      Rails.logger.debug { "[mcp] could not record token last use: #{e.class}: #{e.message}" }
+    end
+
+    def stale_use_scope(token, now)
+      Doorkeeper::AccessToken
+        .where(id: token.id)
+        .where("last_used_at IS NULL OR last_used_at < ?", now - LAST_USED_INTERVAL)
+    end
 
     def error(env, status, message)
       body = {
