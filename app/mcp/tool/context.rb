@@ -11,14 +11,16 @@ module Mcp
       # (config/locales/en/doorkeeper.en.yml).
       WRITE_SCOPES = %w[mcp:write admin].freeze
 
-      attr_reader :user, :team, :scopes
+      attr_reader :user, :team, :scopes, :turn
 
       # `scopes` is nil for the in-app agent, which has no token.
-      def initialize(user:, team:, scopes: nil)
+      # `turn` names the turn of the chat in the email editor that is asking.
+      def initialize(user:, team:, scopes: nil, turn: nil)
         raise ArgumentError, "user is required" if user.nil?
         raise ArgumentError, "team is required" if team.nil?
         @user = user
         @team = team
+        @turn = turn
         @scopes = scopes&.map(&:to_s)&.freeze
         freeze
       end

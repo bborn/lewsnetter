@@ -185,20 +185,30 @@ class EmailEditorTest < ApplicationSystemTestCase
   end
 
   test "an email changed somewhere else asks which one to keep" do
+    ruth = FactoryBot.create(:user, first_name: "Ruth", last_name: "Okafor")
+    elsewhere = ->(changes) { PaperTrail.request(whodunnit: ruth.id) { @campaign.reload.update!(changes) } }
     open_editor
-    @campaign.update!(subject: "From somewhere else")
+    elsewhere.call(subject: "From somewhere else")
     fill_in "Subject", with: "Mine"
-    assert_text "changed this email"
+    assert_text "Ruth Okafor changed this email"
     assert_equal "From somewhere else", @campaign.reload.subject
     click_on "Load the newer version"
     wait_until { js("E.doc.meta.subject") == "From somewhere else" }
     click_on "Undo"
     wait_until { saved.subject == "Mine" }
 
-    @campaign.update!(subject: "Again")
+    elsewhere.call(subject: "Again")
     fill_in "Subject", with: "Still mine"
     click_on "Keep mine"
     wait_until { @campaign.reload.subject == "Still mine" }
+
+    # Changes to different things need no question.
+    wait_until { js("!E.autosave.pending") }
+    elsewhere.call(preheader: "Added by Ruth")
+    fill_in "Subject", with: "Mine again"
+    wait_until { js("E.doc.meta.preheader") == "Added by Ruth" }
+    assert_equal ["Mine again", "Added by Ruth"], [saved.subject, @campaign.preheader]
+    assert_no_selector "dialog[open]"
     assert_empty errors_in_page
   end
 

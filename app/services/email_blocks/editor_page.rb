@@ -14,6 +14,7 @@ module EmailBlocks
 
     def as_json(*)
       {
+        id: @campaign.id,
         email: self.class.email(@campaign),
         **self.class.plan(@campaign),
         from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
@@ -22,11 +23,14 @@ module EmailBlocks
         people: people.map { |person| person.merge(values: person[:values].slice(*tags)) },
         tags: tags,
         images: images,
+        agent: {ready: Llm::Configuration.current.usable?},
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {
           save: @routes.editor_account_campaign_path(@campaign),
           upload: @routes.upload_asset_account_campaign_path(@campaign),
           people: @routes.editor_people_account_campaign_path(@campaign),
+          email: @routes.editor_email_account_campaign_path(@campaign),
+          chat: @routes.editor_chat_account_campaign_path(@campaign),
           test: @routes.test_send_account_campaign_path(@campaign),
           variables: @routes.account_team_variables_path(@team, format: :json),
           audience: @routes.edit_account_campaign_path(@campaign),

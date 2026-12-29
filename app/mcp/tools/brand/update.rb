@@ -32,7 +32,7 @@ module Mcp
         )
 
         def approval_summary(arguments:, context:)
-          "Change the brand's #{arguments.keys.map { |key| key.humanize(capitalize: false) }.to_sentence}#{scheduled_note(context.team)}"
+          "Change the brand's #{arguments.map { |key, value| changed(key, value) }.to_sentence}#{scheduled_note(context.team)}"
         end
 
         def call(arguments:, context:)
@@ -52,6 +52,15 @@ module Mcp
         end
 
         private
+
+        # "logo url to https://example.com/logo.png", "colors (primary to #112233)".
+        # Every value in full: this is what the person says yes to.
+        def changed(key, value)
+          name = key.to_s.humanize(capitalize: false)
+          return "#{name} back to plain" if value.nil?
+          return "#{name} to #{value}" unless value.is_a?(Hash)
+          "#{name} (#{value.map { |part, to| changed(part, to) }.join(", ")})"
+        end
 
         def scheduled(team) = team.campaigns.scheduled.where.not(body_blocks: nil).count
 

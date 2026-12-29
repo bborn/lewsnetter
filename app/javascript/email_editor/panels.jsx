@@ -8,11 +8,12 @@ import {reads} from "../email_blocks/markup.js"
 import {LAYOUTS} from "./layouts.js"
 import {startDrag} from "./drag.js"
 import {Glyph, Seg, Tabs, Thumb, useEditor} from "./parts.jsx"
+import {AgentPanel} from "./agent_panel.jsx"
 import {Control, NumberField, ToggleField} from "./fields.jsx"
 
 export function LeftPanel() {
-  const editor = useEditor(), {left} = editor.state, Panel = {add: Add, outline: Outline, look: Look}[left]
-  return <aside className="left" aria-label="Build"><Tabs label="Build" name="left" value={left} onChange={(k) => editor.update({left: k})} tabs={[["add", "Add"], ["outline", "Outline"], ["look", "Look"]]}><Panel /></Tabs></aside>
+  const editor = useEditor(), {left} = editor.state, Panel = {agent: AgentPanel, add: Add, outline: Outline, look: Look}[left]
+  return <aside className="left" aria-label="Build"><Tabs label="Build" name="left" value={left} onChange={(k) => editor.update({left: k})} tabs={[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]]}><Panel /></Tabs></aside>
 }
 export function RightPanel() {
   const editor = useEditor(), {right, issues} = editor.state, Panel = {design: Design, checks: Checks, versions: Versions}[right]

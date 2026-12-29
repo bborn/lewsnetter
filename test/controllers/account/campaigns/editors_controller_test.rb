@@ -42,12 +42,15 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     requests = {
       open: -> { get editor_account_campaign_url(campaign) },
       people: -> { get editor_people_account_campaign_url(campaign) },
+      email: -> { get editor_email_account_campaign_url(campaign) },
+      chat: -> { get editor_chat_account_campaign_url(campaign) },
+      start_chat: -> { post editor_chat_account_campaign_url(campaign) },
       save: -> { save(campaign, subject: "Taken over", preheader: "Taken over") },
       create: -> { post editor_account_team_campaigns_url(campaign.team) }
     }
     requests.each do |name, request|
       sign_in @user
-      assert_no_difference(["Campaign.count", "PaperTrail::Version.count"], name) { request.call }
+      assert_no_difference(["Campaign.count", "Chat.count", "PaperTrail::Version.count"], name) { request.call }
       assert_equal answers.fetch(name), response.status, name
       assert_redirected_to account_teams_url if response.redirect?
       refute_includes response.body, campaign.subject, name
@@ -65,7 +68,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
   test "another team's email can't be opened or saved" do
     other = FactoryBot.create(:onboarded_user).current_team
     other.update!(email_builder_enabled: true)
-    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, save: 406, create: 404}
+    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404}
   end
 
   test "someone who may only read campaigns can't open, save or create" do
@@ -74,7 +77,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     get account_campaign_url(@campaign)
     assert_response :ok
 
-    assert_shut_out @campaign, {open: 302, people: 302, save: 406, create: 302}
+    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302}
   end
 
   test "a new email opens in the editor without a subject" do
@@ -292,5 +295,87 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
       assert_equal ["#{label} is too long (maximum is 10000 characters)"], response.parsed_body["errors"]
     end
     assert_equal ["s" * 10_000, "p" * 10_000], [@campaign.reload.subject, @campaign.preheader]
+  end
+
+  test "a conversation is the person's own, and starting over makes a new one" do
+    get editor_chat_account_campaign_url(@campaign)
+    assert_equal({"id" => nil, "items" => [], "running" => false}, response.parsed_body)
+
+    model = RubyLLM::ActiveRecord::Model.create!(model_id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", provider: "anthropic")
+    colleague = FactoryBot.create(:onboarded_user)
+    theirs = @campaign.chats.create!(team: @team, user: colleague, model: model)
+    theirs.messages.create!(role: "user", content: "Private")
+    mine = @campaign.chats.create!(team: @team, user: @user, model: model)
+    mine.messages.create!(role: "user", content: "Shorter#{EmailBlocks::EditorChat::CONTEXT}{}")
+    mine.messages.create!(role: "assistant", content: "Done.")
+
+    get editor_chat_account_campaign_url(@campaign)
+    assert_equal mine.id, response.parsed_body["id"]
+    assert_equal [%w[you Shorter], %w[agent Done.]], response.parsed_body["items"].map { |item| item.values_at("who", "text") }
+
+    with_llm_key { post editor_chat_account_campaign_url(@campaign) }
+    assert_response :created
+    assert_not_equal mine.id, response.parsed_body["id"]
+    assert_empty response.parsed_body["items"]
+
+    get account_team_chats_url(@team)
+    refute_includes response.body, account_chat_path(mine)
+    get account_chat_url(mine)
+    assert_redirected_to editor_account_campaign_path(@campaign)
+    assert_difference("Chat.count", -3) { @campaign.destroy! }
+  end
+
+  test "a save that meets newer versions says who made them, and an agent only when no person did" do
+    ruth = FactoryBot.create(:user, first_name: "Ruth", last_name: "Okafor")
+    mine = EmailBlocks::Autosave.revision(@campaign)
+    since = lambda do |revision|
+      save(subject: "Mine", revision: revision)
+      assert_response :conflict
+      answer = response.parsed_body.values_at("agent", "by")
+      get editor_email_account_campaign_url(@campaign, since: revision)
+      assert_equal answer, response.parsed_body.values_at("agent", "by")
+      answer
+    end
+
+    @campaign.update!(body_blocks: blocks("By an agent"))
+    assert_equal [true, nil], since.call(mine)
+
+    ruths = EmailBlocks::Autosave.revision(@campaign.reload)
+    PaperTrail.request(whodunnit: ruth.id) { @campaign.update!(body_blocks: blocks("By Ruth"), preheader: "Ruth's") }
+    assert_equal [false, "Ruth Okafor"], since.call(mine)
+
+    agents = EmailBlocks::Autosave.revision(@campaign.reload)
+    @campaign.update!(body_blocks: blocks("By an agent again"))
+    assert_equal [false, "Ruth Okafor"], since.call(mine), "an agent's save after hers doesn't hide it"
+    assert_equal [false, "Ruth Okafor"], since.call(ruths)
+    assert_equal [true, nil], since.call(agents)
+
+    save(subject: "By me")
+    assert_equal [false, "Ruth Okafor"], since.call(mine), "a colleague is named before me"
+    assert_equal [false, "you"], since.call(agents)
+  end
+
+  test "changes that can't be traced count as a person's" do
+    @campaign.update!(subject: "By an agent")
+    save(subject: "Mine", revision: "unknown")
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
+
+    mine = EmailBlocks::Autosave.revision(@campaign.reload)
+    @campaign.update!(subject: "By an agent, on a date", scheduled_for: 1.day.from_now)
+    save(subject: "Mine", revision: mine)
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
+
+    get editor_email_account_campaign_url(@campaign)
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
+  end
+
+  private
+
+  def with_llm_key
+    original = Llm::Configuration.singleton_class.instance_method(:current)
+    Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key"}) }
+    yield
+  ensure
+    Llm::Configuration.singleton_class.define_method(:current, original)
   end
 end

@@ -11,14 +11,47 @@ module EmailBlocks
     CONTENT = %w[subject preheader body_blocks].freeze
     # Saves by one person within this long become one row in the audit history.
     WINDOW = 10.minutes
+    # How many history rows `changed_by` reads before it gives up.
+    LOOK_BACK = 50
 
     # `state` is :saved, :conflict or :refused.
     Result = Struct.new(:state, :messages, keyword_init: true)
 
     # Names one version of the email's content.
-    def self.revision(campaign)
-      Digest::SHA256.hexdigest(campaign.attributes.slice(*CONTENT).sort.to_json).first(16)
+    def self.revision(campaign) = digest(campaign.attributes.slice(*CONTENT))
+
+    # Who changed the content since the version named `revision`: user ids,
+    # newest first, with nil for an agent. Undoes the history row by row until it
+    # is back at that version. Nil when it can't get there, so nobody takes a
+    # person's work for an agent's.
+    def self.changed_by(campaign, since:)
+      content = campaign.attributes.slice(*CONTENT)
+      return [] if digest(content) == since
+
+      ids = []
+      rows = campaign.versions.reorder(id: :desc).limit(LOOK_BACK)
+      found = rows.find do |version|
+        changes = changes_in(version)&.slice(*CONTENT)
+        break if changes.nil?
+        next if changes.empty?
+
+        ids << version.whodunnit.presence
+        content = content.merge(changes.to_h { |name, (was, _)| [name, Campaign.type_for_attribute(name).deserialize(was)] })
+        digest(content) == since
+      end
+      ids.uniq if found
     end
+
+    def self.digest(content) = Digest::SHA256.hexdigest(content.sort.to_json).first(16)
+
+    # Nil for a row that also holds times, which PaperTrail's YAML won't read
+    # back. That is never only typing.
+    def self.changes_in(version)
+      PaperTrail.serializer.load(version.object_changes)
+    rescue Psych::DisallowedClass
+      nil
+    end
+    private_class_method :digest
 
     # `drafts_only` is for agents: once a person has scheduled an email, what
     # goes out is what they saw.
@@ -73,20 +106,12 @@ module EmailBlocks
     def fold(before, saved)
       return unless before&.event == "update" && before.whodunnit == @whodunnit && before.created_at > WINDOW.ago
 
-      older, newer = [before, saved].map { |version| changes_in(version) }
+      older, newer = [before, saved].map { |version| self.class.changes_in(version) }
       return if older.nil? || newer.nil? || (older.keys - CONTENT).any?
 
       merged = older.merge(newer) { |_, was, now| [was.first, now.last] }
       before.update_columns(object_changes: PaperTrail.serializer.dump(merged))
       saved.delete
-    end
-
-    # Nil for a row that also holds times, which PaperTrail's YAML won't read
-    # back. That is never only typing.
-    def changes_in(version)
-      PaperTrail.serializer.load(version.object_changes)
-    rescue Psych::DisallowedClass
-      nil
     end
   end
 end

@@ -251,6 +251,62 @@ export const copy = (block) => {
   return b
 }
 
+const canon = (value) => JSON.stringify(value, (_, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v)
+export const same = (a, b) => canon(a) === canon(b)
+
+// The settings in `now` after the change from `from` to `to`. A setting that
+// someone else changed since stays theirs, and `clash` says there was one.
+function blend(from = {}, to = {}, now = {}) {
+  const out = {...now}, plain = (v) => v && typeof v === "object" && !Array.isArray(v); let clash = false
+  for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    if (same(from[k], to[k])) continue
+    if ([from[k], to[k], now[k]].every((v) => v === undefined || plain(v))) {
+      const inner = blend(from[k], to[k], now[k]); clash ||= inner.clash
+      if (Object.keys(inner.out).length) out[k] = inner.out; else delete out[k]
+    } else if (same(now[k], from[k])) { if (to[k] === undefined) delete out[k]; else out[k] = to[k] }
+    else if (!same(now[k], to[k])) clash = true
+  }
+  return {out, clash}
+}
+
+// Makes the change from `from` to `to` in `now`, a later version of `from`.
+// What was changed in `now` too is left as it is there. `kept` names those:
+// block ids, "look", "subject" and "preheader".
+export function carry(from, to, now) {
+  if (same(now, from)) return {doc: to, kept: [], changes: same(from, to) ? 0 : 1}
+  const kept = [], shallow = (b) => b && canon({...b, columns: b.columns?.length}); let changes = 0
+  const moved = movedIds(to, from), all = [...walk(to.blocks), ...walk(from.blocks)].map((h) => h.block)
+  // A footer that goes makes way for the other one first.
+  const ids = new Set([...all.filter((b) => b.type === "footer" && !find(to, b.id)), ...all].map((b) => b.id))
+  for (const id of ids) {
+    const next = find(to, id), then = find(from, id), cur = find(now, id)
+    const edited = shallow(next?.block) !== shallow(then?.block) && shallow(cur?.block) !== shallow(next?.block)
+    if (!edited && !moved.has(id)) continue
+    if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (next || cur) kept.push(id); continue }
+    if (!cur && next && then) continue
+    // Never take out columns that now hold something of someone else's.
+    if (!next && cur.block.columns?.flat().some((b) => canon(b) !== canon(find(from, b.id)?.block))) { kept.push(id); continue }
+    const step = []
+    if (!next) step.push({op: "remove", id})
+    else if (!then) step.push({op: "insert", block: next.block.columns ? {...next.block, columns: next.block.columns.map(() => [])} : next.block, to: spot(to, now, next)})
+    else {
+      if (edited) step.push({op: "set", id, block: next.block.columns ? {...next.block, columns: fold(cur.block.columns, next.block.columns.length)} : next.block})
+      if (moved.has(id)) step.push({op: "move", id, to: spot(to, now, next)})
+    }
+    try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }
+  }
+  const look = blend(from.theme, to.theme, now.theme), was = now
+  if (look.clash) kept.push("look")
+  if (!same(look.out, now.theme || {})) now = {...now, theme: look.out}
+  for (const k of ["subject", "preheader"]) {
+    const [a, b, c] = [from, to, now].map((d) => d.meta?.[k] || "")
+    if (a === b || b === c) continue
+    if (a === c) now = {...now, meta: {...now.meta, [k]: b}}; else kept.push(k)
+  }
+  if (now !== was) changes++
+  return {doc: now, kept, changes}
+}
+
 // One history for typing, dragging, settings and agent edits. Each entry is a
 // whole document, so undo can never half-apply.
 export class History {
@@ -277,32 +333,10 @@ export class History {
     if (last === this.index && this.entries[last - 1] && this.entries.filter((e) => e.run === run).length === 1) { this.index--; return {kept: []} }
     const kept = []
     let now = this.doc, changes = 0
-    const shallow = (b) => b && JSON.stringify({...b, columns: b.columns?.length})
     for (let i = last; i > 0; i--) {
       if (this.entries[i].run !== run) continue
-      const a = this.entries[i - 1].doc, z = this.entries[i].doc
-      const moved = movedIds(a, z), all = [...walk(a.blocks), ...walk(z.blocks)].map((h) => h.block)
-      // A footer that goes makes way for the other one first.
-      const ids = new Set([...all.filter((b) => b.type === "footer" && !find(a, b.id)), ...all].map((b) => b.id))
-      for (const id of ids) {
-        const was = find(a, id), then = find(z, id), cur = find(now, id), edited = shallow(was?.block) !== shallow(then?.block)
-        if (!edited && !moved.has(id)) continue
-        if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (was || cur) kept.push(id); continue }
-        if (!cur && was && then) continue
-        // Never take out columns that now hold something of the person's.
-        if (!was && cur.block.columns?.flat().some((b) => JSON.stringify(b) !== JSON.stringify(find(z, b.id)?.block))) { kept.push(id); continue }
-        const step = []
-        if (!was) step.push({op: "remove", id})
-        else if (!then) step.push({op: "insert", block: was.block.columns ? {...was.block, columns: was.block.columns.map(() => [])} : was.block, to: spot(a, now, was)})
-        else {
-          if (edited) step.push({op: "set", id, block: was.block.columns ? {...was.block, columns: fold(cur.block.columns, was.block.columns.length)} : was.block})
-          if (moved.has(id)) step.push({op: "move", id, to: spot(a, now, was)})
-        }
-        try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }
-      }
-      const theme = JSON.stringify(a.theme) !== JSON.stringify(z.theme) && JSON.stringify(now.theme) === JSON.stringify(z.theme)
-      const meta = Object.fromEntries(Object.keys(z.meta || {}).filter((k) => a.meta?.[k] !== z.meta[k] && now.meta?.[k] === z.meta[k]).map((k) => [k, a.meta?.[k]]))
-      if (theme || Object.keys(meta).length) { now = {...now, theme: theme ? a.theme : now.theme, meta: {...now.meta, ...meta}}; changes++ }
+      const step = carry(this.entries[i].doc, this.entries[i - 1].doc, now)
+      now = step.doc; kept.push(...step.kept); changes += step.changes
     }
     for (const e of this.entries) if (e.run === run) e.run = null
     if (changes) this.commit([{op: "replace", doc: now}], {label: "Undid the agent’s work, kept yours"})

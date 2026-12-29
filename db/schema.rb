@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_141943) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -185,6 +185,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.boolean "cancelled", default: false, null: false
     t.string "claim_token"
     t.datetime "claimed_until"
+    t.integer "campaign_id"
+    t.index ["campaign_id"], name: "index_chats_on_campaign_id"
     t.index ["claimed_until"], name: "index_chats_on_claimed_until", where: "claim_token IS NOT NULL"
     t.index ["ruby_llm_model_id"], name: "index_chats_on_ruby_llm_model_id"
     t.index ["team_id", "user_id"], name: "index_chats_on_team_id_and_user_id"

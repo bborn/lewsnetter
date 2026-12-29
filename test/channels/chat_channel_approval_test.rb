@@ -242,21 +242,45 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     assert_not Campaign.exists?(@campaign.id)
   end
 
-  test "each turn reads the team again" do
-    @chat.team # read and remembered
-    names = []
+  # Replaces what a turn may use with what the block returns.
+  def with_adapted_tools(tools)
     Chats::ToolAdapter.singleton_class.alias_method(:adapt_all_for_real, :adapt_all)
-    Chats::ToolAdapter.define_singleton_method(:adapt_all) do |context:|
-      names << context.team.name
-      []
-    end
-    stub_replies "Hello."
-    ["Before", "After"].each do |name|
-      Team.find(@team.id).update!(name: name)
-      perform :send_message, content: name
-    end
-    assert_equal ["Before", "After"], names
+    Chats::ToolAdapter.define_singleton_method(:adapt_all) { |context:| tools.call(context) }
+    yield
   ensure
     Chats::ToolAdapter.singleton_class.alias_method(:adapt_all, :adapt_all_for_real)
+  end
+
+  test "each turn has only the tools of that turn, with the team as it is then" do
+    @chat.team # read and remembered
+    used = []
+    tool = lambda do |name, context|
+      Class.new(RubyLLM::Tool) do
+        description name
+        define_method(:name) { name }
+        define_method(:execute) { "#{name} for #{context.team.name}".tap { |result| used << result } }
+      end.new
+    end
+    offered = %w[stays goes]
+
+    with_adapted_tools(->(context) { offered.map { |name| tool.call(name, context) } }) do
+      Team.find(@team.id).update!(name: "Before")
+      stub_replies tool_call(:stays), tool_call(:goes), "Done."
+      perform :send_message, content: "First"
+      assert_equal ["stays for Before", "goes for Before"], used
+
+      used.clear
+      offered = %w[stays]
+      Team.find(@team.id).update!(name: "After")
+      stub_replies tool_call(:stays), tool_call(:goes), "Done."
+      perform :send_message, content: "Second"
+      assert_equal ["stays for After"], used
+
+      used.clear
+      offered = []
+      stub_replies tool_call(:stays), "Done."
+      perform :send_message, content: "Third"
+      assert_empty used
+    end
   end
 end

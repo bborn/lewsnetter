@@ -247,6 +247,10 @@ Rails.application.routes.draw do
           member do
             get :editor, to: "campaigns/editors#show"
             get "editor/people", to: "campaigns/editors#people", as: :editor_people
+            # The email as saved, and the chat with the agent about it.
+            get "editor/email", to: "campaigns/editors#email", as: :editor_email
+            get "editor/chat", to: "campaigns/editors#chat", as: :editor_chat
+            post "editor/chat", to: "campaigns/editors#start_chat"
             patch :editor, to: "campaigns/editors#update"
             post :send_now
             post :resume_send
