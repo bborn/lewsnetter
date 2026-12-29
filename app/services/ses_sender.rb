@@ -46,9 +46,10 @@ class SesSender
   # campaign already existed (another run got there first). Nothing was sent.
   # `refused`: subscribers not mailed because the team has something to fix
   # first; `refusal` says what, and `retry_later` that it should pass by itself.
+  # `interrupted`: the app is stopping. Nobody in `refused` was mailed.
   # `failed`: hashes of subscriber, error and kind (Delivery::FAILURE_KINDS).
   Result = Struct.new(:message_ids, :failed, :suppressed, :delivery_write_errors, :already_delivered,
-    :refused, :refusal, :retry_later, keyword_init: true) do
+    :refused, :refusal, :retry_later, :interrupted, keyword_init: true) do
     # The people who may or may not have been mailed.
     def unconfirmed = failed.select { |failure| failure[:kind] == "unknown" }.map { |failure| failure[:subscriber] }
   end
@@ -86,7 +87,8 @@ class SesSender
 
     # campaign: Campaign with a sender_address + body
     # subscribers: enumerable of Subscriber records
-    def send_bulk(campaign:, subscribers:, preview_identity: nil)
+    # stopping: called before each email; true when the app is shutting down
+    def send_bulk(campaign:, subscribers:, preview_identity: nil, stopping: nil)
       subscribers = Array(subscribers)
       check_preview_identity!(campaign, subscribers, preview_identity) if preview_identity
       if subscribers.empty?
@@ -137,12 +139,19 @@ class SesSender
       refused = []
       refusal = nil
       retry_later = false
+      interrupted = false
       unknown_in_a_row = 0
       unverified = []
       unverified_in_a_row = 0
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
+        if stopping&.call
+          interrupted = true
+          refused = subscribers.drop(index)
+          break
+        end
+
         # A campaign only ever mails its own team's subscribers. The audience
         # query already scopes by team; this is the last check before SES, so
         # a scoping bug upstream can't mail another tenant's list.
@@ -206,6 +215,12 @@ class SesSender
               break
             end
           end
+
+        if delivery && !campaign.sequence? && address_taken?(delivery, subscriber)
+          discard_delivery(delivery)
+          already_delivered << subscriber
+          next
+        end
 
         # Test sends and previews go to the author, who may still be writing
         # the footer, so only a real recipient's email has to pass the check.
@@ -350,7 +365,8 @@ class SesSender
         already_delivered: already_delivered,
         refused: refused,
         refusal: refusal,
-        retry_later: retry_later
+        retry_later: retry_later,
+        interrupted: interrupted
       )
     end
 
@@ -434,11 +450,31 @@ class SesSender
       raise AlreadyDelivered
     end
 
+    # One address can be on two subscriber rows. SendCampaignJob sends to one of
+    # them, but it knows only its own run's, and a stalled run may be sending
+    # to the other right now. Of two that start together, the older row goes.
+    def address_taken?(delivery, subscriber)
+      twins = Subscriber.where(team_id: subscriber.team_id).with_email(subscriber.email).where.not(id: subscriber.id).ids
+      return false if twins.empty?
+      Delivery.where(campaign_id: delivery.campaign_id, subscriber_id: twins)
+        .where("status != 'preparing' OR id < ?", delivery.id).exists?
+    end
+
     # For someone who wasn't mailed and still should be. A row that can't be
     # removed goes back to "preparing", which the next run mails. If that fails
     # too, they count as "not confirmed".
+    #
+    # If another run has finished the campaign meanwhile, no next run comes. The
+    # row stays, as the only sign of this person.
     def discard_delivery(delivery)
-      with_database_retries { delivery&.destroy! }
+      return if delivery.nil?
+      with_database_retries do
+        Delivery.transaction do
+          next unless Delivery.in_progress.exists?(delivery.id)
+          next delivery.destroy! unless Campaign.where(id: delivery.campaign_id, status: "sent").exists?
+          Delivery.where(id: delivery.id).close_unsent!
+        end
+      end
     rescue => e
       Rails.logger.error("[SesSender] couldn't remove Delivery id=#{delivery.id}: #{e.class}: #{e.message}")
       back_to_preparing(delivery)
