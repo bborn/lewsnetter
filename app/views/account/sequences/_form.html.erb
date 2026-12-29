@@ -22,31 +22,30 @@
     <%= f.text_field :name, autofocus: true, required: true, class: input %>
   </div>
 
-  <div class="grid grid-cols-2 gap-4">
-    <div>
-      <%= f.label :trigger_type, "Trigger", class: lbl %>
-      <%= f.select :trigger_type, [["Tracked event", "event"], ["Enters a segment", "segment"], ["Signs up with a form", "form"]], {}, class: input %>
+  <div data-controller="shown-for" class="space-y-6">
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <%= f.label :trigger_type, "Trigger", class: lbl %>
+        <%= f.select :trigger_type, [["Tracked event", "event"], ["Enters a segment", "segment"], ["Signs up with a form", "form"]], {}, class: input, data: {shown_for_target: "choice", action: "shown-for#show"} %>
+      </div>
+      <div>
+        <%= f.label :status, class: lbl %>
+        <%= f.select :status, Sequence::STATUSES.map { |s| [s.humanize, s] }, {}, class: input %>
+      </div>
     </div>
-    <div>
-      <%= f.label :status, class: lbl %>
-      <%= f.select :status, Sequence::STATUSES.map { |s| [s.humanize, s] }, {}, class: input %>
-    </div>
-  </div>
 
-  <div class="grid grid-cols-2 gap-4">
-    <div>
+    <%= tag.div data: {shown_for_target: "part", shown_for_value: "event"}, hidden: sequence.trigger_type != "event" do %>
       <%= f.label :trigger_event_name, "Event name", class: lbl %>
       <%= f.text_field :trigger_event_name, placeholder: "signed_up", class: "#{input} font-mono" %>
-      <p class="<%= help %>">Used when the trigger is a tracked event.</p>
-    </div>
-    <div>
+      <p class="<%= help %>">It starts when your app tracks this event.</p>
+    <% end %>
+    <%= tag.div data: {shown_for_target: "part", shown_for_value: "segment"}, hidden: sequence.trigger_type != "segment" do %>
       <%= f.label :trigger_segment_id, "Trigger segment", class: lbl %>
       <%= f.select :trigger_segment_id, segments, {include_blank: "—"}, class: input %>
-      <p class="<%= help %>">Used when the trigger is a segment. Checked hourly.</p>
-    </div>
+      <p class="<%= help %>">Checked hourly.</p>
+    <% end %>
+    <%= tag.p "Pick this sequence on the sign-up form. It starts when somebody confirms their address.", class: help, data: {shown_for_target: "part", shown_for_value: "form"}, hidden: sequence.trigger_type != "form" %>
   </div>
-
-  <p class="<%= help %>">With "Signs up with a form", pick this sequence on the sign-up form. It starts when somebody confirms their address.</p>
 
   <div class="grid grid-cols-2 gap-4">
     <div>
