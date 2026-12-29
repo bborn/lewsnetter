@@ -111,7 +111,7 @@ Once approved your daily quota jumps from 200 to 50,000 (and grows automatically
 
 ### Campaigns bigger than the daily quota
 
-Amazon counts what the account sent in the last 24 hours and refuses everything above the quota, sequences included. So Lewsnetter asks Amazon how much is left before a campaign starts, and doesn't start one that doesn't fit. The campaign page then offers **Send over N days**: as much a day as the account may send, keeping 10% free for sequences and test sends. Each part goes out by itself, 24 hours after the one before, and nobody gets the campaign twice. **Pause** stops that. Agents pass `spread_over_days: true`.
+Amazon counts what the account sent in the last 24 hours and refuses everything above the quota, sequences included. So Lewsnetter asks Amazon how much is left before a campaign starts, and doesn't start one that doesn't fit. The campaign page then offers **Send over N days**: as much a day as the account may send, keeping 10% free for sequences and test sends. Each part goes out by itself, 24 hours after the one before, and nobody gets the campaign twice. **Pause** stops that. A campaign with a date still to come offers **Schedule for (date), over N days** in the same way, when it is bigger than a whole day's quota. Agents pass `spread_over_days: true`.
 
 ## What every marketing email must have
 

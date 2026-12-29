@@ -30,6 +30,7 @@ class ChatChannel < ApplicationCable::Channel
   MOVED_ON_NOTE = "The user sent a new message instead of approving this call, so it did not run."
 
   MAX_LENGTH = 8_000
+  TOO_LONG = "That message is too long. Keep it under #{MAX_LENGTH.to_fs(:delimited)} characters."
   BUSY = {
     chat: "This chat is still working on the last message. Wait for it to finish, then send this again.",
     person: "You already have #{Chats::Turns::PER_PERSON} chats working on something. Wait for one to finish, then send this again.",
@@ -61,7 +62,7 @@ class ChatChannel < ApplicationCable::Channel
 
     content = data["content"].to_s
     return if content.blank?
-    return refuse("That message is too long. Keep it under #{MAX_LENGTH.to_fs(:delimited)} characters.", content) if content.length > MAX_LENGTH
+    return refuse(TOO_LONG, content) if content.length > MAX_LENGTH
 
     full = Chats::Turns.run(@chat) { take_turn(content) }
     refuse(BUSY.fetch(full), content) if full
@@ -174,6 +175,9 @@ class ChatChannel < ApplicationCable::Channel
     tools = Chats::ToolAdapter.adapt_all(context: ctx)
 
     @chat.with_instructions(system_prompt(ctx))
+    # with_tools adds, and the chat is the same one for every turn of this
+    # subscription. nil clears what the last turn had.
+    @chat.with_tools(nil)
     @chat.with_tools(*tools) if tools.any?
 
     @streamed_message_id = nil

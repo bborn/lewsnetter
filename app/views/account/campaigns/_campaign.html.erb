@@ -39,7 +39,7 @@
       <% if date_label != "Created" %>
         <span class="block font-mono text-[10px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400"><%= date_label %></span>
       <% end %>
-      <span class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400"><%= l(date_value.to_datetime, format: :short) if date_value %></span>
+      <span class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400"><%= (date_label == "Scheduled") ? person_time.short(date_value) : l(date_value.to_datetime, format: :short) if date_value %></span>
     </td>
     <%# 🚅 super scaffolding will insert new fields above this line. %>
     <td class="buttons max-[480px]:hidden">

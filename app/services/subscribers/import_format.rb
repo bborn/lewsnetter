@@ -65,7 +65,10 @@ class Subscribers::ImportFormat
   def initialize(columns, filename: "")
     @columns = columns.map(&:to_sym)
     @filename = plain(filename)
-    @seen = Hash.new { |seen, column| seen[column] = {known: false, unknown: []} }
+    # The name that Mailchimp itself gives to the file of who unsubscribed.
+    @mailchimps_unsubscribed = filename.match?(/\Aunsubscribed_.*export/i)
+    @seen = Hash.new { |seen, column| seen[column] = {known: false, unknown: [], regions: false} }
+    @dated = false
   end
 
   attr_reader :columns
@@ -77,13 +80,16 @@ class Subscribers::ImportFormat
   def ours? = false
 
   # Call with every row before the first verdict: one row alone doesn't tell
-  # what a status column is about.
+  # what a status column is about, or a date column without a date.
   def survey(row)
-    status_columns.each do |column|
+    @dated ||= date_columns.any? { row[it].present? }
+    possible_status_columns.each do |column|
       next if row[column].blank?
 
       seen = @seen[column]
-      if meaning(column, row[column]) == :unknown
+      if column == state_column && Subscribers::Regions.include?(row[column])
+        seen[:regions] = true
+      elsif meaning(column, row[column]) == :unknown
         seen[:unknown] |= [row[column].to_s.strip] if seen[:unknown].size < 3
       else
         seen[:known] = true
@@ -92,9 +98,9 @@ class Subscribers::ImportFormat
   end
 
   # A column that has the name of a status and is about something else, with
-  # some of its values: "State" with California and Texas. Nil if there's none.
+  # some of its values: "State" with Bavaria. Nil if there's none.
   def misleading_column
-    @seen.find { |_, seen| !seen[:known] }&.then { |column, seen| [column, seen[:unknown]] }
+    @seen.find { |column, seen| !seen[:known] && !address?(column) }&.then { |column, seen| [column, seen[:unknown]] }
   end
 
   def identifies_people? = email_column.present? || external_id_column.present?
@@ -139,15 +145,22 @@ class Subscribers::ImportFormat
       meaning
     end
     said << :unsubscribed if YES_NO[plain(row[email_disabled_column])] == :subscribed
+    # Anything written there counts, also a date we can't read.
+    said << :unsubscribed if row[unsubscribed_column].present?
+    said << :bounced if row[cleaned_column].present?
     said.concat(whole_file)
     status = said.max_by { WEAKEST_FIRST.index(it) }
     at = {unsubscribed: unsubscribed_column, bounced: cleaned_column}[status]
     Verdict.new(status:, at: past_time(row[at]), unknown:)
   end
 
-  # The columns that hold a status.
-  def status_columns
-    @status_columns ||= begin
+  # The columns that hold a status. Only right after the survey.
+  def status_columns = possible_status_columns.reject { address?(it) }
+
+  private
+
+  def possible_status_columns
+    @possible_status_columns ||= begin
       named = [subscribed_column, *columns.select { plain(it).in?(STATUS) }].compact
       # Kit calls it "State". So does an address, so it only counts when
       # nothing else in the file says who is subscribed.
@@ -156,7 +169,10 @@ class Subscribers::ImportFormat
     end
   end
 
-  private
+  # A "State" with nothing but states and provinces.
+  def address?(column)
+    column == state_column && @seen.key?(column) && @seen[column] == {known: false, unknown: [], regions: true}
+  end
 
   def meaning(column, value)
     ((column == subscribed_column) ? YES_NO : STATUSES).fetch(plain(value), :unknown)
@@ -164,16 +180,19 @@ class Subscribers::ImportFormat
 
   # Next to a value we don't know, such as "trial", it can be a subscription
   # to a product that was cancelled, and not the emails.
-  def about_a_plan?(value) = plain(value).in?(%w[cancelled canceled]) && @seen.any? { |_, seen| seen[:unknown].any? }
+  def about_a_plan?(value) = plain(value).in?(%w[cancelled canceled]) && @seen.any? { |_, seen| seen[:unknown].any? || seen[:regions] }
 
-  # Mailchimp has no status column. It gives one file per status.
+  # Mailchimp has no status column. It gives one file per status. People put
+  # those together, so when there are dates, each row counts by its own.
   def whole_file
     @whole_file ||= [
-      (:unsubscribed if unsubscribed_column),
-      (:bounced if cleaned_column),
-      *(said_by_name unless rows_have_a_status?)
+      *(said_by_columns if mailchimp? && !@dated),
+      *(said_by_name unless rows_have_a_status? || @dated),
+      (:unsubscribed if @mailchimps_unsubscribed && !rows_have_a_status?)
     ].compact
   end
+
+  def said_by_columns = [(:unsubscribed if unsubscribed_column), (:bounced if cleaned_column)]
 
   # Only for a file that says nothing itself: people give their files any name,
   # such as "subscribed and unsubscribed.csv".
@@ -207,6 +226,8 @@ class Subscribers::ImportFormat
   def unsubscribed_column = column("unsubtime")
 
   def cleaned_column = column("cleantime")
+
+  def date_columns = [unsubscribed_column, cleaned_column].compact
 
   def column(name) = find([name])
 

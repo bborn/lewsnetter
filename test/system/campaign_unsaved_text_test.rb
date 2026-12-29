@@ -6,8 +6,8 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
   SAVED_ELSEWHERE = "This campaign was saved somewhere else while you were editing."
 
   setup do
-    # The form's dates are in UTC, as it says beside the field. A person or a
-    # browser somewhere else must not move them.
+    # The form's dates are in the person's time zone, as it says beside the
+    # field. A browser somewhere else must not move them.
     page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: "America/Chicago")
     @user = FactoryBot.create(:onboarded_user, time_zone: "Tokyo")
     @team = @user.current_team
@@ -40,7 +40,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
 
     save
     @campaign.reload
-    assert_equal Time.utc(2031, 3, 4, 9, 30), @campaign.scheduled_for
+    assert_equal Time.utc(2031, 3, 4, 0, 30), @campaign.scheduled_for
     assert_equal ["Typed subject", "draft"], [@campaign.subject, @campaign.status]
   end
 
@@ -165,14 +165,35 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     assert_nothing_kept
   end
 
-  test "a kept date that has passed comes back as it was" do
+  test "a kept date that has passed comes back as it was, and is refused" do
     open_editor
     set_date "2020-01-02T03:04"
     page.refresh
     assert_text KEPT
     assert_field "campaign_scheduled_for", with: "2020-01-02T03:04"
+    click_on "Update Campaign"
+    assert_text "Scheduled for has already passed."
+    assert_field "campaign_scheduled_for", with: "2020-01-02T03:04"
+    assert_equal ["draft", nil], [@campaign.reload.status, @campaign.scheduled_for]
+  end
+
+  test "a date that was changed but not saved comes back, and moves a scheduled campaign once saved" do
+    sendable
+    at = Time.utc(2031, 3, 1, 0, 0)
+    @campaign.update!(scheduled_for: at)
+    open_editor
+    assert_field "campaign_scheduled_for", with: "2031-03-01T09:00"
+    set_date "2031-03-04T09:30"
+    click_on "campaign overview"
+    # It schedules what was saved. The unsaved text can still be saved later.
+    confirm { click_on "Schedule for Mar 1, 2031, 9:00 AM" }
+    assert_text "Scheduled for Mar 1, 2031, 9:00 AM, Tokyo."
+    assert_equal ["scheduled", at], [@campaign.reload.status, @campaign.scheduled_for]
+    click_on "Edit campaign"
+    assert_text KEPT
+    assert_field "campaign_scheduled_for", with: "2031-03-04T09:30"
     save
-    assert_equal ["draft", Time.utc(2020, 1, 2, 3, 4)], [@campaign.reload.status, @campaign.scheduled_for]
+    assert_equal ["scheduled", Time.utc(2031, 3, 4, 0, 30)], [@campaign.reload.status, @campaign.scheduled_for]
   end
 
   test "someone else on the same tab doesn't get the text" do

@@ -114,6 +114,12 @@ class Delivery < ApplicationRecord
     opened_at.present?
   end
 
+  # clicked_at is set by any hit on a link, a scanner's too. A click with no
+  # events is from before they were kept, and counts as a person's.
+  def clicked_by_person?
+    clicked? && (click_events.empty? || click_events.any? { !it.automated? && !it.honeypot? })
+  end
+
   def clicked?
     clicked_at.present?
   end

@@ -13,7 +13,8 @@
 # only sent when it was scheduled with all_subscribers confirmed
 # (campaigns_schedule's all_subscribers: true sets all_subscribers_confirmed).
 # Otherwise it goes back to draft with scheduled_for cleared and the reason
-# in unscheduled_reason, which the campaign page shows.
+# in unscheduled_reason, which the campaign page shows. The team's admins get
+# an email about it.
 #
 # It also resumes sends that Amazon SES turned away for a while (see
 # SendCampaignJob), once their resume_at has passed, and sends whose worker
@@ -57,7 +58,9 @@ class ScheduledCampaignDispatchJob < ApplicationJob
     campaign.with_lock do
       next unless campaign.scheduled? && !campaign.audience_confirmed?
 
+      due_at = campaign.scheduled_for
       campaign.unschedule!(UNCONFIRMED_REASON)
+      campaign.tell_admins_not_sent(due_at)
     end
     Rails.logger.warn("[ScheduledCampaignDispatchJob] Campaign #{campaign.id} had no segment and no all-subscribers confirmation; moved back to draft.")
   end

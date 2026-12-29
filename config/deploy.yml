@@ -98,7 +98,7 @@ proxy:
   extra_hosts = File.readlines(".kamal/extra_proxy_hosts") if extra_hosts.empty? && File.exist?(".kamal/extra_proxy_hosts")
   extra_hosts.map(&:strip).reject { |h| h.empty? || h.start_with?("#") }.uniq.each do |host|
 -%>
-    - <%= host %>
+    - "<%= host %>"
 <%- end -%>
   forward_headers: true
   app_port: 3000
