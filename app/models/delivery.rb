@@ -61,6 +61,10 @@ class Delivery < ApplicationRecord
   scope :unconfirmed, -> { failed.where(failure_kind: "unknown") }
   scope :preparing, -> { where(status: "preparing") }
   scope :in_progress, -> { where(status: %w[preparing sending]) }
+  # The person got the email or may have it, so it must not be sent again. The
+  # rest are rows that prove nothing went out, and older failures, which never
+  # said why.
+  scope :may_have_arrived, -> { where.not(status: %w[preparing suppressed skipped failed]).or(unconfirmed) }
   scope :skipped, -> { where(status: "skipped") }
   scope :suppressed, -> { where(status: "suppressed") }
   # 🚅 add scopes above.
@@ -88,6 +92,12 @@ class Delivery < ApplicationRecord
   # dealt with it since, and then this one must not send.
   def start_sending!
     won = self.class.where(id: id).preparing.update_all(status: "sending", updated_at: Time.current)
+    won == 1
+  end
+
+  # SES said it didn't take the email, and we'll try again.
+  def back_to_preparing!
+    won = self.class.where(id: id, status: "sending").update_all(status: "preparing", updated_at: Time.current)
     won == 1
   end
 

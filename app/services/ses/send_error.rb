@@ -19,8 +19,10 @@ module Ses
 
     attr_reader :kind
 
-    def initialize(error)
+    # `from`: the address the email was sent from.
+    def initialize(error, from: nil)
       @error = error
+      @from = from
       @kind = find_kind
     end
 
@@ -48,11 +50,22 @@ module Ses
       # The AWS library checks the email before it connects.
       return :refused if @error.is_a?(ArgumentError)
       return not_connected? ? :wait : :unknown unless service_error?
-      return daily_limit? ? :stop : :wait if code.match?(THROTTLED)
+      return daily_limit? ? :stop : :wait if code.match?(THROTTLED) || status == 429
       return :unknown if status >= 500 || code.match?(/Internal|ServiceUnavailable/i)
-      return :stop if code.match?(STOPPED) || [401, 403].include?(status) || @error.message.match?(/not verified/i)
+      # 408: SES gave up before it had the whole email.
+      return :wait if status == 408
+      return :stop if code.match?(STOPPED) || [401, 403].include?(status) || sender_not_verified?
 
       (400..499).cover?(status) ? :refused : :unknown
+    end
+
+    # A new AWS account may only mail addresses it has verified, and the answer
+    # then names the recipient. That's about one person. It's about everyone
+    # when it names our own address, or no one.
+    def sender_not_verified?
+      return false unless @error.message.match?(/not verified/i)
+      named = @error.message.downcase[/region [^:]+:(.*)/m, 1].to_s.scan(/[^\s,;<>"]+@[^\s,;<>"]+/).map { it.chomp(".") }
+      named.empty? || @from.nil? || named.include?(@from.downcase)
     end
 
     def service_error? = @error.is_a?(Aws::Errors::ServiceError)
@@ -68,8 +81,8 @@ module Ses
 
     def not_connected?
       cause = @error.is_a?(Seahorse::Client::NetworkingError) ? @error.original_error : @error
-      NOT_CONNECTED.any? { |type| cause.is_a?(type) } ||
-        (cause.is_a?(OpenSSL::SSL::SSLError) && cause.message.include?("SSL_connect"))
+      # "SSL_connect": the handshake failed, whichever error that came as.
+      NOT_CONNECTED.any? { |type| cause.is_a?(type) } || cause.message.include?("SSL_connect")
     end
   end
 end

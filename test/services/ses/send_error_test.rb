@@ -19,7 +19,9 @@ class Ses::SendErrorTest < ActiveSupport::TestCase
         service_error("ThrottlingException", message: "Rate exceeded", status: 503),
         network_error(Net::OpenTimeout.new), network_error(SocketError.new("getaddrinfo")),
         network_error(Errno::ECONNREFUSED.new), Errno::EHOSTUNREACH.new,
-        network_error(OpenSSL::SSL::SSLError.new("SSL_connect returned=1 errno=0"))
+        network_error(OpenSSL::SSL::SSLError.new("SSL_connect returned=1 errno=0")),
+        network_error(Errno::ECONNRESET.new("SSL_connect")),
+        service_error("SomethingNew", status: 429), service_error("SomethingNew", status: 408)
       ],
       stop: [
         service_error("TooManyRequestsException", status: 429, message: "Daily message quota exceeded."),
@@ -42,6 +44,14 @@ class Ses::SendErrorTest < ActiveSupport::TestCase
       ]
     }.each do |expected, errors|
       errors.each { |error| assert_equal expected, kind(error), "#{error.class}: #{error.message}" }
+    end
+  end
+
+  test "not verified stops the send only when it's about the sender" do
+    error = service_error("MessageRejected", message: "Email address is not verified. The following identities " \
+      "failed the check in region US-EAST-1: Ann <ann@example.com>, bob@example.com.")
+    {"news@example.com" => :refused, "Bob@example.com" => :stop, "ann@example.com" => :stop, nil => :stop}.each do |from, expected|
+      assert_equal expected, Ses::SendError.new(error, from: from).kind, from.inspect
     end
   end
 

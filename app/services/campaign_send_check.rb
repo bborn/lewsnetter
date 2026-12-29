@@ -16,6 +16,8 @@ class CampaignSendCheck
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
+  NO_SENDER = "This campaign has no sender address. Choose who it's from, then send again."
+  NO_TEMPLATE = "This campaign has no email template, so it can't be built. Choose one, or make it a plain-text email, then send again."
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -28,6 +30,15 @@ class CampaignSendCheck
     def team_problem(team)
       return if pretend_sends_allowed? || team.ses_configuration&.configured?
       NO_SES
+    end
+
+    # Deleting a template or a sender leaves the campaigns that used it.
+    # Without this check each person would fail in turn, and the campaign
+    # would end as "sent" with nobody mailed.
+    def missing_part(campaign)
+      return NO_SENDER if campaign.sender_address.nil? && campaign.team.ses_configuration&.configured?
+      return if campaign.plain_text_only? || campaign.body_blocks? || campaign.email_template&.mjml_body.present?
+      NO_TEMPLATE if campaign.body_markdown.present? || campaign.body_mjml.blank?
     end
 
     # Blocks are compiled once for everyone, so if that fails nobody can get
@@ -67,7 +78,9 @@ class CampaignSendCheck
   # Messages saying what to fix. Empty when the campaign can go out.
   def problems
     blocks_problem = self.class.blocks_problem(@campaign)
-    [self.class.team_problem(@campaign.team), blocks_problem, *(content_problems unless blocks_problem)].compact
+    missing_part = self.class.missing_part(@campaign)
+    [self.class.team_problem(@campaign.team), missing_part, blocks_problem,
+      *(content_problems unless blocks_problem || missing_part)].compact
   end
 
   # Nil when the campaign can go out.

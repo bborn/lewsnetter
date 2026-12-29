@@ -318,4 +318,272 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
     assert Suppression.suppress_after_repeated_soft_bounces(team: @team, subscriber: @a)
   end
+
+  # Makes every write that creates a Delivery fail like a busy database, for
+  # as long as the block says so.
+  def busy_database_when(&busy)
+    Delivery.define_singleton_method(:create!) do |**attributes|
+      raise ActiveRecord::StatementTimeout, "database is locked" if busy.call(attributes[:subscriber].email[0])
+      super(**attributes)
+    end
+  end
+
+  def database_is_fine = Delivery.singleton_class.remove_method(:create!)
+
+  test "no row, no email: a busy database stops the send, and it carries on without mailing anyone twice" do
+    ses
+    busy_database_when { |name| name == "b" }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+
+    assert_equal %w[a], @calls.map { it[0] }
+    assert_equal [1, 1], @waits
+    assert_equal ["failed", true, SesSender::NOT_RECORDED], [c.reload.status, c.resume_at.present?, c.stats["blocked_reason"]]
+
+    database_is_fine
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal %w[a b c], @calls.map { it[0] }
+    assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
+  ensure
+    database_is_fine if Delivery.singleton_methods(false).include?(:create!)
+  end
+
+  test "a database that's busy for a moment doesn't stop the send" do
+    ses
+    tries = 0
+    busy_database_when { |name| name == "a" && (tries += 1) == 1 }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [%w[a b c], "sent"], [@calls.map { it[0] }, c.reload.status]
+  ensure
+    database_is_fine
+  end
+
+  test "someone deleted while the send runs is left out and the rest go" do
+    ses
+    c = campaign
+    Subscriber.where(id: @a.id).delete_all
+    result = SesSender.send_bulk(campaign: c, subscribers: [@a, @b])
+    assert_equal [%w[b], [@a], nil], [@calls.map { it[0] }, result.failed.map { it[:subscriber] }, result.refusal]
+  end
+
+  test "sequence: no row, no email, and the person waits without losing an attempt" do
+    ses
+    busy_database_when { true }
+    enrollment = sequence_with("One").enroll!(@a)
+    travel(1.minute) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+    assert_equal [0, "active", 0, 0], [@calls.size, enrollment.reload.state, enrollment.current_step, enrollment.attempts]
+  ensure
+    database_is_fine
+  end
+
+  test "a worker killed while it waits to try again leaves the person for the next run" do
+    ses { TOO_FAST }
+    SesSender.define_singleton_method(:pause) { |_| raise Interrupt }
+    c = campaign
+    assert_raises(Interrupt) { SendCampaignJob.perform_now(c.id) }
+    assert_equal [["a", "preparing", nil]], rows(c)
+
+    ses
+    c.update_columns(status: "sending", updated_at: 1.hour.ago)
+    c.deliveries.update_all(created_at: 1.hour.ago)
+    SendCampaignJob.perform_now(c.id, resume: true)
+    assert_equal [["a", "sent", nil], ["b", "sent", nil], ["c", "sent", nil]], rows(c)
+  end
+
+  test "a row another run takes during the wait isn't sent by this one" do
+    ses { |_, try| TOO_FAST if try == 1 }
+    SesSender.define_singleton_method(:pause) { |_| Delivery.preparing.update_all(status: "sending") }
+    result = SesSender.send_bulk(campaign: campaign, subscribers: [@a])
+    assert_equal [1, [@a]], [@calls.size, result.already_delivered]
+  end
+
+  test "SES stops answering: the send stops after three and the rest get it later" do
+    %w[d e f].each { |n| @team.subscribers.create!(email: "#{n}@example.com", external_id: n, subscribed: true) }
+    ses { NO_ANSWER }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal %w[a b c], @calls.map { it[0] }
+    assert_equal ["failed", true, 3], [c.reload.status, c.resume_at.present?, c.delivery_stats[:unconfirmed]]
+    assert_equal SesSender::NOT_ANSWERING, c.stats["blocked_reason"]
+
+    ses
+    @calls.clear
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal %w[d e f], @calls.map { it[0] }
+    assert_equal ["sent", 3, 3], [c.reload.status, *c.stats.values_at("sent", "failed")]
+  end
+
+  test "sequence: SES stops answering, so the people after the first three wait" do
+    d, e = %w[d e].map { |n| @team.subscribers.create!(email: "#{n}@example.com", external_id: n, subscribed: true) }
+    ses { NO_ANSWER }
+    sequence = sequence_with("One", "Two")
+    enrollments = [@a, @b, @c, d, e].map { sequence.enroll!(it) }
+    travel(1.minute) { enrollments.each { SequenceStepSendJob.perform_now(it.id, 0) } }
+    assert_equal [3, [1, 1, 1, 0, 0]], [@calls.size, enrollments.map { it.reload.current_step }]
+    assert_equal SesSender::NOT_ANSWERING, sequence.steps.first.sending_blocked_reason
+
+    ses
+    travel(62.minutes) { enrollments.last(2).each { SequenceStepSendJob.perform_now(it.id, 0) } }
+    assert_equal [1, 1], enrollments.last(2).map { it.reload.current_step }
+    assert_nil sequence.steps.first.reload.sending_blocked_reason
+  end
+
+  test "sequence: something failing after SES took the email doesn't send it again" do
+    ses
+    sequence = sequence_with("One", "Two", sent_tag: "got-one")
+    enrollment = sequence.enroll!(@a)
+    bump = SequenceStepSendJob.instance_method(:bump_last_contacted!)
+    SequenceStepSendJob.define_method(:bump_last_contacted!) { |*| raise ActiveRecord::StatementTimeout, "database is locked" }
+    travel(1.minute) do
+      assert_raises(ActiveRecord::StatementTimeout) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+    end
+    SequenceStepSendJob.define_method(:bump_last_contacted!, bump)
+    assert_equal [1, 0], [@calls.size, enrollment.reload.current_step]
+
+    travel(20.minutes) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+    assert_equal [1, 1], [@calls.size, enrollment.reload.current_step]
+    assert_includes @a.reload.tags, "got-one"
+  ensure
+    SequenceStepSendJob.define_method(:bump_last_contacted!, bump)
+    SequenceStepSendJob.send(:private, :bump_last_contacted!)
+  end
+
+  # Before this change a row was "sent" from the start, with no message id
+  # until SES answered.
+  test "sequence: an older row counts, but one from an earlier enrollment doesn't" do
+    ses
+    {1.minute => 0, -1.day => 1}.each do |age, sends|
+      @calls.clear
+      sequence = sequence_with("One", "Two")
+      enrollment = sequence.enroll!(@a)
+      sequence.steps.first.campaign.deliveries.create!(subscriber: @a, status: "sent", created_at: enrollment.enrolled_at + age)
+      travel(2.minutes) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+      assert_equal [sends, 1], [@calls.size, enrollment.reload.current_step]
+    end
+  end
+
+  test "sequence: a step removed while SES refuses doesn't point the person's action at the wrong step" do
+    sequence = sequence_with("One", "Two", "Three", action_trigger: "click", action_exit: true)
+    ses
+    enrollment = sequence.enroll!(@a)
+    travel(1.minute) { SequenceStepSendJob.perform_now(enrollment.id, 0) }
+    assert_equal 0, enrollment.reload.pending_action_step
+    ses do
+      Sequence.find(sequence.id).steps.first.destroy!
+      "MessageRejected"
+    end
+    travel(2.minutes) { SequenceStepSendJob.perform_now(enrollment.id, 1) }
+    assert_equal [0, nil, 1], [enrollment.reload.current_step, enrollment.pending_action_step, enrollment.attempts]
+  end
+
+  def template_campaign(**attributes)
+    template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi#{EMAIL_FOOTER}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    [campaign(plain_text_only: false, body_markdown: nil, email_template: template, **attributes), template]
+  end
+
+  test "changing the template, sender or segment keeps a stopped send from carrying on by itself" do
+    segment = @team.segments.create!(name: "All", definition: {"predicate" => "subscribed = 1"})
+    ses { TOO_FAST }
+    c, template = template_campaign(segment: segment)
+    [
+      -> { template.update!(mjml_body: template.mjml_body.sub("Hi", "Half finished")) },
+      -> { @sender.update!(name: "Someone else") },
+      -> { segment.update!(predicate: "subscribed = 0") }
+    ].each do |change|
+      c.update_columns(status: "failed", resume_at: 5.minutes.from_now)
+      @sender.update!(ses_status: "pending")
+      assert c.reload.resume_at
+      change.call
+      assert_nil c.reload.resume_at
+    end
+  end
+
+  test "a send that carries on by itself keeps its template and sender" do
+    c, template = template_campaign
+    c.update_columns(status: "failed", resume_at: 5.minutes.from_now)
+    assert_not template.destroy
+    assert_not @sender.destroy
+    c.cancel_resume!
+    assert template.destroy
+    assert @sender.destroy
+  end
+
+  test "a stopped send that lost its template or sender says so and mails nobody" do
+    ses
+    {template: CampaignSendCheck::NO_TEMPLATE, sender: CampaignSendCheck::NO_SENDER}.each do |part, message|
+      c, _ = template_campaign
+      c.update_columns(:status => "failed", :resume_at => 1.minute.ago, ((part == :template) ? :email_template_id : :sender_address_id) => nil)
+      ScheduledCampaignDispatchJob.perform_now
+      assert_equal ["failed", nil, message], [c.reload.status, c.resume_at, c.stats["blocked_reason"]]
+    end
+    assert_empty @calls
+  end
+
+  test "a stopped send that is no longer valid isn't tried every minute" do
+    ses
+    c = campaign
+    c.update_columns(status: "failed", resume_at: 1.minute.ago, subject: "")
+    ScheduledCampaignDispatchJob.perform_now
+    assert_equal ["failed", nil, []], [c.reload.status, c.resume_at, @calls]
+    assert_match(/Subject/, c.stats["blocked_reason"])
+  end
+
+  test "a failed campaign put back to draft still knows who was being mailed" do
+    ses
+    c = campaign
+    c.deliveries.create!(subscriber: @a, status: "sending")
+    c.deliveries.create!(subscriber: @b, status: "preparing")
+    SendCampaignJob.perform_now(c.id)
+    assert_equal %w[b c], @calls.map { it[0] }
+    assert_equal ["a", "failed", "unknown"], rows(c).first
+    assert_equal [2, 1], c.reload.stats.values_at("sent", "failed")
+  end
+
+  test "a new AWS account's unverified recipient fails alone, an unverified sender stops the send" do
+    not_verified = ->(address) do
+      context = Seahorse::Client::RequestContext.new
+      context.http_response.status_code = 400
+      Aws::SESV2::Errors::MessageRejected.new(context,
+        "Email address is not verified. The following identities failed the check in region US-EAST-1: #{address}")
+    end
+    ses { |email, _| not_verified.call(email) if email == "a@example.com" }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [["a", "failed", "refused"], ["b", "sent", nil], ["c", "sent", nil]], rows(c)
+
+    @calls.clear
+    ses { not_verified.call("Sender <From@example.com>") }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [1, "failed", 0], [@calls.size, c.reload.status, c.deliveries.count]
+  end
+
+  test "the Don't resume button keeps a stopped send stopped" do
+    ses { TOO_FAST }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    get account_campaign_url(c)
+    assert_select "form[action='#{cancel_resume_account_campaign_path(c)}'] button", "Don't resume by itself"
+
+    post cancel_resume_account_campaign_url(c)
+    assert_nil c.reload.resume_at
+    ses
+    @calls.clear
+    travel(1.hour) { ScheduledCampaignDispatchJob.perform_now }
+    assert_empty @calls
+    get account_campaign_url(c)
+    assert_select "form[action='#{cancel_resume_account_campaign_path(c)}']", 0
+    assert_select "form[action='#{resume_send_account_campaign_path(c)}']"
+
+    c.update_columns(status: "sending", resume_at: 1.minute.from_now)
+    post cancel_resume_account_campaign_url(c)
+    assert_match(/nothing to cancel/, flash[:alert])
+
+    other = create(:onboarded_user)
+    c.update_columns(status: "failed")
+    sign_in other
+    post cancel_resume_account_campaign_url(c)
+    assert c.reload.resume_at
+  end
 end

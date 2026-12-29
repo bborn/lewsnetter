@@ -16,7 +16,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
   # Segment-less campaigns are only dispatched when scheduled with the
   # all-subscribers confirmation, so the helper confirms by default.
   def campaign(team, status:, scheduled_for: nil, all_subscribers_confirmed: true, segment: nil, unscheduled_reason: nil)
-    team.campaigns.create!(subject: "Hi", body_markdown: "Hello", status: status, scheduled_for: scheduled_for,
+    team.campaigns.create!(subject: "Hi", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}", status: status, scheduled_for: scheduled_for,
       all_subscribers_confirmed: all_subscribers_confirmed, segment: segment, unscheduled_reason: unscheduled_reason)
   end
 

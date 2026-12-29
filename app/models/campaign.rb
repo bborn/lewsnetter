@@ -53,6 +53,9 @@ class Campaign < ApplicationRecord
   scope :scheduled, -> { where(status: "scheduled") }
   scope :sent, -> { where(status: "sent") }
   scope :due_for_sending, ->(now = Time.current) { scheduled.where(scheduled_for: ..now) }
+  # On its way to people without anyone pressing a button again, so what it's
+  # made of has to stay.
+  scope :going_out, -> { where(status: %w[scheduled sending]).or(where(status: "failed").where.not(resume_at: nil)) }
   scope :due_to_resume, ->(now = Time.current) { where(status: "failed", resume_at: ..now) }
   # 🚅 add scopes above.
 
@@ -156,8 +159,25 @@ class Campaign < ApplicationRecord
   def block_resume!(reason)
     with_lock do
       next false unless resumable?
-      update!(status: "failed", resume_at: nil, stats: stats.merge("blocked_reason" => reason))
+      # Not validated: a campaign whose template is gone can't be valid, and
+      # this is what tells its author.
+      assign_attributes(status: "failed", resume_at: nil, stats: stats.merge("blocked_reason" => reason))
+      save!(validate: false)
     end
+  end
+
+  # The person would rather decide for themselves. They can still press Resume.
+  # False when the send has already carried on.
+  def cancel_resume!
+    with_lock do
+      next false unless failed? && resume_at
+      update_columns(resume_at: nil, updated_at: Time.current)
+    end
+  end
+
+  # For the template, sender and segment, when one of them changes.
+  def self.cancel_automatic_resumes!
+    where.not(resume_at: nil).update_all(resume_at: nil, updated_at: Time.current)
   end
 
   # Latest sign of life for an in-flight send: the newest Delivery row or

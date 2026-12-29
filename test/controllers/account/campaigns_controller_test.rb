@@ -325,7 +325,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
   test "send now records the confirmed audience the job re-checks" do
     segment = @team.segments.create!(name: "Some", definition: {"predicate" => "external_id = 'x'"})
-    segmented = @team.campaigns.create!(subject: "Seg", body_markdown: "Hi", status: "draft", segment: segment, all_subscribers_confirmed: true)
+    segmented = @team.campaigns.create!(subject: "Seg", plain_text_only: true, body_markdown: "Hi#{EMAIL_FOOTER}", status: "draft", segment: segment, all_subscribers_confirmed: true)
     @campaign.update_columns(all_subscribers_confirmed: false)
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub

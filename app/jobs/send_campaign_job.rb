@@ -18,12 +18,12 @@
 # where a later recipient's email comes out without them: it stops there, and
 # a resume carries on once the email is fixed.
 #
-# When SES turns the whole account away for now (too fast, no connection), the
-# send stops as failed and carries on by itself after the next of
+# When SES turns the whole account away for now (too fast, no connection, no
+# answers), the send stops as failed and carries on by itself after the next of
 # RESUME_WAITS: ScheduledCampaignDispatchJob resumes it at campaign.resume_at.
 # Nobody is lost and nobody is mailed twice, because the people SES turned
-# away have no Delivery. Editing the campaign clears resume_at, so a
-# half-finished edit never goes out by itself.
+# away have no Delivery. Editing the campaign, its template, sender or segment
+# clears resume_at, so a half-finished edit never goes out by itself.
 #
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
@@ -53,6 +53,11 @@ class SendCampaignJob < ApplicationJob
     end
 
     send_claimed_campaign(campaign)
+  rescue ActiveRecord::RecordInvalid => e
+    # Something it needs was removed since it stopped. Say so and wait for a
+    # person, or the scheduler would try again every minute.
+    raise unless resume && campaign.reload.failed?
+    campaign.block_resume!(e.message)
   end
 
   private
@@ -160,13 +165,14 @@ class SendCampaignJob < ApplicationJob
     campaign.with_lock do
       next false unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
+      # Nothing of an earlier run is alive: it either failed or has been quiet
+      # for Campaign::STUCK_SENDING_AFTER. A failed campaign can also have been
+      # put back to draft, so a fresh send can find rows too.
+      unconfirmed = campaign.deliveries.in_progress.settle_interrupted!
       if resume
-        # Nothing of the last run is alive: it either failed or has been
-        # quiet for Campaign::STUCK_SENDING_AFTER.
-        campaign.deliveries.in_progress.settle_interrupted!
         campaign.update!(status: "sending", resume_at: nil, updated_at: Time.current, stats: campaign.stats.except("blocked_reason").merge(recovered_counts(campaign)))
       else
-        campaign.update!(status: "sending", resume_at: nil, stats: campaign.stats.except("blocked_reason", "automatic_resumes").merge("sent" => 0, "failed" => 0, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
+        campaign.update!(status: "sending", resume_at: nil, stats: campaign.stats.except("blocked_reason", "automatic_resumes").merge("sent" => 0, "failed" => unconfirmed, "suppressed" => 0, "duplicates" => 0, "gap_skipped" => 0, "errors" => []))
       end
       true
     end

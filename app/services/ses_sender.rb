@@ -25,7 +25,11 @@
 # the rest are returned in `refused`, `retry_later` saying which it was. An
 # email SES refuses for itself is `failed`. When SES doesn't answer, the
 # person may have the email: `failed` too, listed in `unconfirmed`, and
-# nobody may send it again.
+# nobody may send it again. After UNKNOWN_LIMIT of those in a row SES is down,
+# so the send stops for now and keeps the rest of the list for later.
+#
+# No Delivery row, no email. The row is what keeps the next run from mailing
+# someone twice, so when it can't be written the send stops for now too.
 #
 # Delivery records: every per-recipient attempt — success, failure, or stub —
 # writes a `Delivery` row. The row's `ses_message_id` is the join key SNS
@@ -47,6 +51,9 @@ class SesSender
   # Seconds to wait before each new try. A test send has someone waiting for
   # the page, so it only gets the first two.
   RETRY_WAITS = [1, 2, 4, 8].freeze
+  UNKNOWN_LIMIT = 3
+  NOT_ANSWERING = "Amazon SES stopped answering."
+  NOT_RECORDED = "We couldn't save who was being emailed, so the send stopped before mailing anyone twice."
 
   # The value RFC 8058 fixes for List-Unsubscribe-Post.
   ONE_CLICK = "List-Unsubscribe=One-Click"
@@ -55,6 +62,9 @@ class SesSender
   # deliveries(campaign_id, subscriber_id) says this subscriber already has
   # a row for this broadcast.
   class AlreadyDelivered < StandardError; end
+
+  # Raised when another run dealt with this row while we waited to try again.
+  class TakenOver < StandardError; end
 
   class << self
     # preview_identity puts one subscriber's email and external ID into the
@@ -120,6 +130,7 @@ class SesSender
       refused = []
       refusal = nil
       retry_later = false
+      unknown_in_a_row = 0
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -153,11 +164,10 @@ class SesSender
         # Phase 2: create the Delivery row BEFORE rendering so the renderer
         # can embed the row's tracking_token in the open pixel + click URLs.
         # The row starts as "preparing", becomes "sending" right before the
-        # email goes to SES, and then "sent" with the message id, or "failed". If we can't even create the row (validation drift, DB hiccup),
-        # we still attempt the render+send so the recipient gets the email —
-        # we just don't get tracking on that one delivery. The exception is
-        # a unique-index hit: this subscriber already has a row for this
+        # email goes to SES, and then "sent" with the message id, or "failed".
+        # A unique-index hit means this subscriber already has a row for this
         # broadcast, so they've been handled and must not be mailed again.
+        # Any other error means there's no row, and then nobody is mailed.
         #
         # Test sends and "preview as" pass an unsaved stand-in Subscriber.
         # They get no Delivery row: creating one would autosave the stand-in
@@ -170,9 +180,23 @@ class SesSender
             rescue AlreadyDelivered
               already_delivered << subscriber
               next
+            rescue => e
+              Rails.logger.error(
+                "[SesSender] failed to create Delivery for subscriber=#{subscriber.id} " \
+                "campaign=#{campaign.id}: #{e.class}: #{e.message}"
+              )
+              delivery_write_errors += 1
+              # Deleted while the batch was going out: nothing wrong with the rest.
+              unless Subscriber.exists?(subscriber.id)
+                failed << {subscriber: subscriber, error: "the subscriber was deleted"}
+                next
+              end
+              refusal = NOT_RECORDED
+              retry_later = true
+              refused = subscribers.drop(index)
+              break
             end
           end
-        delivery_write_errors += 1 if delivery.nil? && subscriber.persisted?
 
         # Test sends and previews go to the author, who may still be writing
         # the footer, so only a real recipient's email has to pass the check.
@@ -198,7 +222,7 @@ class SesSender
           refusal = problems.join(" ")
           refused = subscribers.drop(index)
           Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{refusal}")
-          delivery&.destroy!
+          discard_delivery(delivery)
           break
         end
 
@@ -243,24 +267,35 @@ class SesSender
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.
           send_args[:configuration_set_name] = configuration_set_name if configuration_set_name.present?
-          response = send_email(client, send_args, waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
+          response = send_email(client, send_args, delivery: delivery,
+            waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
           message_ids << response.message_id
+          unknown_in_a_row = 0
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
+        rescue TakenOver
+          already_delivered << subscriber
         rescue => e
           Rails.logger.warn(
             "[SesSender] SES send failed for subscriber=#{subscriber.id} " \
             "campaign=#{campaign.id}: #{e.class}: #{e.message}"
           )
-          error = Ses::SendError.new(e)
+          error = Ses::SendError.new(e, from: campaign.sender_address&.email)
           if error.account_wide?
             refusal = error.reason
             retry_later = error.kind == :wait
             refused = subscribers.drop(index)
-            delivery&.destroy!
+            discard_delivery(delivery)
             break
           end
           failed << {subscriber: subscriber, error: e.message, kind: error.kind.to_s}
           mark_delivery_failed(delivery, e.message, error.kind.to_s)
+          unknown_in_a_row = (error.kind == :unknown) ? unknown_in_a_row + 1 : 0
+          if unknown_in_a_row >= UNKNOWN_LIMIT
+            refusal = NOT_ANSWERING
+            retry_later = true
+            refused = subscribers.drop(index + 1)
+            break
+          end
         end
       end
 
@@ -281,13 +316,48 @@ class SesSender
 
     private
 
-    def send_email(client, send_args, waits:)
+    # SES has just said it didn't take the email, so the row goes back to
+    # "preparing" for the wait. A worker that dies there leaves a row that says
+    # nothing was sent, and the person still gets the email later.
+    def send_email(client, send_args, waits:, delivery:)
       waits = waits.dup
       begin
         client.send_email(**send_args)
       rescue => e
         raise unless Ses::SendError.new(e).kind == :wait && waits.any?
+        put_back = back_to_preparing(delivery)
         pause(waits.shift)
+        raise TakenOver if put_back && !start_sending_again(delivery, e)
+        retry
+      end
+    end
+
+    def back_to_preparing(delivery)
+      delivery&.back_to_preparing!
+    rescue => e
+      Rails.logger.warn("[SesSender] couldn't put Delivery id=#{delivery.id} back: #{e.class}: #{e.message}")
+      false
+    end
+
+    # If the row can't be claimed again, SES's own answer still stands: this
+    # email wasn't sent.
+    def start_sending_again(delivery, answer)
+      with_database_retries { delivery.start_sending! }
+    rescue ActiveRecord::ActiveRecordError
+      raise answer
+    end
+
+    # SQLite lets in one writer at a time, so a write can fail just because
+    # the others were busy.
+    def with_database_retries
+      tries = 0
+      begin
+        yield
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey
+        raise
+      rescue ActiveRecord::StatementInvalid
+        raise if (tries += 1) > 2
+        pause(1)
         retry
       end
     end
@@ -306,25 +376,27 @@ class SesSender
     # we hand off to SES. The row starts as "preparing" and is then promoted
     # to a real sent/failed row by the helpers below.
     #
-    # Wrapped in rescue so a single bad insert (FK gone, validation drift)
-    # can't crash the entire batch send. Returns the saved record on success,
-    # nil on failure (so the caller can bump a counter + skip tracking).
+    # Raises when the row can't be saved, and the caller must not send then.
     def build_delivery(campaign:, subscriber:)
-      Delivery.create!(
-        campaign: campaign,
-        subscriber: subscriber,
-        status: "preparing",
-        ses_message_id: nil,
-        sent_at: nil
-      )
+      with_database_retries do
+        Delivery.create!(
+          campaign: campaign,
+          subscriber: subscriber,
+          status: "preparing",
+          ses_message_id: nil,
+          sent_at: nil
+        )
+      end
     rescue ActiveRecord::RecordNotUnique
       raise AlreadyDelivered
+    end
+
+    # For someone who wasn't mailed and still should be. If the row can't be
+    # removed it stays, and at worst they count as "not confirmed".
+    def discard_delivery(delivery)
+      with_database_retries { delivery&.destroy! }
     rescue => e
-      Rails.logger.warn(
-        "[SesSender] failed to create Delivery for subscriber=#{subscriber.id} " \
-        "campaign=#{campaign.id}: #{e.class}: #{e.message}"
-      )
-      nil
+      Rails.logger.error("[SesSender] couldn't remove Delivery id=#{delivery.id}: #{e.class}: #{e.message}")
     end
 
     # Stamp the row as sent + tag with the SES (or stub) message id. Uses
@@ -332,14 +404,16 @@ class SesSender
     # create and don't want to re-fire any per-save side effects.
     def finalize_sent_delivery(delivery, ses_message_id:)
       return if delivery.nil?
-      delivery.update_columns(
-        ses_message_id: ses_message_id,
-        sent_at: Time.current,
-        status: "sent",
-        failure_kind: nil,
-        error_message: nil,
-        updated_at: Time.current
-      )
+      with_database_retries do
+        delivery.update_columns(
+          ses_message_id: ses_message_id,
+          sent_at: Time.current,
+          status: "sent",
+          failure_kind: nil,
+          error_message: nil,
+          updated_at: Time.current
+        )
+      end
     rescue => e
       Rails.logger.warn(
         "[SesSender] failed to finalize sent Delivery id=#{delivery.id}: #{e.class}: #{e.message}"
@@ -370,12 +444,14 @@ class SesSender
 
     def mark_delivery_failed(delivery, error_message, kind)
       return if delivery.nil?
-      delivery.update_columns(
-        status: "failed",
-        failure_kind: kind,
-        error_message: error_message,
-        updated_at: Time.current
-      )
+      with_database_retries do
+        delivery.update_columns(
+          status: "failed",
+          failure_kind: kind,
+          error_message: error_message,
+          updated_at: Time.current
+        )
+      end
     rescue => e
       Rails.logger.warn(
         "[SesSender] failed to mark Delivery id=#{delivery.id} failed: #{e.class}: #{e.message}"

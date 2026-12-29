@@ -15,8 +15,9 @@
 # outside the allowed weekdays/hours, in the recipient's time zone, goes back
 # to wait for the next allowed slot without sending.
 #
-# An email that may have gone out (SES didn't answer, or the worker died while
-# sending) is never sent again: the person moves on as if it had been.
+# One enrollment gets each step's email at most once. If it has gone out, or may
+# have (SES didn't answer, or the worker died), the person moves on as if it
+# had been sent, whatever failed afterwards.
 #
 # When SesSender refuses the email (no SES, no unsubscribe link, no postal
 # address, SES turning the whole account away), the step waits and is tried again every RETRY_DELAY without using
@@ -31,6 +32,8 @@ class SequenceStepSendJob < ApplicationJob
   # A claimed row is pushed this far out so the dispatcher leaves it alone
   # while we send. Overwritten by advance!/retry below.
   CLAIM_LEASE = 15.minutes
+  # Any older than this say nothing about whether SES answers now.
+  OUTAGE_WINDOW = 30.minutes
 
   def perform(enrollment_id, step_index)
     now = Time.current
@@ -55,9 +58,23 @@ class SequenceStepSendJob < ApplicationJob
 
     step = sequence.steps[step_index]
 
-    # A worker that died here left its row behind, and its claim has run out.
-    if step && step.campaign.deliveries.where(subscriber_id: subscriber.id).in_progress.settle_interrupted!.positive?
-      return move_on(enrollment_id, step, claimed_until: claimed_until, at: now)
+    # An earlier try got as far as SES and then something failed: the worker
+    # died, or the database was busy. Its claim has run out, so clear up its
+    # row and carry on from there. Someone who enrolls again gets it again.
+    if step
+      earlier = step.campaign.deliveries.where(subscriber_id: subscriber.id)
+      earlier.in_progress.settle_interrupted!
+      if earlier.may_have_arrived.exists?(created_at: enrollment.enrolled_at..)
+        tag_after_interruption(subscriber, step)
+        return move_on(enrollment_id, step, claimed_until: claimed_until, at: now)
+      end
+    end
+
+    # Everyone mailed while SES is down counts as "may have it" and never gets
+    # this step, so hold the rest until it answers again.
+    if step && not_answering?(step, now)
+      step.update_columns(sending_blocked_reason: SesSender::NOT_ANSWERING)
+      return wait_for_gap!(enrollment_id, claimed_until, now + RETRY_DELAY)
     end
 
     # Outside the team's send window (weekend, night): hold the step until
@@ -131,7 +148,7 @@ class SequenceStepSendJob < ApplicationJob
       gap.release(claim, [subscriber.id])
     end
 
-    record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now, pending_action: pending_action)
+    record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now, pending_action: pending_action, step_index: step_index)
   end
 
   private
@@ -140,13 +157,15 @@ class SequenceStepSendJob < ApplicationJob
   # after the lease, or have a step removed under it before we get back. Only
   # move it on from what it is now, and only while the claim is still ours
   # (leaving the sequence clears next_send_at, so that ends the claim too).
-  def record_result(enrollment_id, step, result, claimed_until:, at:, pending_action:)
+  def record_result(enrollment_id, step, result, claimed_until:, at:, pending_action:, step_index:)
     return move_on(enrollment_id, step, claimed_until: claimed_until, at: at) if result.unconfirmed.any?
 
     move_on(enrollment_id, step, claimed_until: claimed_until, at: at) do |enrollment|
       if result.suppressed.any?
         enrollment.suppress!(at: at)
       elsif result.failed.any?
+        # Not if a step was removed meanwhile: that moves the numbering.
+        pending_action = {} unless enrollment.current_step == step_index
         handle_failure(enrollment, result.failed.first[:error], at, pending_action)
       end
     end
@@ -188,6 +207,18 @@ class SequenceStepSendJob < ApplicationJob
       enrollment.update!(attempts: attempts, next_send_at: now + RETRY_DELAY, **pending_action)
     end
     true
+  end
+
+  def not_answering?(step, now)
+    latest = step.campaign.deliveries.where(created_at: (now - OUTAGE_WINDOW)..).order(id: :desc).limit(SesSender::UNKNOWN_LIMIT)
+    latest.size == SesSender::UNKNOWN_LIMIT && latest.all?(&:unconfirmed?)
+  end
+
+  # The tag may be what failed, and it must not keep the person on this step.
+  def tag_after_interruption(subscriber, step)
+    add_sent_tag!(subscriber, step.sent_tag) if step.sent_tag
+  rescue => e
+    Rails.logger.error("[SequenceStepSendJob] couldn't tag subscriber=#{subscriber.id}: #{e.class}: #{e.message}")
   end
 
   def add_sent_tag!(subscriber, tag)

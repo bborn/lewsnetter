@@ -10,7 +10,7 @@ module Mcp
           @user = create(:onboarded_user)
           @team = @user.current_team
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
-          @campaign = @team.campaigns.create!(subject: "Schedule Me", status: "draft", body_markdown: "Hello")
+          @campaign = @team.campaigns.create!(subject: "Schedule Me", status: "draft", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}")
         end
 
         test "sets status to scheduled and persists scheduled_for" do
