@@ -76,10 +76,10 @@ The setup wizard (4 steps: credentials → domain → DNS → test) absorbs most
 
 ## Billing model
 
-- One paid tier: **Pro** at $10/month per team. No subscriber-count scaling, no email-volume tiers.
+- One paid tier: **Pro** at $9/month per team. No subscriber-count scaling, no email-volume tiers.
 - Free signup. The entire app — campaigns, subscribers, segments, MCP, API — is free.
 - The paywall fires only when a team tries to **save Amazon SES credentials**. Until they connect SES, they can build out a full newsletter operation for free. Once they want to actually send, they need to subscribe.
-- Operator accounts (`BILLING_EXEMPT_EMAILS` env var) bypass the paywall entirely.
+- Operator accounts (`BILLING_EXEMPT_EMAILS` env var) bypass the paywall entirely. Only members with a verified email count.
 
 The narrow paywall is deliberate. It lets us be generous with the free tier (use the app indefinitely, build segments, draft campaigns) while charging at the moment of real value capture (sending). It also means the hosted infrastructure costs are bounded — non-paying users don't send mail.
 

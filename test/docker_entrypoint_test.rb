@@ -84,16 +84,37 @@ class DockerEntrypointTest < Minitest::Test
     assert_equal ["jobs"], calls.map(&:strip)
   end
 
+  def test_backup_folder_always_ends_in_one_slash
+    {nil => "", "" => "", "copy" => "copy/", "copy/" => "copy/", "//copy//" => "copy/", "a/b-2" => "a/b-2/"}.each do |given, used|
+      FileUtils.rm_f(Dir[File.join(@storage, "*")])
+      File.write(@log, "")
+      stub("stubs/litestream", exit_status: 0, creates_restored_file: true, logs: "LITESTREAM_REPLICA_PREFIX")
+
+      assert run_entrypoint(WEB_CMD, "LITESTREAM_REPLICA_PREFIX" => given).success?, "#{given.inspect} should boot"
+      assert_equal ["prefix=#{used}"], calls.grep(/\Aprefix=/).uniq, "for #{given.inspect}"
+    end
+  end
+
+  def test_a_bad_backup_folder_stops_the_boot
+    stub("stubs/litestream", exit_status: 0, creates_restored_file: true)
+
+    ["/", "../other", "my copy", "a//b", "a$(id)", "copy\nqueue"].each do |bad|
+      refute run_entrypoint(WEB_CMD, "LITESTREAM_REPLICA_PREFIX" => bad).success?, "#{bad.inspect} should stop the boot"
+    end
+    assert_empty calls
+  end
+
   private
 
-  def run_entrypoint(cmd)
+  def run_entrypoint(cmd, extra = {})
     env = {
+      "LITESTREAM_REPLICA_PREFIX" => nil,
       "PATH" => "#{File.join(@dir, "stubs")}:#{ENV.fetch("PATH")}",
       "LITESTREAM_REPLICA_BUCKET" => "test-bucket",
       "LEWSNETTER_STORAGE_DIR" => @storage,
       "CALL_LOG" => @log,
       "LD_PRELOAD" => ""
-    }
+    }.merge(extra)
     _out, _err, status = Open3.capture3(env, ENTRYPOINT, *cmd, chdir: @dir)
     status
   end
@@ -104,10 +125,11 @@ class DockerEntrypointTest < Minitest::Test
 
   # Writes an executable that logs "<name> <args>" and exits with the given
   # status. `litestream replicate -exec` is logged too but not run.
-  def stub(relative, exit_status: 0, creates_restored_file: false)
+  def stub(relative, exit_status: 0, creates_restored_file: false, logs: nil)
     path = File.join(@dir, relative)
     name = File.basename(relative)
     body = "#!/bin/bash\necho \"#{name} $*\" >> \"$CALL_LOG\"\n"
+    body << "echo \"prefix=$#{logs}\" >> \"$CALL_LOG\"\n" if logs
     if creates_restored_file
       body << "if [ \"$1\" = \"restore\" ]; then touch \"${@: -1}\"; fi\n"
     end

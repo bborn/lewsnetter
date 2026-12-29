@@ -98,7 +98,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
 
   test "an email with no footer block is held back, not sent" do
     @campaign.update!(body_blocks: @blocks.merge("blocks" => @blocks["blocks"].reject { |b| b["type"] == "footer" }))
-    assert_equal [CampaignSendCheck::NO_UNSUBSCRIBE_LINK], CampaignSendCheck.new(@campaign).problems
+    assert_equal [CampaignSendCheck::NO_FOOTER], CampaignSendCheck.new(@campaign).problems
   end
 
   test "an unfinished email is held back from subscribers, but can be sent as a test" do
@@ -126,7 +126,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
 
     @campaign.body_blocks = with_blocks(text_block("<p>{% if first_name %}Hi</p>"))
     refute @campaign.save
-    assert_match(/text extra: .*'if' tag was never closed/, @campaign.errors.full_messages.join)
+    assert_match(/text extra: {% if %} is never closed. Add {% endif %}/, @campaign.errors.full_messages.join)
 
     [[], "text", {"v" => 1}].each do |value|
       @campaign.body_blocks = value
@@ -144,7 +144,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
     ["<p>{% if first_name %}hi<!-- {% endif %} --></p>", '<p>{% if first_name %}hi<a title="{% endif %}" href="https://x.example">l</a></p>'].each do |text|
       @campaign.body_blocks = with_blocks(text_block(text))
       refute @campaign.valid?, text
-      assert_match(/merge tags don't add up/, @campaign.errors.full_messages.join)
+      assert_match(/{% if %} is never closed/, @campaign.errors.full_messages.join)
     end
   end
 
@@ -194,6 +194,63 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_match(/can't hide the footer on phones/, @campaign.errors.full_messages.join)
   end
 
+  test "what people normally write is accepted" do
+    {
+      {"id" => "pic", "type" => "image", "props" => {"src" => "https://img.example/{{ first_name }}.png", "alt" => "x"}, "style" => {}} => 'src="https://img.example/Alice.png"',
+      {"id" => "pic", "type" => "image", "props" => {"src" => "{{ photo | default: \"https://img.example/none.png\" }}", "alt" => "x"}, "style" => {}} => 'src="https://img.example/none.png"',
+      {"id" => "go", "type" => "button", "props" => {"text" => "{{ first_name | default: \"Friend\" }}, see your new spring picks", "href" => "https://a.example"}, "style" => {}} => "Alice, see your new spring picks",
+      text_block('<p>Write href="" to { { start }} over</p>') => 'Write href="" to { { start }} over'
+    }.each do |block, expected|
+      @campaign.update!(body_blocks: with_blocks(block))
+      assert_includes render.html, expected
+      assert_empty CampaignSendCheck.new(@campaign).problems, expected
+    end
+  end
+
+  test "a merge tag that isn't finished is explained in plain words" do
+    {"<p>Hi {{ there</p>" => /{{ starts a merge tag that never ends. Close it with }}/, "<p>5 {% off</p>" => /{% starts a merge tag that never ends. Close it with %}/,
+     "<p>{% endif %}</p>" => /doesn't match a {% if %}/, "<p>{% nope %}</p>" => /{% nope %} isn't a merge tag we know/}.each do |text, message|
+      @campaign.body_blocks = with_blocks(text_block(text))
+      refute @campaign.valid?, text
+      assert_match message, @campaign.errors.full_messages.join
+      refute_match(/Liquid/, @campaign.errors.full_messages.join)
+    end
+  end
+
+  test "a footer nobody can read stops the send, in light or dark" do
+    [{"colors" => {"muted" => "#ffffff", "ink" => "#ffffff"}}, {"dark" => {"muted" => "#18181b"}}].each do |theme|
+      @campaign.update!(body_blocks: @blocks.merge("theme" => theme))
+      assert_match(/The footer is hard to read/, CampaignSendCheck.new(@campaign).problem, theme.to_s)
+    end
+  end
+
+  test "checking the same blocks again asks the compiler nothing, also when they're wrong" do
+    [text_block("<p>Hi {{ first_name }}</p>"), text_block("<p>{% if x %}</p>"), text_block("<p>x</p>").merge("style" => {"size" => 900})].each do |block|
+      @campaign.body_blocks = with_blocks(block.merge("id" => "n#{SecureRandom.hex(4)}"))
+      first = nil
+      assert_equal ["compile"], compiler_calls { first = EmailBlocks.errors(@campaign) }
+      assert_empty compiler_calls { assert_equal first, EmailBlocks.errors(@campaign) }
+    end
+  end
+
+  test "a compiler that is down isn't remembered as a problem with the email" do
+    @campaign.body_blocks = with_blocks(text_block("<p>#{SecureRandom.hex}</p>"))
+    compiler_calls(-> { raise EmailBlocks::Worker::Unavailable, "down" }) { assert_raises(EmailBlocks::Worker::Unavailable) { EmailBlocks.errors(@campaign) } }
+    assert_empty EmailBlocks.errors(@campaign)
+  end
+
+  test "a subject has a limit, and an old longer one can't slow the compiler" do
+    refute @campaign.tap { |c| c.subject = "x" * 10_001 }.valid?
+    @campaign.reload.update_column(:subject, "x" * 50_000)
+    assert @campaign.reload.valid?
+    assert_operator EmailBlocks.compile(@campaign).html[/<title>(.*?)<\/title>/m, 1].strip.size, :<=, 10_000
+  end
+
+  test "an email that can't be rendered for a test recipient is held back" do
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>#{"<em>" * 600}deep#{"</em>" * 600}</p>")))
+    assert_equal [CampaignSendCheck::NOT_RENDERED], CampaignSendCheck.new(@campaign).problems
+  end
+
   test "changing the Markdown of a block campaign is refused, not ignored" do
     assert_raises(ActiveRecord::RecordInvalid) { @campaign.update!(body_markdown: "New copy") }
   end
@@ -240,6 +297,6 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "campaigns without blocks don't touch the block compiler" do
     template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}</mj-body></mjml>")
     campaign = @team.campaigns.create!(subject: "Old", email_template: template, sender_address: @sender, body_markdown: "Hello {{first_name}}")
-    assert_empty compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
+    assert_equal ["mjml"], compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
   end
 end

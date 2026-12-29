@@ -46,7 +46,7 @@
       </p>
       <div class="flex items-center gap-3 flex-wrap">
         <%= link_to "Start free — no card", app_sign_up_url, class: "button text-base px-6 py-3" %>
-        <a href="#pricing" class="button-secondary text-base px-6 py-3">$10/mo · See pricing</a>
+        <a href="#pricing" class="button-secondary text-base px-6 py-3">$<%= hosted_monthly_price %>/mo · See pricing</a>
         <span class="text-sm text-zinc-500 dark:text-zinc-400 ml-2">Or self-host for free — it's open source</span>
       </div>
     </div>
@@ -133,14 +133,14 @@
 
   <%# ============================================================
       Pricing — keep it simple. One number, no tiers, two options:
-      pay $10/mo for hosted, or self-host for free since it's MIT.
+      pay monthly for hosted, or self-host for free since it's MIT.
       ============================================================ %>
   <section id="pricing" class="border-t border-zinc-100 dark:border-zinc-900">
     <div class="max-w-5xl mx-auto px-6 py-24">
       <div class="text-center max-w-2xl mx-auto mb-14">
         <div class="text-[11px] uppercase tracking-widest font-mono text-zinc-500 dark:text-zinc-400 mb-3">Pricing</div>
         <h2 class="text-4xl md:text-5xl font-semibold tracking-[-0.02em] text-zinc-900 dark:text-zinc-50 mb-4">
-          Ten dollars a month. That's it.
+          $<%= hosted_monthly_price %> a month. That's it.
         </h2>
         <p class="text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
           No tiers, no per-subscriber pricing, no surprise overages. One flat fee per team. Amazon bills SES sending separately.
@@ -154,7 +154,7 @@
           <div class="absolute -top-3 left-8 bg-orange-500 text-white text-[10px] uppercase tracking-widest font-mono px-2 py-1 rounded">Recommended</div>
           <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-orange-700 dark:text-orange-400 mb-2">Hosted</div>
           <div class="flex items-baseline gap-1 mb-1">
-            <span class="text-5xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-zinc-50 tabular-nums">$10</span>
+            <span class="text-5xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-zinc-50 tabular-nums">$<%= hosted_monthly_price %></span>
             <span class="font-mono text-sm text-zinc-500 dark:text-zinc-400">/mo per team</span>
           </div>
           <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6">Cancel anytime.</p>
@@ -189,7 +189,7 @@
       </div>
 
       <p class="text-center mt-10 text-sm text-zinc-500 dark:text-zinc-400">
-        The whole app — campaigns, subscribers, segments, MCP, API — is free until you connect Amazon SES. The $10/mo unlocks sending.
+        The whole app — campaigns, subscribers, segments, MCP, API — is free until you connect Amazon SES. The $<%= hosted_monthly_price %>/mo unlocks sending.
       </p>
     </div>
   </section>
@@ -239,7 +239,7 @@
           </div>
           <div class="flex justify-between pb-2">
             <dt class="text-zinc-500 dark:text-zinc-400">Pricing</dt>
-            <dd class="text-zinc-900 dark:text-zinc-100 font-mono text-xs">$10/mo per team</dd>
+            <dd class="text-zinc-900 dark:text-zinc-100 font-mono text-xs">$<%= hosted_monthly_price %>/mo per team</dd>
           </div>
         </dl>
       </div>

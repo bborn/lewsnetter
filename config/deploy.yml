@@ -140,6 +140,8 @@ env:
     # Operator contact for legal/abuse — surfaced in legal pages + footer.
     LEWSNETTER_LEGAL_EMAIL: "legal@lewsnetter.dev"
     LEWSNETTER_ABUSE_EMAIL: "abuse@lewsnetter.dev"
+    # The company named in the terms, privacy policy and DPA.
+    LEWSNETTER_LEGAL_ENTITY: "Whiny Nil, LLC"
     HIDE_THINGS: "true"
     HIDE_EXAMPLES: "true"
     # Run a SINGLE Puma worker. The MCP server (fast-mcp RackTransport) keeps
@@ -166,6 +168,9 @@ env:
     # The matching R2 credentials live in env.secret below; with R2 enabled
     # they must also be set in .kamal/secrets.
     #
+    # Two copies of the app must never back up to the same place. Give each
+    # its own bucket, or set LITESTREAM_REPLICA_PREFIX to a folder per copy.
+    #
     # Bucket `lewsnetter-litestream` was provisioned in CF account
     # 407493dfba8306ff79bb5cd68f609eb0 (ENAM) for the hosted deployment.
     LITESTREAM_REPLICA_BUCKET: lewsnetter-litestream
@@ -174,6 +179,11 @@ env:
     # ──────────────────────────────────────────────────────────────────────
     # Stripe price IDs aren't sensitive (they're public refs to your
     # pricing config). The secret keys live in env.secret below.
+    #
+    # The price on sale ($9/mo). Checkout fails until this is a real Stripe
+    # price ID, and test/config/stripe_price_ids_test.rb fails with it.
+    STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID: price_1UrmnsJJh96TtdCTVFrUoSjN
+    # Retired $10/mo price, kept so webhooks for it still resolve.
     STRIPE_PRODUCT_PRO_MONTHLY_2026_PRICE_ID: price_1TYDKzJJh96TtdCTaNDgbtqa
     # Open public signups now that billing is wired (gate lives in
     # config/routes.rb). Flip to "false" to disable signups again.

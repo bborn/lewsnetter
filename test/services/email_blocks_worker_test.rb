@@ -94,4 +94,116 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
   ensure
     ENV.delete("EMAIL_BLOCKS_SECRET")
   end
+
+  # Answers with its own pid and what it was sent. "die" and "hang" do that.
+  ECHO = <<~JS
+    import {createInterface} from "node:readline"
+    for await (const line of createInterface({input: process.stdin})) {
+      const {id, say} = JSON.parse(line)
+      if (say === "die") process.kill(process.pid, "SIGKILL")
+      if (say === "hang") for (;;);
+      await new Promise((done) => setTimeout(done, say === "slow" ? 300 : 0))
+      process.stdout.write(JSON.stringify({id, ok: true, say, pid: process.pid}) + "\\n")
+    }
+  JS
+
+  def assert_gone(pid)
+    50.times { running?(pid) ? sleep(0.1) : break }
+    refute running?(pid), "node #{pid} is still running"
+  ensure
+    Process.kill("KILL", pid) if running?(pid)
+  end
+
+  # What the block returned in a forked process.
+  def in_fork
+    reader, writer = IO.pipe(binmode: true)
+    child = fork do
+      reader.close
+      writer.write(Marshal.dump(yield))
+      writer.close
+    rescue => e
+      warn e.full_message
+    ensure
+      exit!
+    end
+    writer.close
+    assert reader.wait_readable(15), "the forked process is stuck"
+    Marshal.load(reader.read)
+  ensure
+    Process.kill("KILL", child)
+    Process.wait(child)
+  end
+
+  test "dying or hanging mid-request fails that request and not the next" do
+    w = fake(ECHO, timeout: 1)
+    %w[die hang].each do |trouble|
+      pid = w.call(say: "a")["pid"]
+      assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: trouble) }
+      assert_gone pid
+      assert_equal "b", w.call(say: "b")["say"]
+    end
+  end
+
+  test "a request killed from outside is answered by a new process" do
+    w = fake(ECHO)
+    first = w.call(say: "a")["pid"]
+    request = Thread.new { w.call(say: "slow") }
+    sleep 0.1
+    Process.kill("KILL", first)
+    assert_equal "slow", request.value["say"]
+    refute_equal first, request.value["pid"]
+  end
+
+  test "without node the error says so, and it works once node is there" do
+    w = worker(command: ["no-such-node"])
+    error = assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: "a") }
+    assert_match "no-such-node", error.message
+    w.instance_variable_set(:@command, ["node", "--input-type=module", "-e", ECHO])
+    assert_equal "b", w.call(say: "b")["say"]
+  end
+
+  test "threads never get each other's answers, even after one is interrupted" do
+    w = fake(ECHO)
+    interrupted = Thread.new { w.call(say: "slow") }
+    sleep 0.1
+    interrupted.kill.join
+    answers = 200.times.each_slice(25).map { |says| Thread.new { says.map { |i| [i, w.call(say: i)["say"]] } } }.flat_map(&:value)
+    assert_equal 200, answers.size
+    assert(answers.all? { |sent, got| sent == got })
+  end
+
+  test "a forked process starts its own, even when it forks mid-request" do
+    w = fake(ECHO)
+    parent = w.call(say: "a")["pid"]
+    request = Thread.new { w.call(say: "slow") }
+    sleep 0.1
+    child = in_fork { w.call(say: "child") }
+    assert_equal "child", child["say"]
+    refute_equal parent, child["pid"]
+    assert_equal ["slow", parent], request.value.values_at("say", "pid")
+    assert_gone child["pid"]
+  end
+
+  test "replaces the process after a set number of requests" do
+    w = fake(ECHO, max_requests: 3)
+    pids = 7.times.map { w.call(say: "a")["pid"] }
+    assert_equal [3, 3, 1], pids.tally.values
+    assert_gone pids.first
+  end
+
+  # The real script, made to get stuck just after its first answer.
+  test "node stops when Ruby is killed, even in the middle of a stuck compile" do
+    stuck = File.read(EmailBlocks::Worker::SCRIPT).sub(/send\(JSON.*$/) { |answer| "#{answer}; setTimeout(() => { for (;;); }, 50)" }
+    Tempfile.create(["worker", ".mjs"], File.dirname(EmailBlocks::Worker::SCRIPT)) do |script|
+      script.write(stuck)
+      script.flush
+      pid = in_fork do
+        w = worker(command: ["node", script.path, "unused"])
+        w.call(action: "validate", doc: DOC)
+        sleep 0.5
+        w.instance_variable_get(:@process).pid
+      end
+      assert_gone pid
+    end
+  end
 end

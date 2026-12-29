@@ -19,6 +19,10 @@ class CampaignSendCheck
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
+  NO_FOOTER = "This email has no Footer block, which holds the unsubscribe link and your postal address. " \
+    "Add one, then send again."
+  NOT_RENDERED = "This email couldn't be put together for a test recipient, so it wasn't sent. " \
+    "Simplify the formatting or merge tags you changed last, then send again."
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -62,13 +66,18 @@ class CampaignSendCheck
     def content_problems(campaign, rendered)
       problems = unfinished_blocks(campaign)
       return problems unless campaign.marketing?
+      # The Footer block is the one place where the link and address are known
+      # to be visible: anywhere else the author chose the color.
+      return problems << NO_FOOTER if campaign.body_blocks? && !EmailBlocks.footer?(campaign.body_blocks)
 
       text = rendered.text.to_s
       problems << NO_UNSUBSCRIBE_LINK unless text.include?(rendered.unsubscribe_url)
       # A saved address is added by the renderer, so this only finds nothing
       # when none is saved and the email doesn't carry its own.
       saved = campaign.team.ses_configuration&.physical_postal_address
-      problems << NO_POSTAL_ADDRESS unless PostalAddress.include?(text, saved) || PostalAddress.us_address?(text)
+      shown = PostalAddress.include?(text, saved)
+      shown ||= PostalAddress.us_address?(text) unless campaign.body_blocks?
+      problems << NO_POSTAL_ADDRESS unless shown
       problems
     end
   end
@@ -88,19 +97,25 @@ class CampaignSendCheck
     problems.join(" ").presence
   end
 
-  # An email that can't be rendered isn't judged here: the send records the
-  # render error for each recipient.
+  # A Markdown or MJML email that can't be rendered isn't judged here: the send
+  # records the render error for each recipient. One whose merge tags do too much work is,
+  # because it would hold up the queue for every recipient in turn.
   def content_problems
     return [] unless @campaign.marketing? || @campaign.body_blocks?
 
     rendered = render
-    rendered ? self.class.content_problems(@campaign, rendered) : []
+    return self.class.content_problems(@campaign, rendered) if rendered
+    @campaign.body_blocks? ? [NOT_RENDERED] : []
+  rescue LimitedLiquid::TooMuchWork => e
+    ["#{e.message} Simplify them, then send again."]
   end
 
   private
 
   def render
     CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
+  rescue LimitedLiquid::TooMuchWork
+    raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
     nil

@@ -1,5 +1,15 @@
 FactoryBot.define do
   factory :user do
+    # Factory users count as verified so operator checks that match their
+    # @example.com address keep working. Pass `email_verified: false` for an
+    # unverified signup. (User#email_verified_at= is private on purpose.)
+    transient do
+      email_verified { true }
+    end
+    after(:build) do |user, evaluator|
+      user.send(:write_attribute, :email_verified_at, Time.current) if evaluator.email_verified
+    end
+
     sequence(:email) { |n| "generic-user-#{n}@example.com" }
     password { "08h4f78hrc0ohw9f8heso" }
     password_confirmation { "08h4f78hrc0ohw9f8heso" }

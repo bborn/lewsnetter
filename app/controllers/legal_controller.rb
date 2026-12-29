@@ -35,7 +35,11 @@ class LegalController < Public::ApplicationController
     # Defaults are the hosted-Lewsnetter values; self-hosters override.
     @contact_email = ENV.fetch("LEWSNETTER_LEGAL_EMAIL", "legal@lewsnetter.dev")
     @abuse_email = ENV.fetch("LEWSNETTER_ABUSE_EMAIL", "abuse@lewsnetter.dev")
+    # The brand, used in page titles. The agreements name the legal company
+    # that runs the instance, which is the brand unless set.
     @company_name = ENV.fetch("LEWSNETTER_COMPANY", "Lewsnetter")
+    @legal_entity = ENV["LEWSNETTER_LEGAL_ENTITY"].presence || @company_name
+    @legal_address = ENV["LEWSNETTER_LEGAL_ADDRESS"].presence
     load_optional_processors
   end
 
@@ -47,6 +51,7 @@ class LegalController < Public::ApplicationController
     @ai_gateway = @ai_features && llm.cloudflare_gateway?
     @error_tracking_location = sentry_location
     @account_mail_location = ses_location
+    @uploads_on_r2 = Rails.application.config.active_storage.service == :amazon
   end
 
   # nil unless errors go to Sentry's own service. The DSN's host says which

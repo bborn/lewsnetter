@@ -167,6 +167,7 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
         }
       }
       assert_redirected_to account_team_billing_subscriptions_path(@team)
+      assert_match "$9/month", flash[:alert]
       assert_match(/Pro subscription/i, flash[:alert])
       # And nothing was written.
       assert_nil @team.reload.ses_configuration

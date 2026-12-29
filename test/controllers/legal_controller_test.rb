@@ -1,13 +1,15 @@
 require "test_helper"
 
 class LegalControllerTest < ActionDispatch::IntegrationTest
+  CHANGED_ENV = %w[STRIPE_SECRET_KEY SENTRY_DSN LEWSNETTER_LEGAL_ENTITY LEWSNETTER_LEGAL_ADDRESS].freeze
+
   setup do
-    @original_env = ENV.to_h.slice("STRIPE_SECRET_KEY", "SENTRY_DSN")
+    @original_env = ENV.to_h.slice(*CHANGED_ENV)
     @current = Llm::Configuration.singleton_class.instance_method(:current)
   end
 
   teardown do
-    ["STRIPE_SECRET_KEY", "SENTRY_DSN"].each { |key| ENV[key] = @original_env[key] }
+    CHANGED_ENV.each { |key| ENV[key] = @original_env[key] }
     Llm::Configuration.singleton_class.define_method(:current, @current)
   end
 
@@ -30,6 +32,20 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
       get path
 
       assert_no_match(/Anthropic|AI Gateway|Sentry/, response.body)
+    end
+  end
+
+  test "the agreements name the legal company and the titles keep the brand" do
+    ENV["LEWSNETTER_LEGAL_ENTITY"] = "Example Holdings LLC"
+    ENV["LEWSNETTER_LEGAL_ADDRESS"] = "1 Example Street"
+
+    ["/terms", "/privacy", "/dpa"].each do |path|
+      get path
+
+      assert_select "title", /Lewsnetter/
+      assert_select "title", {text: /Example Holdings/, count: 0}
+      assert_match "Example Holdings LLC", response.body
+      assert_match "1 Example Street", response.body
     end
   end
 
