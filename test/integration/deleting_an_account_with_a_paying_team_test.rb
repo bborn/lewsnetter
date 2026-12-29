@@ -305,11 +305,17 @@ class DeletingAnAccountWithAPayingTeamTest < ActionDispatch::IntegrationTest
     mail = UserMailer.invited(invitation.uuid)
     assert_match(/#{from}\s+has invited you to join/, (mail.html_part || mail).body.decoded)
     reset!
-    newcomer = create(:onboarded_user)
-    sign_in newcomer
+    # The page names the sender when it's opened from another account.
+    sign_in create(:onboarded_user)
     get account_invitation_path(invitation.uuid)
     assert_response :success
     assert_select "b", /\A#{from}\s*\z/
+
+    reset!
+    newcomer = create(:onboarded_user, email: invitation.email)
+    sign_in newcomer
+    get account_invitation_path(invitation.uuid)
+    assert_response :success
     post accept_account_invitation_path(invitation.uuid)
     assert_equal newcomer, membership.reload.user
   end
