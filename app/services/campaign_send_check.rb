@@ -22,7 +22,7 @@ class CampaignSendCheck
   TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them, then send again."
   TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting, then send again."
   # What one person's own details can cause.
-  MAYBE_ONE_PERSON = [TOO_MUCH_WORK, TOO_DEEP].freeze
+  MAYBE_ONE_PERSON = [LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep, MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow].freeze
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -60,8 +60,33 @@ class CampaignSendCheck
     rescue EmailBlocks::Worker::Unavailable => e
       Rails.logger.error("[CampaignSendCheck] campaign=#{campaign.id}: #{e.message}")
       COMPILER_DOWN
+    rescue EmailBlocks::Worker::TooSlow => e
+      e.message
     rescue EmailBlocks::Error => e
       "This email's blocks have a problem: #{e.message}"
+    end
+
+    # For when one person's email couldn't be built: why nobody's can, or nil
+    # when it is only theirs. Builds it for someone with no details.
+    def build_problem(campaign)
+      CampaignRenderer.new(campaign: campaign, subscriber: campaign.placeholder_preview_subscriber).call
+      nil
+    rescue EmailBlocks::Worker::Unavailable => e
+      Rails.logger.error("[CampaignSendCheck] campaign=#{campaign.id}: #{e.message}")
+      COMPILER_DOWN
+    rescue *MAYBE_ONE_PERSON => e
+      what_to_fix(e)
+    rescue => e
+      Rails.logger.warn("[CampaignSendCheck] campaign=#{campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
+      nil
+    end
+
+    def what_to_fix(error)
+      case error
+      when LimitedLiquid::TooMuchWork then TOO_MUCH_WORK
+      when CampaignRenderer::TooDeep then TOO_DEEP
+      else error.message
+      end
     end
 
     # `rendered` is a CampaignRenderer::Result. Its text part holds every
@@ -104,16 +129,21 @@ class CampaignSendCheck
 
   # An email that can't be rendered isn't judged here: the send records the
   # render error for each recipient. One whose merge tags do too much work is,
-  # because it would hold up the queue for every recipient in turn. If only the
-  # first recipient's own details cause it, only their email fails, so it has
-  # to happen for someone with no details too.
+  # because it would hold up the queue for every recipient in turn. So is one
+  # nested too deeply, too large or too slow to build. If only the first
+  # recipient's own details cause it, only their email fails, so it has to
+  # happen for someone with no details too.
   def content_problems
     return [] unless @campaign.marketing?
     return [EmailTemplateCheck::OLD_SAMPLE] if Teams::SampleTemplate.untouched_old?(EmailTemplateCheck.template_for(@campaign))
 
-    problems = problems_for
-    return problems unless (problems & MAYBE_ONE_PERSON).any?
-    problems_for(@campaign.placeholder_preview_subscriber)
+    begin
+      problems_for
+    rescue *MAYBE_ONE_PERSON
+      problems_for(@campaign.placeholder_preview_subscriber)
+    end
+  rescue *MAYBE_ONE_PERSON => e
+    [self.class.what_to_fix(e)]
   end
 
   private
@@ -121,16 +151,12 @@ class CampaignSendCheck
   def problems_for(subscriber = nil)
     rendered = render(subscriber)
     rendered ? self.class.content_problems(@campaign, rendered) : []
-  rescue LimitedLiquid::TooMuchWork
-    [TOO_MUCH_WORK]
-  rescue CampaignRenderer::TooDeep
-    [TOO_DEEP]
   end
 
   # Finding the first recipient can fail too, so that happens in here.
   def render(subscriber)
     CampaignRenderer.new(campaign: @campaign, subscriber: subscriber || sample_subscriber).call
-  rescue LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep
+  rescue *MAYBE_ONE_PERSON
     raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")

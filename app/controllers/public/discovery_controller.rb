@@ -35,7 +35,7 @@ class Public::DiscoveryController < ActionController::Base
   private
 
   def base_url
-    marketing_base || request.base_url
+    marketing_base || AllowedHosts.origin || request.base_url
   end
   helper_method :base_url
 end
