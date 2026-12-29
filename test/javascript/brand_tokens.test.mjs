@@ -87,6 +87,10 @@ test("with no variable set, the CSS is exactly what it is without the step", asy
   assert.equal(strip(wrapped).toString(), strip(plain).toString())
 })
 
+test("the app's CSS build runs the step, straight after Tailwind", () => {
+  assert.match(read("postcss.config.js"), /require\('tailwindcss'\),\s*require\('\.\/postcss-brand-tokens'\)/)
+})
+
 test("we set none of the variables, and the docs list every one", async () => {
   const used = new Set(), set = new Set()
   ;(await build(source(), undefined, ownCss())).walkDecls((decl) => {
