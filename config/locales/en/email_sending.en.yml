@@ -108,6 +108,27 @@ en:
       imported: "Added %{email} as a sender address."
       import_existing: "%{email} is already a sender address."
       import_blank: Pick an identity to import.
+      too_many_checks: You've checked several times. Please try again in a minute.
+    link_host:
+      title: One more step for %{host}
+      intro: Add this record where you manage your domain's DNS. It shows that the domain is yours.
+      type: Type
+      name: Name
+      value: Value
+      copy: Copy
+      copy_type: Copy the type
+      copy_name: Copy the name
+      copy_value: Copy the value
+      copied: Copied
+      own_domain: Some DNS services add your domain to the name by themselves. Then leave it off.
+      after: "Once we find it, the links in your emails use this host, so point it to %{target} first."
+      until: Until then they stay on %{host}.
+      until_unnamed: Until then they stay as they are.
+      check: Check now
+      found: We found the record. Links in your emails now use %{host}.
+      missing: We can't see the record yet. DNS can take an hour, sometimes longer.
+      other: "There is a record, but with another value:"
+      no_answer: DNS didn't answer. Try again in a minute.
   account:
     email_sending: *email_sending
   activerecord:

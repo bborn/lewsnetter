@@ -12,11 +12,15 @@ class CreateLinkHostsTest < ActiveSupport::TestCase
     @three = create(:team)
   end
 
+  # It made the table without the columns that came later.
+  teardown { LinkHost.reset_column_information }
+
   test "lists the hosts in use, and names a team whose host the app keeps for itself" do
     # As a database could hold them today: nothing checked them.
     {@one => " Email.Brand.EXAMPLE ", @two => "email.brand.example", @three => ""}.each do |team, host|
       config = Team::SesConfiguration.find_or_create_by!(team: team)
-      config.update_columns(unsubscribe_host: host)
+      # Past the model, which tidies it.
+      Team::SesConfiguration.where(id: config.id).update_all(["unsubscribe_host = ?", host])
     end
 
     set("ALLOWED_HOSTS" => "email.brand.example")

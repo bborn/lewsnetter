@@ -311,6 +311,7 @@ Rails.application.routes.draw do
         patch "email_sending", to: "email_sending#update"
         put "email_sending", to: "email_sending#update"
         post "email_sending/verify", to: "email_sending#verify", as: :verify_email_sending
+        post "email_sending/check_link_host", to: "email_sending#check_link_host", as: :check_link_host_email_sending
         post "email_sending/verify_sns", to: "email_sending#verify_sns", as: :verify_sns_email_sending
         post "email_sending/import_identity", to: "email_sending#import_identity", as: :import_identity_email_sending
 

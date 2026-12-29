@@ -9,6 +9,8 @@ class Avo::Resources::TeamSesConfiguration < Avo::BaseResource
     field :status, as: :select, options: ::Team::SesConfiguration::STATUSES.index_by(&:itself)
     field :sandbox, as: :boolean
     field :configuration_set_name, as: :text, hide_on: :index
+    # Used at once, without the DNS record a team needs. That is for whoever
+    # runs the install.
     field :unsubscribe_host, as: :text, hide_on: :index
     field :physical_postal_address, as: :textarea, hide_on: :index
     field :sns_bounce_topic_arn, as: :text, hide_on: :index
