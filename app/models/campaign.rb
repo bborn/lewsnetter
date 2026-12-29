@@ -41,6 +41,8 @@ class Campaign < ApplicationRecord
   # Phase 2). Destroyed with the campaign so postmortem data dies with it —
   # we don't keep an audit trail of deleted campaigns by design.
   has_many :deliveries, dependent: :destroy
+  # Conversations with the agent in the email editor.
+  has_many :chats, dependent: :destroy
   has_many :click_events, through: :deliveries
   has_many :open_events, through: :deliveries
 

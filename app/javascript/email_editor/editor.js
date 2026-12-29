@@ -5,18 +5,20 @@
 // subject and preview text (`doc.meta`), so undo covers them; they are saved in
 // columns of their own.
 import {BLOCKS, make} from "../email_blocks/registry.js"
-import {History, InvalidEdit, copy, find} from "../email_blocks/document.js"
-import {toHtml, brandFor} from "../email_blocks/compile.js"
-import {PLAIN, darkFor} from "../email_blocks/brand.js"
+import {History, InvalidEdit, carry, copy, find, merge, same, walk} from "../email_blocks/document.js"
+import {toHtml, brandFor, kitFrom} from "../email_blocks/compile.js"
+import {recolor} from "../email_blocks/brand.js"
 import {check} from "../email_blocks/checks.js"
 import {reads} from "../email_blocks/markup.js"
 import {Autosave} from "./autosave.js"
+import {Agent} from "./agent.js"
 import {Canvas} from "./canvas.js"
 import {prepare} from "./images.js"
 
 const SMALL = "(max-width: 859px)"
 const csrf = (root = document) => root.querySelector("meta[name=csrf-token]")?.content || ""
 const opened = ({subject, preheader, body_blocks}) => ({...body_blocks, meta: {subject, preheader}})
+const saveable = ({meta, ...body_blocks}) => ({subject: meta.subject || "", preheader: meta.preheader || "", body_blocks})
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 const tagsIn = (doc) => [...JSON.stringify(doc).matchAll(/\{\{\s*([\w.]+)/g)].map((m) => m[1])
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
@@ -24,25 +26,26 @@ const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 export const nameOf = (block) => block.type === "heading" && reads(block.props.text) ? `“${reads(block.props.text).slice(0, 26)}”` : BLOCKS[block.type].label.toLowerCase()
 
 export class Editor {
-  constructor(page, mjml) {
+  constructor(page, mjml, cable = null) {
     this.page = page; this.mjml = mjml; this.urls = page.urls
-    this.brand = {...PLAIN, ...page.brand}
+    this.brand = kitFrom(page.brand)
     this.history = new History(opened(page.email))
     this.listeners = new Set()
     const small = matchMedia(SMALL)
     this.state = {
       selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
-      left: "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
-      save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0
+      left: page.agent.ready ? "agent" : "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
+      save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }
     this.canvas = new Canvas(this, mjml)
     this.autosave = new Autosave({
       url: page.urls.save, token: csrf(), revision: page.email.revision,
-      content: () => { const {meta, ...body_blocks} = this.doc; return {subject: meta.subject || "", preheader: meta.preheader || "", body_blocks} },
+      content: () => saveable(this.doc), takeIn: (newer) => this.takeIn(newer),
       onReply: (reply) => this.planned(reply),
       onStatus: (status, detail) => this.update({save: {status, ...detail}, conflict: status === "conflict" ? detail : null}),
       reloadToken: async () => { const reply = await fetch(location.href, {credentials: "same-origin"}); return reply.redirected ? null : csrf(new DOMParser().parseFromString(await reply.text(), "text/html")) }
     })
+    this.agent = new Agent(this, cable)
     small.addEventListener("change", () => { this.update({small: small.matches, phone: small.matches, sheet: null, pop: null}); this.canvas.draw() })
     addEventListener("keydown", (e) => this.key(e))
     addEventListener("resize", () => { this.closePop(); this.moved() })
@@ -61,6 +64,7 @@ export class Editor {
   moved() { this.update({moved: this.state.moved + 1}) }
 
   get doc() { return this.history.doc }
+  get body() { return this.doc.blocks.filter((b) => b.type !== "footer") }
   get look() { return brandFor(this.brand, this.doc) }
   get hit() { return this.state.selected ? find(this.doc, this.state.selected) : null }
   get stops() { return this.state.issues.filter((i) => i.level === "stop") }
@@ -82,9 +86,9 @@ export class Editor {
     this.changed({typing}); return true
   }
 
-  changed({typing = false} = {}) {
+  changed({typing = false} = {}) { this.autosave.change(); this.redraw({typing}) }
+  redraw({typing = false} = {}) {
     if (this.state.selected && !find(this.doc, this.state.selected)) this.state.selected = null
-    this.autosave.change()
     if (typing) this.canvas.fit(); else this.canvas.draw()
     clearTimeout(this.measureTimer); this.measureTimer = setTimeout(() => this.measure(), 200)
     this.moved()
@@ -117,11 +121,81 @@ export class Editor {
   }
   restore(index) { this.history.restore(index); this.changed() }
 
+  /* ---------- Changes from somewhere else ---------- */
+
+  // Works a newer version of the email into this one, so an agent and a person
+  // can both be at it. False when someone changed the same things in both.
+  // An agent never wins from the person who is here.
+  takeIn({email, agent, by}, {label, run = null} = {}) {
+    const to = opened(email), {doc, kept} = carry(opened(this.autosave.base), to, this.doc)
+    if (kept.length && !agent) return false
+    const was = this.doc
+    if (!same(doc, was)) {
+      this.history.seal()
+      try { this.history.commit([{op: "replace", doc}], {label: label || (agent ? "An agent changed the email" : `${by || "Someone else"} changed the email`), by: agent ? "agent" : "someone", run}) } catch (e) { if (e instanceof InvalidEdit) return false; throw e }
+      this.redraw(); this.point(was, doc)
+      if (!run && !kept.length) this.say(agent ? "An agent changed this email. Its changes are in." : `${by === "you" ? "You" : by || "Someone else"} changed this email somewhere else. The changes are in.`)
+    }
+    if (kept.length) this.say("An agent changed something you changed too. Yours stayed.")
+    this.autosave.adopt(email, !same(saveable(this.doc), saveable(to)))
+    return true
+  }
+  // There is a newer version: an agent said so, or the connection was gone for a
+  // while. A person may have changed it too since the version on this page. Then
+  // it isn't undone as the agent's turn, and where both changed the same thing
+  // this asks, like a save does.
+  newer({revision, label, turn}) {
+    return this.autosave.alone(async () => {
+      if (revision === this.autosave.revision) return
+      const reply = await this.saved(); if (!reply || reply.email.revision === this.autosave.revision) return
+      const {email, agent, by} = reply
+      if (this.takeIn({email, agent, by}, agent ? {label, run: turn} : {})) return this.autosave.say(this.autosave.dirty ? "saving" : "saved")
+      this.autosave.dirty = true; this.autosave.say("conflict", {email, by})
+    })
+  }
+  saved() { return fetch(`${this.urls.email}?since=${this.autosave.revision}`, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
+  async refreshBrand() {
+    const reply = await this.saved(); if (!reply) return
+    this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
+  }
+
+  // Shows for a moment which blocks changed.
+  point(was, doc) {
+    const flat = (d) => new Map(walk(d.blocks).map(({block: {columns, ...own}}) => [own.id, own])), before = flat(was)
+    const touched = [...flat(doc)].filter(([id, own]) => !same(before.get(id), own)).map(([id]) => id)
+    this.update({touched}); clearTimeout(this.pointTimer); this.pointTimer = setTimeout(() => this.update({touched: []}), 2600)
+    if (touched[0] && !this.canvas.text?.isFocused) this.reveal(touched[0])
+  }
+
+  canUndoTurn(run) { return this.history.entries.some((e, i) => i <= this.history.index && e.run === run) }
+  undoTurn(run) {
+    this.canvas.stopText(); const {kept} = this.history.undoRun(run); this.changed()
+    this.say(kept.length ? "Undone, except for what you changed since" : "Undone")
+  }
+
+  askAgent() { this.update({left: "agent", ...(this.state.small ? {sheet: "add"} : {})}); setTimeout(() => document.getElementById("agent-message")?.focus()) }
+
   type(id, text) { this.edit([{op: "update", id, props: {text}}], {label: `Typed in ${nameOf(find(this.doc, id).block)}`, merge: `type-${id}`, typing: true}) }
   setMeta(key, value) { this.edit([{op: "meta", patch: {[key]: value}}], {label: key === "subject" ? "Changed the subject" : "Changed the preview text", merge: `meta-${key}`, typing: true}) }
   setTheme(patch, label) { this.edit([{op: "theme", patch}], {label, merge: `theme-${label}`}) }
-  setColor(role, value, label) { this.setTheme({colors: {[role]: value}, dark: {[role]: darkFor(role, value, this.look)}}, `Changed ${label.toLowerCase()}`) }
-  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Went back to the plain look"}) }
+  setColor(role, value, label) { this.setTheme(recolor(role, value, this.look), `Changed ${label.toLowerCase()}`) }
+  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Went back to your brand"}) }
+
+  // Makes this email's look the one every email has.
+  async saveToBrand() {
+    const {page: {kit}} = this, look = merge(kit.look, this.doc.theme)
+    this.update({savingBrand: true})
+    const reply = await fetch(this.urls.brand, {method: "PATCH", credentials: "same-origin", headers: {Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": this.autosave.token}, body: JSON.stringify({look, lock_version: kit.lock_version})}).catch(() => null)
+    const answer = await reply?.json().catch(() => null)
+    this.update({savingBrand: false})
+    if (reply?.status === 409 && answer?.kit) { this.useKit(answer.kit); return this.say("Someone changed your brand just now, so this email shows theirs. Try again to replace it.") }
+    if (!reply?.ok || !answer?.kit) return this.say(answer?.errors?.[0] || "That didn’t save. Check your connection and try again.")
+    this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
+  }
+  useKit(kit) {
+    const {name, address, logo} = this.brand
+    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, ...(logo && {logo})}); this.canvas.draw(); this.measure()
+  }
 
   /* ---------- Choosing a block ---------- */
 
@@ -162,6 +236,8 @@ export class Editor {
       const foot = doc.blocks.findIndex((b) => ["social", "footer"].includes(b.type))
       to = {index: top ? doc.blocks.findIndex((b) => b.id === top) + 1 : foot < 0 ? doc.blocks.length : foot}
     }
+    // Nothing goes below the footer.
+    if (!to.parent) to = {...to, index: blocks[0].type === "footer" ? this.doc.blocks.length : Math.min(to.index, this.body.length)}
     this.canvas.stopText(); const was = this.state.selected
     this.update({selected: blocks[0].id, sheet: null, right: "design", pop: null})
     const ok = this.edit(blocks.map((block, n) => ({op: "insert", block, to: {...to, index: to.index + n}})), {label: label || `Added ${BLOCKS[blocks[0].type].label.toLowerCase()}`})
@@ -174,14 +250,15 @@ export class Editor {
     const {hit} = this; if (!hit) return
     const to = hit.index + by
     if (to < 0 || to >= hit.list.length) return this.say(by < 0 ? "Already first" : "Already last")
-    this.edit([{op: "move", id: hit.block.id, to: this.place(hit, by > 0 ? 2 : -1)}], {label: `Moved ${nameOf(hit.block)}`})
+    if (!this.edit([{op: "move", id: hit.block.id, to: this.place(hit, by > 0 ? 2 : -1)}], {label: `Moved ${nameOf(hit.block)}`})) return
     this.say(`Moved to ${to + 1} of ${hit.list.length}`); this.reveal(hit.block.id)
   }
   duplicate() {
     const {hit} = this; if (!hit) return
     const block = copy(hit.block)
     this.canvas.stopText(); this.update({selected: block.id})
-    this.edit([{op: "insert", block, to: this.place(hit, 1)}], {label: `Duplicated ${nameOf(block)}`}); this.reveal(block.id)
+    if (this.edit([{op: "insert", block, to: this.place(hit, 1)}], {label: `Duplicated ${nameOf(block)}`})) this.reveal(block.id)
+    else { this.update({selected: hit.block.id}); this.canvas.draw() }
   }
   remove() {
     const {hit} = this; if (!hit) return

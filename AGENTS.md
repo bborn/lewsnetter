@@ -22,8 +22,11 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull reques
 | `app/services/ai/` | Two task-specific AI services (campaign drafter, post-send analyst). The `llm_*` MCP tools wrap these. |
 | `app/services/campaign_renderer.rb` | Renders a campaign body for one subscriber: Liquid substitution → markdown → MJML → HTML → premailer-inlined. |
 | `app/javascript/email_blocks/` | Emails made of blocks (`Campaign#body_blocks`): the block types, the rules and the MJML compiler. Plain ES modules with no framework, because the browser and Rails run the same files. |
+| `app/javascript/email_blocks/agent.js`, `app/services/email_blocks/agent.rb` | What agents may do to a block email, and what they are told when an edit is refused. The `emails_*` and `brand_*` MCP tools go through it and save with `EmailBlocks::Autosave`. |
 | `app/javascript/email_editor/` | The block email editor, a React page at `/account/campaigns/:id/editor` behind `teams.email_builder_enabled`. `editor.js` holds the state, `canvas.js` draws the email, `autosave.js` saves it. The page and its saves go through `Account::Campaigns::EditorsController` and `EmailBlocks::Autosave`. |
+| `app/services/email_blocks/editor_chat.rb`, `app/javascript/email_editor/{agent.js,agent_panel.jsx}` | The agent beside the email in the editor. `ChatChannel` runs it as a chat with a `campaign_id`, with only the tools for emails and only that email to change. `EmailChannel` tells open editors that an agent saved an edit, from here or over MCP, and `carry` in `email_blocks/document.js` works it into what the person has. |
 | `app/services/email_blocks.rb`, `lib/email_blocks/worker.mjs` | Runs those files for Rails in one long-lived Node process. An email is compiled once per campaign with its Liquid left in, then `CampaignRenderer` fills in each recipient. |
+| `app/models/brand_kit.rb`, `app/javascript/brand_kit/` | How a team's block emails look (name, logo, colors, type, buttons), and the page that changes it. `EmailBlocks.brand_for` hands it to the compiler. |
 | `app/services/mjml_compiler.rb` | MJML to HTML for every other campaign, once per recipient, through `EmailBlocks::Compiler`: the shared Node process for quick emails, a process of its own for slow ones. Same output as the `mjml` command. |
 | `app/services/email_inliner.rb` | Premailer, keeping the web font stylesheets it downloads so each is fetched once an hour, not once per recipient. |
 | `app/channels/chat_channel.rb` | ActionCable channel for the in-app agent. Streaming + tool indicators. |
@@ -74,9 +77,10 @@ Adding a new tool? Convention:
 1. Create `app/mcp/tools/<group>/<verb>.rb` subclassing `Mcp::Tool::Base`.
 2. Declare `tool_name` (snake_case, `<group>_<verb>` — fast-mcp strips dots), `description`, `arguments_schema` (JSON Schema).
 3. Add `read_only` if the tool never changes data or sends anything. Tools without it need a token that may write: one granted only `mcp:read` gets `Unauthorized`.
-4. Implement `call(arguments:, context:)`. **Always scope to `context.team`** — never bare `Model.find(id)`. Use `find_by!(id: ...)` (BulletTrain's `ObfuscatesId` overrides `.find` with URL-style obfuscation; MCP clients send raw integers).
-5. Return a JSON-serializable hash (symbol keys OK; the wrapper JSON-encodes).
-6. Add a test at `test/mcp/tools/<group>/<verb>_test.rb` covering happy path, team-scoping, and one error case.
+4. Add `available_to { |team| ... }` if only some teams have what it works on. Other teams don't see the tool.
+5. Implement `call(arguments:, context:)`. **Always scope to `context.team`** — never bare `Model.find(id)`. Use `find_by!(id: ...)` (BulletTrain's `ObfuscatesId` overrides `.find` with URL-style obfuscation; MCP clients send raw integers).
+6. Return a JSON-serializable hash (symbol keys OK; the wrapper JSON-encodes).
+7. Add a test at `test/mcp/tools/<group>/<verb>_test.rb` covering happy path, team-scoping, and one error case.
 
 The tool is auto-loaded by `Mcp::Tool::Loader` at boot; no manifest to update.
 

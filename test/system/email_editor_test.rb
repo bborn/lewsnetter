@@ -185,20 +185,30 @@ class EmailEditorTest < ApplicationSystemTestCase
   end
 
   test "an email changed somewhere else asks which one to keep" do
+    ruth = FactoryBot.create(:user, first_name: "Ruth", last_name: "Okafor")
+    elsewhere = ->(changes) { PaperTrail.request(whodunnit: ruth.id) { @campaign.reload.update!(changes) } }
     open_editor
-    @campaign.update!(subject: "From somewhere else")
+    elsewhere.call(subject: "From somewhere else")
     fill_in "Subject", with: "Mine"
-    assert_text "changed this email"
+    assert_text "Ruth Okafor changed this email"
     assert_equal "From somewhere else", @campaign.reload.subject
     click_on "Load the newer version"
     wait_until { js("E.doc.meta.subject") == "From somewhere else" }
     click_on "Undo"
     wait_until { saved.subject == "Mine" }
 
-    @campaign.update!(subject: "Again")
+    elsewhere.call(subject: "Again")
     fill_in "Subject", with: "Still mine"
     click_on "Keep mine"
     wait_until { @campaign.reload.subject == "Still mine" }
+
+    # Changes to different things need no question.
+    wait_until { js("!E.autosave.pending") }
+    elsewhere.call(preheader: "Added by Ruth")
+    fill_in "Subject", with: "Mine again"
+    wait_until { js("E.doc.meta.preheader") == "Added by Ruth" }
+    assert_equal ["Mine again", "Added by Ruth"], [saved.subject, @campaign.preheader]
+    assert_no_selector "dialog[open]"
     assert_empty errors_in_page
   end
 
@@ -338,5 +348,57 @@ class EmailEditorTest < ApplicationSystemTestCase
     file = @team.email_images.last.file
     assert_equal "image/png", file.content_type
     refute_includes file.download, "place-44.9778"
+  end
+
+  test "whole look of one email can become the brand" do
+    @team.create_brand_kit!(name: "Northlight", look: {"button" => {"radius" => 0}})
+    open_editor
+    click_on "Look"
+    page.execute_script("document.getElementById('email-editor').editor.setColor('primary', '#1d4ed8', 'Primary')")
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now. Emails with a look of their own keep it."
+
+    look = @team.reload.brand_kit.look
+    assert_equal ["#1d4ed8", 0], [look.dig("colors", "primary"), look.dig("button", "radius")]
+    assert_equal "#1d4ed8", js("E.look.colors.primary")
+    assert_empty saved.body_blocks["theme"]
+    assert_no_button "Make this your brand"
+  end
+
+  test "whole logo block shows only the settings that count" do
+    open_editor
+    page.execute_script("document.getElementById('email-editor').editor.select(arguments[0])", block("logo"))
+    assert_field "Text size"
+    assert_no_field "Logo width"
+
+    @team.create_brand_kit!(name: "Northlight", logo_url: "https://a.example/x.png", logo_width: 180)
+    open_editor
+    click_block block("logo"), "img"
+    assert_field "Logo width", with: "180"
+    assert_no_field "Text size"
+    click_on "Name"
+    assert_field "Text size"
+    assert_equal "name", js("E.hit.block.props.show")
+  end
+
+  test "the footer stays last, and there is only one" do
+    open_editor
+    footer = block("footer")
+    js("E.select(arguments[0])", footer)
+    assert_no_button "Add a block below"
+    within(".blocks") { click_on "Divider" }
+    wait_until { doc["blocks"][-2]["type"] == "divider" }
+    assert_equal footer, doc["blocks"].last["id"]
+
+    within(".blocks") { click_on "Footer" }
+    assert_text "An email has one footer"
+    js("E.select(arguments[0])", footer)
+    within(".blockbar") { click_on "Up" }
+    assert_text "The footer always comes last"
+    within(".blockbar") { click_on "Duplicate" }
+    assert_text "An email has one footer"
+    assert_equal footer, js("E.state.selected")
+    assert_equal [footer], doc["blocks"].select { |b| b["type"] == "footer" }.map { |b| b["id"] }
+    assert_equal footer, saved.body_blocks["blocks"].last["id"]
   end
 end

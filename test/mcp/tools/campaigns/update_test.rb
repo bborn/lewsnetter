@@ -25,6 +25,37 @@ module Mcp
           end
         end
 
+        test "a scheduled email made of blocks keeps its words, and a draft doesn't have to" do
+          blocks = JSON.parse(file_fixture("email_blocks/shop.json").read)
+          campaign = @team.campaigns.create!(subject: "As seen", body_blocks: blocks, status: "scheduled", scheduled_for: 1.day.from_now)
+          %w[subject preheader].each do |field|
+            error = assert_raises(Mcp::Tool::ArgumentError) { Update.new.invoke(arguments: {"id" => campaign.id, field => "New"}, context: @ctx) }
+            assert_match(/only be changed in a draft/, error.message)
+          end
+          assert_equal "As seen", campaign.reload.subject
+
+          campaign.update!(status: "draft", scheduled_for: nil)
+          Update.new.invoke(arguments: {"id" => campaign.id, "subject" => "New"}, context: @ctx)
+          assert_equal "New", campaign.reload.subject
+        end
+
+        test "an email that gets scheduled while an agent is changing it keeps its words" do
+          blocks = JSON.parse(file_fixture("email_blocks/shop.json").read)
+          campaign = @team.campaigns.create!(subject: "As seen", body_blocks: blocks)
+          # The tool has read a draft. A person schedules it before the tool saves.
+          read = @team.campaigns.find(campaign.id)
+          campaign.update_columns(status: "scheduled", scheduled_for: 1.day.from_now)
+          found = Object.new
+          found.define_singleton_method(:find_by!) { |**| read }
+          team = Object.new
+          team.define_singleton_method(:campaigns) { found }
+
+          assert_raises(Mcp::Tool::ArgumentError) do
+            Update.new.call(arguments: {"id" => campaign.id, "subject" => "New"}, context: Struct.new(:team).new(team))
+          end
+          assert_equal "As seen", campaign.reload.subject
+        end
+
         test "a failed campaign can still be edited before it is resumed" do
           campaign = @team.campaigns.create!(subject: "Typo", body_markdown: "Body", status: "failed")
 

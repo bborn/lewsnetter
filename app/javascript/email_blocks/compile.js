@@ -2,7 +2,7 @@
 // function, so what you edit is what goes out.
 import {BLOCKS} from "./registry.js"
 import {esc, token, fillTags} from "./markup.js"
-import {isDark, fontStack, roleHex, textOn, linkOn} from "./brand.js"
+import {PLAIN, isDark, fontStack, roleHex, textOn, linkOn} from "./brand.js"
 import {walk, merge} from "./document.js"
 
 export const WIDTH = 600
@@ -10,6 +10,8 @@ export const CLIP = 102 * 1024
 const RATIOS = {even: null, "wide-left": [2, 1], "wide-right": [1, 2]}
 
 export const brandFor = (brand, doc) => merge(brand, doc.theme || {})
+// A saved brand kit says only what differs from the plain look.
+export const kitFrom = (saved) => merge(PLAIN, saved || {})
 
 // Block default -> brand kit -> what this block overrides.
 export function resolve(block, brand) {
@@ -26,6 +28,7 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
     const ink = textOn(brand, bg), onDark = isDark(roleHex(brand, bg))
     const c = {
       brand, asset, width, padX, onDark, bg, ink,
+      nightDark: isDark(roleHex(brand, bg, {dark: true, fill: true})),
       on: (fill) => textOn(brand, fill),
       link: linkOn(brand, bg),
       hex: (r) => { if (!r.startsWith("#")) used.add(r); return roleHex(brand, r) },
@@ -101,7 +104,7 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
   const darkCss = [...used].map((r) => {
     const v = roleHex(brand, r, {dark: true}), f = roleHex(brand, r, {dark: true, fill: true})
     return `.bg-${r},.bg-${r}>table{background:${f}!important;background-color:${f}!important}.k-${r}>div,a.k-${r},.btn.k-${r} a{color:${v}!important}.btn.f-${r} td,.btn.f-${r} a{background:${f}!important}.bd-${r} td{border-color:${v}!important}.ln-${r}>p{border-top-color:${v}!important}.alt-${r} img{color:${v}!important}`
-  }).join("") + `.body-bg,body{background-color:${brand.dark.canvas}!important}`
+  }).join("") + (brand.logo?.dark ? ".lg-day{display:none!important}.lg-night{display:inline-block!important}" : "") + `.body-bg,body{background-color:${brand.dark.canvas}!important}`
   const altCss = Object.entries(alts).map(([r, hex]) => `.alt-${r} img{color:${hex};font-family:${fontStack(brand.fonts.body)}}`).join("")
   const phoneCss = `.px>table>tbody>tr>td{padding-left:24px!important;padding-right:24px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
 

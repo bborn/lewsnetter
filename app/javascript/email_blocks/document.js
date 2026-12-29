@@ -96,10 +96,20 @@ export function validateTheme(theme, at = "theme") {
   })
 }
 
+// The footer holds the address and the unsubscribe link, where people look for
+// them. An email without one can be saved, but not sent (checks.js).
+function validateFooter(doc) {
+  const feet = [...walk(doc.blocks)].filter(({block}) => block.type === "footer"), bad = ({block}, message) => [{path: `footer ${block.id}`, message}]
+  const inside = feet.find(({parent}) => parent)
+  if (inside) return bad(inside, "The footer goes at the end of the email, outside any columns")
+  if (feet.length > 1) return bad(feet[1], `An email has one footer, and this email has it already`)
+  return feet.length && doc.blocks.at(-1) !== feet[0].block ? bad(feet[0], "The footer always comes last") : []
+}
+
 export function validate(doc) {
   const broken = shape(doc)
   if (broken.length) return broken
-  const errors = validateTheme(doc.theme), ids = new Set()
+  const errors = [...validateTheme(doc.theme), ...validateFooter(doc)], ids = new Set()
   for (const {block, parent} of walk(doc.blocks)) {
     const at = `${block.type || "block"} ${block.id}`
     if (!Object.hasOwn(BLOCKS, block.type)) { errors.push({path: at, message: `unknown block type ${JSON.stringify(block.type)}. Use one of ${Object.keys(BLOCKS).join(", ")}`}); continue }
@@ -227,6 +237,7 @@ function movedIds(a, z) {
 }
 // Where a block sat in `a`, said in terms of what is around it in `now`.
 function spot(a, now, hit) {
+  if (hit.block.type === "footer") return {}
   const before = hit.list.slice(0, hit.index).findLast((b) => { const n = find(now, b.id); return n && n.parent?.block.id === hit.parent?.block.id && n.parent?.column === hit.parent?.column })
   return before ? {after: before.id} : {parent: hit.parent?.block.id, column: hit.parent?.column, index: 0}
 }
@@ -238,6 +249,62 @@ export const copy = (block) => {
   const b = structuredClone(block)
   for (const hit of walk([b])) hit.block.id = newId()
   return b
+}
+
+const canon = (value) => JSON.stringify(value, (_, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v)
+export const same = (a, b) => canon(a) === canon(b)
+
+// The settings in `now` after the change from `from` to `to`. A setting that
+// someone else changed since stays theirs, and `clash` says there was one.
+function blend(from = {}, to = {}, now = {}) {
+  const out = {...now}, plain = (v) => v && typeof v === "object" && !Array.isArray(v); let clash = false
+  for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    if (same(from[k], to[k])) continue
+    if ([from[k], to[k], now[k]].every((v) => v === undefined || plain(v))) {
+      const inner = blend(from[k], to[k], now[k]); clash ||= inner.clash
+      if (Object.keys(inner.out).length) out[k] = inner.out; else delete out[k]
+    } else if (same(now[k], from[k])) { if (to[k] === undefined) delete out[k]; else out[k] = to[k] }
+    else if (!same(now[k], to[k])) clash = true
+  }
+  return {out, clash}
+}
+
+// Makes the change from `from` to `to` in `now`, a later version of `from`.
+// What was changed in `now` too is left as it is there. `kept` names those:
+// block ids, "look", "subject" and "preheader".
+export function carry(from, to, now) {
+  if (same(now, from)) return {doc: to, kept: [], changes: same(from, to) ? 0 : 1}
+  const kept = [], shallow = (b) => b && canon({...b, columns: b.columns?.length}); let changes = 0
+  const moved = movedIds(to, from), all = [...walk(to.blocks), ...walk(from.blocks)].map((h) => h.block)
+  // A footer that goes makes way for the other one first.
+  const ids = new Set([...all.filter((b) => b.type === "footer" && !find(to, b.id)), ...all].map((b) => b.id))
+  for (const id of ids) {
+    const next = find(to, id), then = find(from, id), cur = find(now, id)
+    const edited = shallow(next?.block) !== shallow(then?.block) && shallow(cur?.block) !== shallow(next?.block)
+    if (!edited && !moved.has(id)) continue
+    if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (next || cur) kept.push(id); continue }
+    if (!cur && next && then) continue
+    // Never take out columns that now hold something of someone else's.
+    if (!next && cur.block.columns?.flat().some((b) => canon(b) !== canon(find(from, b.id)?.block))) { kept.push(id); continue }
+    const step = []
+    if (!next) step.push({op: "remove", id})
+    else if (!then) step.push({op: "insert", block: next.block.columns ? {...next.block, columns: next.block.columns.map(() => [])} : next.block, to: spot(to, now, next)})
+    else {
+      if (edited) step.push({op: "set", id, block: next.block.columns ? {...next.block, columns: fold(cur.block.columns, next.block.columns.length)} : next.block})
+      if (moved.has(id)) step.push({op: "move", id, to: spot(to, now, next)})
+    }
+    try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }
+  }
+  const look = blend(from.theme, to.theme, now.theme), was = now
+  if (look.clash) kept.push("look")
+  if (!same(look.out, now.theme || {})) now = {...now, theme: look.out}
+  for (const k of ["subject", "preheader"]) {
+    const [a, b, c] = [from, to, now].map((d) => d.meta?.[k] || "")
+    if (a === b || b === c) continue
+    if (a === c) now = {...now, meta: {...now.meta, [k]: b}}; else kept.push(k)
+  }
+  if (now !== was) changes++
+  return {doc: now, kept, changes}
 }
 
 // One history for typing, dragging, settings and agent edits. Each entry is a
@@ -266,30 +333,10 @@ export class History {
     if (last === this.index && this.entries[last - 1] && this.entries.filter((e) => e.run === run).length === 1) { this.index--; return {kept: []} }
     const kept = []
     let now = this.doc, changes = 0
-    const shallow = (b) => b && JSON.stringify({...b, columns: b.columns?.length})
     for (let i = last; i > 0; i--) {
       if (this.entries[i].run !== run) continue
-      const a = this.entries[i - 1].doc, z = this.entries[i].doc
-      const moved = movedIds(a, z), ids = new Set([...walk(a.blocks), ...walk(z.blocks)].map((h) => h.block.id))
-      for (const id of ids) {
-        const was = find(a, id), then = find(z, id), cur = find(now, id), edited = shallow(was?.block) !== shallow(then?.block)
-        if (!edited && !moved.has(id)) continue
-        if (edited && shallow(cur?.block) !== shallow(then?.block)) { if (was || cur) kept.push(id); continue }
-        if (!cur && was && then) continue
-        // Never take out columns that now hold something of the person's.
-        if (!was && cur.block.columns?.flat().some((b) => JSON.stringify(b) !== JSON.stringify(find(z, b.id)?.block))) { kept.push(id); continue }
-        const step = []
-        if (!was) step.push({op: "remove", id})
-        else if (!then) step.push({op: "insert", block: was.block.columns ? {...was.block, columns: was.block.columns.map(() => [])} : was.block, to: spot(a, now, was)})
-        else {
-          if (edited) step.push({op: "set", id, block: was.block.columns ? {...was.block, columns: fold(cur.block.columns, was.block.columns.length)} : was.block})
-          if (moved.has(id)) step.push({op: "move", id, to: spot(a, now, was)})
-        }
-        try { now = apply(now, step); changes++ } catch (e) { if (!(e instanceof InvalidEdit)) throw e; kept.push(id) }
-      }
-      const theme = JSON.stringify(a.theme) !== JSON.stringify(z.theme) && JSON.stringify(now.theme) === JSON.stringify(z.theme)
-      const meta = Object.fromEntries(Object.keys(z.meta || {}).filter((k) => a.meta?.[k] !== z.meta[k] && now.meta?.[k] === z.meta[k]).map((k) => [k, a.meta?.[k]]))
-      if (theme || Object.keys(meta).length) { now = {...now, theme: theme ? a.theme : now.theme, meta: {...now.meta, ...meta}}; changes++ }
+      const step = carry(this.entries[i].doc, this.entries[i - 1].doc, now)
+      now = step.doc; kept.push(...step.kept); changes += step.changes
     }
     for (const e of this.entries) if (e.run === run) e.run = null
     if (changes) this.commit([{op: "replace", doc: now}], {label: "Undid the agent’s work, kept yours"})

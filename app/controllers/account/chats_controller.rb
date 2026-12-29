@@ -2,10 +2,13 @@ class Account::ChatsController < Account::ApplicationController
   account_load_and_authorize_resource :chat, through: :team, through_association: :chats
 
   def index
-    @chats = current_team.chats.where(user_id: current_user.id).order(updated_at: :desc)
+    @chats = current_team.chats.where(user_id: current_user.id, campaign_id: nil).order(updated_at: :desc)
   end
 
   def show
+    # That conversation is about an email, and makes sense next to it.
+    return redirect_to editor_account_campaign_path(@chat.campaign) if @chat.campaign
+
     @messages = @chat.messages
   end
 

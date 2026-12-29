@@ -9,16 +9,17 @@ import {labelOf} from "./panels.jsx"
 const box = (r) => ({left: r.x, top: r.y, width: r.w, height: r.h})
 
 export function Overlay() {
-  const editor = useEditor(), {canvas, doc} = editor, {selected, hovered, small, dragging} = editor.state
+  const editor = useEditor(), {canvas, doc} = editor, {selected, hovered, small, dragging, touched} = editor.state
   if (!canvas.host) return <div className="overlay" />
   const chosen = selected && canvas.rectOf(selected), under = hovered && hovered !== selected && !dragging && !small && canvas.rectOf(hovered)
   const near = find(doc, hovered || selected), top = near && (near.parent?.block || near.block), index = doc.blocks.indexOf(top), around = top && !dragging && !small && canvas.rectOf(top.id)
   return <div className="overlay">
+    {touched.map((id) => [id, canvas.rectOf(id)]).map(([id, rect]) => rect && <div key={`t${id}`} className="touched" style={box(rect)} />)}
     {under && <div className="hov" style={box(under)}><span>{labelOf(editor, hovered)}</span></div>}
     {chosen && <div className="sel" style={box(chosen)} />}
     {chosen && !small && !dragging && <Grip rect={chosen} />}
     {chosen && !small && !dragging && <BlockBar style={barAt(canvas, chosen)} />}
-    {around && [[around.y, index], [around.y + around.h, index + 1]].map(([y, at]) =>
+    {around && [[around.y, index], [around.y + around.h, index + 1]].filter(([, at]) => at <= editor.body.length).map(([y, at]) =>
       <button key={at === index ? "above" : "below"} type="button" className="plus" style={{left: around.x + around.w / 2 - 11, top: y - 11}} title="Add a block here" aria-label={`Add a block ${at === index ? "above" : "below"}`} onClick={(e) => editor.openPop("add", e.currentTarget, {index: at})}><Svg><path d="M8 3v10M3 8h10" /></Svg></button>)}
     {dragging?.target && <div className="drop" style={{left: dragging.target.x, top: dragging.target.y - 1.5, width: dragging.target.w}} />}
   </div>
@@ -46,6 +47,7 @@ export function BlockBar({style}) {
   const format = (label, mark, act, more = {}) => tool(label, act, {"aria-pressed": !!text?.isActive?.(mark), ...more})
   return <div className="blockbar" role="toolbar" aria-label={`${BLOCKS[hit.block.type].label} tools`} style={style}>
     {state.small && tool("Edit", () => editor.update({sheet: state.sheet === "design" ? null : "design", right: "design"}), {className: "strong"})}
+    {editor.page.agent.ready && <>{tool("Ask agent", () => editor.askAgent())}<i className="sep" /></>}
     {rich && <>
       {format("B", "bold", run((c) => c.toggleBold()), {className: "b", title: "Bold", "aria-label": "Bold"})}
       {format("I", "italic", run((c) => c.toggleItalic()), {className: "i", title: "Italic", "aria-label": "Italic"})}
