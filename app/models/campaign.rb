@@ -513,7 +513,7 @@ class Campaign < ApplicationRecord
   # Someone is working on a stopped campaign, so it waits for them to press
   # Resume. SendCampaignJob only changes the columns listed here.
   def cancel_automatic_resume
-    return if resume_at.nil? || (changed - %w[status stats resume_at sent_at updated_at]).empty?
+    return if resume_at.nil? || (changed - %w[status stats resume_at sending_job_id sent_at updated_at]).empty?
     self.resume_at = nil
   end
 

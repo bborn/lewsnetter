@@ -540,11 +540,16 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     assert_equal [2, 1], c.reload.stats.values_at("sent", "failed")
   end
 
-  test "a new AWS account's unverified recipient fails alone, an unverified sender stops the send" do
+  test "a new AWS account's unverified recipient waits while the rest go, an unverified sender stops the send" do
     ses { |email, _| NOT_VERIFIED.call(email) if email == "a@example.com" }
     c = campaign
     SendCampaignJob.perform_now(c.id)
-    assert_equal [["a", "failed", "refused"], ["b", "sent", nil], ["c", "sent", nil]], rows(c)
+    assert_equal [["b", "sent", nil], ["c", "sent", nil]], rows(c)
+    assert_equal ["failed", nil, SesSender::SANDBOX, 0], [c.reload.status, c.resume_at, *c.stats.values_at("blocked_reason", "failed")]
+    ses
+    @calls.clear
+    SendCampaignJob.perform_now(c.id, resume: true)
+    assert_equal [%w[a], "sent", 3], [@calls.map { it[0] }, c.reload.status, c.stats["sent"]]
 
     @calls.clear
     ses { NOT_VERIFIED.call("Sender <From@example.com>") }
@@ -733,6 +738,72 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
     assert_equal [2, "sent", 2, 1], [tries, c.reload.status, *c.stats.values_at("sent", "failed")]
     assert_equal ["b", "failed", "unknown"], rows(c).second
+  end
+
+  test "counts come from the rows when some couldn't be saved" do
+    ses { |email, _| {"b@example.com" => TOO_FAST, "c@example.com" => "MessageRejected"}[email] }
+    busy_for = ->(names) do
+      ->(original, attributes) do
+        raise ActiveRecord::StatementTimeout, "locked" if attributes[:status].in?(%w[sent failed]) && names.include?(original.receiver.subscriber.email[0])
+        original.call(attributes)
+      end
+    end
+    c = campaign
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    ses { |email, _| "MessageRejected" if email == "c@example.com" }
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[c])) { SendCampaignJob.perform_now(c.id, resume: true) }
+    assert_equal [["a", "failed", "unknown"], ["b", "sent", nil], ["c", "failed", "unknown"]], rows(c)
+    assert_equal ["sent", 1, 2], [c.reload.status, *c.stats.values_at("sent", "failed")]
+  end
+
+  test "a stalled run that wakes up leaves the campaign to the run that took over" do
+    d = @team.subscribers.create!(email: "d@example.com", external_id: "d", subscribed: true)
+    {
+      {status: "sending"} => ["sending", nil],
+      {status: "failed", resume_at: 1.minute.ago.floor} => ["failed", 1.minute.ago.floor]
+    }.each do |others, expected|
+      @calls.clear
+      c = campaign
+      ses do |email, _|
+        next unless email == "c@example.com"
+        c.deliveries.create!(subscriber: d, status: "preparing")
+        c.class.where(id: c.id).update_all(sending_job_id: "another", stats: {"sent" => 3}, **others)
+      end
+      SendCampaignJob.perform_now(c.id)
+      assert_equal [expected.first, expected.last&.to_i, {"sent" => 3}], [c.reload.status, c.resume_at&.to_i, c.stats]
+      assert_equal ["d", "preparing", nil], rows(c).last
+
+      c.update_columns(status: "failed", resume_at: 1.minute.ago)
+      ScheduledCampaignDispatchJob.perform_now
+      assert_equal [%w[a b c d], "sent"], [@calls.map { it[0] }, c.reload.status]
+    end
+  end
+
+  test "a stalled run that breaks leaves the campaign to the run that took over" do
+    ses do
+      Campaign.update_all(sending_job_id: "another")
+      nil
+    end
+    [ActiveRecord::StatementTimeout, ArgumentError].each do |error|
+      c = campaign
+      replacing(SendCampaignJob, :bump_last_contacted!, with: ->(*) { raise error, "broken" }) do
+        assert_raises(error) { SendCampaignJob.perform_now(c.id) }
+      end
+      assert_equal ["sending", nil], [c.reload.status, c.resume_at]
+    end
+  ensure
+    SendCampaignJob.send(:private, :bump_last_contacted!)
+  end
+
+  test "people the sandbox turned away aren't lost when the send stops for another reason" do
+    ses { |email, _| (email == "c@example.com") ? TOO_FAST : NOT_VERIFIED.call(email) }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal ["failed", true, 0], [c.reload.status, c.resume_at.present?, c.deliveries.count]
+    ses
+    @calls.clear
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal [%w[a b c], "sent"], [@calls.map { it[0] }, c.reload.status]
   end
 
   test "sequence: a click before an interrupted send is picked up again still counts" do
