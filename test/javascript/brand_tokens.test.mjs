@@ -63,7 +63,9 @@ test("email previews stay white and other people's widgets are left alone", asyn
 test("in dark mode a link asks for the colour of its class before the link colour", async () => {
   const css = (await build("text-white", undefined, ".dark a { color: rgb(244 244 245) } @tailwind utilities;")).toString()
   assert.match(css, /\.dark a \{ color: var\(--brand-ink, var\(--brand-link, rgb\(244 244 245\)\)\)/)
-  assert.match(css, /--brand-ink: var\(--brand-scope-on-panel, var\(--brand-button-label\)\)/)
+  assert.match(css, /--brand-ink: var\(--brand-scope-on-panel, var\(--brand-button-label, var\(--brand-scope-plain\)\)\)/)
+  // A class whose variable isn't set keeps today's colour, not the link's.
+  assert.match(css, /--brand-scope-plain: rgb\(244 244 245\)/)
   // Or a paragraph's colour would reach the links in it.
   assert.match(css, /@property --brand-ink \{\s*syntax: "\*";\s*inherits: false/)
 })

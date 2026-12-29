@@ -213,7 +213,7 @@ const plugin = () => ({
 
         const kind = kindOf(prop)
         if (!kind || LEFT_ALONE.test(selector)) return
-        let ink
+        let extra
         decl.value = decl.value.replace(COLOR, (color) => {
           const parsed = parse(color)
           const role = parsed && roleFor({kind, prop, selector, dark, ...parsed})
@@ -222,12 +222,17 @@ const plugin = () => ({
           if (role === "text-muted" && uppercase) names = ["--brand-scope-muted", "--brand-label", "--brand-text-muted"]
           if (prop === "color") {
             // `.dark a` outranks every class, so it asks the class's colour first.
-            if (/dark.* a(:hover)?$/.test(selector)) names = ["--brand-ink", ...names]
-            else if (/\./.test(selector)) ink = wrap(names, null)
+            // A class whose variable isn't set leaves the link as it is today.
+            if (/dark.* a(:hover)?$/.test(selector)) {
+              extra = {prop: "--brand-scope-plain", value: /:hover/.test(selector) ? wrap(names, color) : color}
+              names = ["--brand-ink", ...names]
+            } else if (/\./.test(selector)) {
+              extra = {prop: "--brand-ink", value: wrap([...names, "--brand-scope-plain"], null)}
+            }
           }
           return wrap(names, color)
         })
-        if (ink) decl.after(new Declaration({prop: "--brand-ink", value: ink}))
+        if (extra) decl.after(new Declaration(extra))
       })
     })
     // Without this a paragraph's colour would reach the links inside it.
@@ -243,7 +248,7 @@ plugin.postcss = true
 function strip(root) {
   root.walkAtRules("property", (rule) => { if (rule.params === "--brand-ink") rule.remove() })
   root.walkDecls((decl) => {
-    if (decl.prop === "--brand-ink") return void decl.remove()
+    if (decl.prop === "--brand-ink" || decl.prop === "--brand-scope-plain") return void decl.remove()
     decl.value = unwrap(decl.value)
   })
   return root

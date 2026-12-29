@@ -273,7 +273,7 @@ The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop em
 
 ### Colours and font
 
-`BRAND_STYLESHEET` is the path of a CSS file in the same mounted folder. It loads after the app's own CSS and sets variables, once for light mode and once for dark. Anything you leave out keeps the Lewsnetter value, so set related ones together: a button colour without its hover goes orange when you point at it.
+`BRAND_STYLESHEET` is the path of a CSS file in the same mounted folder. It loads after the app's own CSS and sets variables, once for light mode and once for dark. Anything you leave out keeps the Lewsnetter value, so set related ones together. A button colour without its hover goes orange when you point at it, and a new card colour may need a new muted text colour to stay readable.
 
 ```css
 @import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700&display=swap");
@@ -295,6 +295,8 @@ The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop em
   --brand-accent-wash: #EFF6FF;
   --brand-accent-border: #BFDBFE;
   --brand-page: #F1F5F9;
+  --brand-text: #0F172A;
+  --brand-text-muted: #475569;
 }
 
 .dark {
@@ -309,6 +311,11 @@ The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop em
   --brand-accent-border: rgb(147 197 253 / 0.3);
   --brand-page: #0F172A;
   --brand-card: #1E293B;
+  --brand-fill: #334155;
+  --brand-border: #334155;
+  --brand-field-border: #475569;
+  --brand-text: #F1F5F9;
+  --brand-text-muted: #CBD5E1;
 }
 ```
 
