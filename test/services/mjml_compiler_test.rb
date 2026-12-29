@@ -68,13 +68,50 @@ class MjmlCompilerTest < ActiveSupport::TestCase
     Mjml.raise_render_exception = original
   end
 
+  test "refuses MJML that is too large, or that makes a page that is" do
+    image = %(<mj-section><mj-column><mj-image src="data:image/png;base64,#{"A" * 700_000}" /></mj-column></mj-section>)
+    assert_includes MjmlCompiler.compile(page(image)), "AAAA"
+    error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(image * 2)) }
+    assert_equal "This email's MJML is 1.4 MB, and the limit is 1 MB. #{MjmlCompiler::SMALLER}", error.message
+    error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page("<mj-raw>#{"<div>" * 5_000}</mj-raw>")) }
+    assert_match(/comes out as a page of \d+ MB/, error.message)
+  end
+
+  # Node says "Invalid string length" then, not a size.
+  test "a page longer than JavaScript allows is too large, not bad MJML" do
+    script = File.read(EmailBlocks::Worker::SCRIPT).sub("const out = await render(mjml, options)", 'const out = {html: "x".repeat(2 ** 30), errors: []}')
+    Tempfile.create(["worker", ".mjs"], File.dirname(EmailBlocks::Worker::SCRIPT)) do |file|
+      file.write(script)
+      file.flush
+      real = EmailBlocks::Worker.instance
+      broken = EmailBlocks::Worker.new(command: ["node", file.path, real.send(:mjml_package)])
+      EmailBlocks::Worker.instance_variable_set(:@instance, broken)
+      error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(ROW)) }
+      assert_match "over 500 MB", error.message
+    ensure
+      EmailBlocks::Worker.instance_variable_set(:@instance, real)
+      broken&.stop
+    end
+  end
+
+  test "never reads files, even when asked" do
+    Tempfile.create(["secret", ".mjml"], Rails.root.join("tmp")) do |file|
+      file.write("<mj-section><mj-column><mj-text>SECRET</mj-text></mj-column></mj-section>")
+      file.flush
+      request = {action: "mjml", mjml: page(%(<mj-include path="./#{File.basename(file.path)}" />)), options: {ignoreIncludes: false, filePath: Rails.root.join("tmp").to_s}}
+      refute_includes EmailBlocks::Worker.instance.call(request).fetch("html"), "SECRET"
+    end
+  end
+
   # An empty page would hide the reason, so this raises whatever Mjml is told.
   test "a missing compiler raises instead of giving an empty page" do
+    ENV["NODE_BIN"], node = "no-such-node", ENV["NODE_BIN"]
     working = EmailBlocks::Worker.instance
-    EmailBlocks::Worker.instance_variable_set(:@instance, EmailBlocks::Worker.new(command: ["no-such-node"]))
+    EmailBlocks::Worker.instance_variable_set(:@instance, EmailBlocks::Worker.new)
     error = assert_raises(EmailBlocks::Worker::Unavailable) { MjmlCompiler.compile(page(ROW)) }
     assert_match "no-such-node", error.message
   ensure
     EmailBlocks::Worker.instance_variable_set(:@instance, working)
+    ENV["NODE_BIN"] = node
   end
 end

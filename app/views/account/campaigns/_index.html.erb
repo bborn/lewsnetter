@@ -23,12 +23,14 @@
             <thead>
               <tr>
                 <%= render "shared/tables/select_all" %>
-                <th><%= t('.fields.subject.heading') %></th>
-                <th>Status</th>
-                <th>Recipients</th>
-                <th>Date</th>
+                <th class="max-[480px]:!pl-6 max-[480px]:!pr-1"><%= t('.fields.subject.heading') %></th>
+                <th class="max-[480px]:!px-1">Status</th>
+                <th class="max-[480px]:!pl-1 max-[480px]:!pr-3">Recipients</th>
+                <%# On a phone only what fits: the campaign's own page has its
+                    dates, Edit and Delete. %>
+                <th class="max-[480px]:hidden">Date</th>
                 <%# 🚅 super scaffolding will insert new field headers above this line. %>
-                <th class="text-right"></th>
+                <th class="text-right max-[480px]:hidden"></th>
               </tr>
             </thead>
             <tbody>
@@ -37,7 +39,7 @@
           </table>
         <% elsif context == team && can?(:create, Campaign.new(team: team)) %>
           <div class="text-center py-12 px-6">
-            <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No campaigns yet</div>
+            <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No campaigns yet</div>
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Draft your first newsletter</h3>
             <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mb-6">
               Compose in markdown, pick a segment and a sender, send it.

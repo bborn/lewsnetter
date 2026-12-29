@@ -65,6 +65,23 @@ class TextContrastTest < ApplicationSystemTestCase
       assert_readable "#mobile-menu-backdrop a:hover", includes: ["Dashboard"]
     end
 
+    test "(optional) can be read on every form in #{scheme} mode" do
+      @team.update!(sequences_enabled: true)
+      sequence = @team.sequences.create!(name: "Welcome", trigger_event_name: "signed_up")
+      Team::SesConfiguration.create!(team: @team, encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "secret", region: "us-east-1", status: "verified")
+      [
+        new_account_team_subscriber_path(@team),
+        new_account_team_sequence_path(@team),
+        new_account_sequence_sequence_step_path(sequence),
+        account_team_suppressions_path(@team),
+        account_team_setup_email_sending_path(@team)
+      ].each do |path|
+        visit path
+        use_scheme(scheme)
+        assert_readable "label span:not(.text-red-500), legend span", includes: ["(optional)"]
+      end
+    end
+
     test "the campaign editor's labels can be read in #{scheme} mode" do
       campaign = @team.campaigns.create!(subject: "Winter reading list", body_markdown: "Hello")
       visit edit_account_campaign_path(campaign)
@@ -75,6 +92,43 @@ class TextContrastTest < ApplicationSystemTestCase
       icon_scheme = page.evaluate_script("getComputedStyle(document.querySelector('input[type=datetime-local]')).colorScheme")
       assert_equal (scheme == "dark") ? "dark" : "normal", icon_scheme
     end
+
+    test "the Markdown box can be read in #{scheme} mode, and its preview shows the email" do
+      campaign = @team.campaigns.create!(subject: "Winter reading list", body_markdown: <<~MARKDOWN)
+        # Holiday hours
+
+        See [the shop](/hours).
+
+        > A quote
+
+        <a class="big">Visit</a>
+      MARKDOWN
+      visit edit_account_campaign_path(campaign)
+      use_scheme(scheme)
+
+      box, card = [".CodeMirror", ".campaign-edit-section:has(.CodeMirror)"].map { |css| style(css, "backgroundColor") }
+      assert_equal card, box
+      assert_equal style(".campaign-edit-input, .campaign-edit-select", "color"), style(".CodeMirror", "color")
+      assert_equal style(".CodeMirror", "color"), style(".editor-toolbar button", "color")
+      assert_readable ".CodeMirror-code", includes: ["Holiday hours", "the shop", "/hours", "A quote", "a", "class", "Visit"]
+
+      find(".editor-toolbar .preview").click
+      assert_selector ".editor-preview-active h1", text: "Holiday hours"
+      assert_equal "rgb(250, 250, 250)", style(".editor-preview-active", "backgroundColor")
+      assert_readable ".editor-preview-active", includes: ["Holiday hours", "the shop", "Visit"]
+    end
+
+    test "Draft with AI is a secondary button in #{scheme} mode" do
+      campaign = @team.campaigns.create!(subject: "Winter reading list", body_markdown: "Hello")
+      [edit_account_campaign_path(campaign), new_account_team_campaign_path(@team)].each do |path|
+        visit path
+        use_scheme(scheme)
+        draft = find("button", text: "Draft with AI", visible: true)
+        assert_includes draft[:class].split, "button-secondary"
+        assert_selector "input.button[type=submit], button.button[type=submit]", count: 1
+        assert_readable ".campaign-edit-section--drafter button", includes: ["Draft with AI →"]
+      end
+    end
   end
 
   private
@@ -83,6 +137,10 @@ class TextContrastTest < ApplicationSystemTestCase
     page.execute_script("window.colorScheme.preference = arguments[0]", scheme)
     # Colours fade in, so a reading taken too soon is of neither mode.
     page.execute_script("document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important}</style>')")
+  end
+
+  def style(selector, property)
+    page.evaluate_script("getComputedStyle(document.querySelector(arguments[0]))[arguments[1]]", selector, property)
   end
 
   def assert_readable(selector, includes:)

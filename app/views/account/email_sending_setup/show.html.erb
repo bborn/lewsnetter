@@ -2,11 +2,10 @@
     padding, one CTA per card, a single muted secondary link below.
     Per DESIGN.md we keep our own visual identity (Geist + orange CTA +
     zinc neutrals); the layout discipline is what we're borrowing. %>
+<%# For the browser tab. The page's own title is in the column below. %>
+<% content_for :title, "Set up sending" %>
 <%= render 'account/shared/page' do |page| %>
-  <% page.title "Set up sending" %>
   <% page.body do %>
-    <%= render 'account/email_sending/paywall_notice' %>
-
     <div class="max-w-[520px] mx-auto pt-8 pb-16 space-y-6">
       <header class="text-center space-y-3">
         <h1 class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">Set up sending</h1>
@@ -14,6 +13,8 @@
           We send emails from your domain for higher deliverability.
         </p>
       </header>
+
+      <%= render 'account/email_sending/paywall_notice' %>
 
       <%= render 'account/email_sending_setup/progress', step: @step %>
 
@@ -24,7 +25,7 @@
 
       <div class="text-center pt-2">
         <%= link_to "Skip for now — back to dashboard", [:account, @team],
-              class: "text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:underline" %>
+              class: "text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 hover:underline" %>
       </div>
     </div>
   <% end %>
