@@ -70,8 +70,9 @@ class ButtonColorTest < ApplicationSystemTestCase
     test "small grey labels can be read in #{scheme} mode" do
       visit account_team_path(@team)
       use_scheme(scheme)
+      # On a wide window the menu says "Audience" too.
       ["Audience", "subscribed · not bounced", "Subject"].each do |text|
-        look = look(find("div, th", text: /\A#{text}\z/i))
+        look = look(find("main div, main th", text: /\A#{text}\z/i))
         look["behind"].each { |back| assert_operator contrast(look["label"], back), :>=, 4.5, text }
       end
       visit new_account_team_campaign_path(@team)
