@@ -36,7 +36,8 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match(/Connect Amazon SES/i, @response.body)
     # Loops-aesthetic header on every step.
-    assert_match(/Set up sending/i, @response.body)
+    assert_select "h1", {text: "Set up sending", count: 1}
+    assert_select "title", /Set up sending/
   end
 
   test "show renders the domain step once credentials are verified" do
