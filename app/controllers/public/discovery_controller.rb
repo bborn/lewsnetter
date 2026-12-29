@@ -8,6 +8,9 @@ class Public::DiscoveryController < ActionController::Base
   # Paths of every public page worth indexing.
   PAGES = %w[/ /pricing /facts /privacy /terms /dpa /acceptable-use].freeze
 
+  # Only on installs that publish the marketing content.
+  GUIDE_PAGES = %w[/guides /guides/send-newsletter-from-claude /data/newsletter-sending-cost].freeze
+
   def robots
     render plain: <<~ROBOTS
       User-agent: *
@@ -20,7 +23,8 @@ class Public::DiscoveryController < ActionController::Base
   end
 
   def sitemap
-    @urls = PAGES.map { |path| "#{base_url}#{path}" }
+    pages = marketing_base ? PAGES + GUIDE_PAGES : PAGES
+    @urls = pages.map { |path| "#{base_url}#{path}" }
     render formats: :xml
   end
 

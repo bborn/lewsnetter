@@ -1,6 +1,5 @@
 en:
   application:
-    name: Lewsnetter
     owner: Unidentified Developer
     description: "Open-source email marketing software. Send newsletters through your own Amazon SES and let your AI agent manage campaigns over MCP."
     key: lewsnetter

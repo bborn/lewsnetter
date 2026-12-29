@@ -17,6 +17,28 @@ module ApplicationHelper
       (ENV["BASE_URL"].present? ? URI(ENV["BASE_URL"]).host : request.host)
   end
 
+  # One line of text as a YAML value, quoted only when it needs to be.
+  def yaml_scalar(text)
+    YAML.dump(text.to_str, line_width: -1).delete_prefix("--- ").chomp
+  end
+
+  # For mailer views only. A mounted logo is attached to the email; one with a
+  # URL is linked. Nil when there is no logo email can show, or its file has
+  # gone since boot: an email without a logo beats no email.
+  def brand_email_logo_tag
+    source = Brand.email_logo or return
+    unless source.start_with?("https://")
+      filename = "brand_logo#{File.extname(source).downcase}"
+      attachments.inline[filename] ||= File.binread(source)
+      source = attachments.inline[filename].url
+    end
+    image_tag(source, alt: Brand.name, height: BulletTrain::Themes.logo_height,
+      style: "height: #{BulletTrain::Themes.logo_height}px; width: auto;")
+  rescue SystemCallError => e
+    Rails.logger.warn("[brand] sending an email without its logo: #{e.message}")
+    nil
+  end
+
   # Renders a "→ Open in agent" button that creates a new Chat pre-seeded
   # with the given prompt. Only renders when the user is signed in and a
   # current_team is available.

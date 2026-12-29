@@ -1,0 +1,13 @@
+<%# Ejected from bullet_train-themes-light 1.45.1 so an install with its own
+    brand doesn't also get the stock icons. layouts/_head adds the brand's. %>
+<%= render 'shared/layouts/head/fonts' %>
+<% unless Brand.icon || Brand.custom_name? %>
+  <link href="<%= image_path('logo/favicon.png') %>" rel="shortcut icon" />
+  <link href="<%= image_path('logo/icon.png') %>" rel="apple-touch-icon" />
+<% end %>
+<%= render 'shared/layouts/head/color_scheme_preference' unless BulletTrain::Themes::Light.force_color_scheme_to.presence %>
+<%= javascript_include_tag 'application', 'data-turbo-track': 'reload' %>
+<%= stylesheet_link_tag 'application', media: 'all', 'data-turbo-track': 'reload' %>
+<%= javascript_include_tag 'application.light', 'data-turbo-track': 'reload' %>
+<%= stylesheet_link_tag 'application.light', media: 'all', 'data-turbo-track': 'reload' %>
+<%= render 'layouts/head' %>

@@ -4,7 +4,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import mjmlModule from "mjml"
-import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javascript/email_blocks/document.js"
+import {History, InvalidEdit, apply, find, pieces, validate, walk} from "../../app/javascript/email_blocks/document.js"
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
@@ -181,4 +181,10 @@ test("links with no address stop a send", () => {
   assert.deepEqual(stops(make("button", {text: "Go", href: "https://"}), footer), ["“Go” goes nowhere"])
   assert.deepEqual(stops(make("social", {links: [["Shop", "https://"], ["Blog", "https://blog.example"]]}), footer), ["“Shop” goes nowhere"])
   assert.deepEqual(stops(make("button", {text: "Write", href: "mailto:a@b.example"}), footer), [])
+})
+
+test("the pieces Rails checks are the words as they go into the email", () => {
+  const texts = (type, text) => pieces(block(type, {text})).map((p) => p.text)
+  assert.deepEqual(texts("heading", "<p>One</p><ul><li><strong>two</strong></li></ul>"), ["One<strong>two</strong>"])
+  assert.deepEqual(texts("text", "<p>One</p><p>two</p>"), ["<p>One</p><p>two</p>"])
 })

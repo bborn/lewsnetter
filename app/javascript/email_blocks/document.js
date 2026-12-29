@@ -1,7 +1,7 @@
 // The document and the only ways to change it. People and agents send the same
 // operations through `apply`, so both get the same validation and the same undo.
 import {BLOCKS, FRAME, fieldsOf, newId} from "./registry.js"
-import {clean, plain, withoutTags} from "./markup.js"
+import {clean, inlineMarkup, plain, withoutTags} from "./markup.js"
 import {FONTS} from "./brand.js"
 
 export const VERSION = 1
@@ -136,7 +136,7 @@ export function pieces(doc) {
       const value = props[key]
       if (field.type === "links") (value || []).flat().forEach(add)
       else if (field.type === "richtext") {
-        const html = clean(value); add(html)
+        const html = BLOCKS[type].text === "inline" ? inlineMarkup(value) : clean(value); add(html)
         for (const [, href] of html.matchAll(/<a href="([^"]*)"/g)) add(href)
       } else if (typeof value === "string") add(value)
     }

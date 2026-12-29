@@ -172,6 +172,8 @@ export const BLOCKS = {
     })
   },
 
+  // CampaignSendCheck looks for `footer-link` and the address beside it in the
+  // finished email. Nothing an author writes can carry a class.
   footer: {
     label: "Footer",
     hint: "Address and unsubscribe link, required by law",
@@ -180,7 +182,7 @@ export const BLOCKS = {
     defaults: {props: {reason: "You signed up for our emails."}, style: {align: "center", size: 13, ...pad(12, 36)}},
     compile: (b, c) => c.text({
       size: b.style.size, lineHeight: 1.6, align: b.style.align, font: "body", color: quiet(c), plain: true,
-      html: `${[b.props.reason, c.brand.address].filter(Boolean).map((line) => `${esc(line)}<br />`).join("")}<a href="{{ unsubscribe_url }}" class="k-${quiet(c)}" style="color:${c.hex(quiet(c))};text-decoration:underline">Unsubscribe</a>`
+      html: `${[b.props.reason, c.brand.address].filter(Boolean).map((line) => `${esc(line)}<br />`).join("")}<a href="{{ unsubscribe_url }}" class="k-${quiet(c)} footer-link" style="color:${c.hex(quiet(c))};text-decoration:underline">Unsubscribe</a>`
     })
   }
 }

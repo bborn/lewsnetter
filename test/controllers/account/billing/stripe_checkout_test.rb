@@ -21,7 +21,7 @@ class Account::Billing::StripeCheckoutTest < ActionDispatch::IntegrationTest
   test "finishing a checkout started at the retired price charges the price on sale" do
     user = create(:onboarded_user)
     sign_in user
-    subscription = create(:billing_stripe_subscription, team: user.current_team)
+    subscription = create(:billing_stripe_subscription, team: user.current_team, stripe_subscription_id: nil)
     generic = create(:billing_subscription, team: user.current_team, provider_subscription: subscription, status: "initiated")
     generic.included_prices.create!(price_id: "pro_monthly_2026", quantity: 1)
 

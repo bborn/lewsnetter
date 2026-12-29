@@ -1,0 +1,17 @@
+<% name = t("application.name") %>
+<% content_for :title, "#{name} guides: sending newsletters and what it costs" %>
+<% content_for :description, "How to send a newsletter from Claude, and what email tools charge at five list sizes." %>
+<% content_for :canonical_path, guides_path %>
+
+<div class="min-h-screen bg-white dark:bg-zinc-950">
+  <%= render "public/pages/header" %>
+  <article class="max-w-3xl mx-auto px-6 py-16 prose prose-zinc dark:prose-invert">
+    <h1>Guides</h1>
+
+    <h2><a href="<%= send_from_claude_guide_path %>">How to send a newsletter from Claude</a></h2>
+    <p>Connect Claude Code to your email list, then draft, test and schedule a campaign in plain language. You approve the send.</p>
+
+    <h2><a href="<%= sending_cost_path %>">What it costs to send a newsletter, by list size</a></h2>
+    <p>Monthly prices for a weekly newsletter to 1,000 to 50,000 people, read from each company's own pricing page.</p>
+  </article>
+</div>

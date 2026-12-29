@@ -56,6 +56,22 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_empty CampaignSendCheck.new(@campaign).problems
   end
 
+  test "links are read by a browser's rules, and an email with safe ones is sent as compiled" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
+    filled = renderer.send(:substitute, EmailBlocks.compile(@campaign).html)
+    assert_equal filled, renderer.send(:neutralize_block_hrefs, filled)
+
+    changed = renderer.send(:neutralize_block_hrefs, "<p>Hi</p><a href=note:one>1</a><a href='https://a.example/?b=1&amp;c=2'>2</a>")
+    assert_equal ["#", "https://a.example/?b=1&c=2"], Nokogiri::HTML5(changed).css("a").map { |a| a["href"] }
+  end
+
+  test "only web addresses are tracked" do
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent")
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery)
+    links = ["https://a.example", "HTTP://a.example", "mailto:a@b.example", "tel:+15550100", "#top", "note:one", ""]
+    assert_equal links.first(2), links.select { |link| renderer.send(:trackable_link?, link) }
+  end
+
   test "someone with no name gets the fallback" do
     assert_includes render(@campaign, subscriber("x@example.com", nil)).html, "Hi there, we opened"
   end
@@ -99,6 +115,45 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "an email with no footer block is held back, not sent" do
     @campaign.update!(body_blocks: @blocks.merge("blocks" => @blocks["blocks"].reject { |b| b["type"] == "footer" }))
     assert_equal [CampaignSendCheck::NO_FOOTER], CampaignSendCheck.new(@campaign).problems
+  end
+
+  test "the footer's link and address have to be in the finished email" do
+    result = render
+    assert_empty CampaignSendCheck.content_problems(@campaign, result)
+    link = Nokogiri::HTML5(result.html).at_css("a.footer-link")
+    {
+      "no link" => result.html.sub("footer-link", ""),
+      "another link" => result.html.sub(%(href="#{link["href"]}"), %(href="https://example.com/")),
+      "no address" => result.html.sub("118 Quay Street", "Somewhere"),
+      "in a comment" => result.html.sub(/<a [^>]*footer-link/) { "<!-- #{$&}" }
+    }.each do |label, html|
+      refute_equal result.html, html, label
+      changed = result.dup.tap { |copy| copy.html = html }
+      assert_equal [CampaignSendCheck::FOOTER_LOST], CampaignSendCheck.content_problems(@campaign, changed), label
+    end
+  end
+
+  test "a block email with no saved address is held back" do
+    @team.ses_configuration.update_columns(physical_postal_address: nil)
+    assert_equal [CampaignSendCheck::NO_POSTAL_ADDRESS], CampaignSendCheck.new(@campaign.reload).problems
+  end
+
+  test "an email that grows too long once its tags are filled in is held back" do
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>{% for i in (1..4000) %}Another line about the bowls. {% endfor %}</p>")))
+    assert_equal [CampaignSendCheck::TOO_LONG], CampaignSendCheck.new(@campaign).problems
+
+    @campaign.update!(body_blocks: with_blocks(*Array.new(8) { |i| text_block("<p>#{"word " * 3_000}</p>", id: "long#{i}") }))
+    problems = CampaignSendCheck.new(@campaign).problems
+    assert_equal 1, problems.size
+    assert_match(/\AGmail will cut this email short\. It is \d+ KB/, problems.first)
+  end
+
+  test "one person's long details stop their email, not everyone's" do
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>{{ story }}</p>")))
+    long = subscriber("long@example.com", "Lou", "story" => "word " * 25_000)
+    result = SesSender.send_bulk(campaign: @campaign, subscribers: [@subscriber, long, subscriber("bob@example.com", "Bob")])
+    assert_equal [2, [long], []], [result.message_ids.size, result.failed.pluck(:subscriber), result.refused]
+    assert_includes result.failed.first[:error], CampaignSendCheck::TOO_LONG
   end
 
   test "an unfinished email is held back from subscribers, but can be sent as a test" do
