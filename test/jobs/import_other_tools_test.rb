@@ -86,6 +86,7 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
       import_file(file)
       assert_equal({"ann" => true, "ben" => false}, list, file)
       assert person("ben").unsubscribed_at
+      assert_equal Time.utc(2023), person("ann").created_at if file == "substack_paid.csv"
       assert_empty suppressed
     end
   end

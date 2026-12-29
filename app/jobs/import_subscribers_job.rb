@@ -1,5 +1,3 @@
-require "smarter_csv"
-
 # Streams a CSV file attached to a Subscribers::Import and upserts each row
 # as a Subscriber on the import's team. Idempotent: looks up by external_id
 # when present, otherwise by email. Per-row validation errors are captured
@@ -24,26 +22,6 @@ class ImportSubscribersJob < ApplicationJob
   CHUNK_SIZE = 500
   MAX_ERRORS_LOGGED = 100
   MAX_UNKNOWN_STATUSES = 20
-
-  # SmarterCSV reads each row into a hash with downcased, symbolized keys
-  # (mirroring the old `header_converters: :downcase`). We keep its 1.x
-  # defaults — blank values are dropped from the row hash — but disable
-  # numeric coercion so every value stays a String, matching the stdlib CSV
-  # behavior the importer was written against (e.g. a numeric external_id or
-  # custom attribute isn't silently turned into an Integer). chunk_size lets
-  # us stream large files in batches rather than buffering the whole file.
-  #
-  # `acceleration: false` selects the pure-Ruby parser. The C extension is
-  # built with `-march=native` in its extconf.rb; when bundler-cache reuses a
-  # native build across GitHub Actions runners with different CPUs, the cached
-  # `.so` SIGILLs on first call. The Ruby path is still faster than the
-  # stdlib `CSV.foreach` the importer used to use, and import throughput is
-  # bounded by the DB upsert per row anyway — not the parser.
-  CSV_OPTIONS = {
-    chunk_size: CHUNK_SIZE,
-    convert_values_to_numeric: false,
-    acceleration: false
-  }.freeze
 
   def perform(import_id)
     import = Subscribers::Import.find(import_id)
@@ -75,7 +53,7 @@ class ImportSubscribersJob < ApplicationJob
       problem = problem_with(format)
       next if problem
 
-      SmarterCSV.process(tempfile.path, CSV_OPTIONS) do |chunk|
+      format.each_chunk(tempfile.path, CHUNK_SIZE) do |chunk|
         chunk.each do |row|
           processed += 1
           result = upsert_row(import.team, row, format)
@@ -141,13 +119,9 @@ class ImportSubscribersJob < ApplicationJob
 
   # Reads the whole file once, before anyone is changed.
   def read_format(path, filename)
-    reader = SmarterCSV::Reader.new(path, CSV_OPTIONS)
-    format = nil
-    reader.process do |chunk|
-      format ||= Subscribers::ImportFormat.new(reader.headers, filename: filename)
-      chunk.each { |row| format.survey(row) }
-    end
-    format || Subscribers::ImportFormat.new(reader.headers, filename: filename)
+    format = Subscribers::ImportFormat.of(path, filename: filename)
+    format.each_chunk(path, CHUNK_SIZE) { |chunk| chunk.each { |row| format.survey(row) } }
+    format
   end
 
   # Why this file can't be imported at all, or nil.
@@ -175,7 +149,7 @@ class ImportSubscribersJob < ApplicationJob
       if external_id
         team.subscribers.find_or_initialize_by(external_id: external_id)
       elsif email
-        team.subscribers.find_by_email(email) || team.subscribers.new(email: email)
+        find_by_email(team, email, format) || team.subscribers.new(email: email)
       else
         return {outcome: :error, email: nil, errors: ["missing external_id and email"]}
       end
@@ -185,20 +159,22 @@ class ImportSubscribersJob < ApplicationJob
 
     # Always update email if provided (e.g. the row is keyed by external_id
     # but the email has changed in the source system).
-    subscriber.email = email if email
+    # Our own file doesn't change how an address is written.
+    subscriber.email = email if email && !(format.ours? && subscriber.email&.casecmp?(email))
     name = format.name(row)
     subscriber.name = name if name
-    subscriber.tags |= format.tags(row)
+    new_tags = format.tags(row) - subscriber.tags
+    subscriber.tags += new_tags if new_tags.any?
+    subscriber.created_at = format.created_at(row) if was_new
 
     # Existing custom_attributes are preserved and merged.
-    # Keys are stringified since custom_attributes is a JSON column.
-    imported = format.custom_attributes(row).compact.stringify_keys
-    subscriber.custom_attributes = (subscriber.custom_attributes || {})
-      .merge(Subscribers::AttributeNormalizer.call(imported))
+    subscriber.custom_attributes = (subscriber.custom_attributes || {}).merge(format.custom_attributes(row))
 
     saved = subscriber.transaction do
-      if verdict.status.in?(%i[unsubscribed bounced complained])
-        mark_gone(subscriber, verdict)
+      if format.ours? && !was_new && same_status?(team, subscriber, verdict)
+        subscriber.save
+      elsif verdict.status.in?(%i[unsubscribed bounced complained])
+        mark_gone(subscriber, verdict, dated: !format.ours?)
         subscriber.save && take_off_the_list(team, subscriber, verdict)
       else
         subscribe(team, subscriber, verdict)
@@ -214,6 +190,21 @@ class ImportSubscribersJob < ApplicationJob
     end
   rescue => e
     {outcome: :error, email: email, errors: ["#{e.class}: #{e.message}"]}
+  end
+
+  # Our own file can have two rows for one address. The one without an
+  # external_id is then the one without an external_id.
+  def find_by_email(team, email, format)
+    return team.subscribers.find_by_email(email) unless format.ours?
+    team.subscribers.with_email(email).order(Arel.sql("external_id IS NOT NULL"), :id).first
+  end
+
+  # Then there's nothing to do, for the other rows of that address either.
+  def same_status?(team, subscriber, verdict)
+    reason, suppressed_at = team.suppressions.where(email: subscriber.email.downcase).pick(:reason, :suppressed_at)
+    status, since = Subscribers::MailStatus.of(subscribed: subscriber[:subscribed], reason:, suppressed_at:,
+      **subscriber.slice(:unsubscribed_at, :bounced_at, :complained_at).symbolize_keys)
+    [status, since.to_i] == [verdict.status.to_s, verdict.at.to_i]
   end
 
   # Only for someone new, or an address nobody has left.
@@ -233,11 +224,12 @@ class ImportSubscribersJob < ApplicationJob
     team.subscribers.with_email(email).unsubscribed.exists? || Suppression.for_team_emails(team, [email]).any?
   end
 
-  def mark_gone(subscriber, verdict)
+  # `dated`: give someone the file has no date for today's.
+  def mark_gone(subscriber, verdict, dated: true)
     column = {unsubscribed: :unsubscribed_at, bounced: :bounced_at, complained: :complained_at}.fetch(verdict.status)
     # Someone who had unsubscribed without a date did so before this file.
     new_to_it = subscriber.new_record? || subscriber[:subscribed] || verdict.status != :unsubscribed
-    subscriber[column] ||= verdict.at || (Time.current if new_to_it)
+    subscriber[column] ||= verdict.at || (Time.current if new_to_it && dated)
     subscriber.subscribed = false
   end
 
