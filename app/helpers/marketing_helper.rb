@@ -19,7 +19,7 @@ module MarketingHelper
   end
 
   def source_repo_url
-    ENV["SOURCE_REPO_URL"].presence || "https://github.com/bborn/lewsnetter"
+    Brand.source_repo_url
   end
 
   # Monthly hosted price in dollars, from the billing config.
@@ -41,6 +41,17 @@ module MarketingHelper
 
   def mcp_tool_count
     Mcp::Tool::Loader.load_all.size
+  end
+
+  # Guides and price data are our own marketing content, so installs without a
+  # marketing site don't publish or link them.
+  def guides_published?
+    ENV["MARKETING_BASE_URL"].present?
+  end
+
+  # Whole dollars without cents, otherwise two decimals: $46, $13.50.
+  def short_price(amount)
+    (amount % 1).zero? ? "$#{number_with_delimiter(amount.to_i)}" : "$#{format("%.2f", amount)}"
   end
 
   # The one URL search engines should index for a public page, so copies on

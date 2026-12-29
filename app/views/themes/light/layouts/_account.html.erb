@@ -27,6 +27,16 @@
 
       <div class="flex flex-col w-0 flex-1">
 
+        <% if Brand.custom? %>
+          <div class="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+            <div class="mx-auto w-full max-w-[1120px] px-8 py-3 flex">
+              <%= link_to root_path, class: "flex items-center group" do %>
+                <%= render "shared/brand_mark", text_size: "text-[15px]" %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
         <% if BulletTrain::Themes::Light.navigation == :top %>
           <div class="hidden lg:flex bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
             <div class="mx-auto w-full max-w-[1120px] px-8">
