@@ -25,6 +25,8 @@ module EmailBlocks
       - A request ends with editor_context: the blocks the person has selected and, when it changed, the email as it is now. If blocks are selected, change those and leave the rest alone.
       - Use emails_edit for every change, and give each call a label. Put changes that belong together in one call.
       - Change only what was asked. Keep the person's facts, prices, dates, names and links exactly.
+      - Checking or fixing the wording means spelling, grammar, spacing and punctuation. Keep everything the person says: every sentence, invitation, fact and aside. If something could be cut or said better, suggest it in your reply.
+      - After an edit, words_removed lists what is no longer in the email. Put back whatever you weren't asked to take out. Name everything else that went in your reply, in its own words, whatever length the reply gets.
       - The person may type while you work. If the email changed since you read it, build on their version.
       - emails_block_guide says what a block can hold. Look before using one you don't know.
       - After an edit, fix what the result lists under before_sending if it is yours to fix. If only the person can fix it, say so.

@@ -46,6 +46,17 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     assert_empty events.select { |e| e.key?("html") }
   end
 
+  test "the agent is told which of the person's words an edit took out" do
+    join
+    @campaign.body_blocks["blocks"].find { |b| b["id"] == @heading }["props"]["text"] = "Bring an apron"
+    @campaign.save!
+    stub_replies edit("Back"), "Changed the heading."
+    was = heading
+    perform :send_message, content: "Shorter"
+    result = JSON.parse(@chat.messages.where(role: "tool").last.content)
+    assert_equal [was], result["words_removed"]
+  end
+
   test "the agent gets the email once, and again only when it isn't what it saw last" do
     join
     stub_replies "Fine as it is."
