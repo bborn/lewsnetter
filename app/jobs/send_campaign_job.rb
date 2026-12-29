@@ -404,7 +404,9 @@ class SendCampaignJob < ApplicationJob
     campaign.with_lock do
       next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
+      due_at = campaign.scheduled_for if campaign.scheduled?
       campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
+      campaign.tell_admins_not_sent(due_at) if due_at
     end
   rescue ActiveRecord::RecordInvalid => e
     Rails.logger.error("[SendCampaignJob] Couldn't record why campaign #{campaign.id} wasn't sent: #{e.message}")
