@@ -1,0 +1,6 @@
+First Name,Email Address,Created Date,State,Tags
+Ann,ann@example.com,2023-01-01,active,"One, Two"
+Ben,ben@example.com,2023-01-01,inactive,"One, Two"
+Cat,cat@example.com,2023-01-01,cancelled,"One, Two"
+Dan,dan@example.com,2023-01-01,bounced,"One, Two"
+Eve,eve@example.com,2023-01-01,complained,"One, Two"

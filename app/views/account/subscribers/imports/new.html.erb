@@ -35,11 +35,20 @@
                   class: "block w-full text-sm rounded-md border border-base-300 dark:border-base-900 bg-white dark:bg-base-800 dark:text-base-300 px-3 py-2 file-chooser" %>
           </div>
           <p class="mt-1.5 text-xs text-base-500 dark:text-base-400">
-            One row per subscriber. The header row must include
-            <code class="font-mono">email</code> at minimum;
-            <code class="font-mono">external_id</code>,
-            <code class="font-mono">name</code>, and
-            <code class="font-mono">subscribed</code> are also supported.
+            One row per subscriber, with an <code class="font-mono">email</code> or
+            <code class="font-mono">external_id</code> column. Names, <code class="font-mono">tags</code>,
+            <code class="font-mono">status</code> and <code class="font-mono">subscribed</code> are understood too.
+          </p>
+        </div>
+
+        <div class="mt-5 space-y-2 text-sm text-zinc-700 dark:text-zinc-300" data-note="other-tools">
+          <p>
+            Files from Mailchimp, Kit, Flodesk and Substack work as they are. Mailchimp gives you one file per status:
+            upload each of them and keep their names, because the name can be the only thing that says who unsubscribed.
+          </p>
+          <p>
+            Only people with the status subscribed, active or confirmed come in as subscribed. Someone who unsubscribed,
+            bounced or complained here stays off your list, whatever the file says.
           </p>
         </div>
 
