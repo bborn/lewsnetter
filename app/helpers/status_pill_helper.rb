@@ -107,6 +107,8 @@ module StatusPillHelper
       status_pill("success", label: "Opened")
     elsif delivery.delivered_at.present? || delivery.status == "delivered"
       status_pill("info", label: "Delivered")
+    elsif delivery.unconfirmed?
+      status_pill("neutral", label: "Not confirmed")
     elsif delivery.status == "failed"
       status_pill("failed", label: "Failed")
     elsif delivery.ses_message_id.present?

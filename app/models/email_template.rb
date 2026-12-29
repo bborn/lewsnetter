@@ -43,6 +43,7 @@ class EmailTemplate < ApplicationRecord
 
   # Prepended so it runs before `dependent: :nullify` clears the campaigns.
   before_destroy :release_campaigns, prepend: true
+  after_update { campaigns.cancel_automatic_resumes! if saved_change_to_mjml_body? }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -59,7 +60,7 @@ class EmailTemplate < ApplicationRecord
   def release_campaigns
     return if destroyed_by_association
 
-    if campaigns.where(status: %w[scheduled sending]).exists?
+    if campaigns.going_out.exists?
       errors.add(:base, "A scheduled or sending campaign uses this template. Cancel the schedule or wait for delivery to finish before deleting it.")
       throw :abort
     elsif Sequence.where(status: %w[active paused]).joins(:steps).exists?(sequence_steps: {email_template_id: id})

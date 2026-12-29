@@ -53,6 +53,10 @@ class Campaign < ApplicationRecord
   scope :scheduled, -> { where(status: "scheduled") }
   scope :sent, -> { where(status: "sent") }
   scope :due_for_sending, ->(now = Time.current) { scheduled.where(scheduled_for: ..now) }
+  # On its way to people without anyone pressing a button again, so what it's
+  # made of has to stay.
+  scope :going_out, -> { where(status: %w[scheduled sending]).or(where(status: "failed").where.not(resume_at: nil)) }
+  scope :due_to_resume, ->(now = Time.current) { where(status: "failed", resume_at: ..now) }
   # 🚅 add scopes above.
 
   # Inboxes show about 60 characters. The room above that is for merge tags:
@@ -81,6 +85,7 @@ class Campaign < ApplicationRecord
   # MCP/API path can't persist the contradictory state either.
   before_validation :clear_template_when_plain_text
   before_save :clear_unscheduled_reason
+  before_update :cancel_automatic_resume
   before_destroy :keep_while_step_exists, prepend: true
   # 🚅 add callbacks above.
 
@@ -149,14 +154,47 @@ class Campaign < ApplicationRecord
     sending? && last_send_activity_at <= now - STUCK_SENDING_AFTER
   end
 
+  # Its worker died and the queue didn't start the job again.
+  def abandoned? = sending? && resumable?
+
+  # A stopped send that carries on by itself: see SendCampaignJob.
+  def resume_due? = failed? && resume_at.present? && resume_at <= Time.current
+
   # Records why a resume can't go ahead yet. A send stuck in "sending" can't
   # be edited, so it becomes "failed" and its author can fix the email.
   # Returns false, changing nothing, when there is no longer a send to resume.
   def block_resume!(reason)
     with_lock do
       next false unless resumable?
-      update!(status: "failed", stats: stats.merge("blocked_reason" => reason))
+      # Not validated: a campaign whose template is gone can't be valid, and
+      # this is what tells its author.
+      assign_attributes(status: "failed", resume_at: nil, stats: stats.merge("blocked_reason" => reason))
+      save!(validate: false)
     end
+  end
+
+  # The person would rather decide for themselves. They can still press Resume.
+  # False when the send has already carried on.
+  def cancel_resume!
+    with_lock do
+      next false unless failed? && resume_at
+      update_columns(resume_at: nil, updated_at: Time.current)
+    end
+  end
+
+  # Everything outside the campaign that decides what goes out and to whom.
+  # SendCampaignJob compares it before it lets a send carry on by itself.
+  def made_of
+    [email_template&.mjml_body, sender_address&.slice(:email, :name, :reply_to), segment&.definition,
+      email_template_id, sender_address_id, segment_id]
+  end
+
+  # The same, short enough to keep in sending_version while a send is going.
+  def made_of_version = Digest::SHA256.hexdigest(made_of.to_json)
+
+  # For the template, sender and segment, when one of them changes.
+  def self.cancel_automatic_resumes!
+    where.not(resume_at: nil).update_all(resume_at: nil, updated_at: Time.current)
   end
 
   # Latest sign of life for an in-flight send: the newest Delivery row or
@@ -176,9 +214,10 @@ class Campaign < ApplicationRecord
   end
 
   # The audience minus anyone who already has a Delivery for this campaign
-  # (sent, failed or suppressed). This is what a send or resume mails.
+  # (sent, failed or suppressed). This is what a send or resume mails. A row
+  # still `preparing` was left by a run that died before sending it.
   def unsent_audience
-    audience.where.not(id: deliveries.select(:subscriber_id))
+    audience.where.not(id: deliveries.where.not(status: "preparing").select(:subscriber_id))
   end
 
   # How many subscribers a resume would still mail. nil when the segment
@@ -314,6 +353,8 @@ class Campaign < ApplicationRecord
       complained: rel.complained.count,
       unsubscribed: rel.where.not(unsubscribed_at: nil).count,
       failed: rel.failed.count,
+      # The part of `failed` that may have gone out after all: SES didn't answer.
+      unconfirmed: rel.unconfirmed.count,
       # Not sent because the subscriber got a marketing email too recently
       # (the team's marketing send gap).
       skipped: rel.skipped.count,
@@ -462,14 +503,24 @@ class Campaign < ApplicationRecord
   # version history all describe it. Once a campaign is sending or sent, its
   # content stays as it went out; send a new campaign to change it.
   SENT_CONTENT_ATTRIBUTES = %w[subject preheader body_markdown body_mjml body_blocks plain_text_only email_template_id].freeze
+  # Who it goes to and who it's from can't change halfway either.
+  SENDING_ATTRIBUTES = (SENT_CONTENT_ATTRIBUTES + %w[segment_id sender_address_id]).freeze
 
   def sent_content_is_permanent
     return unless status_in_database.in?(%w[sending sent])
 
-    changed = SENT_CONTENT_ATTRIBUTES.select { |attr| will_save_change_to_attribute?(attr) }
+    fixed = (status_in_database == "sending") ? SENDING_ATTRIBUTES : SENT_CONTENT_ATTRIBUTES
+    changed = fixed.select { |attr| will_save_change_to_attribute?(attr) }
     return if changed.empty?
 
     errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_in_database}; create a new campaign instead")
+  end
+
+  # Someone is working on a stopped campaign, so it waits for them to press
+  # Resume. SendCampaignJob only changes the columns listed here.
+  def cancel_automatic_resume
+    return if resume_at.nil? || (changed - %w[status stats resume_at sending_job_id sent_at updated_at]).empty?
+    self.resume_at = nil
   end
 
   # The dispatcher's "why this didn't send" note only describes the draft it

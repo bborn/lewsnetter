@@ -116,23 +116,66 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     assert_equal "failed", config.status
   end
 
-  test "import_identity creates a sender address from a verified identity" do
+  def stub_identity_checker(status:)
+    original = Ses::ClientFor.method(:call)
+    client = Object.new
+    client.define_singleton_method(:get_email_identity) do |**|
+      raise Aws::SESV2::Errors::NotFoundException.new(nil, "nope") if status == :not_found
+      Struct.new(:verification_status).new(status)
+    end
+    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    yield
+  ensure
+    Ses::ClientFor.define_singleton_method(:call, original)
+  end
+
+  def create_verified_ses_configuration
     @team.create_ses_configuration!(
       region: "us-east-1",
       encrypted_access_key_id: "AKIA",
       encrypted_secret_access_key: "s",
       status: "verified"
     )
+  end
 
-    assert_difference -> { @team.sender_addresses.count }, +1 do
-      post account_team_import_identity_email_sending_path(@team),
-        params: {identity: "hello@example.com"}
+  test "import_identity creates a verified sender address when SES confirms the identity" do
+    create_verified_ses_configuration
+
+    stub_identity_checker(status: "SUCCESS") do
+      assert_difference -> { @team.sender_addresses.count }, +1 do
+        post account_team_import_identity_email_sending_path(@team),
+          params: {identity: "hello@example.com"}
+      end
     end
     assert_redirected_to account_team_email_sending_path(@team)
 
     address = @team.sender_addresses.find_by(email: "hello@example.com")
     assert address.verified
-    assert_equal "verified", address.ses_status
+    assert_equal "success", address.ses_status
+  end
+
+  test "import_identity leaves the sender address unverified when SES does not know the identity" do
+    create_verified_ses_configuration
+
+    stub_identity_checker(status: :not_found) do
+      post account_team_import_identity_email_sending_path(@team),
+        params: {identity: "someone@not-ours.example"}
+    end
+
+    address = @team.sender_addresses.find_by(email: "someone@not-ours.example")
+    assert_not address.verified
+    assert_equal "not_in_ses", address.ses_status
+  end
+
+  test "import_identity leaves the sender address unverified when SES says pending" do
+    create_verified_ses_configuration
+
+    stub_identity_checker(status: "PENDING") do
+      post account_team_import_identity_email_sending_path(@team),
+        params: {identity: "hello@example.com"}
+    end
+
+    assert_not @team.sender_addresses.find_by(email: "hello@example.com").verified
   end
 
   test "import_identity is idempotent on existing addresses" do
