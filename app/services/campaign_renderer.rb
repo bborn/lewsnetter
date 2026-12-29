@@ -170,8 +170,12 @@ class CampaignRenderer
   # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". Only
   # attributes of tags count: the same letters in the words of an email, or
   # inside another attribute, are text and stay as they are.
+  #
+  # These patterns don't read HTML the way a browser does in every case, so
+  # the result is then read with a browser's rules. A link they missed is
+  # changed there, and only then is the HTML written out again.
   def neutralize_unsafe_hrefs(html)
-    html.gsub(TAG_OR_ASIDE) do |part|
+    rewritten = html.gsub(TAG_OR_ASIDE) do |part|
       part.gsub(START_TAG) do |tag|
         tag.gsub(ATTRIBUTE) do |attribute|
           name, equals, value = $1, $2, $3
@@ -181,15 +185,24 @@ class CampaignRenderer
         end
       end
     end
+    # With its limits on, the parser raises for very deeply nested HTML.
+    doc = Nokogiri::HTML5(rewritten, max_tree_depth: -1, max_attributes: -1)
+    missed = doc.css("[href]").reject { |element| safe_scheme?(element["href"]) }
+    return rewritten if missed.empty?
+    missed.each { |element| element["href"] = "#" }
+    doc.to_html
   end
 
-  # The value is decoded and stripped of whitespace/control characters first,
-  # because browsers ignore those inside a scheme ("java&#9;script:"). An HTML
-  # parser does the decoding, so every entity a browser knows is read here too.
-  # A value it can't read counts as unsafe.
+  # The value is decoded first, so every entity a browser knows is read here
+  # too. A value it can't read counts as unsafe.
   def safe_href?(value)
     href = Nokogiri::HTML5.fragment("<a href=#{value}>").at_css("a")&.[]("href")
-    return false unless href
+    href ? safe_scheme?(href) : false
+  end
+
+  # Whitespace and control characters are stripped first, because browsers
+  # ignore those inside a scheme ("java&#9;script:").
+  def safe_scheme?(href)
     scheme = href.gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")[/\A([a-z][a-z0-9+.-]*):/i, 1]
     scheme.nil? || SAFE_HREF_SCHEMES.include?(scheme.downcase)
   end
