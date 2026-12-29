@@ -96,7 +96,7 @@ export default class extends Controller {
     list.innerHTML = ""
     if (visible.length === 0) {
       const empty = document.createElement("li")
-      empty.className = "px-3 py-2 text-sm text-gray-500"
+      empty.className = "px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400"
       empty.textContent = this.variables.length === 0 ? "No variables available yet." : "No matches."
       list.appendChild(empty)
       return
@@ -109,7 +109,7 @@ export default class extends Controller {
       left.className = "font-mono text-xs text-base-900 dark:text-base-100"
       left.textContent = `{{${v.name}}}`
       const right = document.createElement("span")
-      right.className = "text-xs text-gray-500 truncate ml-2"
+      right.className = "text-xs text-zinc-500 dark:text-zinc-400 truncate ml-2"
       const sampleText = v.sample !== null && v.sample !== undefined && String(v.sample).length > 0
         ? String(v.sample)
         : (v.category === "built-in" ? "built-in" : "")

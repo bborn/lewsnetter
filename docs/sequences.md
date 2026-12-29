@@ -145,8 +145,12 @@ sequences already on the team, so import excluded series first.
 Each step owns a hidden backing campaign (status `sequence`, not listed with
 regular campaigns) and sends through the same SES path as campaigns. Opens,
 clicks, bounces, complaints and unsubscribe links all work as they do for
-campaigns, and every `Delivery` carries `sequence_step_id`. A failed send is
-retried hourly up to 3 times, then the enrollment exits with `send_failed`.
+campaigns, and every `Delivery` carries `sequence_step_id`. An email SES
+refuses is retried hourly up to 3 times, then the enrollment exits with
+`send_failed`. When SES turns the whole account away (too fast, daily limit, no
+connection), people wait and it's tried every hour without using up an attempt.
+When SES doesn't answer at all, the person may have the email, so it isn't sent
+again and they move on to the next step.
 
 A marketing step needs an unsubscribe link and a postal address (see
 [setup-ses.md](setup-ses.md#what-every-marketing-email-must-have)). Activating

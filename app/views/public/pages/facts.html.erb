@@ -44,7 +44,7 @@
     </ul>
 
     <h2>MCP server</h2>
-    <p>Endpoint: <code><%= app_base_url || request.base_url %>/mcp/messages</code>. A client signs in with OAuth, or sends a bearer token that a team creates on its Developers page. Tools marked read only never change data or send anything.</p>
+    <p>Endpoint: <code><%= app_address || request.base_url %>/mcp/messages</code>. A client signs in with OAuth, or sends a bearer token that a team creates on its Developers page. Tools marked read only never change data or send anything.</p>
     <p>There are <%= @tools.size %> tools. Some settings, such as connecting Amazon SES, managing the suppression list and uploading a CSV, are done in the web app.</p>
     <div class="overflow-x-auto">
     <table>

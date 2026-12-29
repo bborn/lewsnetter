@@ -1,0 +1,6 @@
+<%# Makes the browser drop the text it kept for one campaign: after a save or
+    delete, or because the campaign is going out and can't be changed any more. %>
+<% key = local_assigns.fetch(:key) { flash[:forget_unsaved_campaign] } %>
+<% if key %>
+  <div hidden data-controller="forget-unsaved-campaign" data-forget-unsaved-campaign-key-value="<%= key %>"></div>
+<% end %>

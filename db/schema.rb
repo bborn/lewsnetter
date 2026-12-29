@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -94,6 +94,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.string "stripe_subscription_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "checkout_session_ids", default: [], null: false
     t.index ["team_id"], name: "index_billing_stripe_subscriptions_on_team_id"
   end
 
@@ -138,6 +139,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.boolean "all_subscribers_confirmed", default: false, null: false
     t.text "unscheduled_reason"
     t.json "body_blocks"
+    t.datetime "resume_at"
+    t.string "sending_job_id"
+    t.string "sending_version"
+    t.boolean "spread_over_days", default: false, null: false
     t.index ["email_template_id"], name: "index_campaigns_on_email_template_id"
     t.index ["segment_id"], name: "index_campaigns_on_segment_id"
     t.index ["sender_address_id"], name: "index_campaigns_on_sender_address_id"
@@ -214,6 +219,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.text "last_clicked_url"
     t.string "bounce_type"
     t.integer "sequence_step_id"
+    t.string "failure_kind"
     t.index ["campaign_id", "status"], name: "index_deliveries_on_campaign_id_and_status"
     t.index ["campaign_id", "subscriber_id"], name: "index_deliveries_one_per_broadcast_subscriber", unique: true, where: "sequence_step_id IS NULL"
     t.index ["campaign_id"], name: "index_deliveries_on_campaign_id"
@@ -704,6 +710,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.index ["trigger_segment_id"], name: "index_sequences_on_trigger_segment_id"
   end
 
+  create_table "ses_paces", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.float "max_per_second"
+    t.float "next_slot_at", default: 0.0, null: false
+    t.float "slowed_to"
+    t.float "slowed_at"
+    t.integer "unanswered_in_a_row", default: 0, null: false
+    t.datetime "held_until"
+    t.string "hold_reason"
+    t.datetime "checked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key"], name: "index_ses_paces_on_account_key", unique: true
+  end
+
   create_table "subscribers", force: :cascade do |t|
     t.integer "team_id", null: false
     t.string "external_id"
@@ -783,6 +804,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.datetime "last_test_sent_at"
     t.text "physical_postal_address"
     t.string "sns_delivery_topic_arn"
+    t.string "aws_account_id"
+    t.datetime "quota_checked_at"
     t.index ["sns_bounce_topic_arn"], name: "index_team_ses_configurations_on_sns_bounce_topic_arn", where: "sns_bounce_topic_arn IS NOT NULL"
     t.index ["sns_complaint_topic_arn"], name: "index_team_ses_configurations_on_sns_complaint_topic_arn", where: "sns_complaint_topic_arn IS NOT NULL"
     t.index ["sns_delivery_topic_arn"], name: "index_team_ses_configurations_on_sns_delivery_topic_arn", where: "sns_delivery_topic_arn IS NOT NULL"
@@ -821,6 +844,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_010250) do
     t.integer "send_window_start_hour", default: 8, null: false
     t.integer "send_window_end_hour", default: 18, null: false
     t.string "send_window_time_zone"
+    t.datetime "deletion_requested_at"
+    t.string "deletion_error"
     t.boolean "email_builder_enabled", default: false, null: false
   end
 

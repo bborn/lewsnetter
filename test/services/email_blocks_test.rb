@@ -25,16 +25,16 @@ class EmailBlocksTest < ActiveSupport::TestCase
   # The actions asked of the compiler while the block runs.
   def compiler_calls(instead = nil)
     calls = []
-    worker = EmailBlocks::Worker.instance
-    worker.define_singleton_method(:call) do |request|
+    compiler = EmailBlocks::Compiler.method(:call).unbind
+    EmailBlocks::Compiler.define_singleton_method(:call) do |request, **options|
       calls << request[:action]
       instead&.call
-      super(request)
+      compiler.bind_call(self, request, **options)
     end
     yield
     calls
   ensure
-    worker.singleton_class.remove_method(:call)
+    EmailBlocks::Compiler.define_singleton_method(:call, compiler)
   end
 
   test "the JavaScript rules pass their own tests" do
@@ -172,14 +172,50 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_includes render(@campaign, @subscriber).html, "word word", "the author can still look at it"
   end
 
-  test "the room that tracked links take counts toward the limit" do
-    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, for_send: true,
-      delivery: Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent"))
-    [20, 90, 900].each do |length|
-      links = Array.new(40) { |i| %(<a href="https://a.example/#{i}#{"x" * length}">x</a>) }.join
-      html = "<!doctype html><html><head></head><body>#{links}</body></html>"
-      sent = renderer.send(:inject_tracking, html).bytesize
-      assert_includes sent..(sent * 1.1), renderer.send(:sent_size, html), "links of #{length}"
+  # Someone with no details gets a fine email, so that alone says nothing.
+  test "an email that fails for everyone on the list is held back" do
+    story = {"story" => "word " * 25_000}
+    @subscriber.update!(custom_attributes: story)
+    others = %w[bob cat dan].map { |name| subscriber("#{name}@example.com", name, story) }
+    markdown = @team.campaigns.create!(subject: "Hi", sender_address: @sender, email_template: @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}<mj-section><mj-column><mj-text>x#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>"),
+      body_markdown: "{% for i in (1..big) %}{% for j in (1..big) %}{{ i }}{% endfor %}{% endfor %}")
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>{{ story }}</p>")))
+    [@subscriber, *others].each { |person| person.update!(custom_attributes: story.merge("big" => 100_000)) }
+
+    assert_equal [CampaignSendCheck::TOO_LONG], CampaignSendCheck.new(@campaign.reload).problems
+    assert_equal [CampaignSendCheck::TOO_MUCH_WORK], CampaignSendCheck.new(markdown).content_problems
+
+    # One of the first few can get it.
+    others.last.update!(custom_attributes: {})
+    assert_empty CampaignSendCheck.new(@campaign.reload).problems
+    assert_empty CampaignSendCheck.new(markdown.reload).content_problems
+
+    # Someone already has it, so the rest of the list can go on.
+    others.last.update!(custom_attributes: story)
+    Delivery.create!(campaign: @campaign, subscriber: subscriber("eve@example.com", "Eve"), status: "sent")
+    assert_empty CampaignSendCheck.new(@campaign.reload).problems
+  end
+
+  test "a person's own fields can be written with subscriber in front" do
+    @subscriber.update!(custom_attributes: {"town" => "Duluth"})
+    @campaign.update!(subject: "For {{ subscriber.first_name }}", body_blocks: with_blocks(text_block("<p>{{subscriber.name}}, {{ subscriber.email }}, {{ subscriber.pet | default: \"no pet\" }}</p>")))
+    result = render
+    assert_includes result.html, "Alice Smith, alice@example.com, no pet"
+    assert_equal "For Alice", result.subject
+    assert_empty CampaignSendCheck.new(@campaign).problems
+  end
+
+  test "the room that the preheader and tracked links take counts toward the limit" do
+    ["", "Back on the shelf", "Bowls & plates " * 40].each do |preheader|
+      @campaign.preheader = preheader
+      renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, for_send: true,
+        delivery: Delivery.find_or_create_by!(campaign: @campaign, subscriber: @subscriber, status: "sent"))
+      [20, 90, 900].each do |length|
+        links = Array.new(40) { |i| %(<a href="https://a.example/#{i}#{"x" * length}">x</a>) }.join
+        html = "<!doctype html><html><head></head><body>#{links}</body></html>"
+        sent = renderer.send(:inject_tracking, renderer.send(:add_preheader, html, preheader)).bytesize
+        assert_includes sent..(sent * 1.1), renderer.send(:sent_size, html), "links of #{length}, preheader of #{preheader.length}"
+      end
     end
   end
 

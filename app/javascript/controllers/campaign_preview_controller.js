@@ -35,13 +35,10 @@ export default class extends Controller {
   }
 
   connect() {
-    this._timer = null
-    // Run one initial fetch so the preview reflects unsaved local edits made
-    // before the controller connected (e.g. a Turbo navigation revisit).
-    // Skip if we have no URL configured.
-    if (this.hasUrlValue && this.urlValue) {
-      this.schedule()
-    }
+    // The iframe starts empty, so fill it as soon as the page is ready. Giving
+    // it a src instead would add an entry to the browser's history when the
+    // preview replaces that page.
+    this._timer = setTimeout(() => this.refresh(), 0)
   }
 
   disconnect() {

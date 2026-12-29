@@ -1,5 +1,5 @@
 <% name = t("application.name") %>
-<% mcp_url = "#{(app_base_url || request.base_url).chomp("/")}/mcp/messages" %>
+<% mcp_url = "#{(app_address || request.base_url).chomp("/")}/mcp/messages" %>
 <% content_for :title, "How to send a newsletter from Claude" %>
 <% content_for :description, "Connect Claude Code to #{name} over MCP, then draft, test and schedule a newsletter in plain language. You approve the send." %>
 <% content_for :canonical_path, send_from_claude_guide_path %>
