@@ -25,6 +25,8 @@ import AgentChatController from "./agent_chat_controller"
 import SegmentsBuilderController from "./segments_builder_controller"
 import SesVerifyPollController from "./ses_verify_poll_controller"
 import SearchPaletteController from "./search_palette_controller"
+import UnsavedCampaignController from "./unsaved_campaign_controller"
+import ForgetUnsavedCampaignController from "./forget_unsaved_campaign_controller"
 import ReloadController from "./reload_controller"
 
 const application = Application.start()
@@ -63,6 +65,8 @@ application.register('agent-chat', AgentChatController)
 application.register('segments-builder', SegmentsBuilderController)
 application.register('ses-verify-poll', SesVerifyPollController)
 application.register('search-palette', SearchPaletteController)
+application.register('unsaved-campaign', UnsavedCampaignController)
+application.register('forget-unsaved-campaign', ForgetUnsavedCampaignController)
 application.register('reload', ReloadController)
 
 CableReady.initialize({ consumer })
