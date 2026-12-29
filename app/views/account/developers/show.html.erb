@@ -1,4 +1,4 @@
-<% base_url = request.base_url %>
+<% base_url = AllowedHosts.origin || request.base_url %>
 <%= render 'account/shared/page' do |page| %>
   <% page.title "Sync setup" %>
   <% page.body do %>
@@ -55,7 +55,7 @@
         <% if @access_tokens.any? %>
           <table class="w-full text-sm">
             <thead>
-              <tr class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+              <tr class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
                 <th class="text-left font-medium px-6 py-3">App</th>
                 <th class="text-left font-medium px-6 py-3">Token (last 8)</th>
                 <th class="text-left font-medium px-6 py-3">Created</th>

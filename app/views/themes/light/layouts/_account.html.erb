@@ -50,7 +50,7 @@
             <%= render "account/shared/menu/open" %>
 
             <nav class="flex items-center overflow-auto mx-auto w-full max-w-[1120px] <%= Brand.custom? ? "px-4 lg:px-8" : "px-8" %> py-3 select-none" aria-label="Breadcrumb">
-              <ol class="breadcrumb whitespace-nowrap flex items-center space-x-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              <ol class="breadcrumb whitespace-nowrap flex items-center space-x-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 <%= render('breadcrumbs').strip.html_safe %>
               </ol>
               <% if user_signed_in? && current_team %>

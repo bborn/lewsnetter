@@ -67,7 +67,7 @@
                     <span class="font-mono text-[11px] uppercase tracking-widest <%= timeline_kind_color(item[:kind]) %> tabular-nums">
                       <%= timeline_kind_label(item[:kind]) %>
                     </span>
-                    <span class="font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                    <span class="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                       <%= l(item[:at], format: :short) if item[:at] %>
                     </span>
                   </div>
@@ -99,7 +99,7 @@
       </ol>
     <% else %>
       <div class="text-center px-6 py-10">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No activity yet</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No activity yet</div>
         <p class="text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
           When this subscriber receives campaigns, engages with them, or
           triggers behavioral events from your app, they'll appear here.

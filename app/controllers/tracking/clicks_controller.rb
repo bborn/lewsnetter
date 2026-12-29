@@ -38,7 +38,9 @@ class Tracking::ClicksController < ApplicationController
       # Token bad, delivery gone, or URL missing → quietly bounce to root.
       # We don't surface an error page because the recipient has no way to
       # act on it; the campaign owner sees the missing click in the stats.
-      redirect_to root_url, allow_other_host: false, status: :found
+      # A team's own link host has no root page when ALLOWED_HOSTS is set.
+      home = AllowedHosts.origin&.concat("/")
+      redirect_to home || root_url, allow_other_host: home.present?, status: :found
     end
   end
 

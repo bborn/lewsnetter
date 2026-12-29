@@ -21,29 +21,29 @@
         tabular nums values. See DESIGN.md → "Dashboard". %>
     <div class="grid grid-cols-2 md:grid-cols-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden mb-6">
       <div class="px-6 py-5 border-r border-zinc-200 dark:border-zinc-800 md:border-r">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Audience</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Audience</div>
         <div class="font-sans text-[28px] font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-100 leading-none">
           <%= number_with_delimiter(subscribers_count) %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">subscribed · not bounced</div>
+        <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">subscribed · not bounced</div>
       </div>
       <div class="px-6 py-5 md:border-r border-zinc-200 dark:border-zinc-800 border-t md:border-t-0">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Campaigns</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Campaigns</div>
         <div class="font-sans text-[28px] font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-100 leading-none">
           <%= number_with_delimiter(campaigns_count) %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">drafts, sends, all-time</div>
+        <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">drafts, sends, all-time</div>
       </div>
       <div class="px-6 py-5 md:border-r border-zinc-200 dark:border-zinc-800 border-t md:border-t-0">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Last sent</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Last sent</div>
         <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
           <% if last_sent %>
             <%= last_sent.sent_at.strftime("%b %-d,") %> <span class="whitespace-nowrap"><%= last_sent.sent_at.strftime("%-l:%M %p") %></span>
           <% else %>
-            <span class="text-zinc-400 dark:text-zinc-500">No sends yet</span>
+            <span class="text-zinc-500 dark:text-zinc-400">No sends yet</span>
           <% end %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 <%= "truncate" if last_sent %>">
+        <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2 <%= "truncate" if last_sent %>">
           <% if last_sent %>
             <%= truncate(last_sent.display_subject.presence || "—", length: 40) %>
           <% else %>
@@ -52,15 +52,15 @@
         </div>
       </div>
       <div class="px-6 py-5 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Next scheduled</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Next scheduled</div>
         <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
           <% if next_scheduled %>
             <%= person_time.short(next_scheduled.scheduled_for) %>
           <% else %>
-            <span class="text-zinc-400 dark:text-zinc-500">Nothing scheduled</span>
+            <span class="text-zinc-500 dark:text-zinc-400">Nothing scheduled</span>
           <% end %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 <%= "truncate" if next_scheduled %>">
+        <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2 <%= "truncate" if next_scheduled %>">
           <% if next_scheduled %>
             <%= truncate(next_scheduled.display_subject.presence || "—", length: 40) %>
           <% else %>
@@ -81,7 +81,7 @@
             campaign's page. %>
         <table class="w-full text-sm max-[480px]:[&_:is(th,td)]:px-1 max-[480px]:[&_:is(th,td):first-child]:pl-6 max-[480px]:[&_:is(th,td):nth-child(3)]:pr-3">
           <thead>
-            <tr class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+            <tr class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
               <th class="text-left font-medium px-6 py-3">Subject</th>
               <th class="text-left font-medium px-6 py-3">Status</th>
               <th class="text-left font-medium px-6 py-3 tabular-nums">Recipients</th>

@@ -132,7 +132,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
         <div class="campaign-edit-section__body">
           <%# autofocus puts the field in the middle of the window, which scrolls
               the title and the AI drafter away. %>
-          <%= render 'shared/fields/text_field', method: :subject, options: campaign.persisted? ? {data: {controller: "focus-in-view"}} : {autofocus: true} %>
+          <%= render 'shared/fields/text_field', method: :subject, options: {data: {controller: "focus-in-view"}} %>
           <%= render 'shared/fields/text_field', method: :preheader %>
 
           <%# Primary authoring path: markdown body. EasyMDE wraps the textarea
@@ -237,9 +237,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             </div>
           </header>
           <div class="campaign-edit-preview__frame">
+            <%# No src: the campaign-preview controller fills it, and says why. %>
             <iframe id="campaign_preview_frame"
                     data-campaign-preview-target="iframe"
-                    src="<%= preview_frame_account_campaign_path(campaign) %>"
                     class="campaign-edit-preview__iframe"
                     sandbox="allow-same-origin"
                     title="Campaign preview"></iframe>

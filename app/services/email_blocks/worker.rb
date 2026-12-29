@@ -3,15 +3,31 @@
 require "open3"
 
 module EmailBlocks
-  # One long-lived Node process per Ruby process, running
-  # lib/email_blocks/worker.mjs. Requests go one at a time, one JSON line each
-  # way. A process that dies or answers nonsense is replaced and the request
-  # is tried once more. One that hangs is replaced too, but not asked again.
+  # A long-lived Node process running lib/email_blocks/worker.mjs. `instance` is
+  # the one a Ruby process shares; use it through Compiler. Requests go one at
+  # a time, one JSON line each way. A process that dies or answers nonsense is
+  # replaced and the request is tried once more. One that hangs is replaced
+  # too, but not asked again.
+  #
+  # Unavailable: it can't be started, or gets stuck while starting. TooSlow and
+  # Died: it started, but this request took too long or ended it twice.
   class Worker
-    TIMEOUT = 10
+    # Everyone waits while one email compiles. A very large one takes under half
+    # a second. Starting Node doesn't count: that can take 2 on a busy machine.
+    TIMEOUT = 1.5
+    START_TIMEOUT = 10
+    # A fresh process now and then, in case a library holds on to memory.
+    MAX_REQUESTS = 5_000
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
 
     class Unavailable < Error; end
+
+    class Died < Unavailable; end
+
+    # The message is for the author.
+    class TooSlow < Error
+      def initialize(message = "This email takes too long to build. Make it shorter or simpler, then send again.") = super
+    end
 
     LOCK = Mutex.new
     private_constant :LOCK
@@ -22,10 +38,15 @@ module EmailBlocks
       end
     end
 
-    def initialize(command: nil, timeout: TIMEOUT)
+    # How long the last request took, without starting Node.
+    attr_reader :seconds
+
+    def initialize(command: nil, timeout: TIMEOUT, start_timeout: START_TIMEOUT, max_requests: MAX_REQUESTS)
       @command = command
       @timeout = timeout
-      @lock = Mutex.new
+      @start_timeout = start_timeout
+      @max_requests = max_requests
+      @lock = FairLock.new
       @last_id = 0
     end
 
@@ -33,48 +54,66 @@ module EmailBlocks
       @lock.synchronize do
         attempts = 0
         begin
+          started = false
+          get_ready
+          started = true
           exchange(request)
         rescue IO::TimeoutError
           # Trying again would hold up everyone else waiting for the lock.
           stop
-          raise Unavailable, "The email compiler took longer than #{@timeout} seconds"
+          raise TooSlow if started
+          raise Unavailable, "The email compiler took too long to start"
         rescue IOError, SystemCallError, JSON::ParserError => e
           stop
           retry if (attempts += 1) < 2
-          raise Unavailable, "The email compiler isn't answering (#{e.class}: #{e.message})"
+          raise (started ? Died : Unavailable), "The email compiler isn't answering (#{e.class}: #{e.message})"
         end
       end
     end
 
+    # In a forked child this only closes the child's ends of the pipes: the
+    # thread behind `alive?` doesn't survive a fork, so the parent keeps its Node.
     def stop
       [@stdin, @stdout].compact.each { |io| io.close unless io.closed? }
-      if @process&.alive? && @pid == Process.pid
+      if running?
         Process.kill("KILL", @process.pid)
         @process.join
       end
     rescue Errno::ESRCH
       nil
     ensure
-      @stdin = @stdout = @process = nil
+      @stdin = @stdout = @process = @requests = nil
     end
 
     private
 
-    def exchange(request)
+    def get_ready
+      stop if running? && @requests >= @max_requests
       start unless running?
+    end
+
+    def exchange(request)
+      @requests += 1
+      asked = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      reply = ask(@stdin, @stdout, request)
+      @seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - asked
+      raise Error, reply["error"] unless reply["ok"]
+      reply
+    end
+
+    def ask(stdin, stdout, request)
       id = (@last_id += 1)
       # script_safe escapes U+2028 and U+2029, which Node counts as line ends.
-      @stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
-      line = @stdout.gets or raise EOFError, "it stopped"
+      stdin.puts(JSON.generate(request.merge(id: id), script_safe: true))
+      line = stdout.gets or raise EOFError, "it stopped"
       reply = JSON.parse(line)
       raise IOError, "answered out of turn" unless reply["id"] == id
-      raise Error, reply["error"] unless reply["ok"]
       reply
     end
 
     # After a fork the pipes belong to the parent, so the child starts its own.
     def running?
-      @process&.alive? && @pid == Process.pid
+      @process&.alive?
     end
 
     def start
@@ -83,14 +122,24 @@ module EmailBlocks
       # the input open.
       #
       # Nothing in the compiler needs our environment, which holds secrets.
-      @stdin, @stdout, @process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
-      @stdin.sync = true
-      @stdin.timeout = @stdout.timeout = @timeout
-      @pid = Process.pid
+      stdin, stdout, process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
+      stdin.sync = true
+      stdin.timeout = stdout.timeout = @start_timeout
+      ask(stdin, stdout, {action: "warm"})
+      stdin.timeout = stdout.timeout = @timeout
+      @requests = 0
+      @stdin, @stdout, @process = stdin, stdout, process
+    ensure
+      # Kept only once it is ready. One that got stuck on the way is ended here.
+      if process && !@process.equal?(process)
+        [stdin, stdout].each(&:close)
+        Process.kill("KILL", process.pid) if process.alive?
+      end
     end
 
+    # The small semi-space keeps Node from holding memory it doesn't need.
     def command
-      @command ||= [node, SCRIPT, mjml_package]
+      @command ||= [node, "--max-semi-space-size=4", SCRIPT, mjml_package]
     end
 
     # MJML is the copy mjml-rails already uses, so there is one version.
