@@ -10,9 +10,9 @@ Rails.application.config.filter_parameters += [
 # Whoever has a signed address can open it, so its signed part stays out of the
 # log. Rails signs a value as "<data>--<hex digest>": Active Storage links,
 # /e/ images, tracking and unsubscribe links. An S3 or R2 link has it in the
-# query.
+# query. The data of a tracked click can have a "/" in it.
 module SignedAddresses
-  SIGNED = /[\w%=+-]+--\h{40,64}(?!\h)/
+  SIGNED = %r{(?:\A[\w%+-][\w%+/-]*=*|(?<=/track/c/)[\w%=+/-]+?|(?<![\w%+-])[\w%+-]+=*)(?:-|%2D){2}\h{40,64}(?!\h)}i
   MASK = ActiveSupport::ParameterFilter::FILTERED
 
   # Rails filters the query of a logged address, but not its path.
