@@ -24,6 +24,7 @@ class SenderAddress < ApplicationRecord
   before_validation :normalize_reply_to
 
   before_destroy :keep_while_in_use, prepend: true
+  after_update { campaigns.cancel_automatic_resumes! if saved_changes.keys.intersect?(%w[email name reply_to]) }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -56,7 +57,7 @@ class SenderAddress < ApplicationRecord
   end
 
   def keep_while_in_use
-    if campaigns.where(status: %w[scheduled sending]).exists?
+    if campaigns.going_out.exists?
       errors.add(:base, "A scheduled or sending campaign uses this sender address. Cancel the schedule or wait for delivery to finish before deleting it.")
     elsif sequences.active.exists?
       errors.add(:base, "An active sequence uses this sender address. Pause the sequence or choose another sender before deleting it.")

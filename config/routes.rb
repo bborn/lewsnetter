@@ -242,6 +242,7 @@ Rails.application.routes.draw do
           member do
             post :send_now
             post :resume_send
+            post :cancel_resume
             post :test_send
             post :preview_as
             post :draft, to: "campaign_drafts#create"
