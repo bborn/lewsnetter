@@ -16,6 +16,8 @@ class LimitedLiquidTest < ActiveSupport::TestCase
     assert_raises(LimitedLiquid::TooMuchWork) { render("{% for i in (1..n) %}{{ i }}{% endfor %}", {"n" => 200_000}) }
   end
 
+  # Each stops in well under 0.1s of CPU time. Without the size check before
+  # replace and join, those build a 10 GB string first and take about 2s.
   test "work that would hold up a worker stops quickly" do
     text = {"s" => "x" * 100_000}
     [
@@ -32,7 +34,7 @@ class LimitedLiquidTest < ActiveSupport::TestCase
     ].each do |source, variables|
       started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
       assert_raises(LimitedLiquid::TooMuchWork, source) { render(source, variables) }
-      assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 3, source
+      assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 0.5, source
     end
   end
 
