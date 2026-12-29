@@ -373,7 +373,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     assert_equal "This campaign starts on Jan 5, 9:00 AM, Eastern Time (US & Canada), and goes to 1,200 subscribers as of now, over about 3 days. Each part goes out by itself. Schedule it?", confirmation(buttons.first)
     assert_match(/\AThis sends to 1,200 subscribers over about 3 days,.* and ignores the date, Jan 5, 9:00 AM\. The first part goes out now\./, confirmation(buttons.second))
     assert_select ".campaign-show-callout", {text: /limit|schedule/i, count: 1}
-    assert_select "[data-note=not-scheduled]", /Not scheduled yet\..*It would go to 1,200 subscribers, over about 3 days because of your AWS account's daily limit:/m
+    assert_select "[data-note=not-scheduled]", /Not scheduled yet\..*It would go to 1,200 subscribers: Everyone subscribed\. Your AWS account's daily limit spreads that over about 3 days\./m
 
     press_schedule c
     assert_equal ["scheduled", @at, true, true], c.reload.values_at(:status, :scheduled_for, :spread_over_days, :all_subscribers_confirmed)

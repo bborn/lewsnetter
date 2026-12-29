@@ -323,7 +323,7 @@
           <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
             <strong>Not scheduled <%= edited_since ? "any more" : "yet" %>.</strong>
             <%= "It was edited after it was scheduled." if edited_since %>
-            Nothing goes out until you press Schedule. It would go to <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %><%= ", over about #{days_then} days because of your AWS account's daily limit" if too_big_then %>: <%= audience_label %>.
+            Nothing goes out until you press Schedule. It would go to <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.<%= " Your AWS account's daily limit spreads that over about #{days_then} days." if too_big_then %>
           </aside>
         <% elsif recipient_count > 0 && !too_big_then %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
