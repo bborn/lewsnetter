@@ -23,6 +23,8 @@ Source of truth: `app/mcp/tools/`. Names are `<group>_<verb>`, and ids are integ
 |---|---|
 | **Subscribers** | `subscribers_list`, `subscribers_get`, `subscribers_find_by_external_id`, `subscribers_count`, `subscribers_create`, `subscribers_update`, `subscribers_bulk_upsert`, `subscribers_delete` |
 | **Campaigns** | `campaigns_list`, `campaigns_get`, `campaigns_create`, `campaigns_update`, `campaigns_delete`, `campaigns_schedule`, `campaigns_send_now`, `campaigns_resume_send`, `campaigns_send_test`, `campaigns_postmortem` |
+| **Designed emails** | `emails_create`, `emails_read`, `emails_edit`, `emails_preview`, `emails_block_guide` (campaigns made of blocks; only for teams with the block email editor) |
+| **Brand** | `brand_get`, `brand_update` (how the team's designed emails look; same teams) |
 | **Segments** | `segments_list`, `segments_get`, `segments_create`, `segments_update`, `segments_delete`, `segments_count_matching`, `segments_sample_matching` |
 | **Email templates** | `email_templates_list`, `email_templates_get`, `email_templates_create`, `email_templates_update`, `email_templates_delete`, `email_templates_render_preview` |
 | **Sender addresses** | `sender_addresses_list`, `sender_addresses_get`, `sender_addresses_create`, `sender_addresses_verify` |
@@ -89,7 +91,29 @@ When a trial starts:
   events_track(external_subscriber_id: "user-42", name: "trial_started")
 ```
 
-### 3) Compose + send from a spec
+### 3) Design an email with a person
+
+For teams with the block email editor. The agent and the person work on the same
+draft: the agent through these tools, the person in the editor.
+
+```
+Prompt: "Make this week's email like the last one, about the new glaze class."
+
+Agent:
+  1. campaigns_list(status: "sent") → find the last one
+  2. emails_block_guide(types: [...]) → how each block works, and what makes a good email
+  3. emails_create(subject: "...", copy_from: 789) → a new draft in the team's brand
+  4. emails_edit(id, revision, ops) → change the blocks; before_sending says what is missing
+  5. emails_preview(id) → read it as someone we know nothing about
+  6. campaigns_send_test(id) → a copy to the operator
+  7. Give them open_in_editor, to change what they like and send it
+```
+
+Every edit names the `revision` it was made from. If the person changed the email
+since, nothing is saved and the agent gets their version to work from. Once an
+email is scheduled, only a person can change it.
+
+### 4) Compose + send from a spec
 
 ```
 Prompt: "Draft a release-notes email about our new search feature.

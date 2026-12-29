@@ -78,6 +78,17 @@ module Mcp
           @_destructive == true || !@_approval_condition.nil?
         end
 
+        # Limits the tool to teams the block returns true for, e.g.
+        # `available_to(&:email_builder_enabled?)`. Other teams don't see it
+        # listed and can't call it.
+        def available_to(&condition)
+          @_available_to = condition
+        end
+
+        def available_to?(team)
+          @_available_to.nil? || @_available_to.call(team) == true
+        end
+
         # The CanCan ability a caller needs on the calling team, e.g.
         # `requires_ability :destroy, Subscriber`. Checked by #invoke against
         # the user's current roles (config/models/roles.yml); a tool that
@@ -113,6 +124,7 @@ module Mcp
       # this — never #call directly — so schema validation is centralized.
       def invoke(arguments:, context:)
         authorize!(context)
+        raise NotAvailable unless self.class.available_to?(context.team)
         validate!(arguments)
         call(arguments: arguments, context: context)
       end

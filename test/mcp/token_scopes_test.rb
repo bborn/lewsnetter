@@ -11,8 +11,10 @@ module Mcp
     # Tools that only read team data. Every other tool needs a token that may
     # write, so a new tool is closed to read-only tokens until it opts in.
     READ_ONLY_TOOLS = %w[
+      brand_get
       campaigns_get campaigns_list campaigns_postmortem
       email_templates_get email_templates_list email_templates_render_preview
+      emails_block_guide emails_preview emails_read
       events_list_for_subscriber
       llm_analyze_send llm_draft_campaign
       segments_count_matching segments_get segments_list segments_sample_matching
