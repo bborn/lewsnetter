@@ -34,7 +34,8 @@ module Users::Deletion
     billing.close_checkouts(deadline:)
     true
   rescue Billing::CancelTeamSubscriptions::StillCharging
-    errors.add(:base, one_team? ? :only_admin_of_only_team : :only_admin_of_paying_team, team: team.name)
+    others = team.memberships.current.where(platform_agent: [false, nil]).where.not(user_id: id).exists?
+    errors.add(:base, others ? :only_admin_of_shared_paying_team : :only_admin_of_paying_team, team: team.name)
     false
   rescue => error
     Rails.logger.error("[billing] user #{id} not deleted, couldn't check team #{team.id}: #{error.class}: #{error.message}")
