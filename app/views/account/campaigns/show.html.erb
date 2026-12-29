@@ -68,12 +68,13 @@
                 </button>
               <% else %>
                 <% confirm_count = recipient_count || "all subscribed team" %>
+                <% ignored_date = " The date you set is ignored." if @campaign.draft? && @campaign.scheduled_for&.future? %>
                 <%= button_to "#{send_label} →".html_safe,
                       send_now_account_campaign_path(@campaign),
                       method: :post,
                       class: "btn-editorial btn-editorial--primary",
                       form: { class: "inline" },
-                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}.#{ignored_date} Cannot be undone. Continue?" } %>
               <% end %>
             <% end %>
 
