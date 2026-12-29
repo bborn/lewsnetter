@@ -343,6 +343,10 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
       others + [copies.last.unless_held { flunk }]
     end
     assert_equal [nil, nil, nil], answers
+    # Two that ask at the very same moment.
+    late = Ses::Pace.find(@pace.id)
+    late.define_singleton_method(:reload) { self }
+    copies.first.unless_held { assert_nil late.unless_held { flunk } }
     # Nobody heard from Amazon, so the next one may go right away.
     assert_equal :mine, copies.last.unless_held { :mine }
 
@@ -387,6 +391,8 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
       ses { |email, _| answer if twin_addresses.include?(email) }
       @pace.update_columns(held_until: 1.second.ago, hold_reason: "Wait")
       freeze_time
+      SequenceStepSendJob.perform_now(bad.first.id, 0)
+      assert_nil @pace.reload.held_until, "Amazon is answering, so nobody has to go one at a time"
       [*bad, *good].each { SequenceStepSendJob.perform_now(it.id, 0) }
       assert_equal 3, Delivery.sent.count, answer
       assert_equal [1.hour.from_now], bad.map { it.reload.next_send_at }.uniq
@@ -531,7 +537,13 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
   end
 
   test "Amazon's limits are asked for with little patience" do
-    client = Ses::ClientFor.call(@team, quick: true)
-    assert_equal [3, 5, 1], [client.config.http_open_timeout, client.config.http_read_timeout, client.config.retry_limit]
+    clients = []
+    limits
+    original = Aws::SESV2::Client.method(:new)
+    Aws::SESV2::Client.define_singleton_method(:new) { |*args, **options| original.call(*args, **options).tap { clients << it } }
+    Ses::Pace.refresh(@team)
+    assert_equal [[3, 5, 1]], clients.map { [it.config.http_open_timeout, it.config.http_read_timeout, it.config.retry_limit] }
+  ensure
+    Aws::SESV2::Client.singleton_class.send(:remove_method, :new)
   end
 end

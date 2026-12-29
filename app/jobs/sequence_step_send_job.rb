@@ -64,7 +64,6 @@ class SequenceStepSendJob < ApplicationJob
     step = sequence.steps[step_index]
     pace = Ses::Pace.for(sequence.team)
     return wait_for_gap!(enrollment_id, claimed_until, now) if step && pace&.crowded?
-    return wait_for_hold!(enrollment_id, claimed_until, step, pace, now) if step && pace&.held?(now)
 
     # An earlier try got as far as SES and then something failed: the worker
     # died, or the database was busy. Its claim has run out, so clear up its
