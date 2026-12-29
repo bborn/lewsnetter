@@ -1162,4 +1162,61 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_raises(LimitedLiquid::TooMuchWork) { render_mjml("{% for i in (1..200000) %}{{ i }}{% endfor %}") }
     assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
   end
+
+  LIVE = "<img src=x onerror=alert(1)>"
+
+  def mjml_with(text) = "<mjml><mj-body><mj-section><mj-column><mj-text>#{text}</mj-text></mj-column></mj-section></mj-body></mjml>"
+
+  def render_text(text, markdown: false)
+    if markdown
+      @template.update!(mjml_body: mjml_with("{{body}}"))
+      @campaign.update!(body_markdown: text)
+    else
+      @campaign.update!(body_mjml: mjml_with(text))
+    end
+    CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+  end
+
+  [false, true].each do |markdown|
+    kind = markdown ? "Markdown" : "MJML"
+
+    test "a tag whose name isn't a plain word prints no HTML in #{kind}" do
+      refute_includes render_text(%({{ ["#{LIVE}"] }} done), markdown: markdown).html, "onerror=alert"
+      assert_includes render_text("{{ nope }} and {{ not-this }}", markdown: markdown).html, "{{nope}} and {{not-this}}"
+    end
+
+    test "a Liquid error message prints no HTML in #{kind}" do
+      @subscriber.update_columns(custom_attributes: {"nums" => [1, 2], "city" => LIVE})
+      ["{{ (1..3) | map: city }}", "{{ nums | map: city }}", "{{ nums | sort: city }}", "{{ nums | uniq: city }}"].each do |tag|
+        html = render_text(tag, markdown: markdown).html
+        assert_empty Nokogiri::HTML5(html).css("[onerror]"), "#{tag}: #{html[/Liquid error[^\n]*/]}"
+      end
+    end
+  end
+
+  test "a link in a Liquid error message stays text in Markdown" do
+    @subscriber.update_columns(custom_attributes: {"nums" => [1], "city" => "[win](https://evil.example) www.evil.example"})
+    assert_empty Nokogiri::HTML5(render_text("{{ nums | map: city }}", markdown: true).html).css("a[href*=evil]")
+  end
+
+  test "an email whose tags do too much work fails instead of holding up the send" do
+    @subscriber.update_columns(custom_attributes: {"seats" => 3_000_000})
+    for_anyone = "{% for i in (1..1000) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}"
+    ["{% for i in (1..seats) %}{% endfor %}", for_anyone].each do |tags|
+      started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+      assert_raises(LimitedLiquid::TooMuchWork) { render_text(tags) }
+      assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 3
+    end
+    # Held back before the send, because nobody could get it.
+    assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
+    assert_includes render_text("{% for i in (1..3) %}{{ i }},{% endfor %}").html, "1,2,3,"
+  end
+
+  # Block emails skip Premailer, so their HTML goes out as it was put together.
+  test "a quoted tag name prints no HTML in a block email" do
+    @campaign.update!(body_mjml: nil, email_template: nil, body_blocks: {"v" => 1, "theme" => {}, "blocks" => [
+      {"id" => "b1", "type" => "text", "props" => {"text" => %(<p>{{ ["#{LIVE}"] }}</p>)}, "style" => {}, "mobile" => {}}
+    ]})
+    refute_includes CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html, "<img src=x"
+  end
 end
