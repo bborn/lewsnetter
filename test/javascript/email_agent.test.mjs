@@ -114,6 +114,21 @@ test("undoing a run that swapped the footer puts the old one back at the end", (
   assert.deepEqual(h.undoRun("r").kept, []); assert.equal(h.doc.blocks.at(-1).id, old); assert.match(JSON.stringify(h.doc), /Mine/)
 })
 
+test("an edit says which of the person's words it took out, and stays quiet about small fixes", () => {
+  const doc = start([
+    {id: "intro", type: "text", props: {text: "<p>We runs  a throwing class on Tuesdays at 6, eight places, $45.</p>"}},
+    {id: "bye", type: "text", props: {text: "<p>See you Saturday,, bring a friend and an apron if you like</p><p>Ruth and Eli</p>"}}
+  ])
+  const after = (...ops) => edit(doc, ops).removed
+  const say = (id, text) => ({op: "update", id, props: {text}})
+  assert.deepEqual(after(say("intro", "<p>We run a throwing class on Tuesdays at 6, eight places, $45.</p>")), [])
+  assert.deepEqual(after(say("bye", "<p>See you Saturday,</p><p>Ruth and Eli</p>")), ["bring a friend and an apron if you like"])
+  assert.deepEqual(after(say("intro", "<p>We run a throwing class on Tuesdays at 6, eight places.</p>")), ["$45."])
+  assert.deepEqual(after({op: "remove", id: "bye"}), ["See you Saturday,,", "bring a friend and an apron if you like", "Ruth and Eli"])
+  assert.deepEqual(after({op: "remove", id: "bye"}, {op: "insert", index: 0, block: {type: "text", props: {text: "<p>See you Saturday, bring a friend and an apron if you like.</p><p>Ruth and Eli</p>"}}}), [], "moved, not removed")
+  assert.equal(after(say("intro", `<p>${"x"}</p>`), {op: "meta", patch: {subject: "Hi"}}).length > 0, true)
+})
+
 test("undoing a run keeps a block it had moved into new columns", () => {
   const h = new History(shop()), moved = h.doc.blocks.find((b) => b.type === "text").id, cols = make("columns", {columns: [[], []]})
   h.commit([{op: "insert", block: cols, to: {index: 0}}, {op: "move", id: moved, to: {parent: cols.id, column: 0}}], {by: "agent", run: "r"})

@@ -12,7 +12,8 @@ module Mcp
           Changes a draft email made of blocks. Put everything that belongs together in one call:
           the operations run in order, and all of them happen or none do. If someone changed the
           email since you read it, nothing is saved and you get theirs to work from. Only drafts
-          can be changed. Nothing is sent.
+          can be changed. Nothing is sent. `words_removed` in the reply lists what is no longer in
+          the email: put back what you weren't asked to remove, and tell the person about the rest.
         DESC
         arguments_schema(
           type: "object",
@@ -50,13 +51,13 @@ module Mcp
           campaign = find_email(context, arguments["id"])
           return changed_meanwhile(campaign) if arguments["revision"] != EmailBlocks::Autosave.revision(campaign)
 
-          content, touched = by_the_rules { EmailBlocks::Agent.edit(campaign, arguments["ops"].map(&:deep_stringify_keys)) }
+          content, touched, removed = by_the_rules { EmailBlocks::Agent.edit(campaign, arguments["ops"].map(&:deep_stringify_keys)) }
           result = EmailBlocks::Autosave.new(campaign, whodunnit: nil, drafts_only: true).save(content, revision: arguments["revision"])
 
           case result.state
           when :saved
             EmailChannel.changed(campaign, label: arguments["label"], turn: context.turn)
-            {saved: true, id: campaign.id, revision: EmailBlocks::Autosave.revision(campaign), touched: touched, order: order(campaign), **checks(campaign), open_in_editor: editor_url(campaign)}
+            {saved: true, id: campaign.id, revision: EmailBlocks::Autosave.revision(campaign), touched: touched, words_removed: removed, order: order(campaign), **checks(campaign), open_in_editor: editor_url(campaign)}
           when :conflict then changed_meanwhile(campaign)
           else refuse(result.messages)
           end

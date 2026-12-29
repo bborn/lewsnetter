@@ -195,7 +195,12 @@ class ChatChannel < ApplicationCable::Channel
     ctx = tool_context
     tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
 
-    @chat.with_instructions(editor ? EmailBlocks::EditorChat::INSTRUCTIONS : system_prompt(ctx))
+    # Every request repeats the tools, the instructions and the conversation so
+    # far. The provider keeps them for some minutes, and reading them back costs
+    # a tenth. The mark on the instructions covers the tools too; with_caching
+    # moves a second one along with the conversation.
+    @chat.with_instructions(editor ? EmailBlocks::EditorChat::INSTRUCTIONS : system_prompt(ctx), cache_until_here: true)
+    @chat.with_caching
     # with_tools adds, and the chat is the same one for every turn of this
     # subscription. nil clears what the last turn had.
     @chat.with_tools(nil)

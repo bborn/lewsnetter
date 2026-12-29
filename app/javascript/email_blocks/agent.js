@@ -6,7 +6,7 @@ import {apply, find, merge, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
 import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
-import {clean} from "./markup.js"
+import {clean, plain} from "./markup.js"
 
 export const AGENT_OPS = ["insert", "update", "remove", "move", "theme", "meta"]
 const MAX_OPS = 60
@@ -33,7 +33,27 @@ export function edit(doc, ops, kit) {
     touched.add(op.block?.id || op.id || op.op)
   })
   if (hasFooter(doc) && !hasFooter(next)) throw bad("footer", "must stay. It holds the address and the unsubscribe link, which the law requires")
-  return {doc: next, touched: [...touched]}
+  return {doc: next, touched: [...touched], removed: removed(doc, next)}
+}
+
+// What the person wrote that isn't anywhere in the email after an edit, piece by
+// piece, so an agent can't drop it without noticing. A piece that was reworded
+// a little, or moved, isn't in here. One that lost a number always is.
+export function removed(before, after) {
+  const now = places(after).map((texts) => new Set(texts.flatMap(words))), all = new Set(now.flatMap((place) => [...place]))
+  return places(before).flat().flatMap((text) => text.split(/(?<=[.!?;:,])\s+/)).filter((piece) => {
+    const own = words(piece)
+    if (!own.length || own.some((word) => /\d/.test(word) && !all.has(word))) return own.length > 0
+    return !now.some((place) => own.filter((word) => place.has(word)).length * 2 > own.length)
+  }).slice(0, 30).map((piece) => piece.length > 200 ? `${piece.slice(0, 199)}…` : piece)
+}
+// The words that carry something: not "and", "a" or "you".
+const words = (text) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((word) => word.length > 3 || /\d/.test(word))
+// The lines of text in each part of the email: the subject and preview text,
+// then block by block, a row of columns being one.
+function places({blocks, meta = {}}) {
+  const lines = (texts) => texts.filter((text) => typeof text === "string").flatMap((text) => text.split(/<br\s*\/?>|<\/(?:p|li)>/i)).map(plain).filter(Boolean)
+  return [lines([meta.subject, meta.preheader]), ...blocks.map((block) => lines([...walk([block])].flatMap(({block: {props = {}}}) => [props.text, props.alt, props.reason, ...(props.links || []).map(([label]) => label)])))]
 }
 
 // A new email from a list of blocks, with a footer if it has none.
