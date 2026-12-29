@@ -4,13 +4,16 @@ class SignupFormDay < ApplicationRecord
   # Somebody reloading all day shouldn't change the numbers much.
   COUNTED_PER_VISITOR = 20
   WITHIN = 1.day
+  # Crawlers name themselves like bingbot/2.0 or GPTBot/1.2, or give a
+  # +https:// page about themselves. A browser does neither.
+  ROBOTS = Regexp.union(MachineTraffic::CLICK_SCANNER_PATTERN, %r{bot/\d}i, %r{\+https?://}i)
 
   belongs_to :signup_form
 
   class << self
     # Never stops a page: a view that can't be counted is lost.
     def saw(form, visitor:, user_agent:)
-      return if user_agent.blank? || user_agent.match?(MachineTraffic::CLICK_SCANNER_PATTERN)
+      return if user_agent.blank? || user_agent.match?(ROBOTS)
       return if Rails.cache.increment("signups/views/#{form.id}/#{Digest::SHA256.hexdigest(visitor)}", 1, expires_in: WITHIN).to_i > COUNTED_PER_VISITOR
 
       upsert({signup_form_id: form.id, day: Time.current.utc.to_date, views: 1},
