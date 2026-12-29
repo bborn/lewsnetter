@@ -234,6 +234,17 @@ class Campaign < ApplicationRecord
     end
   end
 
+  # It was due and couldn't go out, so it's a draft again. Nobody may be
+  # looking at its page then.
+  def tell_admins_not_sent(due_at)
+    reason = unscheduled_reason
+    ActiveRecord.after_all_transactions_commit do
+      team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
+        CampaignMailer.not_sent(self, user, reason, due_at).deliver_later
+      end
+    end
+  end
+
   # A stopped send that carries on by itself: see SendCampaignJob.
   def resume_due? = failed? && resume_at.present? && resume_at <= Time.current
 
