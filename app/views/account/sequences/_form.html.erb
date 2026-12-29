@@ -25,7 +25,7 @@
   <div class="grid grid-cols-2 gap-4">
     <div>
       <%= f.label :trigger_type, "Trigger", class: lbl %>
-      <%= f.select :trigger_type, [["Tracked event", "event"], ["Enters a segment", "segment"]], {}, class: input %>
+      <%= f.select :trigger_type, [["Tracked event", "event"], ["Enters a segment", "segment"], ["Signs up with a form", "form"]], {}, class: input %>
     </div>
     <div>
       <%= f.label :status, class: lbl %>
@@ -45,6 +45,8 @@
       <p class="<%= help %>">Used when the trigger is a segment. Checked hourly.</p>
     </div>
   </div>
+
+  <p class="<%= help %>">With "Signs up with a form", pick this sequence on the sign-up form. It starts when somebody confirms their address.</p>
 
   <div class="grid grid-cols-2 gap-4">
     <div>

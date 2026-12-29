@@ -112,12 +112,13 @@ class Account::SignupFormsController < Account::ApplicationController
   # Whether people have to confirm isn't here: that comes with a warning of its own.
   def form_params
     permitted = params.require(:signup_form).permit(
-      :name, :public_name, :headline, :intro, :ask_first_name, :first_name_required, :button_label, :consent_line, :sender_address_id,
+      :name, :public_name, :headline, :intro, :ask_first_name, :first_name_required, :button_label, :consent_line, :sender_address_id, :sequence_id,
       :confirmation_subject, :confirmation_message, :confirmation_button, :thanks_heading, :thanks_message, :redirect_url,
       tags: [], extra_fields: %i[key label kind required choices]
     )
-    # The preview and a page sent back show the sender before validation could say no.
+    # The preview and a page sent back show these before validation could say no.
     @team.sender_addresses.find_by!(id: permitted[:sender_address_id]) if permitted[:sender_address_id].present?
+    @team.sequences.find_by!(id: permitted[:sequence_id]) if permitted[:sequence_id].present?
     permitted[:redirect_url] = nil if params[:after] == "message"
     # A list with nothing left in it isn't sent at all.
     permitted[:tags] ||= []

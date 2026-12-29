@@ -151,6 +151,20 @@
             </div>
             <p class="<%= help %>">To send to these people later, make a segment from a tag.</p>
           </div>
+          <% if form.team.sequences_enabled? || form.welcome %>
+            <div>
+              <%= f.label :sequence_id, "Start a sequence", class: lbl %>
+              <% sequences = form.valid_sequences.order(:name) %>
+              <%= f.select :sequence_id, sequences.map { [it.active? ? it.name : "#{it.name} (#{it.status})", it.id] }, {include_blank: "None"}, class: input %>
+              <p class="<%= help %>">
+                <% if sequences.empty? %>
+                  There's no sequence for forms yet. <%= link_to "Make one", new_account_team_sequence_path(form.team, trigger: "form"), class: "text-orange-700 dark:text-orange-400 underline" %> with the trigger "Signs up with a form".
+                <% else %>
+                  It starts when they confirm.<%= " Your send window is on, so an email due outside it goes out when it opens." if form.team.send_window_enabled? %>
+                <% end %>
+              </p>
+            </div>
+          <% end %>
         </div>
       </section>
 

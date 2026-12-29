@@ -26,6 +26,12 @@ People who manage the team set forms up under Audience → Sign-up forms, or wit
 the `signup_forms_*` tools. The preview there draws the real pages and email
 (`Signups::Preview`).
 
+A form can start one sequence, with the trigger "Signs up with a form", when
+somebody confirms. The sequence's own rules decide who gets it: once each unless
+it allows more, nobody in its exit segment. While it isn't on, people can still
+sign up, but it isn't started for them, not later either. The setup page says so,
+and the form can't be published until it's on or taken off the form.
+
 A form only adds people. It can't send a campaign. The confirmation email's
 subject, message and button can't hold a web address, because it goes to any
 address people type. The same goes for what stands around them: the team's name

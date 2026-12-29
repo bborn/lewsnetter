@@ -1,7 +1,8 @@
 # An automated, multi-step email flow. Subscribers are enrolled by a tracked
 # event (trigger_type "event") or by entering a segment (trigger_type
-# "segment", picked up by SegmentEnrollmentSweepJob), then walked through the
-# steps in position order. Each step waits `delay_minutes` after the previous
+# "segment", picked up by SegmentEnrollmentSweepJob) or by confirming a sign-up
+# on a form that starts it (trigger_type "form"), then walked through the steps
+# in position order. Each step waits `delay_minutes` after the previous
 # one.
 #
 # Gated per team by `teams.sequences_enabled`. With the flag off nothing
@@ -14,7 +15,7 @@ class Sequence < ApplicationRecord
   # 🚅 add concerns above.
 
   STATUSES = %w[draft active paused].freeze
-  TRIGGER_TYPES = %w[event segment].freeze
+  TRIGGER_TYPES = %w[event segment form].freeze
 
   # Events older than this don't enroll anyone. Stops a historical backfill
   # through /events/track (or /events/bulk) from firing welcome emails for
@@ -35,6 +36,8 @@ class Sequence < ApplicationRecord
   has_many :steps, -> { order(:position, :id) }, class_name: "SequenceStep",
     dependent: :destroy, inverse_of: :sequence
   has_many :enrollments, class_name: "SequenceEnrollment", dependent: :delete_all
+  # The forms that start it. A form without its sequence still works.
+  has_many :signup_forms, dependent: :nullify
   # 🚅 add has_many associations above.
 
   # 🚅 add has_one associations above.
@@ -59,6 +62,7 @@ class Sequence < ApplicationRecord
   validates :sender_address, scope: true
   validate :sender_address_required_to_activate
   validate :team_can_send_to_activate, if: :activating?
+  validate :no_form_loses_its_sequence, if: :trigger_type_changed?, on: :update
   # 🚅 add validations above.
 
   after_update(if: :saved_change_to_status?) { steps.update_all(sending_blocked_reason: nil) }
@@ -241,6 +245,12 @@ class Sequence < ApplicationRecord
     elsif finish_after_minutes.to_i > MAX_WAIT_MINUTES
       errors.add(:finish_after_days, "can't be more than 100 years")
     end
+  end
+
+  def no_form_loses_its_sequence
+    return if trigger_type == "form" || (form = signup_forms.first).nil?
+
+    errors.add(:trigger_type, "can't change while the form \"#{form.name}\" starts this sequence")
   end
 
   def sync_step_senders
