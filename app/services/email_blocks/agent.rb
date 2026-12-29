@@ -8,13 +8,13 @@ module EmailBlocks
   module Agent
     module_function
 
-    # The campaign's content after the operations, for Autosave, and the ids of
-    # the blocks they touched.
+    # The campaign's content after the operations, for Autosave, the ids of
+    # the blocks they touched, and the words that are no longer in it.
     def edit(campaign, ops)
       meta = {subject: campaign.subject.to_s, preheader: campaign.preheader.to_s}
       reply = ask(action: "edit", doc: campaign.body_blocks.merge(meta: meta), ops: ops, brand: EmailBlocks.brand_for(campaign.team))
       doc = reply.fetch("doc")
-      [doc.delete("meta").slice("subject", "preheader").merge("body_blocks" => doc), reply.fetch("touched")]
+      [doc.delete("meta").slice("subject", "preheader").merge("body_blocks" => doc), reply.fetch("touched"), reply.fetch("removed")]
     end
 
     # A whole email from a list of blocks, with a footer if it has none.
