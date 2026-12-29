@@ -13,7 +13,7 @@
     elsif count.nil?
       "—"
     else
-      "#{count} subscriber#{"s" unless count == 1}"
+      safe_join([count, tag.span(" subscriber#{"s" unless count == 1}", class: "max-[480px]:hidden")])
     end
 
   date_label, date_value =
@@ -29,10 +29,10 @@
 <% with_attribute_settings object: campaign do %>
   <tr data-id="<%= campaign.id %>" class="group">
     <%= render "shared/tables/checkbox", object: campaign %>
-    <td><%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %></td>
-    <td><%= status_pill(campaign.status) %></td>
-    <td class="font-mono tabular-nums text-sm text-zinc-700 dark:text-zinc-300"><%= count_display %></td>
-    <td>
+    <td class="max-[480px]:!pl-6 max-[480px]:!pr-1"><%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %></td>
+    <td class="max-[480px]:!px-1"><%= status_pill(campaign.status) %></td>
+    <td class="max-[480px]:!pl-1 max-[480px]:!pr-3 font-mono tabular-nums text-sm text-zinc-700 dark:text-zinc-300"><%= count_display %></td>
+    <td class="max-[480px]:hidden">
       <%# Only label the date when it's NOT the default Created (i.e. when it's
           informative: Sent or Scheduled). Draft campaigns just show the date —
           the DATE column header already tells you what it is. %>
@@ -42,7 +42,7 @@
       <span class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400"><%= l(date_value.to_datetime, format: :short) if date_value %></span>
     </td>
     <%# 🚅 super scaffolding will insert new fields above this line. %>
-    <td class="buttons">
+    <td class="buttons max-[480px]:hidden">
       <% unless hide_actions %>
         <% if can? :edit, campaign %>
           <%= link_to t('.buttons.shorthand.edit'), [:edit, :account, campaign], class: 'button-secondary button-smaller' %>

@@ -186,11 +186,13 @@ class SendCampaignJob < ApplicationJob
 
   # A Delivery can still say "sending" when SES took the email and the message
   # id couldn't be saved. Without the id SES's events never find it, so all we
-  # know is that it may have arrived.
+  # know is that it may have arrived. A row still "preparing" belongs to a
+  # stalled run that woke up and hasn't sent it yet: removing it would make
+  # that run skip the person.
   def finish(campaign)
     stats = campaign.stats
     still_ours(campaign) do
-      settled = campaign.deliveries.in_progress.settle_interrupted!
+      settled = campaign.deliveries.where(status: "sending").settle_interrupted!
       counts = settled.zero? ? {} : {"sent" => campaign.deliveries.sent.count, "failed" => campaign.deliveries.failed.count}
       campaign.update!(status: "sent", sent_at: Time.current, stats: stats.merge(counts))
     end
