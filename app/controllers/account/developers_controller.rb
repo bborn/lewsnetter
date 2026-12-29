@@ -79,6 +79,6 @@ class Account::DevelopersController < Account::ApplicationController
   end
 
   def default_app_name
-    "Lewsnetter sync · #{Time.current.strftime("%Y-%m-%d %H:%M")}"
+    "#{Brand.name} sync · #{Time.current.strftime("%Y-%m-%d %H:%M")}"
   end
 end

@@ -77,7 +77,6 @@ en:
     new:
       section: "Create a segment"
       header: Create a segment
-      description: Describe the audience you want to reach. Lewsnetter will translate it into a saved query you can reuse across campaigns.
       form: *form
     edit:
       section: "%{segment_name}"

@@ -19,7 +19,7 @@
     <meta property="og:description" content="<%= og_description %>">
     <meta property="og:url"         content="<%= content_for?(:canonical_path) ? canonical_url(yield(:canonical_path)) : request.original_url %>">
     <meta property="og:image"       content="<%= og_image %>">
-    <meta property="og:site_name"   content="Lewsnetter">
+    <meta property="og:site_name"   content="<%= Brand.name %>">
 
     <meta name="twitter:card"        content="summary_large_image">
     <meta name="twitter:title"       content="<%= og_title %>">

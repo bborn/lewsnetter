@@ -20,7 +20,7 @@ when_to_use: When the user wants to import subscribers in bulk from a CSV, sprea
 
 ## The UI path (also valid)
 
-The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the Lewsnetter UI to upload a CSV directly. That goes through the same `subscribers_bulk_upsert`-equivalent code path under the hood. Use it if the user has a CSV file rather than data already in memory.
+The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the <%= Brand.name %> UI to upload a CSV directly. That goes through the same `subscribers_bulk_upsert`-equivalent code path under the hood. Use it if the user has a CSV file rather than data already in memory.
 
 ## Idempotent on `external_id`
 
