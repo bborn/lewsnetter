@@ -88,6 +88,16 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Sunday notes", @form.reload.name
   end
 
+  test "another team's sender address isn't shown or used" do
+    theirs = create(:team).sender_addresses.create!(email: "hidden@other.example", name: "Other", verified: true)
+    post preview_account_signup_form_url(@form), params: {signup_form: {sender_address_id: theirs.id}}
+    assert_response :not_found
+    sign_in @user
+    save sender_address_id: theirs.id
+    assert_response :not_found
+    assert_equal @sender, @form.reload.sender_address
+  end
+
   test "the list" do
     signup_form(name: "Footer form")
     @form.signups.create!(team: @team, email: "private@list.example", created_at: 2.hours.ago)

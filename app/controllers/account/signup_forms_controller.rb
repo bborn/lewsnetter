@@ -116,6 +116,8 @@ class Account::SignupFormsController < Account::ApplicationController
       :confirmation_subject, :confirmation_message, :confirmation_button, :thanks_heading, :thanks_message, :redirect_url,
       tags: [], extra_fields: %i[key label kind required choices]
     )
+    # The preview and a page sent back show the sender before validation could say no.
+    @team.sender_addresses.find_by!(id: permitted[:sender_address_id]) if permitted[:sender_address_id].present?
     permitted[:redirect_url] = nil if params[:after] == "message"
     # A list with nothing left in it isn't sent at all.
     permitted[:tags] ||= []
