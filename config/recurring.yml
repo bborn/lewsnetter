@@ -36,11 +36,16 @@ billing: &billing
     class: CardDeclinedJob
     schedule: every hour at minute 22
 
+imports: &imports
+  interrupted_imports:
+    class: InterruptedImportsJob
+    schedule: every 10 minutes
+
 development:
-  <<: [*sequences, *campaigns, *billing, *signups]
+  <<: [*sequences, *campaigns, *billing, *signups, *imports]
 
 production:
-  <<: [*sequences, *campaigns, *billing, *signups]
+  <<: [*sequences, *campaigns, *billing, *signups, *imports]
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

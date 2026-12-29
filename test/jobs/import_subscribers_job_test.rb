@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ImportSubscribersJobTest < ActiveJob::TestCase
+  def queue_adapter_for_test = ActiveJob::QueueAdapters::TestAdapter.new
+
   setup do
     @team = create(:team)
     @import = Subscribers::Import.new(team: @team)
@@ -43,6 +45,78 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
 
     worker = Rails.application.config_for(:queue)[:workers].find { it[:queues].include?("default") }
     assert_operator worker[:threads], :>, ImportSubscribersJob.concurrency_limit + ReadBrandJob.concurrency_limit
+  end
+
+  test "an import that a deploy stops carries on where it was, with the right counts" do
+    rows = (1..6).map { |n| "p#{n}@example.com,Person #{n},#{n.even? ? "odd" : "subscribed"}" }
+    rows[1] = ",Nobody,odd"
+    import = import_csv(["email,name,status", *rows].join("\n"))
+    whole = import_csv(["email,name,status", *rows].join("\n"), team: create(:team))
+    ImportSubscribersJob.perform_now(whole.id)
+
+    # Each run is told to stop: the first while it reads the file, the second
+    # after its third row, the third after one more, the fourth not at all.
+    asked = 0
+    stop_at = [2, 6, 4, nil]
+    started_at = nil
+    queue_adapter.stopping = -> { (asked += 1) == stop_at.first }
+    job = ImportSubscribersJob.new(import.id)
+    [0, 3, 4].each do |done|
+      asked = 0
+      assert_enqueued_with(job: ImportSubscribersJob, args: [import.id], at: 5.seconds.from_now) { freeze_time { job.perform_now } }
+      assert_equal ["processing", done], import.reload.slice(:status, :processed).values
+      started_at ||= import.started_at
+      stop_at.shift
+      job = ImportSubscribersJob.deserialize(queue_adapter.enqueued_jobs.sole)
+      queue_adapter.enqueued_jobs.clear
+      travel 1.minute
+    end
+    job.perform_now
+    counts = %w[status processed total_rows created_count updated_count error_count not_subscribed_count errors_log unknown_statuses]
+    assert_equal whole.reload.slice(counts), import.reload.slice(counts)
+    assert_equal [5, 1, started_at], [import.created_count, import.error_count, import.started_at]
+  end
+
+  test "a worker that goes between a person and the count leaves neither" do
+    import = import_csv("email\none@example.com\ntwo@example.com\n")
+    job = ImportSubscribersJob.new(import.id)
+    original = job.method(:upsert_row)
+    job.define_singleton_method(:upsert_row) { |*arguments| original.call(*arguments).tap { raise SystemExit } }
+    assert_raises(SystemExit) { job.perform_now }
+    assert_equal [0, 0], [import.team.subscribers.where(email: "one@example.com").count, import.reload.processed]
+  end
+
+  test "an import that starts while the app says it is stopping runs to the end" do
+    queue_adapter.stopping = true
+    assert_no_enqueued_jobs { ImportSubscribersJob.perform_now(@import.id) }
+    assert_equal ["completed", 10], @import.reload.slice(:status, :processed).values
+  end
+
+  test "a row that fails halfway leaves nothing behind" do
+    import = import_csv("email,status\nleft@example.com,bounced\nstays@example.com,subscribed\n")
+    job = ImportSubscribersJob.new(import.id)
+    job.define_singleton_method(:take_off_the_list) { |*| raise "broken" }
+    job.perform_now
+
+    assert_equal [1, 1], import.reload.slice(:created_count, :error_count).values
+    assert_equal ["stays@example.com"], import.team.subscribers.where(email: %w[left@example.com stays@example.com]).map(&:email)
+  end
+
+  test "an import whose worker was killed says so, and a running or finished one is left alone" do
+    queue = ActiveJob::QueueAdapters::SolidQueueAdapter.new
+    killed, finished, running = Array.new(3) { import_csv("email\njane@example.com\n") }
+    [killed, finished].each do |import|
+      ImportSubscribersJob.new(import.id).tap { |job| queue.enqueue(job) }
+      SolidQueue::Job.last.failed_with(SolidQueue::Processes::ProcessPrunedError.new(1.hour.ago))
+    end
+    killed.update_columns(status: "processing", processed: 4200)
+    finished.update_columns(status: "completed")
+    running.update_columns(status: "processing")
+
+    2.times { InterruptedImportsJob.perform_now }
+    assert_equal %w[failed completed processing], [killed, finished, running].map { it.reload.status }
+    assert_includes killed.notes, "after at least 4200 rows. Import the same file again"
+    assert killed.finished_at
   end
 
   test "upsert by external_id updates existing subscriber" do
