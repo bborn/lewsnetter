@@ -66,6 +66,46 @@ html.dark a:hover,
   color: var(--primary-400);
 }
 
+/* ============================================================
+   Brand variables
+   ============================================================
+   postcss-brand-tokens.js wraps every colour and font below, and every
+   Tailwind class, in a --brand-* variable. An install sets them in its
+   BRAND_STYLESHEET (docs/self-hosting.md lists them). None is set here, and
+   each rule in this block does nothing until one is. */
+
+/* The --brand-scope-* variables let one element pick its own text colour. */
+.menu-item {
+  --brand-scope-text: var(--brand-menu);
+  --brand-scope-muted: var(--brand-menu);
+}
+.menu-item:hover,
+.menu-item--active {
+  --brand-scope-text: var(--brand-menu-active);
+}
+.menu-item--active {
+  --brand-scope-fill: var(--brand-menu-active-wash);
+}
+th,
+.uppercase {
+  --brand-scope-muted: var(--brand-label);
+}
+/* The phone menu's close button is white, for the framework's orange panel. */
+#mobile-menu-backdrop {
+  --brand-scope-on-panel: var(--brand-text);
+}
+:where(.table th) {
+  color: var(--brand-label, inherit);
+}
+
+/* Links and buttons with no focus style of their own keep the browser's. */
+:root {
+  --brand-scope-outline: 2px solid var(--brand-focus);
+}
+:where(a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible) {
+  outline: var(--brand-scope-outline, revert);
+}
+
 /* EasyMDE floats preview / side-by-side / fullscreen / guide buttons to the
    right by default. In our toolbar that produces an awkward orphaned button
    off to the right when only one float-right button fits on the first row.

@@ -318,6 +318,15 @@ The themed `_field.html.erb` is already ejected (we added required/optional mark
 
 Avoid ejecting `shared/fields/*` partials — that road leads to drift with future BulletTrain updates.
 
+### Self-hosters' colours and fonts
+
+Write views with the zinc, orange and state classes in this document, as before. After Tailwind runs, `postcss-brand-tokens.js` wraps each colour and font in a `--brand-*` variable, with today's value as the fallback. An install changes them with a stylesheet of its own; `docs/self-hosting.md` lists the variables. So:
+
+- Pick a shade for the job it has in this document. The step works out the job from the property, the shade and light or dark mode: `text-zinc-500` is muted text, `bg-orange-600` is a button.
+- Don't put colours in `style=""` or JavaScript. The step only sees CSS.
+- Type small labels in sentence case and let the `uppercase` class do the rest, so an install can turn capitals off.
+- System emails have no variables. Their button and link colour is `#C2410C` (orange-700), because white on `#EA580C` is only 3.56:1.
+
 ---
 
 ## Decisions log
@@ -332,3 +341,4 @@ Avoid ejecting `shared/fields/*` partials — that road leads to drift with futu
 | 2026-05-14 | Editorial moment on campaign show send action | Sending is consequential; oversized typography + generous whitespace |
 | 2026-05-14 | Apply via Tailwind config + theme.rb tweaks first | BulletTrain doc explicitly recommends extending Light over ejecting whole theme |
 | 2026-12-04 | Sequence analytics pages: five deviations (chart palette, `--sq-*` classes, SVG `<title>` tooltips, index columns, vertical path cards) | Approved by Bruno on PR #177; see "Sequence analytics" above |
+| 2026-12-29 | System email buttons and links use `#C2410C` | The framework's blue was never ours. White on orange-700 is 5.18:1 |

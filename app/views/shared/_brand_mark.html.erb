@@ -1,9 +1,10 @@
 <%# The logo from BRAND_LOGO, or the name with the accent dot. Sits inside a
-    link with class "group". Pass text_size for the name. %>
+    link with class "group". Pass text_size for the name and image_size for the
+    logo. %>
 <% if Brand.logo %>
-  <img src="<%= Brand.logo %>" alt="<%= Brand.name %>" class="h-6 w-auto max-w-[180px] object-contain dark:hidden">
-  <img src="<%= Brand.logo_dark %>" alt="<%= Brand.name %>" class="h-6 w-auto max-w-[180px] object-contain hidden dark:block">
+  <img src="<%= Brand.logo %>" alt="<%= Brand.name %>" class="<%= image_size %> w-auto object-contain dark:hidden">
+  <img src="<%= Brand.logo_dark %>" alt="<%= Brand.name %>" class="<%= image_size %> w-auto object-contain hidden dark:block">
 <% else %>
-  <span class="font-sans font-semibold tracking-tight <%= text_size %> text-zinc-900 dark:text-zinc-100"><%= Brand.name %></span>
+  <span class="font-sans font-semibold tracking-tight truncate max-w-[180px] <%= text_size %> text-zinc-900 dark:text-zinc-100"><%= Brand.name %></span>
   <span class="ml-1.5 w-1.5 h-1.5 rounded-full bg-primary-600 group-hover:bg-primary-500 transition-colors"></span>
 <% end %>
