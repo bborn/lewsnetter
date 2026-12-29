@@ -36,6 +36,25 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
     assert_equal %w[a@example.com b@example.com c@example.com], @calls.sort, "nobody is mailed again"
     get account_campaign_url(campaign)
     assert_select ".campaign-show-hero__subhead", text: /\ASent to 3 recipients/
+    get account_team_campaigns_url(@team)
+    assert_includes response.body, "3 sent"
+    2.times { event "Delivery" }
+    assert_equal [1, 1], [@a, @b].map { it.reload.times_contacted }
+    assert_equal row.created_at, @a.last_contacted_at
+  end
+
+  test "someone the send already counted as contacted isn't counted twice" do
+    row = in_flight
+    @a.update!(times_contacted: 1, last_contacted_at: 1.second.from_now)
+    travel(2.minutes) { event "Delivery", tags: tag(row) }
+    assert_equal ["delivered", 1], [row.reload.status, @a.reload.times_contacted]
+  end
+
+  test "a sequence step's tag comes when the email is confirmed" do
+    step = sequence_with("One", sent_tag: "got-one").steps.first
+    row = step.campaign.deliveries.create!(subscriber: @a, status: "failed", failure_kind: "unknown")
+    event "Delivery", tags: tag(row)
+    assert_equal ["delivered", ["got-one"]], [row.reload.status, @a.reload.tags]
   end
 
   test "a bounce, a complaint and a reject settle it too" do
@@ -109,6 +128,62 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
     assert_equal "bounced", delivery.reload.status
   end
 
+  test "every kind of event can wait, and two for one email both count" do
+    {"Delivery" => ["delivered", nil], "Bounce" => ["bounced", nil], "Complaint" => ["complained", nil], "Reject" => ["failed", "refused"]}.each do |type, expected|
+      row = in_flight
+      event type, id: "ses-#{type}", tags: tag(row)
+      event "Delivery", id: "ses-#{type}", tags: tag(row)
+      travel 2.minutes
+      perform_enqueued_jobs(only: DeliveryEventJob)
+      assert_equal expected, row.reload.attributes.values_at("status", "failure_kind"), type
+      assert row.delivered_at
+    end
+  end
+
+  test "an event that waited doesn't replace a stronger one that came later" do
+    {"Bounce" => ["bounced", "Permanent"], "Complaint" => ["complained", nil]}.each do |later, expected|
+      row = in_flight
+      event "Bounce", bounce_type: "Transient", tags: tag(row)
+      SesSender.send(:finalize_sent_delivery, row, ses_message_id: "ses-a-#{later}")
+      row.update_columns(ses_message_id: "ses-a")
+      event later, tags: tag(row)
+      travel 2.minutes
+      perform_enqueued_jobs(only: DeliveryEventJob)
+      assert_equal expected, row.reload.attributes.values_at("status", "bounce_type"), later
+      row.update_columns(ses_message_id: "done-#{row.id}")
+    end
+  end
+
+  test "a soft bounce that waited counts toward the limit" do
+    rows = Array.new(Suppression::SOFT_BOUNCE_THRESHOLD) { in_flight }
+    rows.each { |row| event "Bounce", id: "ses-#{row.id}", bounce_type: "Transient", tags: tag(row) }
+    assert_empty @team.suppressions
+    travel 2.minutes
+    perform_enqueued_jobs(only: DeliveryEventJob)
+    assert_equal ["repeated_soft_bounce"], @team.suppressions.pluck(:reason)
+  end
+
+  test "a database that is busy when the event comes only delays it" do
+    row = unconfirmed
+    confirm = Delivery.instance_method(:confirm_sent!)
+    tries = 0
+    Delivery.define_method(:confirm_sent!) do |id|
+      ((tries += 1) < 3) ? raise(ActiveRecord::StatementTimeout, "locked") : confirm.bind_call(self, id)
+    end
+    event "Delivery", tags: tag(row)
+    2.times { perform_enqueued_jobs(only: DeliveryEventJob) }
+    assert_equal [3, "delivered"], [tries, row.reload.status]
+  ensure
+    Delivery.define_method(:confirm_sent!, confirm)
+  end
+
+  test "a campaign deleted meanwhile is no problem" do
+    row = in_flight
+    event "Delivery", tags: tag(row)
+    row.campaign.destroy!
+    assert_nothing_raised { perform_enqueued_jobs(only: DeliveryEventJob) }
+  end
+
   test "an event about an email that is already settled changes nothing" do
     campaign = campaign()
     {"sent" => "other", "delivered" => "other", "bounced" => "other", "suppressed" => nil, "skipped" => nil, "preparing" => nil}.each do |status, message_id|
@@ -151,8 +226,10 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
       status: "verified", sns_delivery_topic_arn: TOPIC)
     row = unconfirmed
 
-    event "Delivery", tags: tag(row)
+    [["x"], "x", 1, nil].each { |tags| event "Delivery", tags: tags }
+    assert_equal "failed", row.reload.status
 
+    event "Delivery", tags: tag(row)
     assert_equal "delivered", row.reload.status
   end
 
@@ -181,10 +258,10 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
 
   def tag(delivery) = {"delivery" => [delivery.id.to_s]}
 
-  def event(type, id: "ses-a", to: @a.email, topic: TOPIC, tags: @tags[@a.email])
+  def event(type, id: "ses-a", to: @a.email, topic: TOPIC, tags: @tags[@a.email], bounce_type: "Permanent")
     people = [{"emailAddress" => @a.email}]
     message = {"eventType" => type, "mail" => {"messageId" => id, "destination" => [to].compact, "tags" => tags},
-               "bounce" => {"bounceType" => "Permanent", "bounceSubType" => "General", "bouncedRecipients" => people},
+               "bounce" => {"bounceType" => bounce_type, "bounceSubType" => "General", "bouncedRecipients" => people},
                "complaint" => {"complainedRecipients" => people}, "reject" => {"reason" => "Bad content"}}
     post "/webhooks/ses/sns", headers: {"CONTENT_TYPE" => "application/json"},
       params: {"Type" => "Notification", "TopicArn" => topic, "Message" => message.to_json}.to_json

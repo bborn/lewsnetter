@@ -170,17 +170,17 @@ class Webhooks::Ses::SnsController < ApplicationController
   # SES never answered for some emails, so their rows have no message id. The
   # event carries the row's id as a tag (see Delivery::SES_TAG). A row that is
   # still being handed to SES is left alone, and DeliveryEventJob comes back
-  # to it.
+  # to it. It does that for a busy database too.
   def find_unconfirmed_delivery(team, mail, message_id, message, event_type)
     return if message_id.blank? || !DeliveryEventJob::EVENTS.include?(event_type)
     return if delivery_for(team, message_id)
     return unless (delivery = tagged_delivery(team.id, mail))
 
-    case delivery.confirm_sent!(message_id)
+    case confirm_sent(delivery, message_id)
     when :confirmed
       @deliveries[[team.id, message_id]] = delivery
       Rails.logger.info("[SNS] Delivery id=#{delivery.id} confirmed by #{event_type}")
-    when :handing_over
+    when :handing_over, :busy
       DeliveryEventJob.set(wait: DeliveryEventJob::WAIT).perform_later(delivery.id, message_id, event_type,
         at: Time.current,
         bounce_type: message.dig("bounce", "bounceType"), bounce_subtype: message.dig("bounce", "bounceSubType"),
@@ -191,10 +191,18 @@ class Webhooks::Ses::SnsController < ApplicationController
     Rails.logger.warn("[SNS] couldn't confirm a Delivery for message_id=#{message_id.inspect}: #{e.class}: #{e.message}")
   end
 
+  def confirm_sent(delivery, message_id)
+    delivery.confirm_sent!(message_id)
+  rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout
+    :busy
+  end
+
   # The row the event's tag names, if it is one of these teams' and went to
   # the event's address.
   def tagged_delivery(team_ids, mail)
-    id = Array(mail.dig("tags", Delivery::SES_TAG)).first
+    tags = mail["tags"] if mail.is_a?(Hash)
+    return unless tags.is_a?(Hash)
+    id = Array(tags[Delivery::SES_TAG]).first
     return unless id.to_s.match?(/\A\d{1,18}\z/)
     delivery = Delivery.joins(:campaign).where(campaigns: {team_id: team_ids}).find_by(id: id.to_i)
     address = delivery&.subscriber&.email.to_s.strip

@@ -127,6 +127,7 @@ class Delivery < ApplicationRecord
         :handing_over
       elsif status == "sending" || unconfirmed?
         update!(ses_message_id: message_id, status: "sent", sent_at: created_at, failure_kind: nil, error_message: nil)
+        note_contact!
         :confirmed
       end
     end
@@ -228,6 +229,14 @@ class Delivery < ApplicationRecord
   # 🚅 add methods above.
 
   private
+
+  # What the send does for everyone SES took. It may have done so for this
+  # person too, if only the row couldn't be saved.
+  def note_contact!
+    Subscriber.where(id: subscriber_id).where("last_contacted_at IS NULL OR last_contacted_at < ?", created_at)
+      .update_all(["last_contacted_at = ?, times_contacted = COALESCE(times_contacted, 0) + 1", created_at])
+    subscriber.add_tag!(sequence_step.sent_tag) if sequence_step&.sent_tag
+  end
 
   def tag_sequence_step
     return if sequence_step_id.present? || campaign.nil?

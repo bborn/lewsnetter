@@ -6,6 +6,7 @@ class DeliveryEventJob < ApplicationJob
   WAIT = Delivery::HANDING_OVER + 30.seconds
 
   queue_as :default
+  retry_on ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, wait: 1.minute, attempts: 10
 
   def perform(delivery_id, message_id, event, at:, bounce_type: nil, bounce_subtype: nil, reason: nil)
     delivery = Delivery.find_by(id: delivery_id)
@@ -27,6 +28,8 @@ class DeliveryEventJob < ApplicationJob
     when "Complaint" then delivery.mark_complained!(at:)
     when "Reject" then delivery.mark_rejected!(reason:)
     when "Bounce"
+      # What came in since then says more.
+      return if delivery.complained_at || delivery.bounce_type == "Permanent"
       delivery.mark_bounced!(type: bounce_type, subtype: bounce_subtype, at:)
       if bounce_type == "Transient"
         Suppression.suppress_after_repeated_soft_bounces(team: delivery.campaign.team, subscriber: delivery.subscriber)
