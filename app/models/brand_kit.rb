@@ -45,5 +45,8 @@ class BrandKit < ApplicationRecord
   def look_must_be_a_look
     @look_errors = {look => EmailBlocks.look_errors(look)} unless @look_errors&.key?(look)
     @look_errors[look].each { |message| errors.add(:look, message) }
+  rescue EmailBlocks::Error => e
+    Rails.logger.error("[BrandKit] look couldn't be checked: #{e.message}")
+    errors.add(:look, "couldn't be checked just now. Try again in a minute.")
   end
 end
