@@ -10,9 +10,13 @@ class Account::ChatsController < Account::ApplicationController
   end
 
   def create
+    starter = params[:starter_prompt].to_s.strip
+    if starter.length > ChatChannel::MAX_LENGTH
+      return redirect_to [:account, current_team, :chats], alert: ChatChannel::TOO_LONG
+    end
+
     @chat.user = current_user
     if @chat.save
-      starter = params[:starter_prompt].to_s.strip
       if starter.present?
         @chat.messages.create!(role: "user", content: starter)
         # Best-effort: enqueue a background reply. For v1, nudge the user to
