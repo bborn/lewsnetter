@@ -8,7 +8,8 @@ class ReadBrandJob < ApplicationJob
   discard_on ActiveJob::DeserializationError
 
   def perform(reading)
-    return unless reading.status == "waiting"
+    # Waiting behind other readings past the page's patience: nobody is asking.
+    return if reading.status != "waiting" || reading.failed?
 
     result = BrandFromWebsite.new(reading.website).call
     reading.update!(status: result ? "done" : "failed", result: result)

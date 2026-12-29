@@ -29,7 +29,9 @@ class PublicFetchTest < ActiveSupport::TestCase
         client = server.accept
         Thread.new do
           request = client.gets("\r\n\r\n")
-          answer.call(client, request)
+          # A lambda that takes only the client would raise here and close the
+          # connection, and the test would pass without the server's answer.
+          (answer.arity == 1) ? answer.call(client) : answer.call(client, request)
         rescue SystemCallError, IOError
           nil
         ensure
