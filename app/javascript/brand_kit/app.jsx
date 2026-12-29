@@ -10,6 +10,7 @@ import {Dialog, Seg} from "../email_editor/parts.jsx"
 import {DraftInput, NumberField} from "../email_editor/fields.jsx"
 import {prepareLogo, whiteLogo} from "./logo.js"
 import {SAMPLE} from "./sample.js"
+import {Website, lookFrom, pictureFrom} from "./website.jsx"
 
 const MAIN = ["primary", "accent", "ink"], SMALL = "(max-width: 859px)"
 const HELP = {primary: "Buttons and links", accent: "One thing to notice", ink: "Words"}
@@ -38,6 +39,18 @@ export function BrandKit({page, mjml}) {
     return () => removeEventListener("beforeunload", stay)
   }, [changed])
 
+  // Every logo the website has, ready to pick from. The first one that opens is used.
+  const [logos, setLogos] = useState([]), [taking, setTaking] = useState(null), [problem, setProblem] = useState(null)
+  const takeLogo = async (address) => {
+    setTaking(address); setProblem(null)
+    try { put(await uploadLogo(pictureFrom(address), brand, page)); return true } catch (e) { setProblem(e.message); return false } finally { setTaking(null) }
+  }
+  const found = async (result) => {
+    const pictures = (result.logos || []).filter(pictureFrom)
+    put({name: result.name || null, look: lookFrom(result)}); setLogos(pictures)
+    for (const picture of pictures) if (await takeLogo(picture)) return
+  }
+
   const save = async (version = saved.lock_version) => {
     setState({busy: true})
     const reply = await fetch(page.urls.save, {method: "PATCH", credentials: "same-origin", headers: {...headers(), "Content-Type": "application/json"}, body: JSON.stringify({...draft, lock_version: version})}).catch(() => null)
@@ -58,9 +71,13 @@ export function BrandKit({page, mjml}) {
     <aside className="left" aria-label="Settings"><div className="panel">
       {state.problem && <p className="problem" role="alert">{state.problem}</p>}
       <p className="note">Every email you make starts with this look. {page.scheduled > 0 ? `Saving also changes ${page.scheduled === 1 ? "the email" : `the ${page.scheduled} emails`} you have scheduled.` : "Sent emails don’t change."}</p>
+      <Website urls={page.urls} headers={headers} onFound={found} />
       <h2>Name and logo</h2>
       <Name value={draft.name} teamName={page.teamName} onType={(name) => put({name})} />
       <Logo draft={draft} brand={brand} page={page} put={put} />
+      {logos.length > 1 && <div className="field"><span id="site-logos">Pictures from your website</span>
+        <div className="site-logos" role="group" aria-labelledby="site-logos">{logos.map((address, i) => <button key={address} type="button" disabled={!!taking} aria-label={`Use picture ${i + 1} as your logo`} onClick={() => takeLogo(address)}><img src={address} alt="" /></button>)}</div>
+        {problem && <p className="problem" role="alert">{problem}</p>}</div>}
       <Colors brand={brand} look={draft.look} setLook={setLook} />
       <h2>Type</h2>
       <Font role="heading" label="Heading font" brand={brand} setLook={setLook} /><Font role="body" label="Body font" brand={brand} setLook={setLook} />
@@ -98,29 +115,34 @@ function Name({value, teamName, onType}) {
     <small>Shows when there is no logo, or pictures are off.</small></div>
 }
 
+async function upload(file, page) {
+  if (file.size > page.maxImageBytes) throw new Error("That picture is too large.")
+  const body = new FormData(); body.append("file", file)
+  const reply = await fetch(page.urls.upload, {method: "POST", body, credentials: "same-origin", headers: headers()}).catch(() => null)
+  const answer = await reply?.json().catch(() => null)
+  if (!reply?.ok || !answer?.url) throw new Error(answer?.error || DOWN)
+  return answer.url
+}
+
+// Logos uploaded from this tab, by address. Making a white one needs the file.
+const originals = new Map()
+async function uploadLogo(picked, brand, page) {
+  const {file, tone, width} = await prepareLogo(picked, brand), logo_url = await upload(file, page)
+  originals.set(logo_url, file)
+  return {logo_url, logo_tone: tone, logo_width: width, logo_dark_url: null}
+}
+
 function Logo({draft, brand, page, put}) {
-  const [busy, setBusy] = useState(null), [problem, setProblem] = useState(null), original = useRef(null)
-  const upload = async (file) => {
-    if (file.size > page.maxImageBytes) throw new Error("That picture is too large.")
-    const body = new FormData(); body.append("file", file)
-    const reply = await fetch(page.urls.upload, {method: "POST", body, credentials: "same-origin", headers: headers()}).catch(() => null)
-    const answer = await reply?.json().catch(() => null)
-    if (!reply?.ok || !answer?.url) throw new Error(answer?.error || DOWN)
-    return answer.url
-  }
+  const [busy, setBusy] = useState(null), [problem, setProblem] = useState(null), {logo_url, logo_dark_url, logo_tone} = draft
   const run = (what, work) => async (file) => { setBusy(what); setProblem(null); try { await work(file) } catch (e) { setProblem(e.message) } finally { setBusy(null) } }
-  const main = run("main", async (picked) => {
-    const {file, tone, width} = await prepareLogo(picked, brand), logo_url = await upload(file)
-    original.current = file; put({logo_url, logo_tone: tone, logo_width: width, logo_dark_url: null})
-  })
-  const dark = run("dark", async (picked) => put({logo_dark_url: await upload((await prepareLogo(picked, brand)).file)}))
-  const white = run("dark", async () => put({logo_dark_url: await upload(await whiteLogo(original.current))}))
-  const {logo_url, logo_dark_url, logo_tone} = draft
+  const main = run("main", async (picked) => put(await uploadLogo(picked, brand, page)))
+  const dark = run("dark", async (picked) => put({logo_dark_url: await upload((await prepareLogo(picked, brand)).file, page)}))
+  const white = run("dark", async () => put({logo_dark_url: await upload(await whiteLogo(originals.get(logo_url)), page)}))
   return <>
-    <LogoSlot label="Logo" src={logo_url} busy={busy === "main"} onFile={main} onRemove={() => { original.current = null; put({logo_url: null, logo_dark_url: null, logo_tone: null, logo_width: null}) }} />
+    <LogoSlot label="Logo" src={logo_url} busy={busy === "main"} onFile={main} onRemove={() => put({logo_url: null, logo_dark_url: null, logo_tone: null, logo_width: null})} />
     {logo_url && <>
       <LogoSlot label="Logo for dark backgrounds" dark src={logo_dark_url} busy={busy === "dark"} onFile={dark} onRemove={() => put({logo_dark_url: null})}>
-        {!logo_dark_url && original.current && logo_tone === "dark" && <button type="button" className="btn tiny" disabled={!!busy} onClick={white}>Make a white one</button>}
+        {!logo_dark_url && originals.has(logo_url) && logo_tone === "dark" && <button type="button" className="btn tiny" disabled={!!busy} onClick={white}>Make a white one</button>}
       </LogoSlot>
       {logo_tone === "dark" && !logo_dark_url && <p className="note">Your logo is dark, so it is hard to see for people who read in dark mode.</p>}
       <NumberField field={{label: "Logo width", min: 40, max: 400, unit: "px"}} value={brand.logo.width || 160} onSet={(logo_width) => put({logo_width})} /></>}

@@ -23,6 +23,7 @@ module EmailBlocks
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {
           save: @routes.account_team_brand_path(@team),
+          read: @routes.account_team_brand_readings_path(@team),
           upload: @routes.picture_account_team_brand_path(@team),
           address: @routes.account_team_email_sending_path(@team),
           back: @routes.account_team_campaigns_path(@team)
