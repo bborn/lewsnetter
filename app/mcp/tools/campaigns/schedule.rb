@@ -16,8 +16,9 @@ module Mcp
         description <<~DESC
           Schedules a campaign for future delivery by setting status to "scheduled" and
           recording the scheduled_for datetime. The scheduled_for argument must be an
-          ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, or
-          if the campaign has no sender address, the email has no unsubscribe link or postal
+          ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, if
+          the time has already passed (use campaigns_send_now to send right away), if the
+          campaign has no sender address, the email has no unsubscribe link or postal
           address, its template is still the untouched sample, or the team has no SES, or if
           it has more recipients than the AWS account may send to in 24 hours and
           spread_over_days isn't true.
@@ -45,17 +46,15 @@ module Mcp
             raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
           end
 
-          problem = send_problem(campaign) || daily_limit_problem(campaign, arguments, later: true)
-          raise Mcp::Tool::ArgumentError, "Not scheduled. #{problem}" if problem
-
-          # Recorded so the dispatcher knows a segment-less schedule was
-          # confirmed for everyone (see ScheduledCampaignDispatchJob).
-          campaign.update!(
-            status: "scheduled",
-            scheduled_for: parsed_time,
-            all_subscribers_confirmed: arguments["all_subscribers"] == true,
-            spread_over_days: arguments["spread_over_days"] == true
-          )
+          begin
+            campaign.schedule!(
+              at: parsed_time,
+              all_subscribers: arguments["all_subscribers"] == true,
+              spread: arguments["spread_over_days"] == true
+            )
+          rescue ::Campaign::NotScheduled => e
+            raise Mcp::Tool::ArgumentError, "Not scheduled. #{send_problem(campaign, e.problems)}"
+          end
 
           {
             scheduled: true,

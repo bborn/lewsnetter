@@ -15,7 +15,11 @@
     sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
   end
   # Once its time has come, the page says "Starting" or "Waiting its turn".
-  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p") unless @campaign.send_due?
+  scheduled_label = person_time.long(@campaign.scheduled_for) if @campaign.scheduled_for && !@campaign.send_due?
+  schedulable = @campaign.draft? && @campaign.scheduled_for&.future?
+  # Said once, in the "Not scheduled yet" note.
+  edited_since = schedulable && @campaign.unscheduled_reason.in?([Campaign::EDITED_AFTER_SCHEDULING, Campaign::EDITED_WHILE_WAITING])
+  date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
   sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
@@ -33,11 +37,17 @@
   too_big = daily_limit.problem(people_to_mail) if people_to_mail && !(resumable && @campaign.spread_over_days?)
   spread_days = daily_limit.days(people_to_mail) if too_big
   fits_in_a_day = !too_big || people_to_mail <= daily_limit.max
-  # For the note. A scheduled campaign goes out on another day, when only the
-  # limit counts.
-  later = @campaign.scheduled? && !@campaign.send_due?
+  first_part = daily_limit.part(people_to_mail).positive? ? "now" : "when enough of today's limit is free again" if too_big
+  # For the note and the Schedule button. A campaign with a date goes out on
+  # another day, when only the limit counts.
+  later = schedulable || (@campaign.scheduled? && !@campaign.send_due?)
   too_big_then = later ? (daily_limit.problem(people_to_mail, later: true) if too_big) : too_big
   days_then = daily_limit.days(people_to_mail, later: later) if too_big_then
+  # On a phone it takes two lines, with the date and time together.
+  if schedulable
+    schedule_text = tag.span(safe_join(["Schedule for ", tag.span(scheduled_label, class: "whitespace-nowrap"),
+      *([", ", tag.span("over #{days_then} days", class: "whitespace-nowrap")] if too_big_then)]))
+  end
   resume_label = remaining_count.nil? ? "Resume send" : "Resume send to #{remaining_count} remaining"
 %>
 <%= render 'account/shared/page' do |page| %>
@@ -69,7 +79,7 @@
           <% if @campaign.sent? %>
             <%= sent_label %>
           <% elsif @campaign.scheduled? && scheduled_label %>
-            Scheduled for <%= scheduled_label %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
+            Scheduled for <%= scheduled_label %>, <%= person_time.zone.name %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
             <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %> · using <%= template_label %>
           <% end %>
@@ -80,30 +90,55 @@
             <% if @campaign.sendable? && !@campaign.send_due? && can?(:update, @campaign) %>
               <% if send_disabled %>
                 <button type="button"
-                        class="btn-editorial btn-editorial--primary"
+                        class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
                         title="<%= zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
-                  <%= send_label %>
+                  <%= schedulable ? schedule_text : send_label %>
                 </button>
               <% else %>
-                <% confirm_count = recipient_count || "all subscribed team" %>
-                <% ignored_date = " The date you set is ignored." if @campaign.draft? && @campaign.scheduled_for&.future? %>
-                <% if too_big %>
-                  <%= button_to "Send over #{spread_days} days →".html_safe,
+                <% if schedulable || @campaign.scheduled? %>
+                  <%# One button to schedule and one to send. Each spreads the
+                      campaign only when it wouldn't fit otherwise. %>
+                  <% people = recipient_count ? pluralize(number_with_delimiter(recipient_count), "subscriber") : "all subscribed team subscribers" %>
+                  <% if schedulable %>
+                    <%= button_to schedule_text,
+                          schedule_account_campaign_path(@campaign),
+                          method: :post,
+                          params: { at: @campaign.scheduled_for.utc.iso8601, segment_id: @campaign.segment_id.to_s, spread_over_days: (true if too_big_then) }.compact,
+                          class: "btn-editorial btn-editorial--primary max-md:whitespace-normal",
+                          form: { class: "inline" },
+                          data: { turbo_confirm: too_big_then ? "This campaign starts on #{scheduled_label}, #{person_time.zone.name}, and goes to #{people} as of now, over about #{days_then} days. Each part goes out by itself. Schedule it?" : "This campaign goes out on #{scheduled_label}, #{person_time.zone.name}, to #{people} as of now. Schedule it?" } %>
+                    <span class="text-[13px] text-zinc-500 dark:text-zinc-400 max-md:basis-full" data-note="time-zone">
+                      <%= person_time.zone.name %>
+                      <%= link_to "Set your time zone", edit_account_user_path(current_user), class: "underline" unless person_time.source == :person %>
+                    </span>
+                  <% end %>
+                  <%= button_to too_big ? "Send now over #{spread_days} days" : "Send now",
                         send_now_account_campaign_path(@campaign),
                         method: :post,
-                        params: { spread_over_days: true },
-                        class: "btn-editorial btn-editorial--primary",
+                        params: { spread_over_days: (true if too_big) }.compact,
+                        class: "btn-editorial btn-editorial--secondary",
                         form: { class: "inline" },
-                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{daily_limit.part(people_to_mail).positive? ? "now" : "when enough of today's limit is free again"}.#{ignored_date} Continue?" } %>
-                <% end %>
-                <% if fits_in_a_day %>
-                  <%= button_to "#{send_label} →".html_safe,
-                        send_now_account_campaign_path(@campaign),
-                        method: :post,
-                        class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
-                        form: { class: "inline" },
-                        data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}.#{ignored_date} Cannot be undone. Continue?" } %>
+                        data: { turbo_confirm: too_big ? "This sends to #{people} over about #{spread_days} days, as fast as your AWS account's daily limit lets it, and ignores the date, #{scheduled_label}. The first part goes out #{first_part}. Continue?" : "This sends to #{people} right away and ignores the date, #{scheduled_label}. Cannot be undone. Continue?" } %>
+                <% else %>
+                  <% confirm_count = recipient_count || "all subscribed team" %>
+                  <% if too_big %>
+                    <%= button_to "Send over #{spread_days} days →".html_safe,
+                          send_now_account_campaign_path(@campaign),
+                          method: :post,
+                          params: { spread_over_days: true },
+                          class: "btn-editorial btn-editorial--primary",
+                          form: { class: "inline" },
+                          data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{first_part}. Continue?" } %>
+                  <% end %>
+                  <% if fits_in_a_day %>
+                    <%= button_to "#{send_label} →".html_safe,
+                          send_now_account_campaign_path(@campaign),
+                          method: :post,
+                          class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
+                          form: { class: "inline" },
+                          data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                  <% end %>
                 <% end %>
               <% end %>
             <% end %>
@@ -129,7 +164,7 @@
             <% end %>
 
             <% if @campaign.scheduled? && can?(:update, @campaign) %>
-              <%= button_to "Back to draft",
+              <%= button_to (@campaign.send_due? ? "Back to draft" : "Unschedule"),
                     unschedule_account_campaign_path(@campaign),
                     method: :post,
                     class: "btn-editorial btn-editorial--secondary",
@@ -228,7 +263,7 @@
         </aside>
       <% end %>
 
-      <% if @campaign.draft? && @campaign.unscheduled_reason.present? %>
+      <% if @campaign.draft? && @campaign.unscheduled_reason.present? && !edited_since %>
         <aside class="campaign-show-callout campaign-show-callout--warn">
           <strong>Not sent.</strong>
           <%= @campaign.unscheduled_reason %>
@@ -240,10 +275,15 @@
           <strong>Goes out over about <%= days_then %> days.</strong>
           <%= too_big_then %> Each part goes out by itself.
         </aside>
-      <% elsif too_big_then && !resumable && !Ses::DailyLimit.problem?(@campaign.unscheduled_reason) %>
+      <% elsif too_big_then && !schedulable && !resumable && !Ses::DailyLimit.problem?(@campaign.unscheduled_reason) %>
         <aside class="campaign-show-callout campaign-show-callout--warn" data-note="too-big">
           <strong>More than your AWS account can send <%= fits_in_a_day ? "right now" : "in a day" %>.</strong>
-          <%= too_big_then %> You can spread it over about <%= days_then %> days, or ask Amazon SES for a higher limit.
+          <%= too_big_then %>
+          <% if later %>
+            To spread it over about <%= days_then %> days, unschedule it and schedule it again. Or ask Amazon SES for a higher limit.
+          <% else %>
+            You can spread it over about <%= days_then %> days, or ask Amazon SES for a higher limit.
+          <% end %>
         </aside>
       <% end %>
 
@@ -257,6 +297,19 @@
         <% end %>
       <% end %>
 
+      <% if date_passed %>
+        <aside class="campaign-show-callout campaign-show-callout--warn" data-note="date-passed">
+          <strong>The date you set has passed.</strong>
+          It was <%= scheduled_label %>, <%= person_time.zone.name %>. Send now, or edit the campaign and pick a later date to schedule it.
+        </aside>
+      <% end %>
+
+      <% if scheduled_label && (twice = person_time.twice_note(@campaign.scheduled_for)) %>
+        <aside class="campaign-show-callout campaign-show-callout--neutral" data-note="twice">
+          <%= twice %>
+        </aside>
+      <% end %>
+
       <% if @campaign.draft? %>
         <% if zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -265,6 +318,12 @@
         <% elsif recipient_count.nil? %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>Recipient count unavailable.</strong> The segment's predicate is invalid. Edit the segment to fix.
+          </aside>
+        <% elsif schedulable %>
+          <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
+            <strong>Not scheduled <%= edited_since ? "any more" : "yet" %>.</strong>
+            <%= "It was edited after it was scheduled." if edited_since %>
+            Nothing goes out until you press Schedule. It would go to <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.<%= " Your AWS account's daily limit spreads that over about #{days_then} days." if too_big_then %>
           </aside>
         <% elsif recipient_count > 0 && !too_big_then %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
@@ -444,6 +503,7 @@
             <dd>
               <% if scheduled_label %>
                 <span class="campaign-show-meta__mono"><%= scheduled_label %></span>
+                <span class="campaign-show-meta__hint">· <%= person_time.zone.name %></span>
               <% else %>
                 <span class="campaign-show-meta__empty">—</span>
               <% end %>
