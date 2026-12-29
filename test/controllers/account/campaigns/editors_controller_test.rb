@@ -156,8 +156,11 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
 
     save(subject: "Changed")
     assert_response :ok
-    assert_equal ["draft", nil], response.parsed_body.values_at("status", "scheduledFor")
+    assert_equal ["draft", nil, @campaign.scheduled_for.iso8601], response.parsed_body.values_at("status", "scheduledFor", "offSchedule")
     assert_equal "draft", @campaign.reload.status
+
+    save(subject: "Changed again")
+    assert_nil response.parsed_body.fetch("offSchedule")
 
     save(subject: "Late", revision: "old")
     assert_response :conflict
