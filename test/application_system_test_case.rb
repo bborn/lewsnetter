@@ -23,6 +23,16 @@ if Bundler.locked_gems.dependencies.has_key? "cuprite"
   end
   Capybara.default_driver = Capybara.javascript_driver = :bt_cuprite
 else # Selenium
+  # The made-up hosts in our samples fail at once, without asking DNS.
+  %i[selenium_chrome selenium_chrome_headless].each do |name|
+    Capybara.register_driver(name) do |app|
+      options = Selenium::WebDriver::Chrome::Options.new
+      options.add_argument("--headless=new") if name == :selenium_chrome_headless
+      options.add_argument("--disable-site-isolation-trials") # as Capybara does
+      options.add_argument("--host-resolver-rules=#{%w[*.example *.invalid example.com *.example.com].map { |host| "MAP #{host} ~NOTFOUND" }.join(", ")}")
+      Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
+    end
+  end
   Capybara.javascript_driver = ENV["MAGIC_TEST"].present? ? :selenium_chrome : :selenium_chrome_headless
   Capybara.default_driver = ENV["MAGIC_TEST"].present? ? :selenium_chrome : :selenium_chrome_headless
 end
@@ -38,7 +48,7 @@ end
 Capybara.server = :puma
 # Use a random port base above 3000 to allow concurrent test suite runs
 # Still respect TEST_ENV_NUMBER for parallel tests within the same suite
-base_port = (ENV["CAPYBARA_BASE_PORT"] ||= rand(10000..60000).to_s).to_i
+base_port = (ENV["CAPYBARA_BASE_PORT"] ||= rand(10000..32000).to_s).to_i
 Capybara.server_port = base_port + ENV["TEST_ENV_NUMBER"].to_i
 Capybara.app_host = "http://localhost:#{Capybara.server_port}"
 

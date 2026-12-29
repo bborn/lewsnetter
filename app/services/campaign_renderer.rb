@@ -246,17 +246,19 @@ class CampaignRenderer
     end
   end
 
+  BARE_AMPERSAND = /&(?!#?\w+;)/
+
   TooLong = Class.new(StandardError)
   TOO_LONG = "Gmail will cut this email short. With merge tags filled in and links tracked it is over 102 KB."
 
   # About how big the email is once opens and clicks are tracked and the hidden
   # preheader is in. A tracking link holds the address it leads to, and that
   # takes a third more room. Tracking writes a non-breaking space, 2 bytes, as
-  # &nbsp;, 6 bytes.
+  # &nbsp;, 6 bytes, and a bare & as &amp;.
   def sent_size(html)
     links = html.scan(/\shref="(https?:[^"]*)"/i).sum { |(url)| 100 + tracking_host.bytesize + url.bytesize / 3 }
     hidden = preheader.present? ? ERB::Util.html_escape(preheader) : ""
-    html.bytesize + links + 600 + hidden.bytesize + (hidden.empty? ? 0 : 1_200) + 4 * (html.count("\u00a0") + hidden.count("\u00a0"))
+    html.bytesize + links + 600 + hidden.bytesize + (hidden.empty? ? 0 : 1_200) + 4 * (html.count("\u00a0") + hidden.count("\u00a0") + html.scan(BARE_AMPERSAND).size)
   end
 
   TooDeep = Class.new(StandardError)

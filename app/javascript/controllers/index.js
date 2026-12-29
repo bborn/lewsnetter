@@ -29,6 +29,7 @@ import UnsavedCampaignController from "./unsaved_campaign_controller"
 import ForgetUnsavedCampaignController from "./forget_unsaved_campaign_controller"
 import ReloadController from "./reload_controller"
 import SignupFormController from "./signup_form_controller"
+import ShownForController from "./shown_for_controller"
 
 const application = Application.start()
 
@@ -58,6 +59,7 @@ application.register('markdown-editor', MarkdownEditorController)
 application.register('ai-drafter', AiDrafterController)
 application.register('campaign-preview', CampaignPreviewController)
 application.register('signup-form', SignupFormController)
+application.register('shown-for', ShownForController)
 application.register('subscriber-search', SubscriberSearchController)
 application.register('variable-picker', VariablePickerController)
 application.register('focus-in-view', FocusInViewController)

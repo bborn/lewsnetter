@@ -45,10 +45,11 @@
   later = schedulable || (@campaign.scheduled? && !@campaign.send_due?)
   too_big_then = later ? (daily_limit.problem(people_to_mail, later: true) if too_big) : too_big
   days_then = daily_limit.days(people_to_mail, later: later) if too_big_then
-  # On a phone it takes two lines, with the date and time together.
+  # On a phone it takes two lines, with the date and time together unless they
+  # are too wide for one, as in the font used until ours has loaded.
   if schedulable
-    schedule_text = tag.span(safe_join(["Schedule for ", tag.span(scheduled_label, class: "whitespace-nowrap"),
-      *([", ", tag.span("over #{days_then} days", class: "whitespace-nowrap")] if too_big_then)]))
+    schedule_text = tag.span(safe_join(["Schedule for ", tag.span(scheduled_label, class: "inline-block"),
+      *([", ", tag.span("over #{days_then} days", class: "inline-block")] if too_big_then)]))
   end
   resume_label = remaining_count.nil? ? "Resume send" : "Resume send to #{remaining_count} remaining"
 %>

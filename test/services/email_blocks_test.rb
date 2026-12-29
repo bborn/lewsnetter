@@ -216,7 +216,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
         delivery: Delivery.find_or_create_by!(campaign: @campaign, subscriber: @subscriber, status: "sent"))
       [20, 90, 900].each do |length|
         links = Array.new(40) { |i| %(<a href="https://a.example/#{i}#{"x" * length}">x</a>) }.join
-        html = "<!doctype html><html><head></head><body>#{links}#{"a\u00a0" * 5_000}</body></html>"
+        html = "<!doctype html><html><head></head><body>#{links}#{"a\u00a0" * 5_000}#{"Q&A, A & B, AT&amp;T " * 1_000}</body></html>"
         sent = renderer.send(:inject_tracking, renderer.send(:add_preheader, html, preheader)).bytesize
         assert_includes sent..(sent * 1.1), renderer.send(:sent_size, html), "links of #{length}, preheader of #{preheader.length}"
       end
