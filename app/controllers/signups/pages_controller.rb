@@ -85,7 +85,7 @@ class Signups::PagesController < Signups::BaseController
 
   def typed
     asked = @form.extra_fields.map { it["key"] }
-    extra = params[:fields].respond_to?(:slice) ? params[:fields].slice(*asked).to_unsafe_h : {}
+    extra = params[:fields].is_a?(ActionController::Parameters) ? params[:fields].slice(*asked).to_unsafe_h : {}
     {
       team: @form.team,
       email: Signup.tidy(params[:email]),
