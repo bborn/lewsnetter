@@ -14,6 +14,15 @@ module Signups
         signup.update!(state: state, subscriber: rows.first, next_try_at: nil, **attributes)
       end
 
+      # Once they're on the list, so a sequence that can't start, like one whose
+      # exit segment fails, never keeps them off it. Its own rules decide who gets
+      # it: once each, nobody in its exit segment, and so on.
+      def start_sequence(signup)
+        signup.signup_form.welcome&.enroll!(signup.subscriber)
+      rescue => error
+        Sentry.capture_exception(error)
+      end
+
       private
 
       def welcome(subscriber, signup)

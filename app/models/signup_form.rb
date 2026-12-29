@@ -17,7 +17,12 @@ class SignupForm < ApplicationRecord
   REFUSALS_WORTH_TELLING = 10
   # Its last confirmation emails.
   COUNTED_IN = 100
+  # Without a confirmation email, for a team we don't know yet. Above it people
+  # get the email after all.
+  NEW_TEAM = 7.days
+  NEW_TEAM_ADDED_PER_DAY = 30
   NO_SENDER = "The form has no sender address. Choose who the confirmation email is from."
+  CONFIRMATION_STAYS = "Too many of this form's last #{COUNTED_IN} emails bounced or were marked as spam, so the confirmation email has to stay on for now."
   MAX_QUESTIONS = 10
   MAX_TAGS = 10
 
@@ -96,6 +101,14 @@ class SignupForm < ApplicationRecord
 
   # Takes sign-ups now.
   def open? = published? && team.signup_forms_enabled? && address_problem.nil?
+
+  # Somebody who signs up now is added without a confirmation email. Counts
+  # saved rows, so it says nothing about any address.
+  def adds_at_once?
+    return false if confirmation_required?
+
+    !new_team? || signups.where(state: "added", created_at: 1.day.ago..).count < NEW_TEAM_ADDED_PER_DAY
+  end
 
   # Who the pages and the email are from.
   def brand_name = team.brand_kit&.name || team.name
@@ -204,19 +217,35 @@ class SignupForm < ApplicationRecord
 
   # Addresses that don't exist, and people who report the email as spam, hurt
   # the team's name with Amazon, which can stop all of its email. So a form that
-  # keeps collecting them closes itself.
+  # keeps collecting them closes itself. One without a confirmation email gets
+  # that back instead, and can stay open.
   def close_if_unwanted!
     return unless published?
 
-    recent = last_emails.pluck(:confirmation_bounced_at, :complained_at)
-    if recent.count(&:last) > COMPLAINTS_ALLOWED
-      close_by_itself(COMPLAINTS)
-    elsif recent.count(&:first) > BOUNCES_ALLOWED
-      close_by_itself(BOUNCES)
+    if !confirmation_required? && (reason = too_many(all_emails))
+      confirm_again(reason)
+    elsif (reason = too_many(last_emails.where.not(state: "added")))
+      close_by_itself(reason)
     end
   end
 
+  # Whether people have to confirm. Only a person changes this, in the web app.
+  def confirm!(required)
+    errors.add(:base, CONFIRMATION_STAYS) if !required && !confirmation_can_be_off?
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+
+    update!(confirmation_required: required)
+  end
+
+  # Counts over closing and publishing again, or that would be the way around it.
+  def confirmation_can_be_off? = too_many(all_emails).nil?
+
   private
+
+  # Young, or never had an email arrive anywhere.
+  def new_team?
+    team.created_at > NEW_TEAM.ago || Delivery.delivered.joins(:campaign).where(campaigns: {team_id: team_id}).none?
+  end
 
   def limit_reached
     if signups.where(created_at: 1.hour.ago..).count >= (team.signups_per_form_hour || Signup::PER_FORM_HOUR)
@@ -224,6 +253,23 @@ class SignupForm < ApplicationRecord
     elsif team.signups.where(created_at: 1.day.ago..).count >= (team.signups_per_day || Signup::PER_TEAM_DAY)
       "team_limit_a_day"
     end
+  end
+
+  # The first email somebody gets counts here when they never got one to confirm.
+  # SesSender notes it on their sign-up.
+  def too_many(emails)
+    recent = emails.pluck(:confirmation_bounced_at, :complained_at)
+    if recent.count(&:last) > COMPLAINTS_ALLOWED then COMPLAINTS
+    elsif recent.count(&:first) > BOUNCES_ALLOWED then BOUNCES
+    end
+  end
+
+  def confirm_again(reason)
+    changed = SignupForm.where(id: id, confirmation_required: false).update_all(confirmation_required: true, updated_at: Time.current)
+    return unless changed == 1
+
+    log("confirmation_on_for_#{reason}")
+    tell_admins(:confirmation_back_on, reason)
   end
 
   # For whoever runs the app: `grep "\[forms\]"` shows what needs a look.
@@ -242,7 +288,9 @@ class SignupForm < ApplicationRecord
     Team::SesDomain.verified.where(team_id: team_id).pluck(:domain).map(&:downcase) + hosts
   end
 
-  def last_emails = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
+  def all_emails = signups.where.not(confirmation_sent_at: nil).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
+
+  def last_emails = all_emails.where(confirmation_sent_at: published_at..)
 
   # However many jobs and requests find the same thing at once.
   def once_a_day(column)

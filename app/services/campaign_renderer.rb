@@ -115,12 +115,16 @@ class CampaignRenderer
   #
   # `for_send:` raises TooLong for a block email that Gmail would cut short.
   # Previews and test sends still show it to the author.
-  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil, for_send: false)
+  #
+  # `refuse_url:` is for the first email to somebody a sign-up form added without
+  # asking them to confirm. A line at the end says so, with this link.
+  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil, for_send: false, refuse_url: nil)
     @campaign = campaign
     @subscriber = subscriber
     @delivery = delivery
     @preview_identity = preview_identity
     @for_send = for_send
+    @refuse_url = refuse_url
   end
 
   def call
@@ -132,6 +136,10 @@ class CampaignRenderer
     if (address = missing_postal_address(text))
       html = append_address_footer(html, address)
       text = "#{text}\n\n#{address}"
+    end
+    if @refuse_url
+      html = append_footer(html, "#{WHY} <a href=\"#{ERB::Util.html_escape(@refuse_url)}\" style=\"color:#757575\">#{Signups::ConfirmationEmail::REFUSE}</a>")
+      text = "#{text}\n\n#{refuse_text}"
     end
     html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
@@ -183,6 +191,7 @@ class CampaignRenderer
     text = substitute(@campaign.body_markdown.to_s, escape: nil)
     address = missing_postal_address(text)
     text = "#{text.rstrip}\n\n#{address}" if address
+    text = "#{text.rstrip}\n\n#{refuse_text}" if @refuse_url
     Result.new(
       html: nil,
       text: text,
@@ -212,8 +221,14 @@ class CampaignRenderer
   ADDRESS_FOOTER_STYLE = "padding:16px 24px;text-align:center;font-family:Helvetica,Arial,sans-serif;" \
     "font-size:12px;line-height:18px;color:#757575".freeze
 
-  def append_address_footer(html, address)
-    footer = %(<div style="#{ADDRESS_FOOTER_STYLE}">#{ERB::Util.html_escape(address)}</div>)
+  WHY = "You get this because your address was typed into a sign-up form."
+
+  def refuse_text = "#{WHY} #{Signups::ConfirmationEmail::REFUSE}: #{@refuse_url}"
+
+  def append_address_footer(html, address) = append_footer(html, ERB::Util.html_escape(address))
+
+  def append_footer(html, words)
+    footer = %(<div style="#{ADDRESS_FOOTER_STYLE}">#{words}</div>)
     close = html.rindex(/<\/body>/i)
     close ? html.dup.insert(close, footer) : "#{html}#{footer}"
   end
@@ -402,7 +417,7 @@ class CampaignRenderer
   #   the List-Unsubscribe header)
   def trackable_link?(href)
     return false unless /\A\s*https?:/i.match?(href)
-    return false if href.include?("/unsubscribe/")
+    return false if href.include?("/unsubscribe/") || href == @refuse_url
     true
   end
 

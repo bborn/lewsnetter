@@ -49,15 +49,28 @@ class Signups::PagesController < Signups::BaseController
     return render(:show, status: :unprocessable_content) if @again || !@signup.valid?(:typed)
     return busy if @form.full?
 
+    # Decided from the form alone, never from who it is.
+    at_once = @form.adds_at_once?
+    checked_first = at_once && Signups::BotCheck.on?
+    @signup.checked_at = Time.current if at_once && !checked_first
     @signup.save!
+    return go_to("/f/#{@form.slug}/check?for=#{@signup.generate_token_for(:check)}") if checked_first
+
     start_job(@signup)
-    finish
+    at_once ? go_to("/f/#{@form.slug}/welcome?go=#{self.class.forward_token(@form)}") : finish
+  end
+
+  # On to the check for bots, at the app's own address. A page in between,
+  # because the policy here stops a form that ends up on another host.
+  def check
+    @check = "#{Signups::BotCheck.origin}/check/#{params[:for]}" if params[:for].to_s.match?(/\A[\w=-]{1,1000}\z/)
+    page_missing unless @check
   end
 
   def sent
   end
 
-  # Where the confirmation button leads. A form can send people on to a page of
+  # Where the confirmation button leads, and a form without one. A form can send people on to a page of
   # the owner's. From here and not from the button itself, because the policy
   # on these pages stops a form that ends up on another site. Only right after
   # the button: a bare link to this page forwards nobody.

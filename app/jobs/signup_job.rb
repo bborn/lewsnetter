@@ -18,8 +18,11 @@ class SignupJob < ApplicationJob
     if (reason = address.block_reason)
       return signup.block!(reason)
     end
-    return signup.block!("no_mail") unless Signups::MailDomain.receives_mail?(signup.email.split("@").last)
-    return add_at_once(signup) if address.new? && !form.confirmation_required?
+    # Only the person can change what a team has about their address, and
+    # without a confirmation email nobody knows who is asking.
+    return signup.block!("already_known") unless form.confirmation_required? || address.new?
+    return signup.block!("no_mail") unless Signups::MailDomain.receives_mail?(signup.domain)
+    return if add_at_once(signup)
     return unless claim(signup, address)
 
     result = Signups::ConfirmationSender.new(form).call(to: signup.email, url: signup.confirmation_url)
@@ -28,13 +31,34 @@ class SignupJob < ApplicationJob
 
   private
 
-  # Only an address the team has never had. For any other, a stranger could
-  # undo an unsubscribe, so the person has to press the button.
+  # On a form without a confirmation email. False when this one needs the email
+  # after all: the check for bots wasn't passed, or too many were added already.
+  # The row is locked and SQLite has one writer at a time, so the limits hold
+  # however many come at once.
   def add_at_once(signup)
-    Signup.transaction do
+    added = Signup.transaction do
       signup.lock!
-      Signups::List.add(signup, state: "added") if signup.received? && Signups::Address.new(signup.team, signup.email).new?
+      # Read again: whoever turns this off, or the form, means now.
+      form = SignupForm.find(signup.signup_form_id)
+      next false unless signup.received? && signup.checked_at && form.open? && form.adds_at_once?
+      next false if added_too_often?(signup) || !Signups::Address.new(signup.team, signup.email).new?
+
+      Signups::List.add(signup, state: "added")
+      true
     end
+    Signups::List.start_sequence(signup) if added
+    added
+  end
+
+  # An address on many teams' lists at once, or many of one domain, is somebody
+  # typing in other people's.
+  def added_too_often?(signup)
+    added = Signup.where(state: "added")
+    mailbox = added.where(mailbox_digest: signup.mailbox_digest)
+    most = Signup::MAIL_SERVICES.include?(signup.domain) ? Signup::ADDED_PER_MAIL_SERVICE_HOUR : Signup::ADDED_PER_DOMAIN_HOUR
+    mailbox.exists?(team_id: signup.team_id) ||
+      mailbox.where(created_at: 1.day.ago..).count >= Signup::ADDED_PER_DAY ||
+      added.where(team_id: signup.team_id, domain_digest: signup.domain_digest, created_at: 1.hour.ago..).where.not(checked_at: nil).count >= most
   end
 
   # Before the email goes out, so two jobs can't both send one, and the limits

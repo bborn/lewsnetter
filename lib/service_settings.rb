@@ -39,6 +39,12 @@ module ServiceSettings
   # bucket. The hosted app relies on it.
   DEFAULT_EMAIL_MEDIA_BUCKET = "lewsnetter-email-media"
 
+  # Cloudflare Turnstile, for sign-up forms without a confirmation email.
+  BOT_CHECK = {site_key: "TURNSTILE_SITE_KEY", secret_key: "TURNSTILE_SECRET_KEY"}.freeze
+  # https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  BOT_CHECK_TEST_SECRETS = [1, 2, 3].map { |n| "#{n}x0000000000000000000000000000000AA" }.freeze
+  BOT_CHECK_TEST_SITE_KEY = /\A[123]x0{20}(?:AA|AB|BB|FF)\z/
+
   class << self
     # Nil when neither place has a key. The From address is Brand.support_email.
     def system_mail
@@ -74,10 +80,24 @@ module ServiceSettings
       {email_media_bucket: DEFAULT_EMAIL_MEDIA_BUCKET, **saved}
     end
 
+    # Nil when it isn't set up. Settings only, never the credentials file.
+    def bot_check
+      return unless (settings = from_environment(BOT_CHECK))
+
+      refuse_partial!("The check for bots", missing_names(BOT_CHECK, settings))
+      settings
+    end
+
     # Called when production boots.
     def validate!
       system_mail
       uploads
+      return unless (keys = bot_check)
+
+      # They let everybody through.
+      if BOT_CHECK_TEST_SECRETS.include?(keys[:secret_key]) || keys[:site_key].match?(BOT_CHECK_TEST_SITE_KEY)
+        raise InvalidSetting, "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are Cloudflare's published test keys. Production needs your own"
+      end
     end
 
     private

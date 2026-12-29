@@ -1,0 +1,9 @@
+The confirmation email is on again
+
+<%= (@reason == SignupForm::COMPLAINTS) ? "People who were added by \"#{@form.name}\" marked your email as spam." : "Too many of the addresses added by \"#{@form.name}\" don't exist." %> So we turned its confirmation email back on, because Amazon can stop all your email when this goes on.
+
+The form is still open. New people are added when they press the button in that email. The ones you already have stay on your list.
+
+Open the form: <%= edit_account_signup_form_url(@form) %>
+
+You get this email because you're an admin of <%= @form.team.name %>.

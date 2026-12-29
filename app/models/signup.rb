@@ -5,6 +5,7 @@
 #   waiting    The confirmation email went out, or may have.
 #   confirmed  They pressed the button, and `subscriber` is theirs.
 #   added      Added at once, on a form without a confirmation email.
+#              `checked_at` says that the check for bots was passed.
 #   blocked    Nothing more will be sent. `block_reason` says why.
 #
 # The web request saves the same row for every address. Whatever depends on the
@@ -25,6 +26,7 @@ class Signup < ApplicationRecord
     "too_many_emails" => "The address was sent too many confirmation emails",
     "refused" => "Amazon SES refused the address",
     "not_sent" => "The confirmation email couldn't be sent for a day",
+    "already_known" => "You already had this address. A form without a confirmation email leaves those as they are",
     "form_closed" => "The form was closed before the confirmation email went out"
   }.freeze
 
@@ -34,6 +36,13 @@ class Signup < ApplicationRecord
   EMAIL_AGAIN_AFTER = 10.minutes
   EMAILS_PER_TEAM_DAY = 3
   EMAILS_PER_DAY = 10
+
+  # Without a confirmation email. Past these, people get one after all.
+  ADDED_PER_DAY = 3
+  ADDED_PER_DOMAIN_HOUR = 20
+  ADDED_PER_MAIL_SERVICE_HOUR = 100
+  MAIL_SERVICES = %w[gmail.com googlemail.com outlook.com hotmail.com live.com msn.com yahoo.com ymail.com aol.com icloud.com me.com mac.com
+    proton.me protonmail.com gmx.com gmx.net gmx.de web.de comcast.net].freeze
 
   LINK_WORKS_FOR = 7.days
   KEEP_UNCONFIRMED_FOR = 30.days
@@ -59,8 +68,15 @@ class Signup < ApplicationRecord
   scope :due, ->(now = Time.current) { where(next_try_at: ..now) }
 
   generates_token_for :confirmation
+  # The page that checks for bots.
+  generates_token_for :check, expires_in: 1.hour
 
-  before_validation { self.mailbox_digest = self.class.mailbox_digest(email) if email }
+  before_validation do
+    if email
+      self.mailbox_digest = self.class.mailbox_digest(email)
+      self.domain_digest = self.class.digest("signup-domain:#{domain}")
+    end
+  end
 
   validates :state, inclusion: {in: STATES}
   validates :block_reason, inclusion: {in: BLOCK_REASONS.keys}, allow_nil: true
@@ -96,11 +112,15 @@ class Signup < ApplicationRecord
         local = local.delete(".")
         domain = "gmail.com"
       end
-      OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, "signup-mailbox:#{local}@#{domain}")
+      digest("signup-mailbox:#{local}@#{domain}")
     end
+
+    def digest(text) = OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, text)
   end
 
   STATES.each { |name| define_method("#{name}?") { state == name } }
+
+  def domain = email.to_s.split("@").last.to_s.strip.downcase
 
   def confirmation_token = generate_token_for(:confirmation)
 

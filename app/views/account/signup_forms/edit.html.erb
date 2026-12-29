@@ -13,6 +13,7 @@
   row = "flex items-center gap-3 px-3 py-2 mb-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-[14px] text-zinc-700 dark:text-zinc-300"
   seg = "inline-flex rounded-md border border-zinc-300 dark:border-zinc-700 overflow-hidden"
   segment = "px-3 py-1.5 text-[13px] font-medium text-zinc-600 dark:text-zinc-400 cursor-pointer aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-950 dark:aria-pressed:text-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700 dark:has-[:checked]:bg-orange-950 dark:has-[:checked]:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-orange-600"
+  afterwards = form.confirmation_required ? "After they confirm" : "After they sign up"
   after = params[:after].presence_in(%w[message url]) || (form.redirect_url ? "url" : "message")
 %>
 <div class="max-w-[1120px] mx-auto px-4 sm:px-8 pt-14 pb-24"
@@ -104,7 +105,24 @@
         <div class="<%= head %>"><h2 class="<%= h2 %>">Confirmation email</h2>
           <%= form.confirmation_required ? status_pill("success", label: "On") : status_pill("neutral", label: "Off") %></div>
         <div class="p-4 space-y-5">
-          <p class="text-[14px] text-zinc-600 dark:text-zinc-400">People are added when they press the button in this email. It keeps fake and mistyped addresses off your list.</p>
+          <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <% if form.confirmation_required %>
+              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">People are added when they press the button in this email. It keeps fake and mistyped addresses off your list.<%= " #{SignupForm::CONFIRMATION_STAYS}" unless form.confirmation_can_be_off? %></p>
+              <% if form.confirmation_can_be_off? %>
+                <%= button_tag "Turn off", form: "signup_form", name: "then", value: "confirmation_off", class: "button-secondary button-smaller shrink-0", aria: {label: "Turn off the confirmation email"},
+                      data: {turbo_confirm: "Turn off the confirmation email? Mistyped and fake addresses will get on your list, and people can sign up somebody else. If too many of your emails bounce or are marked as spam, Amazon can stop all of your email."} %>
+              <% end %>
+            <% else %>
+              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">New people are added right away. This email only goes to the ones we aren't sure about.</p>
+              <%= button_tag "Turn on", form: "signup_form", name: "then", value: "confirmation_on", class: "button-secondary button-smaller shrink-0", aria: {label: "Turn on the confirmation email"} %>
+            <% end %>
+          </div>
+          <% unless form.confirmation_required %>
+            <div class="px-4 py-3 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-[14px] text-amber-800 dark:text-amber-200">
+              <p>Nobody checks that an address belongs to the person who typed it. If too many emails bounce or are marked as spam, we turn this email back on and tell you.</p>
+              <p class="mt-2">People you already have, also those who unsubscribed, stay as they are. They can't come back through this form.</p>
+            </div>
+          <% end %>
           <div>
             <%= label_tag "signup_form_public_name", class: lbl do %>What they sign up for <span class="text-zinc-500 dark:text-zinc-400 font-normal text-[11px]">(optional)</span><% end %>
             <%= f.text_field :public_name, maxlength: 60, placeholder: "the Sunday notes", class: input %>
@@ -121,10 +139,10 @@
       </section>
 
       <section class="<%= card %>">
-        <div class="<%= head %>"><h2 class="<%= h2 %>">After they confirm</h2></div>
+        <div class="<%= head %>"><h2 class="<%= h2 %>"><%= afterwards %></h2></div>
         <div class="p-4 space-y-5">
           <fieldset>
-            <legend class="sr-only">What happens after they confirm</legend>
+            <legend class="sr-only"><%= afterwards %></legend>
             <div class="<%= seg %>">
               <% {"message" => "Show a message", "url" => "Send to a web page"}.each do |value, text| %>
                 <label class="<%= segment %>"><%= radio_button_tag :after, value, after == value, class: "sr-only", data: {action: "signup-form#showAfter"} %><%= text %></label>
@@ -160,7 +178,7 @@
                 <% if sequences.empty? %>
                   There's no sequence for forms yet. <%= link_to "Make one", new_account_team_sequence_path(form.team, trigger: "form"), class: "text-orange-700 dark:text-orange-400 underline" %> with the trigger "Signs up with a form".
                 <% else %>
-                  It starts when they confirm.<%= " Your send window is on, so an email due outside it goes out when it opens." if form.team.send_window_enabled? %>
+                  It starts when they <%= form.confirmation_required ? "confirm" : "sign up" %>.<%= " Your send window is on, so an email due outside it goes out when it opens." if form.team.send_window_enabled? %>
                 <% end %>
               </p>
             </div>
@@ -234,7 +252,7 @@
       <section class="<%= card %> overflow-hidden" aria-label="Preview">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
           <div class="<%= seg %>" role="group" aria-label="What to preview">
-            <% {"page" => "Page", "email" => "Confirmation email", "done" => "After they confirm"}.each do |tab, text| %>
+            <% {"page" => "Page", "email" => "Confirmation email", "done" => afterwards}.each do |tab, text| %>
               <button type="button" data-action="signup-form#tab" data-signup-form-name-param="<%= tab %>" aria-pressed="<%= tab == "page" %>" class="<%= segment %>"><%= text %></button>
             <% end %>
           </div>

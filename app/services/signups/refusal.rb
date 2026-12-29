@@ -20,7 +20,11 @@ module Signups
         row.update!(reason: REASON) if row.reason == "repeated_soft_bounce"
         # Taking the address off the list later must not bring the emails back.
         @address.subscribers.select(&:subscribed).each { it.update!(subscribed: false, unsubscribed_at: Time.current) }
-        @signup.block!(REASON) unless @signup.confirmed? || @signup.added?
+        if @signup.confirmed? || @signup.added?
+          @signup.update!(block_reason: REASON)
+        else
+          @signup.block!(REASON)
+        end
       end
       @signup.signup_form.tell_admins_about_refusals
     end
