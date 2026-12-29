@@ -4,6 +4,13 @@ en:
       _:
       # 🚅 super scaffolding will insert new fields above this line.
   activerecord:
+    errors:
+      models:
+        membership:
+          attributes:
+            base:
+              only_admin_of_paying_team: "%{name} is the only admin of %{team}, which has a subscription. Make someone else an admin first. Connected apps don't count."
+              billing_not_checked: "We couldn't check this team's subscription, so nothing was changed. Please try again in a few minutes."
     attributes:
       membership:
         _:

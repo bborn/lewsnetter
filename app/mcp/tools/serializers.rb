@@ -77,6 +77,9 @@ module Mcp
           sender_address_id: c.sender_address_id,
           scheduled_for: c.scheduled_for&.iso8601,
           unscheduled_reason: c.unscheduled_reason,
+          resume_at: c.resume_at&.iso8601,
+          spread_over_days: c.spread_over_days?,
+          between_parts: c.between_parts?,
           sent_at: c.sent_at&.iso8601,
           created_at: c.created_at.iso8601,
           updated_at: c.updated_at.iso8601

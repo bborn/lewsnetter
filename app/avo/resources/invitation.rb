@@ -14,7 +14,7 @@ class Avo::Resources::Invitation < Avo::BaseResource
     field :id, as: :id
     field :email, as: :text
     field :team, as: :belongs_to
-    field :from_membership, as: :belongs_to
+    field :inviter, as: :belongs_to
     field :membership, as: :has_one
     field :uuid, as: :text
   end

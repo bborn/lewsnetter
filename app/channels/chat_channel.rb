@@ -21,17 +21,26 @@
 #   {type: "approval_decided",  tool_call_id, approved}               — the card's buttons go
 #   {type: "turn_start"}                                              — editor chats only
 #   {type: "turn_end",       stopped, limit}                          — editor chats only
-#   {type: "error",          html}                                    — turn-level failure
+#   {type: "error",          html, message, content}                  — the message wasn't taken; content goes back in the box
 #
 # A chat about an email (EmailBlocks::EditorChat) runs the same way in the
 # email editor, which draws the conversation itself. It gets plain text
 # (`content`, `summary`) in place of the `html`, and `ok` with each tool_result.
-# Action Cable delivers broadcasts on several threads, so they can overtake
-# each other. Each carries its `turn` and its place in it, `n`, to sort by.
+#
+# Action Cable delivers broadcasts on several threads, so events can overtake
+# each other. Each carries its `turn` and its place in that turn, `n`, and the
+# page puts them back in order (app/javascript/chat_events.js).
 class ChatChannel < ApplicationCable::Channel
   # What the model gets in place of a declined call's result.
   DECLINED_NOTE = "The user declined this call, so it did not run."
   MOVED_ON_NOTE = "The user sent a new message instead of approving this call, so it did not run."
+
+  MAX_LENGTH = 8_000
+  BUSY = {
+    chat: "This chat is still working on the last message. Wait for it to finish, then send this again.",
+    person: "You already have #{Chats::Turns::PER_PERSON} chats working on something. Wait for one to finish, then send this again.",
+    everyone: "The agent is busy right now. Try again in a minute."
+  }.freeze
 
   # The stream a chat broadcasts on: "chat:<GlobalID>". Don't hand the chat
   # itself to stream_for/broadcast_to. ruby_llm 2 makes acts_as_chat records
@@ -58,31 +67,15 @@ class ChatChannel < ApplicationCable::Channel
 
     content = data["content"].to_s
     return if content.blank?
+    return refuse("That message is too long. Keep it under #{MAX_LENGTH.to_fs(:delimited)} characters.", content) if content.length > MAX_LENGTH
 
-    unless ::Llm::Configuration.current.usable?
-      user_msg = @chat.messages.create!(role: "user", content: content)
-      broadcast_full_message(user_msg)
-      not_configured = @chat.messages.create!(
-        role: "assistant",
-        content: "LLM not configured. Set credentials.llm.api_key (or ANTHROPIC_API_KEY) and restart."
-      )
-      broadcast_full_message(not_configured)
-      return
-    end
-
-    run_turn(new_message: true) do |on_chunk|
-      # ruby_llm takes no new message while a call waits for an answer, so
-      # treat the message as the user moving on.
-      decline_pending_approvals(MOVED_ON_NOTE)
-      content = editor.request(content, selected: data["selected"], context: tool_context) if editor
-      @chat.ask(content, &on_chunk)
-    end
-  rescue => e
-    turn_failed(e)
+    full = Chats::Turns.run(@chat) { take_turn(content, selected: data["selected"]) }
+    refuse(BUSY.fetch(full), content) if full
   end
 
   # Stops the turn that is running, from this socket or another. What it
-  # already changed stays.
+  # already changed stays. Not one of Chats::Turns, or it would wait for the
+  # turn it is there to stop.
   def stop
     @chat.cancel if still_authorized?
   end
@@ -113,20 +106,64 @@ class ChatChannel < ApplicationCable::Channel
     false
   end
 
+  def take_turn(content, selected:)
+    start_turn
+
+    unless ::Llm::Configuration.current.usable?
+      user_msg = @chat.messages.create!(role: "user", content: content)
+      broadcast_full_message(user_msg)
+      not_configured = @chat.messages.create!(
+        role: "assistant",
+        content: "LLM not configured. Set credentials.llm.api_key (or ANTHROPIC_API_KEY) and restart."
+      )
+      broadcast_full_message(not_configured)
+      return
+    end
+
+    run_turn(new_message: true) do |on_chunk|
+      # ruby_llm takes no new message while a call waits for an answer, so
+      # treat the message as the user moving on.
+      decline_pending_approvals(MOVED_ON_NOTE)
+      content = editor.request(content, selected: selected, context: tool_context) if editor
+      @chat.ask(content, &on_chunk)
+    end
+  rescue => e
+    turn_failed(e)
+  end
+
+  # Only this page hears of it, and gets the message back to send again.
+  def refuse(why, content = nil)
+    transmit({type: "error", message: why, content: content&.first(MAX_LENGTH * 2), html: %(<div class="text-rose-700 text-sm" role="alert">#{ERB::Util.html_escape(why)}</div>)})
+  end
+
   # Records the user's answer to one pending call and carries the turn on.
   # The tool's ability is checked again when the call runs (Base#invoke).
-  def decide(data, approved:)
+  def decide(data, approved:, &answer)
     return unless still_authorized?
 
     question = pending_approvals.find { |q| q.id == data["tool_call_id"].to_s }
     # Already answered, e.g. by a second click or in another tab.
     return if question.nil?
 
+    full = Chats::Turns.run(@chat) { carry_on(question, approved, &answer) }
+    return unless full
+
+    refuse(BUSY.fetch(full))
+    # The page took the buttons away when one was pressed.
+    transmit(approval_request(question))
+  end
+
+  def carry_on(question, approved)
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
     run_turn(new_message: false) { |on_chunk| @chat.complete(&on_chunk) }
   rescue => e
     turn_failed(e)
+  end
+
+  def approval_request(question)
+    shown = editor ? {summary: Chats::ToolAdapter.approval_summary(question.tool_call, context: tool_context)} : {html: render_approval_html(question)}
+    {type: "approval_request", tool_call_id: question.id, **shown}
   end
 
   def turn_failed(error)
@@ -153,7 +190,6 @@ class ChatChannel < ApplicationCable::Channel
   # user. `new_message` is false when an approval resumes the turn, so the
   # last user message isn't broadcast twice.
   def run_turn(new_message:)
-    @turn, @event_number = SecureRandom.hex(4), 0 if new_message || @turn.nil?
     @steps = 0
     ctx = tool_context
     tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
@@ -168,13 +204,7 @@ class ChatChannel < ApplicationCable::Channel
 
     yield method(:broadcast_chunk)
 
-    if editor
-      editor.waiting.each { |ask| broadcast(type: "approval_request", tool_call_id: ask[:id], summary: ask[:text]) }
-    else
-      pending_approvals.each do |question|
-        broadcast(type: "approval_request", tool_call_id: question.id, html: render_approval_html(question))
-      end
-    end
+    pending_approvals.each { |question| broadcast(approval_request(question)) }
   rescue RubyLLM::CancelledError
     stopped = true
   ensure
@@ -221,8 +251,16 @@ class ChatChannel < ApplicationCable::Channel
     @user_message_broadcast = user_message_broadcast
   end
 
+  # Numbers the events that follow from 0. Answering an approval carries on the
+  # turn it belongs to.
+  def start_turn
+    @turn = SecureRandom.hex(4)
+    @event_number = -1
+  end
+
+  # The team as it is now. What it may use can change while a chat is open.
   def tool_context
-    Mcp::Tool::Context.new(user: @chat.user, team: @chat.team, turn: (@turn if editor))
+    Mcp::Tool::Context.new(user: @chat.user, team: Team.find(@chat.team_id), turn: (@turn if editor))
   end
 
   # Wire ruby_llm callbacks to ActionCable broadcasts. The before_/after_
@@ -303,11 +341,8 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   def broadcast(payload)
-    if @turn && editor
-      payload = payload.merge(turn: @turn, n: @event_number)
-      @event_number += 1
-    end
-    ChatChannel.broadcast_to(self.class.stream_key(@chat), payload.merge(chat_id: @chat.id))
+    start_turn if @turn.nil?
+    ChatChannel.broadcast_to(self.class.stream_key(@chat), payload.merge(chat_id: @chat.id, turn: @turn, n: @event_number += 1))
   end
 
   def render_message_html(message)

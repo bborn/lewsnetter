@@ -35,12 +35,13 @@ export class Editor {
     this.state = {
       selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
       left: page.agent.ready ? "agent" : "add", right: "design", sheet: null, html: "", issues: [], images: page.images, uploading: 0,
-      save: {status: "saved"}, conflict: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
+      save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }
     this.canvas = new Canvas(this, mjml)
     this.autosave = new Autosave({
       url: page.urls.save, token: csrf(), revision: page.email.revision,
       content: () => saveable(this.doc), takeIn: (newer) => this.takeIn(newer),
+      onReply: (reply) => this.planned(reply),
       onStatus: (status, detail) => this.update({save: {status, ...detail}, conflict: status === "conflict" ? detail : null}),
       reloadToken: async () => { const reply = await fetch(location.href, {credentials: "same-origin"}); return reply.redirected ? null : csrf(new DOMParser().parseFromString(await reply.text(), "text/html")) }
     })
@@ -322,6 +323,13 @@ export class Editor {
   async variables() { return this.variableList ||= fetch(this.urls.variables, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : Promise.reject(r)).catch(() => { this.variableList = null; return [] }) }
 
   /* ---------- Saving and leaving ---------- */
+
+  // Each save says whether the email is still scheduled.
+  planned({status, scheduledFor}) {
+    if (!status || (status === this.page.status && scheduledFor === this.page.scheduledFor)) return
+    const was = this.page.scheduledFor; Object.assign(this.page, {status, scheduledFor})
+    this.update({offSchedule: status === "draft" ? was || this.state.offSchedule : null})
+  }
 
   // The other version replaces this one as a normal change, so undo brings
   // this one back.

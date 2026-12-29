@@ -1,0 +1,22 @@
+<div class="text-center">
+  <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 mb-3">Unsubscribe</div>
+
+  <h1 class="text-[28px] sm:text-[32px] font-semibold tracking-tight text-zinc-900 mb-4 leading-tight">
+    Stop emails from <%= @unsubscribe_team_name.presence || t('application.name') %>?
+  </h1>
+
+  <p class="text-zinc-600 leading-relaxed mb-8 max-w-md mx-auto">
+    <span class="font-medium text-zinc-900 break-words"><%= @subscriber.email %></span>
+    will be removed from <%= @unsubscribe_team_name.presence || t('application.name') %>'s mailing list.
+  </p>
+
+  <%# Without Turbo, which ignores an answer that isn't a redirect. No token:
+      a mail app posts here without one, so it isn't checked. %>
+  <%= form_with url: unsubscribe_path(params[:token]), authenticity_token: false, data: {turbo: false} do %>
+    <button type="submit" class="button">Unsubscribe</button>
+  <% end %>
+
+  <p class="text-sm text-zinc-500 mt-8">
+    If you want to keep getting them, just close this page.
+  </p>
+</div>

@@ -121,6 +121,7 @@ class Segment < ApplicationRecord
   # the legacy predicate column in sync so Segment#applies_to (used by
   # SendCampaignJob and the MCP segment tools) keeps working unchanged.
   before_save :compile_rules_to_predicate, if: -> { @rules_changed }
+  after_update { campaigns.cancel_automatic_resumes! if saved_change_to_definition? }
   def compile_rules_to_predicate
     return if rules.blank?
     sql = Segments::PredicateCompiler.new(rules, team: team).to_sql

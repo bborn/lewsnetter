@@ -85,7 +85,7 @@ suppress_optionality_marker = other_options[:suppress_optionality_marker] || is_
               marker — `ml-1` alone collapses on inline-span runs in some
               browsers so the label text glues to the marker. %>
           <%= form.label method, class: 'block', for: options[:id] do %>
-            <%= label&.html_safe %><span class="ml-1 text-xs font-normal text-base-400 dark:text-base-500">&nbsp;(optional)</span>
+            <%= label&.html_safe %><span class="ml-1 text-xs font-normal text-base-500 dark:text-base-400">&nbsp;(optional)</span>
           <% end %>
         <% end %>
       <% end %>

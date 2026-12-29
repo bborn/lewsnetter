@@ -16,8 +16,7 @@ module EmailBlocks
       {
         id: @campaign.id,
         email: self.class.email(@campaign),
-        status: @campaign.status,
-        scheduledFor: @campaign.scheduled? ? @campaign.scheduled_for&.iso8601 : nil,
+        **self.class.plan(@campaign),
         from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
         brand: EmailBlocks.brand_for(@team),
         kit: BrandPage.kit(BrandKit.for(@team)),
@@ -60,6 +59,12 @@ module EmailBlocks
         preheader: campaign.preheader.to_s,
         body_blocks: campaign.body_blocks
       }
+    end
+
+    # Whether and when it goes out. Editing a scheduled email makes it a draft
+    # again (Campaign), so each save answers with this too.
+    def self.plan(campaign)
+      {status: campaign.status, scheduledFor: (campaign.scheduled_for&.iso8601 if campaign.scheduled?)}
     end
 
     private

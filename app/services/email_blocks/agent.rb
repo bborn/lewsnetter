@@ -26,7 +26,7 @@ module EmailBlocks
     def restyle(look, patch) = ask(action: "restyle", look: look, patch: patch).fetch("look")
 
     def ask(request)
-      reply = Worker.instance.call(request)
+      reply = Compiler.call(request, source: request[:doc] || request)
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
       raise Error, problems if problems.any?
       reply

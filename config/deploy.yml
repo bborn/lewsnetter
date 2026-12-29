@@ -131,6 +131,9 @@ env:
     # who hit the app subdomain back here. Self-hosters on a single host
     # leave it unset and the landing renders on that host, with no bounce.
     MARKETING_BASE_URL: "https://lewsnetter.dev"
+    # Any host other than these, MARKETING_BASE_URL and the teams' link hosts gets
+    # a 404. See docs/self-hosting.md.
+    ALLOWED_HOSTS: "app.lewsnetter.dev"
     # DNS CNAME target tenants point their branded unsubscribe/tracking
     # subdomain at (shown in the Email Sending setup UI). Must be a DNS-only
     # / grey-cloud host that resolves straight to the origin — see the proxy
@@ -158,11 +161,11 @@ env:
     # or a stateless Streamable-HTTP transport — before scaling web concurrency.
     WEB_CONCURRENCY: "1"
     # ── OPTIONAL: Cloudflare R2 backup (Litestream) ───────────────────────
-    # R2 is OPT-IN. Setting LITESTREAM_REPLICA_BUCKET is the single switch
-    # that turns on R2 for both Litestream DB backups AND Active Storage
-    # uploads — bin/docker-entrypoint gates the litestream restore/replicate
-    # on this var, and config/environments/production.rb routes Active Storage
-    # to R2 when it's present (else to the /rails/storage volume).
+    # R2 is OPT-IN. Setting LITESTREAM_REPLICA_BUCKET turns on Litestream DB
+    # backups — bin/docker-entrypoint gates the litestream restore/replicate
+    # on this var. It does NOT move uploads: those go to R2 only with keys of
+    # their own (UPLOADS_* settings or credentials, see docs/self-hosting.md),
+    # else to the /rails/storage volume.
     #
     # For a MINIMAL, volume-only deploy (no Cloudflare account needed),
     # DELETE these three lines — SQLite + uploads then live entirely on the
@@ -192,7 +195,9 @@ env:
     # config/routes.rb). Flip to "false" to disable signups again.
     LEWSNETTER_PUBLIC_SIGNUPS: "true"
   secret:
-    # Required for any deploy.
+    # Leave it empty in .kamal/secrets to run without the credentials file,
+    # and list the secrets that replace it here. See "Running without the
+    # credentials file" in docs/self-hosting.md.
     - RAILS_MASTER_KEY
     - STRIPE_PUBLISHABLE_KEY
     - STRIPE_SECRET_KEY

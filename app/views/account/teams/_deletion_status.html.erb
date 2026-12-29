@@ -1,0 +1,13 @@
+<%# How a delete that runs in DeleteTeamJob is going. Pass reload: true on a
+    page that still exists once the team is gone. %>
+<% if team.deleting? %>
+  <div class="mb-6 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-5" role="status" <% if local_assigns[:reload] %>data-controller="reload"<% end %>>
+    <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400 mb-2"><%= t("account.teams.deletion.deleting") %></div>
+    <p class="text-sm text-zinc-700 dark:text-zinc-300"><%= t("account.teams.deletion.in_progress") %></p>
+  </div>
+<% elsif team.deletion_failure %>
+  <div class="mb-6 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 p-5" role="alert">
+    <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-rose-700 dark:text-rose-400 mb-2"><%= t("account.teams.deletion.not_deleted") %></div>
+    <p class="text-sm text-zinc-700 dark:text-zinc-300"><%= team.deletion_failure %></p>
+  </div>
+<% end %>

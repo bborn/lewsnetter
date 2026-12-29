@@ -40,6 +40,7 @@ module Mcp
           kit = ::BrandKit.find_by(team: context.team) || ::BrandKit.new(team_id: context.team.id)
           kit.assign_attributes(arguments.slice(*WORDS))
           look = arguments.except(*WORDS)
+          within_size("look", look)
           kit.look = by_the_rules { EmailBlocks::Agent.restyle(kit.look, look.deep_stringify_keys) } if look.any?
           # Checked before the save opens a transaction, because the rules run in Node.
           refuse(kit.errors.full_messages) unless kit.valid? && kit.save

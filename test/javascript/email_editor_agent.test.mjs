@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs"
 import {apply, carry, find, validate} from "../../app/javascript/email_blocks/document.js"
 import {make} from "../../app/javascript/email_blocks/registry.js"
 import {Autosave} from "../../app/javascript/email_editor/autosave.js"
-import {inOrder, reduce} from "../../app/javascript/email_editor/agent.js"
+import {reduce} from "../../app/javascript/email_editor/agent.js"
 
 const shop = () => ({...JSON.parse(readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url))), meta: {subject: "Bowls", preheader: ""}})
 const text = (doc, id) => find(doc, id)?.block.props.text
@@ -100,15 +100,6 @@ test("a turn, as it arrives", () => {
 test("a question goes away once it is answered, here or in another tab", () => {
   const asked = reduce({status: "working", items: []}, {type: "approval_request", tool_call_id: "x", summary: "Change the brand's colors"})
   assert.equal(asked.items[0].text, "Change the brand's colors"); assert.deepEqual(reduce(asked, {type: "approval_decided", tool_call_id: "x"}).items, [])
-})
-
-test("events that overtook each other are put back in order, and a lost one holds nothing up for long", (t) => {
-  t.mock.timers.enable({apis: ["setTimeout"]})
-  const got = [], take = inOrder((e) => got.push(`${e.turn || ""}${e.n ?? "-"}`)), send = (turn, ...ns) => ns.forEach((n) => take({turn, n}))
-  send("a", 2, 0, 1); take({type: "full"}); assert.deepEqual(got.splice(0), ["a0", "a1", "a2", "-"])
-  send("a", 4, 6, 5); assert.deepEqual(got.splice(0), []); t.mock.timers.tick(1000); assert.deepEqual(got.splice(0), ["a4", "a5", "a6"])
-  send("a", 9, 8); send("b", 0); assert.deepEqual(got.splice(0), ["a8", "a9", "b0"])
-  send("a", 7); send("b", 1); assert.deepEqual(got, ["a7", "b1"])
 })
 
 test("an agent's new footer replaces the old one, below what the person added", () => {

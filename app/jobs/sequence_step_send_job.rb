@@ -15,13 +15,24 @@
 # outside the allowed weekdays/hours, in the recipient's time zone, goes back
 # to wait for the next allowed slot without sending.
 #
+# One enrollment gets each step's email at most once. If it has gone out, or may
+# have (SES didn't answer, or the worker died), the person moves on as if it
+# had been sent, whatever failed afterwards.
+#
 # When SesSender refuses the email (no SES, no unsubscribe link, no postal
-# address), the step waits and is tried again every RETRY_DELAY without using
+# address, SES turning the whole account away), the step waits and is tried again every RETRY_DELAY without using
 # up an attempt, so people aren't dropped while the team fixes it. The reason
 # goes on the step, and the sequence shows it. The previous step's action goes
 # back to waiting too, so a click or goal in the meantime still counts.
+#
+# Pace: SequenceDispatchJob hands out what the AWS account can send. If a
+# campaign takes the slots first, the step goes back to the next tick, so it
+# doesn't keep a worker waiting. While the account is on hold (Ses::Pace: SES
+# turned it away, or doesn't answer), its steps stay due and wait for the
+# dispatcher to hand them out again. When the hold runs out one of them goes
+# first, so that turn is taken last, by a step that nothing else keeps back.
 class SequenceStepSendJob < ApplicationJob
-  queue_as :default
+  queue_as :sequences
 
   MAX_ATTEMPTS = 3
   RETRY_DELAY = 1.hour
@@ -51,6 +62,20 @@ class SequenceStepSendJob < ApplicationJob
     end
 
     step = sequence.steps[step_index]
+    pace = Ses::Pace.for(sequence.team)
+    return wait_for_gap!(enrollment_id, claimed_until, now) if step && pace&.crowded?
+
+    # An earlier try got as far as SES and then something failed: the worker
+    # died, or the database was busy. Its claim has run out, so clear up its
+    # row and carry on from there. Someone who enrolls again gets it again.
+    if step
+      earlier = step.campaign.deliveries.where(subscriber_id: subscriber.id)
+      earlier.in_progress.settle_interrupted!
+      if (sent = earlier.may_have_arrived.where(created_at: enrollment.enrolled_at..).order(:id).last)
+        tag_after_interruption(subscriber, step)
+        return move_on(enrollment_id, step, claimed_until: claimed_until, at: now, sent_at: sent.created_at)
+      end
+    end
 
     # Outside the team's send window (weekend, night): hold the step until
     # the next allowed slot. Covers rows queued before the window was set.
@@ -98,19 +123,22 @@ class SequenceStepSendJob < ApplicationJob
       end
     end
 
+    send = -> { SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber]) }
     result = begin
-      SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
+      pace ? pace.unless_held(now, &send) : send.call
     rescue
       gap.release(claim, [subscriber.id]) if claim
       raise
     end
 
-    if Array(result.refused).any?
+    # Nil: the account is on hold, and this step wasn't the one to go first.
+    if result.nil? || Array(result.refused).any?
       gap.release(claim, [subscriber.id]) if claim
-      step.update_columns(sending_blocked_reason: result.refusal)
       # Not if a step was removed meanwhile: that moves the numbering.
       SequenceEnrollment.where(id: enrollment_id, next_send_at: claimed_until, current_step: step_index)
         .update_all(pending_action)
+      return wait_for_hold!(enrollment_id, claimed_until, step, pace, now) if result.nil? || pace&.reload&.held?
+      step.update_columns(sending_blocked_reason: result.refusal)
       return wait_for_gap!(enrollment_id, claimed_until, now + RETRY_DELAY)
     end
     step.update_columns(sending_blocked_reason: nil) if step.sending_blocked_reason && result.message_ids.any?
@@ -119,11 +147,11 @@ class SequenceStepSendJob < ApplicationJob
     if result.suppressed.none? && result.failed.none?
       bump_last_contacted!(subscriber, now)
       add_sent_tag!(subscriber, step.sent_tag) if step.sent_tag
-    elsif claim
+    elsif claim && result.unconfirmed.none?
       gap.release(claim, [subscriber.id])
     end
 
-    record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now)
+    record_result(enrollment_id, step, result, claimed_until: claimed_until, at: now, pending_action: pending_action, step_index: step_index)
   end
 
   private
@@ -132,7 +160,24 @@ class SequenceStepSendJob < ApplicationJob
   # after the lease, or have a step removed under it before we get back. Only
   # move it on from what it is now, and only while the claim is still ours
   # (leaving the sequence clears next_send_at, so that ends the claim too).
-  def record_result(enrollment_id, step, result, claimed_until:, at:)
+  def record_result(enrollment_id, step, result, claimed_until:, at:, pending_action:, step_index:)
+    return move_on(enrollment_id, step, claimed_until: claimed_until, at: at) if result.unconfirmed.any?
+
+    move_on(enrollment_id, step, claimed_until: claimed_until, at: at) do |enrollment|
+      if result.suppressed.any?
+        enrollment.suppress!(at: at)
+      elsif result.failed.any?
+        # Not if a step was removed meanwhile: that moves the numbering.
+        pending_action = {} unless enrollment.current_step == step_index
+        handle_failure(enrollment, result.failed.first[:error], at, pending_action)
+      end
+    end
+  end
+
+  # On to the next step, unless the block returns something: then it has
+  # already decided what happens to this enrollment. `sent_at` is when the email
+  # went out, if that was an earlier try: a click or goal since then counts.
+  def move_on(enrollment_id, step, claimed_until:, at:, sent_at: at)
     SequenceEnrollment.transaction do
       enrollment = SequenceEnrollment.lock.find_by(id: enrollment_id, next_send_at: claimed_until)
       next if enrollment.nil?
@@ -141,12 +186,8 @@ class SequenceStepSendJob < ApplicationJob
         # Removing the step already left current_step on the one after it.
         enrollment.current_step -= 1
         enrollment.advance!(at: at)
-      elsif result.suppressed.any?
-        enrollment.suppress!(at: at)
-      elsif result.failed.any?
-        handle_failure(enrollment, result.failed.first[:error], at)
-      else
-        enrollment.await_action!(step, enrollment.current_step, at: at)
+      elsif !(block_given? && yield(enrollment))
+        enrollment.await_action!(step, enrollment.current_step, at: sent_at)
         enrollment.advance!(at: at)
       end
     end
@@ -159,15 +200,30 @@ class SequenceStepSendJob < ApplicationJob
       .update_all(next_send_at: until_time, updated_at: Time.current)
   end
 
-  def handle_failure(enrollment, error, now)
+  # Stays due. SequenceDispatchJob hands it out again when the hold is over.
+  def wait_for_hold!(enrollment_id, claimed_until, step, pace, now)
+    step.update_columns(sending_blocked_reason: pace.hold_reason) if pace.hold_reason
+    wait_for_gap!(enrollment_id, claimed_until, now)
+  end
+
+  # The previous step's action goes back to waiting along with the step.
+  def handle_failure(enrollment, error, now, pending_action)
     attempts = enrollment.attempts + 1
     Rails.logger.warn("[SequenceStepSendJob] enrollment=#{enrollment.id} attempt=#{attempts}: #{error}")
     if attempts >= MAX_ATTEMPTS
       enrollment.update!(attempts: attempts)
       enrollment.exit!("send_failed", at: now)
     else
-      enrollment.update!(attempts: attempts, next_send_at: now + RETRY_DELAY)
+      enrollment.update!(attempts: attempts, next_send_at: now + RETRY_DELAY, **pending_action)
     end
+    true
+  end
+
+  # The tag may be what failed, and it must not keep the person on this step.
+  def tag_after_interruption(subscriber, step)
+    add_sent_tag!(subscriber, step.sent_tag) if step.sent_tag
+  rescue => e
+    Rails.logger.error("[SequenceStepSendJob] couldn't tag subscriber=#{subscriber.id}: #{e.class}: #{e.message}")
   end
 
   def add_sent_tag!(subscriber, tag)

@@ -8,6 +8,8 @@ module Mcp
       extend ActiveSupport::Concern
 
       ID = {type: "integer", description: "The campaign's id. An email made of blocks is a campaign, so campaigns_send_test and the other campaigns_* tools take the same id."}.freeze
+      # The most an email can be, as in app/javascript/email_blocks/document.js.
+      MAX_BYTES = 500_000
       LOOK = {
         colors: {type: "object", description: "By role: primary, accent, ink (text), muted (quiet text), paper, tint, canvas (behind the email), line. Each a hex color like #23408e. Dark mode follows by itself."},
         fonts: {type: "object", description: "heading and body: Georgia, Helvetica or Courier New."},
@@ -27,6 +29,12 @@ module Mcp
         campaign = context.team.campaigns.find_by!(id: id)
         return campaign if campaign.body_blocks?
         raise Mcp::Tool::ArgumentError, "Campaign #{id} isn't made of blocks. Use campaigns_get and campaigns_update for it."
+      end
+
+      # Checked before anything goes to the one process that knows the rules, which
+      # every team's saves share.
+      def within_size(name, value)
+        refuse(["#{name}: must be under #{MAX_BYTES / 1000} KB"]) if JSON.generate(value).bytesize > MAX_BYTES
       end
 
       # Runs something that asks the block rules, and tells the agent what they said.

@@ -52,6 +52,14 @@ module Mcp
           assert_equal before, revision(@campaign)
         end
 
+        test "refuses too much before anything is worked out" do
+          swapping(EmailBlocks::Agent, :edit, ->(*) { raise "should not get this far" }) do
+            columns = Array.new(200) { Array.new(200) { {type: "divider"} } }
+            message = assert_raises(Mcp::Tool::ArgumentError) { edit({op: "insert", block: {type: "columns", columns: columns}}) }.message
+            assert_match(/ops: must be under 500 KB/, message)
+          end
+        end
+
         test "merge tags that can't work are refused" do
           message = assert_raises(Mcp::Tool::ArgumentError) { edit({op: "update", id: first_heading["id"], props: {text: "{% include 'secrets' %}"}}) }.message
           assert_match(/Nothing was changed/, message)

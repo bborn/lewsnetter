@@ -46,6 +46,7 @@ module Mcp
         )
 
         def call(arguments:, context:)
+          within_size("ops", arguments["ops"])
           campaign = find_email(context, arguments["id"])
           return changed_meanwhile(campaign) if arguments["revision"] != EmailBlocks::Autosave.revision(campaign)
 

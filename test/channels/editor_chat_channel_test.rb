@@ -119,6 +119,40 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     assert_equal 1, events.select { |e| e["type"] == "turn_start" }.map { |e| e["turn"] }.uniq.size, "the answer belongs to the same turn"
   end
 
+  test "the limits of every chat hold here, and stop works at any time" do
+    join
+    stub_replies tool_call(:brand_update, colors: {primary: "#0f6b4f"}), "Done."
+    perform :send_message, content: "Make our brand green"
+    pending = @chat.pending_questions.sole
+
+    long = "a" * (ChatChannel::MAX_LENGTH + 1)
+    perform :send_message, content: long
+    assert_equal ["error", long], transmissions.last.values_at("type", "content")
+
+    Chats::Turns.run(@chat) do
+      perform :send_message, content: "One more thing"
+      assert_equal ["error", "One more thing"], transmissions.last.values_at("type", "content")
+
+      perform :approve, tool_call_id: pending.id
+      assert_equal %w[error approval_request], transmissions.last(2).map { |t| t["type"] }
+      assert_equal pending.id, transmissions.last["tool_call_id"]
+      assert_match(/#0f6b4f/, transmissions.last["summary"])
+      refute transmissions.last.key?("html")
+      assert_nil BrandKit.find_by(team: @team), "the answer waits too"
+
+      refused = transmissions.size
+      perform :stop
+      assert_equal refused, transmissions.size
+    end
+
+    # The brand is this team's as it is now, not as it was when the chat opened.
+    Team.find(@team.id).update!(name: "Renamed")
+    perform :approve, tool_call_id: pending.id
+    assert_equal "#0f6b4f", BrandKit.find_by(team: @team).look.dig("colors", "primary")
+    result = JSON.parse(@chat.messages.where(role: "tool").last.content)
+    assert_equal "Renamed", result.dig("brand", "name")
+  end
+
   test "stop ends the turn, and what was changed stays" do
     join
     stub_replies edit("Changed"), "A long answer that someone stops halfway through", interval: 0.4

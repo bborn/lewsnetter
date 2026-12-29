@@ -78,6 +78,7 @@ h1,h2,p,ol,ul{margin:0}
 
 .stage{grid-area:stage;overflow:auto;padding:16px 24px 120px;position:relative;scrollbar-width:thin}
 .banner{position:sticky;top:0;z-index:6;max-width:700px;margin:0 auto 12px;background:#fff1f2;border:1px solid #fecdd3;color:#881337;border-radius:6px;padding:9px 12px;font-size:13px}
+.banner.note{background:var(--tint);border-color:#fed7aa;color:#7c2d12}
 .banner button,.banner a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .paper{width:700px;max-width:100%;margin:0 auto}
 .phone .paper{width:390px}

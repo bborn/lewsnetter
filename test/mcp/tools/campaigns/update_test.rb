@@ -39,6 +39,23 @@ module Mcp
           assert_equal "New", campaign.reload.subject
         end
 
+        test "an email that gets scheduled while an agent is changing it keeps its words" do
+          blocks = JSON.parse(file_fixture("email_blocks/shop.json").read)
+          campaign = @team.campaigns.create!(subject: "As seen", body_blocks: blocks)
+          # The tool has read a draft. A person schedules it before the tool saves.
+          read = @team.campaigns.find(campaign.id)
+          campaign.update_columns(status: "scheduled", scheduled_for: 1.day.from_now)
+          found = Object.new
+          found.define_singleton_method(:find_by!) { |**| read }
+          team = Object.new
+          team.define_singleton_method(:campaigns) { found }
+
+          assert_raises(Mcp::Tool::ArgumentError) do
+            Update.new.call(arguments: {"id" => campaign.id, "subject" => "New"}, context: Struct.new(:team).new(team))
+          end
+          assert_equal "As seen", campaign.reload.subject
+        end
+
         test "a failed campaign can still be edited before it is resumed" do
           campaign = @team.campaigns.create!(subject: "Typo", body_markdown: "Body", status: "failed")
 
@@ -96,6 +113,24 @@ module Mcp
           assert_raises(ActiveRecord::RecordInvalid) do
             Update.new.invoke(arguments: {"id" => @campaign.id, "subject" => ""}, context: @ctx)
           end
+        end
+
+        test "editing a scheduled campaign puts it back to draft" do
+          campaign = @team.campaigns.create!(subject: "Approved", body_markdown: "Approved body", status: "scheduled", scheduled_for: 1.day.from_now)
+
+          result = Update.new.invoke(arguments: {"id" => campaign.id, "body_markdown" => "Edited"}, context: @ctx)
+
+          campaign.reload
+          assert_equal "draft", campaign.status
+          assert_equal "draft", result[:campaign][:status]
+        end
+
+        test "changing only scheduled_for keeps a scheduled campaign scheduled" do
+          campaign = @team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+
+          Update.new.invoke(arguments: {"id" => campaign.id, "scheduled_for" => 3.days.from_now.iso8601}, context: @ctx)
+
+          assert_equal "scheduled", campaign.reload.status
         end
 
         test "rejects a scheduled_for that isn't a datetime as invalid arguments" do

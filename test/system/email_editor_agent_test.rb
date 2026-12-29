@@ -171,6 +171,32 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     wait_until { js("E.look.colors.primary") == "#112233" }
   end
 
+  test "words that arrive out of order are shown in order" do
+    chat = @campaign.chats.create!(team: @team, user: @user, model: RubyLLM::ActiveRecord::Model.first)
+    open_editor
+    stream = ChatChannel.broadcasting_for(ChatChannel.stream_key(chat))
+    wait_until { ActionCable.server.pubsub.send(:subscriber_map).instance_variable_get(:@subscribers).key?(stream) }
+    send_event = lambda do |n, **event|
+      ActionCable.server.broadcast(stream, {**event, chat_id: chat.id, turn: "a1", n: n})
+      sleep 0.1
+    end
+
+    send_event.call(1, type: "message_start", message_id: 1, role: "assistant")
+    send_event.call(0, type: "turn_start")
+    send_event.call(4, type: "chunk", message_id: 1, content_delta: "bowls ")
+    send_event.call(2, type: "chunk", message_id: 1, content_delta: "The ")
+    send_event.call(3, type: "chunk", message_id: 1, content_delta: "blue ")
+    assert_selector ".talk .says", text: /\AThe blue bowls\z/
+
+    send_event.call(7, type: "turn_end", stopped: false, limit: false)
+    send_event.call(6, type: "message_end", message_id: 1, content: "The blue bowls are back.")
+    send_event.call(5, type: "chunk", message_id: 1, content_delta: "are back.")
+    assert_selector ".talk .says", text: /\AThe blue bowls are back\.\z/, count: 1
+    assert_button "Send", disabled: :all
+    assert_no_button "Stop"
+    assert_empty errors_in_page
+  end
+
   test "stop ends a long answer, and the next message works" do
     stub_replies "One two three four five six seven eight nine ten eleven twelve thirteen fourteen", interval: 0.4
     open_editor

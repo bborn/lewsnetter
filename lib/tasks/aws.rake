@@ -13,6 +13,7 @@ namespace :aws do
     # Fetch the settings defined in `config/storage.yml`.
     Rails.application.eager_load!
     s3_config = Rails.configuration.active_storage.service_configurations.with_indifferent_access[:amazon]
+    abort "Uploads are on the local disk, so there is no bucket to set up." if s3_config.nil?
 
     # Create an S3 client
     s3_client = Aws::S3::Client.new(
