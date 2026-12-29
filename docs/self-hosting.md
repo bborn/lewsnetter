@@ -41,7 +41,7 @@ OK, you're self-hosting. Here's the walkthrough.
 
 Two container roles off one image: `web` and `worker`. SQLite on a Docker named volume.
 
-**Cloudflare R2 is optional.** Out of the box (no R2 setup), SQLite databases and Active Storage uploads live entirely on the persistent `lewsnetter_storage` volume and survive redeploys — zero Cloudflare account required. If you opt in, Litestream streams the DB files to Cloudflare R2 (or any S3-compatible target) so you can recover from a total server loss, and uploads move to R2 too. Opt in by setting `LITESTREAM_REPLICA_BUCKET` (+ credentials) — see the two paths in Step 4.
+**Cloudflare R2 is optional.** Out of the box (no R2 setup), SQLite databases and Active Storage uploads live entirely on the persistent `lewsnetter_storage` volume and survive redeploys — zero Cloudflare account required. If you opt in, Litestream streams the DB files to Cloudflare R2 (or any S3-compatible target) so you can recover from a total server loss. Opt in by setting `LITESTREAM_REPLICA_BUCKET` (+ credentials) — see the two paths in Step 4. Uploads are a separate switch: they move to R2 only when you give them their own keys (`UPLOADS_*`), and until then they stay on the volume, outside the Litestream backup.
 
 > The R2 backup path in the diagram above (the Litestream → R2 arrow) only exists when you enable it. The volume-only default stops at the SQLite-on-disk box.
 
@@ -109,6 +109,8 @@ Keep a copy somewhere safe, such as a password manager. If you lose the keys, th
 
 The file format + every required variable is documented in [`config/deploy.yml`](../config/deploy.yml). There are two paths — pick one.
 
+The `config/credentials.yml.enc` in this repo belongs to the hosted app and only its key opens it. You don't need that key. Follow [Running without the credentials file](#running-without-the-credentials-file) along with the path you pick, or replace the file with your own (delete it, then run `bin/rails credentials:edit`).
+
 ### Path A — Minimal (no R2, volume-only) — the default
 
 No Cloudflare R2 account needed. SQLite + uploads live on the persistent volume. Note the two `LITESTREAM_REPLICA_*` lines are still present but **left empty** — Kamal errors on a secret that's *missing* from this file, but an empty value is fine and keeps litestream dormant.
@@ -116,6 +118,7 @@ No Cloudflare R2 account needed. SQLite + uploads live on the persistent volume.
 ```sh
 cat > .kamal/secrets <<'EOF'
 KAMAL_REGISTRY_PASSWORD=$(gh auth token)
+# Only if you made your own credentials file. Otherwise leave it empty.
 RAILS_MASTER_KEY=$(cat config/master.key)
 
 # Cloudflare R2 backup is OFF — leave these empty (don't delete the lines).
@@ -157,9 +160,81 @@ LITESTREAM_REPLICA_ACCESS_KEY_ID=<r2-access-key>
 LITESTREAM_REPLICA_SECRET_ACCESS_KEY=<r2-secret-key>
 ```
 
-You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket, and (for Active Storage uploads on R2) add `cloudflare.r2_uploads.*` to your encrypted credentials (`bin/rails credentials:edit`). See `config/storage.yml`.
+You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket.
+
+This backs up the databases only. To keep uploaded files in R2 as well, set the five `UPLOADS_*` settings below, or add `cloudflare.r2_uploads` to your own encrypted credentials with `access_key_id`, `secret_access_key`, `bucket` and an `https://` `endpoint` (`email_media_bucket` is optional, `lewsnetter-email-media` if you leave it out). Without either, uploads stay on the volume and you need to back them up yourself.
 
 **Running more than one copy of the app?** Two copies that write to the same place in the same bucket overwrite each other's backups. Give each copy its own bucket, with a key that can only reach that bucket. If they have to share one, set `env.clear.LITESTREAM_REPLICA_PREFIX` to a different folder name for each copy (for example `staging`). Leave it unset on a copy that already has backups: after a change, the app looks for its backups in the new folder and the old ones stay where they were.
+
+### Running without the credentials file
+
+Every secret can come from an environment setting instead of `config/credentials.yml.enc`. Leave `RAILS_MASTER_KEY=` empty in `.kamal/secrets` and set these.
+
+**Secrets go in `.kamal/secrets`, and their names go under `env.secret` in `config/deploy.yml`. Never put a secret under `env.clear`:** that part of the file is committed to git.
+
+| Setting | Where | What it is |
+|---|---|---|
+| `SECRET_KEY_BASE` | secret | **Required.** Signs sessions. Make one with `openssl rand -hex 64` |
+| `AR_ENCRYPTION_PRIMARY_KEY` | secret | **Required.** `primary_key` from `bin/rails db:encryption:init`, which makes all three [encryption keys](#encryption-keys) |
+| `AR_ENCRYPTION_DETERMINISTIC_KEY` | secret | **Required.** `deterministic_key` from that command |
+| `AR_ENCRYPTION_KEY_DERIVATION_SALT` | secret | **Required.** `key_derivation_salt` from that command |
+| `SYSTEM_MAIL_ACCESS_KEY_ID` | secret | Amazon SES key for the app's own email: password resets, invitations, address checks |
+| `SYSTEM_MAIL_SECRET_ACCESS_KEY` | secret | The secret for that key |
+| `SYSTEM_MAIL_REGION` | clear | SES region. Optional, `us-east-1` if you leave it out |
+| `SUPPORT_EMAIL` | clear | From address of that email. It must be verified in that SES account |
+| `UPLOADS_ACCESS_KEY_ID` | secret | Cloudflare R2 key for uploaded files. It has to reach both buckets below |
+| `UPLOADS_SECRET_ACCESS_KEY` | secret | The secret for that key |
+| `UPLOADS_ENDPOINT` | clear | `https://<account id>.r2.cloudflarestorage.com`, without a bucket name at the end |
+| `UPLOADS_BUCKET` | clear | Bucket for uploaded files |
+| `UPLOADS_EMAIL_MEDIA_BUCKET` | clear | Bucket for images in emails. Keep both buckets private |
+| `ANTHROPIC_API_KEY` | secret | Optional. Turns on the AI features |
+| `CF_AIG_TOKEN` | secret | Optional. Cloudflare AI Gateway token |
+| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_DEFAULT_MODEL` | clear | Optional. Which AI provider, URL and model to use |
+
+Good to know:
+
+- **System email and uploads are each all or nothing.** Leave a whole group out and the app runs without it: uploads stay on the volume. Set part of a group and the app refuses to start and names what is missing. The same goes for a half-filled group in the credentials file. For system email the group is the key, the secret and `SUPPORT_EMAIL`. `SUPPORT_EMAIL` on its own is fine.
+- **Settings win over the credentials file.** Once one setting in a group is there, nothing in that group comes from the file.
+- **Turn on uploads to R2 before people upload files, or copy the files first.** The app doesn't move them, and images in emails you already sent stop loading if their files aren't in the new bucket.
+- **Don't remove the `UPLOADS_*` settings later** unless you copy the files back first. Files already uploaded stay in the bucket, but the app can't reach them any more.
+- **If you had backups on and no upload keys before this version**, uploads that failed then may still be listed under the storage name `amazon`. Opening or deleting one now raises a `KeyError`; the files were never stored.
+
+For example, add this to `.kamal/secrets`:
+
+```sh
+RAILS_MASTER_KEY=
+SECRET_KEY_BASE=<openssl rand -hex 64>
+AR_ENCRYPTION_PRIMARY_KEY=<primary_key>
+AR_ENCRYPTION_DETERMINISTIC_KEY=<deterministic_key>
+AR_ENCRYPTION_KEY_DERIVATION_SALT=<key_derivation_salt>
+SYSTEM_MAIL_ACCESS_KEY_ID=<ses-access-key>
+SYSTEM_MAIL_SECRET_ACCESS_KEY=<ses-secret-key>
+UPLOADS_ACCESS_KEY_ID=<r2-access-key>
+UPLOADS_SECRET_ACCESS_KEY=<r2-secret-key>
+```
+
+and this to `config/deploy.yml`, next to what is already there:
+
+```yaml
+env:
+  clear:
+    SYSTEM_MAIL_REGION: "us-east-1"
+    SUPPORT_EMAIL: "help@example.com"
+    UPLOADS_ENDPOINT: "https://<account id>.r2.cloudflarestorage.com"
+    UPLOADS_BUCKET: "acme-post-uploads"
+    UPLOADS_EMAIL_MEDIA_BUCKET: "acme-post-email-media"
+  secret:
+    - SECRET_KEY_BASE
+    - AR_ENCRYPTION_PRIMARY_KEY
+    - AR_ENCRYPTION_DETERMINISTIC_KEY
+    - AR_ENCRYPTION_KEY_DERIVATION_SALT
+    - SYSTEM_MAIL_ACCESS_KEY_ID
+    - SYSTEM_MAIL_SECRET_ACCESS_KEY
+    - UPLOADS_ACCESS_KEY_ID
+    - UPLOADS_SECRET_ACCESS_KEY
+```
+
+Write real values in `.kamal/secrets`, not a command that makes a new one, or every deploy changes your keys. List a name under `env.secret` only if it has a line in `.kamal/secrets`, even an empty one: Kamal stops on a missing one.
 
 ## Step 5: Edit `config/deploy.yml`
 
@@ -189,7 +264,7 @@ About 5-15 minutes later, your app is live at https://your-domain.com. Creating 
 
 `DEVELOPER_EMAILS` and `BILLING_EXEMPT_EMAILS` only count an account whose email address is verified, so whoever signs up first with your address can't take over the instance. Every new account gets a verification link by email when it signs up and again whenever its email changes. Until then the account works normally, without operator access.
 
-If outgoing mail is set up (`system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
+If outgoing mail is set up (`SYSTEM_MAIL_*` settings, or `system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
 
 On a fresh install, mail usually isn't set up yet. Verify your account from the server instead:
 
@@ -210,7 +285,7 @@ bundle exec kamal deploy
 There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). It expects these GitHub Actions secrets:
 - `SSH_PRIVATE_KEY` — for connecting to your server
 - `SERVER_HOST` — server IP
-- `RAILS_MASTER_KEY`
+- `RAILS_MASTER_KEY` (leave unset if you run without the credentials file. The workflow only passes on the secrets it lists, so add each extra one from Step 4 to its `env:` and to the lines that write `.kamal/secrets`)
 - `ORIGIN_CERT` + `ORIGIN_KEY`
 - `LITESTREAM_REPLICA_ACCESS_KEY_ID` + `_SECRET_ACCESS_KEY` — **optional** (Path B only); leave unset for a volume-only deploy and the workflow writes empty values
 - `STRIPE_PUBLISHABLE_KEY` + `_SECRET_KEY` + `_WEBHOOKS_ENDPOINT_SECRET` (only if you enable billing)
