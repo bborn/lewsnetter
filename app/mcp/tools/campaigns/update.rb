@@ -43,10 +43,6 @@ module Mcp
         def call(arguments:, context:)
           campaign = context.team.campaigns.find_by!(id: arguments["id"])
           attrs = arguments.slice(*PERMITTED)
-          # What goes out is what the person saw when they scheduled it, as with emails_edit.
-          if campaign.body_blocks? && campaign.scheduled? && attrs.keys.intersect?(Campaign::SENT_CONTENT_ATTRIBUTES)
-            raise Mcp::Tool::ArgumentError, "Nothing was changed. This email is scheduled, and its content can only be changed in a draft. A person can take it off the schedule first."
-          end
           if (sf = attrs.delete("scheduled_for"))
             attrs["scheduled_for"] = begin
               Time.parse(sf)
@@ -54,8 +50,20 @@ module Mcp
               raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
             end
           end
-          campaign.update!(attrs)
+          # The lock reads the row again, so an email scheduled a moment ago counts.
+          campaign.with_lock do
+            refuse_if_scheduled(campaign, attrs)
+            campaign.update!(attrs)
+          end
           {campaign: serialize_campaign(campaign), warnings: template_warnings(campaign)}
+        end
+
+        private
+
+        # What goes out is what the person saw when they scheduled it, as with emails_edit.
+        def refuse_if_scheduled(campaign, attrs)
+          return unless campaign.body_blocks? && campaign.scheduled? && attrs.keys.intersect?(Campaign::SENT_CONTENT_ATTRIBUTES)
+          raise Mcp::Tool::ArgumentError, "Nothing was changed. This email is scheduled, and its content can only be changed in a draft. A person can take it off the schedule first."
         end
       end
     end

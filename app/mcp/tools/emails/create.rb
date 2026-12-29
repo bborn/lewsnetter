@@ -33,12 +33,8 @@ module Mcp
           }
         )
 
-        # As in app/javascript/email_blocks/document.js. Checked here too, before
-        # anything goes to the one process that knows the rules.
-        MAX_BYTES = 500_000
-
         def call(arguments:, context:)
-          refuse(["blocks: must be under #{MAX_BYTES / 1000} KB"]) if arguments["blocks"].to_json.bytesize > MAX_BYTES
+          within_size("blocks", arguments["blocks"])
           raise Mcp::Tool::ArgumentError, "Give blocks or copy_from, not both." if arguments["blocks"] && arguments["copy_from"]
 
           original = find_email(context, arguments["copy_from"]) if arguments["copy_from"]
