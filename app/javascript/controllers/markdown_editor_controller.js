@@ -82,6 +82,16 @@ export default class extends Controller {
     this.editor.codemirror.on("change", () => {
       this.dispatch("change", { detail: { value: this.editor.value() } })
     })
+    this.editor.codemirror.on("scrollCursorIntoView", this._keepCursorInView.bind(this))
+  }
+
+  // CodeMirror scrolls the page when the cursor leaves the window, but doesn't
+  // know about a bar over the bottom of it. The CSS says how much room to leave.
+  _keepCursorInView(codemirror) {
+    if (this.editor.isFullscreenActive()) return
+    const room = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
+    const hidden = codemirror.cursorCoords(null, "window").bottom - (window.innerHeight - room)
+    if (hidden > 0) window.scrollBy(0, hidden)
   }
 
   disconnect() {

@@ -1737,6 +1737,17 @@ th,
   [data-theme="dark"] .campaign-edit-actions {
     background: linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.92) 28%, rgba(9,9,11,1) 100%);
   }
+  /* The bar covers the bottom of the page. This makes the browser stop short of
+     it when it scrolls to a field. The bar is taller where its text and buttons
+     don't fit on one line. */
+  html:has(.campaign-edit-actions) {
+    scroll-padding-bottom: 120px;
+  }
+  @media (max-width: 1023px) {
+    html:has(.campaign-edit-actions) {
+      scroll-padding-bottom: 176px;
+    }
+  }
   .campaign-edit-actions__inner {
     @apply flex items-center justify-between gap-4 flex-wrap;
     @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800;
