@@ -16,6 +16,10 @@ class CampaignSendCheck
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
+  TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them, then send again."
+  TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting, then send again."
+  # What one person's own details can cause.
+  MAYBE_ONE_PERSON = [TOO_MUCH_WORK, TOO_DEEP].freeze
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -77,21 +81,31 @@ class CampaignSendCheck
 
   # An email that can't be rendered isn't judged here: the send records the
   # render error for each recipient. One whose merge tags do too much work is,
-  # because it would hold up the queue for every recipient in turn.
+  # because it would hold up the queue for every recipient in turn. If only the
+  # first recipient's own details cause it, only their email fails, so it has
+  # to happen for someone with no details too.
   def content_problems
     return [] unless @campaign.marketing?
 
-    rendered = render
-    rendered ? self.class.content_problems(@campaign, rendered) : []
-  rescue LimitedLiquid::TooMuchWork => e
-    ["#{e.message} Simplify them, then send again."]
+    problems = problems_for(sample_subscriber)
+    return problems unless (problems & MAYBE_ONE_PERSON).any?
+    problems_for(@campaign.placeholder_preview_subscriber)
   end
 
   private
 
-  def render
-    CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
+  def problems_for(subscriber)
+    rendered = render(subscriber)
+    rendered ? self.class.content_problems(@campaign, rendered) : []
   rescue LimitedLiquid::TooMuchWork
+    [TOO_MUCH_WORK]
+  rescue CampaignRenderer::TooDeep
+    [TOO_DEEP]
+  end
+
+  def render(subscriber)
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber).call
+  rescue LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep
     raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
