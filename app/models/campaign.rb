@@ -154,6 +154,9 @@ class Campaign < ApplicationRecord
     sending? && last_send_activity_at <= now - STUCK_SENDING_AFTER
   end
 
+  # Its worker died and the queue didn't start the job again.
+  def abandoned? = sending? && resumable?
+
   # A stopped send that carries on by itself: see SendCampaignJob.
   def resume_due? = failed? && resume_at.present? && resume_at <= Time.current
 
@@ -185,6 +188,9 @@ class Campaign < ApplicationRecord
     [email_template&.mjml_body, sender_address&.slice(:email, :name, :reply_to), segment&.definition,
       email_template_id, sender_address_id, segment_id]
   end
+
+  # The same, short enough to keep in sending_version while a send is going.
+  def made_of_version = Digest::SHA256.hexdigest(made_of.to_json)
 
   # For the template, sender and segment, when one of them changes.
   def self.cancel_automatic_resumes!

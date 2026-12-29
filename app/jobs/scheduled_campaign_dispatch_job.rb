@@ -16,7 +16,8 @@
 # in unscheduled_reason, which the campaign page shows.
 #
 # It also resumes sends that Amazon SES turned away for a while (see
-# SendCampaignJob), once their resume_at has passed.
+# SendCampaignJob), once their resume_at has passed, and sends whose worker
+# died without a word (Campaign#abandoned?).
 class ScheduledCampaignDispatchJob < ApplicationJob
   queue_as :default
 
@@ -33,6 +34,10 @@ class ScheduledCampaignDispatchJob < ApplicationJob
     end
 
     Campaign.due_to_resume(now).order(:resume_at).each do |campaign|
+      SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
+    end
+
+    Campaign.where(status: "sending").select(&:abandoned?).each do |campaign|
       SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
     end
   end

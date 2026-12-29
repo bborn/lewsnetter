@@ -1,66 +1,11 @@
 require "test_helper"
+require "support/fake_ses"
 
 # What happens to each person when Amazon SES doesn't take an email. Runs
 # through the real AWS client, whose answers are set by `ses`, so the calls
 # counted here are the ones Amazon would have seen.
 class SafeSendRetriesTest < ActionDispatch::IntegrationTest
-  include Devise::Test::IntegrationHelpers
-
-  TOO_FAST = "TooManyRequestsException"
-  NO_CONNECTION = Seahorse::Client::NetworkingError.new(Net::OpenTimeout.new("execution expired"))
-  NO_ANSWER = Seahorse::Client::NetworkingError.new(Net::ReadTimeout.new)
-
-  setup do
-    @user = create(:onboarded_user)
-    @team = @user.current_team
-    @team.update!(sequences_enabled: true)
-    sign_in @user
-    @team.create_ses_configuration!(encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "secret",
-      region: "us-east-1", status: "verified")
-    @sender = @team.sender_addresses.create!(email: "from@example.com", name: "Sender", verified: true, ses_status: "verified")
-    @a, @b, @c = %w[a b c].map { |n| @team.subscribers.create!(email: "#{n}@example.com", external_id: n, subscribed: true) }
-    @original_ses = Rails.application.config.ses_client
-    Rails.application.config.ses_client = nil
-    @original_aws = Aws.config[:sesv2]
-    @calls = []
-    @waits = waits = []
-    @original_pause = SesSender.method(:pause)
-    SesSender.define_singleton_method(:pause) { |seconds| waits << seconds }
-  end
-
-  teardown do
-    Rails.application.config.ses_client = @original_ses
-    Aws.config[:sesv2] = @original_aws
-    SesSender.define_singleton_method(:pause, @original_pause)
-  end
-
-  # Answers each send_email call with the block's result: an error, or
-  # anything else for "accepted". The block gets the address and how many
-  # times that address has been tried, counting this one.
-  def ses(&answer)
-    calls = @calls
-    Aws.config[:sesv2] = {stub_responses: {send_email: ->(context) do
-      email = context.params[:destination][:to_addresses].first
-      calls << email
-      result = answer&.call(email, calls.count(email))
-      (result.is_a?(String) || result.is_a?(Exception)) ? result : {message_id: SecureRandom.uuid}
-    end}}
-  end
-
-  def campaign(**attributes)
-    @team.campaigns.create!(subject: "News", plain_text_only: true, body_markdown: "Hi#{EMAIL_FOOTER}",
-      sender_address: @sender, all_subscribers_confirmed: true, **attributes)
-  end
-
-  def sequence_with(*subjects, **first_step)
-    sequence = create(:sequence, team: @team, sender_address: @sender, status: "active")
-    subjects.each_with_index do |subject, i|
-      sequence.steps.create!(delay_minutes: 0, subject: subject, body_markdown: "Hi#{EMAIL_FOOTER}", **(i.zero? ? first_step : {}))
-    end
-    sequence
-  end
-
-  def rows(campaign) = campaign.deliveries.order(:subscriber_id).map { [it.subscriber.email[0], it.status, it.failure_kind] }
+  include FakeSes
 
   test "too fast or no connection: waits, tries again, and everyone gets one email" do
     [TOO_FAST, NO_CONNECTION].each do |error|
