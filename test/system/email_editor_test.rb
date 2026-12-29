@@ -129,6 +129,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     wait_until { doc["blocks"].index { |b| b["id"] == text } < doc["blocks"].index { |b| b["type"] == "heading" } }
 
     before = doc["blocks"].size
+    find("[role=tab]", text: "Add").click
     actions.move_to(find(".block", text: "Divider").native).click_and_hold.move_by(30, 10).move_to_location(700, 500).perform
     assert_selector ".drop"
     actions.release.perform
