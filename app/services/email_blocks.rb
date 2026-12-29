@@ -44,7 +44,13 @@ module EmailBlocks
     end
 
     def compile(campaign)
-      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: not_accepted(campaign), held: {}}
+      compile_doc(campaign.body_blocks, team: campaign.team, subject: campaign.subject, waiting: not_accepted(campaign))
+    end
+
+    # For an email that isn't a campaign. Whoever puts a picture in one names the
+    # addresses that `waiting` holds back.
+    def compile_doc(doc, team:, subject:, waiting: [])
+      request = {doc: doc, brand: brand_for(team), subject: subject.to_s.first(Campaign::SUBJECT_MAX), waiting: waiting, held: {}}
       key = Digest::SHA256.hexdigest(request.to_json)
       known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
       raise Error, known.problems if known.is_a?(Error)
@@ -78,9 +84,9 @@ module EmailBlocks
       all.select { |address| waiting.include?(address) || held.key?(address) }
     end
 
-    # Pictures someone said yes to whose address no longer means what it did,
-    # because the email itself gives a name in it another value: {address =>
-    # name}. They wait until that is taken out.
+    # Pictures whose address means something else than it says, because the email
+    # itself gives a name in it another value: {address => name}. They wait until
+    # that is taken out, whether someone said yes to them or not.
     def held_pictures(campaign)
       tagged = pictures(campaign.body_blocks).grep(AcceptedPicture::MERGE_TAG)
       return {} if tagged.empty?
@@ -162,7 +168,7 @@ module EmailBlocks
       raise Error, problems.uniq if problems.any?
 
       html = MergeTags.check!(reply.fetch("html"))
-      held = request[:held].presence || renamed(html, pictures(request[:doc]) - request[:waiting])
+      held = request[:held].presence || renamed(html, pictures(request[:doc]))
       return compile_now({**request, held: held}) if held != request[:held]
 
       Compiled.new(html: html.freeze, checks: reply.fetch("checks"), held: held)
@@ -176,9 +182,10 @@ module EmailBlocks
       tagged = addresses.grep(AcceptedPicture::MERGE_TAG)
       return {} if tagged.empty?
 
-      set = MergeTags.names_set(html)
-      return {} if set.empty?
+      in_email = MergeTags.names_set(html)
       tagged.filter_map do |address|
+        set = in_email | MergeTags.names_set(address)
+        next if set.empty?
         read = MergeTags.names_read(address)
         name = read.include?(nil) ? set.first : (read & set).first
         [address, name] if name

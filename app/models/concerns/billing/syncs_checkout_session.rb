@@ -64,8 +64,13 @@ module Billing::SyncsCheckoutSession
 
   # For CardDeclinedJob: events can get lost.
   def refresh_status
+    before = generic_subscription.reload.updated_at
     current = ::Stripe::Subscription.retrieve(stripe_subscription_id)
-    generic_subscription.update!(status: Billing::SyncsCheckoutSession.status_for(current.status, current.cancel_at_period_end))
+    generic_subscription.with_lock do
+      # An event came in meanwhile, and it knows better.
+      next unless generic_subscription.updated_at == before
+      generic_subscription.update!(status: Billing::SyncsCheckoutSession.status_for(current.status, current.cancel_at_period_end))
+    end
   rescue ::Stripe::InvalidRequestError => error
     raise unless error.code == "resource_missing"
   end

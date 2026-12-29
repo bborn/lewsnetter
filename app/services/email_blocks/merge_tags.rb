@@ -31,7 +31,8 @@ module EmailBlocks
     # Takes compiled HTML and returns it with its tags as Liquid needs them.
     # Raises Invalid, with a message for the author.
     def check!(html)
-      readable = html.gsub(TAG) { |tag| CGI.unescapeHTML(tag).tap { |typed| no_braces!(typed[2...-2], typed) } }
+      readable = as_typed(html)
+      readable.scan(TAG) { |tag| no_braces!(tag[2...-2], tag) }
       html.scan(CampaignRenderer::ENCODED_TAG) { |(inside)| no_braces!(CGI.unescape(inside), inside) }
 
       source = CampaignRenderer.liquid_source(readable)
@@ -43,6 +44,10 @@ module EmailBlocks
     rescue Liquid::Error => e
       raise Invalid, explain(e.message, html)
     end
+
+    # The tags as Liquid gets them. HTML holds some of their letters encoded, and
+    # an author may have encoded others.
+    def as_typed(template) = template.gsub(TAG) { |tag| CGI.unescapeHTML(tag) }
 
     def no_braces!(inside, tag)
       raise Invalid, "#{tag.truncate(60)} has a brace inside it. Take out the { or }" if inside.match?(BRACE)
@@ -94,7 +99,7 @@ module EmailBlocks
       found.uniq
     end
 
-    def parse(template) = Liquid::Template.parse(CampaignRenderer.liquid_source(template), error_mode: :lax)
+    def parse(template) = Liquid::Template.parse(CampaignRenderer.liquid_source(as_typed(template)), error_mode: :lax)
 
     # Liquid's messages are for programmers.
     def explain(message, html)

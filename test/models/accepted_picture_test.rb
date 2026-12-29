@@ -98,6 +98,36 @@ class AcceptedPictureTest < ActiveSupport::TestCase
     assert_empty EmailBlocks.waiting_pictures(campaign)
   end
 
+  test "a letter written as its code in the address doesn't hide its name" do
+    ["ph&#111;to", "&#112;hoto", "ph&#x6f;to", "ph&amp;#111;to"].each do |name|
+      src = "https://cdn.example/{{ #{name} }}.jpg"
+      id = call(Mcp::Tools::Emails::Create, subject: "Hi", blocks: [{id: "words", type: "text", props: {text: "<p>Hi</p>"}}, {type: "image", props: {src: src, alt: "Bowls"}}])[:email][:id]
+      campaign = @team.campaigns.find_by!(id: id)
+      AcceptedPicture.accept(campaign, src, user: @user)
+      assert_empty waiting(campaign)
+
+      result = call(Mcp::Tools::Emails::Edit, id: id, revision: revision(campaign), ops: [{op: "update", id: "words", props: {text: "<p>{% assign photo = email %}Hi</p>"}}])
+      html = CampaignRenderer.new(campaign: campaign.reload, subscriber: Subscriber.new(team: @team, email: "ada@example.com", custom_attributes: {})).call.html
+      refute_includes html, "/ada", name
+      next if name.include?("&amp;") && waiting(campaign).empty?
+      assert_equal [src], waiting(campaign), name
+      assert(result[:before_sending].any? { |line| line.include?("“photo”") }, name)
+    end
+
+    underscore = "https://cdn.example/{{ first&#95;name }}.jpg"
+    campaign = picture_email(underscore)
+    AcceptedPicture.accept(campaign, underscore, user: @user)
+    campaign.body_blocks["blocks"] << {"id" => "extra", "type" => "text", "props" => {"text" => "<p>{% capture first_name %}{{ email }}{% endcapture %}</p>"}, "style" => {}, "mobile" => {}}
+    assert_equal({underscore => "first_name"}, EmailBlocks.held_pictures(campaign))
+  end
+
+  test "a picture nobody said yes to yet can't be agreed to either while its name is set" do
+    photo = "https://cdn.example/{{ photo }}.jpg"
+    campaign = picture_email(photo)
+    campaign.body_blocks["blocks"] << {"id" => "extra", "type" => "text", "props" => {"text" => "<p>{% assign photo = email %}Hi</p>"}, "style" => {}, "mobile" => {}}
+    assert_equal({photo => "photo"}, EmailBlocks.held_pictures(campaign))
+  end
+
   test "a name set in the address itself, or looked up by another, never counts as agreed" do
     own = "https://cdn.example/{% assign photo = email %}{{ photo }}.jpg"
     looked_up = "https://cdn.example/{{ [which] }}.jpg"
@@ -107,7 +137,8 @@ class AcceptedPictureTest < ActiveSupport::TestCase
   end
 
   test "an agent can use a tag only after a fixed site, and copy what a person put in" do
-    ["{{ photo }}", "https://{{ email }}.example/a.jpg", "https://cdn.example{{ email }}/a.jpg", "https://%7B%7Bemail%7D%7D/a.jpg"].each do |src|
+    ["{{ photo }}", "https://{{ email }}.example/a.jpg", "https://cdn.example{{ email }}/a.jpg", "https://%7B%7Bemail%7D%7D/a.jpg",
+      "https://&Tab;/{{ photo }}", "https://&NewLine;/{{ photo }}", "https://a&sol;/{{ photo }}", "https://cdn.example&commat;evil.example/{{ photo }}", "https://cdn.example@evil.example/{{ photo }}"].each do |src|
       blocks = [{type: "image", props: {src: src, alt: "Bowls"}}]
       assert_includes refusal(Mcp::Tools::Emails::Create, subject: "Hi", blocks: blocks), "only after a fixed site"
       campaign = picture_email(OUTSIDE)

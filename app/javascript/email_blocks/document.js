@@ -13,7 +13,7 @@ const ROLES = ["primary", "accent", "ink", "muted", "paper", "tint", "canvas", "
 const imageOk = (v) => typeof v === "string" && /^(https:\/\/[^\s"<>]|\{[{%])/i.test(v) && !/[\s"<>]/.test(withoutTags(v))
 // Is an address made up per person, and does it say which site it goes to?
 export const hasTag = (v) => /\{[{%]|%7B%7B/i.test(v)
-export const fixedSite = (v) => /^https:\/\/[^/?#\\\s"<>{}%]+\//i.test(v)
+export const fixedSite = (v) => /^https:\/\/[^/?#\\\s"<>{}%&@]+\//i.test(v)
 export const ANY_SITE = "The address comes from each subscriber’s details, so it can be on any site."
 const URL_OK = /^(https?:\/\/|mailto:|tel:|sms:|\{[{%])/i
 

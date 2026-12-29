@@ -20,6 +20,7 @@ module Mcp
       segments_count_matching segments_get segments_list segments_sample_matching
       sender_addresses_get sender_addresses_list
       sequence_steps_get sequences_list sequences_stats
+      signup_forms_get signup_forms_list
       subscribers_count subscribers_find_by_external_id subscribers_get subscribers_list
       team_custom_attribute_schema team_get_current team_list_companies
     ].freeze

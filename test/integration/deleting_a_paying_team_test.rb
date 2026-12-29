@@ -248,6 +248,20 @@ class DeletingAPayingTeamTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "events for something else sold on the same Stripe account are ignored" do
+    original = ENV["STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID"]
+    ENV["STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID"] = "price_on_sale"
+    FakeStripe.run do |stripe|
+      {"price_other" => false, "price_on_sale" => true}.each do |price, reported|
+        stripe.add_subscription("sub_running", items: {object: "list", data: [{id: "si_1", object: "subscription_item", price: {id: price, object: "price"}}]})
+        event = webhook("customer.subscription.updated", id: "sub_running", status: "active")
+        reported ? assert_raises(Billing::ChecksUnknownSubscriptions::UnknownSubscription) { event.process } : event.process
+      end
+    end
+  ensure
+    ENV["STRIPE_PRODUCT_PRO_MONTHLY_2027_PRICE_ID"] = original
+  end
+
   test "Stripe events for a running subscription we have no record of are reported by name" do
     FakeStripe.run do |stripe|
       stripe.add_subscription("sub_running")

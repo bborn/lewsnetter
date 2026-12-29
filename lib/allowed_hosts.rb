@@ -29,10 +29,12 @@ module AllowedHosts
   CUSTOMER_DOMAIN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]\z/
 
   HEALTH_CHECK = "/up"
-  UNSUBSCRIBE = "/unsubscribe/"
-  # The unsubscribe page, the tracking links, and images in emails. An image
-  # redirects to the disk path when uploads are kept on the server.
-  RECIPIENT_PATHS = [UNSUBSCRIBE, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
+  # People also post to these: the unsubscribe button, a sign-up form, and the
+  # button that confirms a sign-up.
+  POST_PATHS = ["/unsubscribe/", "/f/", "/confirm/"].freeze
+  # And the tracking links, and images in emails. An image redirects to the
+  # disk path when uploads are kept on the server.
+  RECIPIENT_PATHS = [*POST_PATHS, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
   # No segment may start with a dot, so ".." can't climb out of public/.
   FILE_PATH = %r{\A(?:/[\w@-][\w@.-]*)+\z}
 
@@ -133,9 +135,17 @@ module AllowedHosts
       ENV["CUSTOMER_DOMAIN_RESERVED"].to_s.split(",").map { |name| name.strip.downcase }.reject(&:empty?)
     end
 
+    # The one form a link host is saved, checked and listed in. Empty when there
+    # are only dots and spaces.
+    def plain(host)
+      host = host.to_s.strip.downcase
+      last = host.rindex(/[^.\s]/)
+      last ? host[..last] : ""
+    end
+
     # Why a team can't have this as its own link host, nil when it can.
     def taken_by_install(host)
-      host = host.to_s.downcase.chomp(".")
+      host = plain(host)
       if on? && authorities.key?(host)
         "one of the app's own hosts"
       elsif customer_domain && under?(host, customer_domain)
@@ -212,7 +222,7 @@ module AllowedHosts
 
     def recipient_path?(request, reading)
       path = request.path
-      return request.get_header("REQUEST_METHOD") == "POST" && path.start_with?(UNSUBSCRIBE) unless reading
+      return request.get_header("REQUEST_METHOD") == "POST" && path.start_with?(*POST_PATHS) unless reading
 
       path.start_with?(*RECIPIENT_PATHS) || (path.match?(FILE_PATH) && File.file?("#{Rails.public_path}#{path}"))
     end
@@ -222,10 +232,14 @@ module AllowedHosts
       return false unless host.match?(/\A[a-z0-9.-]+\z/)
       return true if authorities.key?(host)
 
-      # A host saved by the release before this one, while a deploy runs, isn't
-      # in the list, but it is still the team's link host.
-      teams = LinkHost.where(host: host).pluck(:team_id) |
-        Team::SesConfiguration.where("LOWER(unsubscribe_host) = ?", host).pluck(:team_id)
+      host = plain(host)
+      return false if host.empty?
+
+      # A host saved by an older release while a deploy runs isn't in the list,
+      # but it is still the team's link host. In the list it has its teams, and
+      # a setting alone adds no other.
+      teams = LinkHost.where(host: host).pluck(:team_id).presence ||
+        Team::SesConfiguration.where("RTRIM(LOWER(unsubscribe_host), '.') = ?", host).pluck(:team_id)
       request.set_header(LINK_HOST_TEAMS, teams)
       !teams.empty?
     end

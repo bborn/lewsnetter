@@ -16,9 +16,12 @@ module Billing::ChecksUnknownSubscriptions
     return super unless record_missing?
 
     id = checkout? ? object["subscription"] : topic_id
-    status = current_stripe_status(id)
+    subscription = current_subscription(id)
+    status = subscription&.status
     if status.nil? || Billing::CancelTeamSubscriptions::ENDED.include?(status)
       Rails.logger.info("[stripe] ignored #{type} for #{id.inspect}: no record here, and it isn't running")
+    elsif !checkout? && sells_something_else?(subscription)
+      Rails.logger.info("[stripe] ignored #{type} for #{id.inspect}: no record here, and none of our prices")
     else
       raise checkout? ? PaidForDeletedRecord : UnknownSubscription, "#{type}: Stripe subscription #{id} is #{status}, but there's no record of it here"
     end
@@ -38,9 +41,15 @@ module Billing::ChecksUnknownSubscriptions
     end
   end
 
-  # Not the event's status: it may be old by now. Nil when there's nothing.
-  def current_stripe_status(id)
-    ::Stripe::Subscription.retrieve(id).status if id.present?
+  # The Stripe account can have other products on it.
+  def sells_something_else?(subscription)
+    prices = (subscription.to_hash.dig(:items, :data) || []).map { |item| item.dig(:price, :id) }
+    prices.any? && prices.none? { |id| Billing::Stripe::PriceAdapter.find_by_stripe_price_id(id) }
+  end
+
+  # Not the event's copy: it may be old by now. Nil when there's nothing.
+  def current_subscription(id)
+    ::Stripe::Subscription.retrieve(id) if id.present?
   rescue ::Stripe::InvalidRequestError => error
     raise unless error.code == "resource_missing"
   end

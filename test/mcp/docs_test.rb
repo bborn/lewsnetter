@@ -6,7 +6,7 @@ require "test_helper"
 # the server has.
 class McpDocsTest < ActiveSupport::TestCase
   DOC = Rails.root.join("docs/mcp.md").read
-  GROUPS = %w[subscribers campaigns emails brand segments email_templates sender_addresses events sequences team llm].freeze
+  GROUPS = %w[subscribers campaigns emails brand segments email_templates sender_addresses events sequences signup_forms team llm].freeze
 
   test "the tools table lists every tool and no others" do
     table = DOC[/^\| Domain .*?(?=\n\n)/m]

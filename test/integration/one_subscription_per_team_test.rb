@@ -171,11 +171,22 @@ class OneSubscriptionPerTeamTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "both clicks of a double click get the same Stripe key after closing an old checkout" do
+    row = subscription_with_price
+    row.remember_checkout_session("cs_old")
+    first, second = 2.times.map { Billing::Stripe::Subscription.find(row.id) }
+    first.forget_checkout_session("cs_old")
+    travel 1.second
+    second.forget_checkout_session("cs_old")
+    assert_equal [first.updated_at, []], [second.reload.updated_at, second.checkout_session_ids]
+  end
+
   test "a list too long for one try gets shorter each time" do
     row = subscription_with_price
     5.times { |n| row.remember_checkout_session("cs_old_#{n}") }
     FakeStripe.run do |stripe|
-      stripe.slow = {only: //, seconds: 0.1}
+      # Each answer takes 0.1 seconds, on a clock of its own.
+      replace_singleton_method(Billing::CancelTeamSubscriptions, :now) { stripe.requests.size * 0.1 }
       stub_const(Billing::CancelTeamSubscriptions, :WEB_TIME_LIMIT, 0.25.seconds) do
         post checkout_account_billing_stripe_subscription_path(row)
         assert_equal NOT_OPENED, flash[:alert]

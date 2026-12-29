@@ -62,9 +62,10 @@
       <% with_field_settings form: form do %>
         <%= render 'shared/fields/text_field',
                    method: :unsubscribe_host,
-                   options: {placeholder: "email.example.com"},
+                   options: {placeholder: "email.example.com", value: ses_configuration.link_host},
                    other_options: {label: "Unsubscribe Host"} %>
       <% end %>
+      <%= render 'account/email_sending/link_host', team: team, ses_configuration: ses_configuration, result: flash[:link_host] %>
 
       <h3 class="text-lg font-bold mt-6 mb-2"><%= t('email_sending.show.sections.postal_address.header') %></h3>
       <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
@@ -82,5 +83,6 @@
         <%= form.submit t('email_sending.buttons.update'), class: "button" %>
       </div>
     <% end %>
+    <%= form_with url: account_team_check_link_host_email_sending_path(team), id: "check-link-host" do %><% end %>
   <% end %>
 <% end %>

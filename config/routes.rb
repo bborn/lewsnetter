@@ -23,6 +23,19 @@ Rails.application.routes.draw do
   get "/unsubscribe/:token", to: "unsubscribe#show", as: :unsubscribe
   post "/unsubscribe/:token", to: "unsubscribe#update"
 
+  # Public pages of a team's sign-up forms, and the link in the confirmation
+  # email. No sign-in, no cookie, no script. See Signups::BaseController.
+  scope module: "signups", format: false do
+    get "/f/:slug", to: "pages#show"
+    post "/f/:slug", to: "pages#create"
+    get "/f/:slug/sent", to: "pages#sent"
+    get "/f/:slug/welcome", to: "pages#welcome"
+    get "/f/:slug/style.css", to: "pages#style"
+    get "/confirm/style.css", to: "confirmations#style"
+    get "/confirm/:token", to: "confirmations#show"
+    post "/confirm/:token", to: "confirmations#update"
+  end
+
   # Public legal pages. Mounted at the top level so they're reachable
   # without auth + linkable from the landing-page footer.
   get "/privacy", to: "legal#privacy", as: :privacy
@@ -312,6 +325,7 @@ Rails.application.routes.draw do
         patch "email_sending", to: "email_sending#update"
         put "email_sending", to: "email_sending#update"
         post "email_sending/verify", to: "email_sending#verify", as: :verify_email_sending
+        post "email_sending/check_link_host", to: "email_sending#check_link_host", as: :check_link_host_email_sending
         post "email_sending/verify_sns", to: "email_sending#verify_sns", as: :verify_sns_email_sending
         post "email_sending/import_identity", to: "email_sending#import_identity", as: :import_identity_email_sending
 

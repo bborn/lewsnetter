@@ -7,6 +7,9 @@ class CustomerHostUnsubscribeTest < ApplicationSystemTestCase
   include HostSettings
 
   setup { set("CUSTOMER_DOMAIN" => "links.localhost") }
+  # What the page's policy blocked stays in the browser's log, where the next
+  # test would find it.
+  teardown { page.driver.browser.logs.get(:browser) }
 
   test "the button on a customer's host unsubscribes" do
     team = create(:team, name: "Harbor Books")

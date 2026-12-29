@@ -1,0 +1,15 @@
+<% content_for :title, @form.thanks_heading %>
+<% if @forward %>
+  <% content_for :head do %>
+    <meta http-equiv="refresh" content="0;url=<%= @forward %>">
+  <% end %>
+<% end %>
+<main class="note">
+  <h1><%= @form.thanks_heading %></h1>
+  <% if @form.thanks_message %>
+    <%= signup_paragraphs @form.thanks_message %>
+  <% end %>
+  <% if @form.redirect_url %>
+    <p><a href="<%= @form.redirect_url %>" rel="noreferrer">Continue to <%= URI.parse(@form.redirect_url).host %></a></p>
+  <% end %>
+</main>
