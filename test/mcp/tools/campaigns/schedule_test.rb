@@ -46,6 +46,14 @@ module Mcp
           end
         end
 
+        test "refuses a time that has passed" do
+          error = assert_raises(Mcp::Tool::ArgumentError) do
+            Schedule.new.invoke(arguments: {"id" => @campaign.id, "scheduled_for" => 1.minute.ago.iso8601, "all_subscribers" => true}, context: @ctx)
+          end
+          assert_equal "Not scheduled. #{::Campaign::DATE_PASSED}", error.message
+          assert_equal "draft", @campaign.reload.status
+        end
+
         test "refuses a campaign with no segment unless all_subscribers is true" do
           error = assert_raises(Mcp::Tool::ArgumentError) do
             Schedule.new.invoke(arguments: {"id" => @campaign.id, "scheduled_for" => 1.day.from_now.iso8601}, context: @ctx)

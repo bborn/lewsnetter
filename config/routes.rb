@@ -243,6 +243,7 @@ Rails.application.routes.draw do
             post :send_now
             post :resume_send
             post :cancel_resume
+            post :schedule
             post :unschedule
             post :test_send
             post :preview_as

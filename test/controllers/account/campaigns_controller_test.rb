@@ -442,33 +442,6 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     refute_match(/Segment\s*\(optional\).*\(optional\)/m, response.body)
   end
 
-  test "the form says that a date alone doesn't schedule the campaign" do
-    get edit_account_campaign_url(@campaign)
-    hint = css_select("#campaign_scheduled_for + p").text.squish
-    assert_equal "Saving a date doesn't schedule the campaign yet. Send always sends right away. Times are in UTC.", hint
-
-    # The agent can schedule one. Then the date in the form does count.
-    @campaign.update!(status: "scheduled", scheduled_for: 1.day.from_now)
-    get edit_account_campaign_url(@campaign)
-    assert_equal "Send always sends right away. Times are in UTC.", css_select("#campaign_scheduled_for + p").text.squish
-  end
-
-  test "Send's confirmation says that a draft's future date is ignored" do
-    @team.subscribers.create!(email: "reader@example.com", external_id: "reader", subscribed: true)
-    confirmation = -> {
-      get account_campaign_url(@campaign)
-      css_select("form[action='#{send_now_account_campaign_path(@campaign)}'] button").first["data-turbo-confirm"]
-    }
-    plain = "About to send to 1 subscriber. Cannot be undone. Continue?"
-    assert_equal plain, confirmation.call
-
-    @campaign.update!(scheduled_for: 1.day.from_now)
-    assert_equal "About to send to 1 subscriber. The date you set is ignored. Cannot be undone. Continue?", confirmation.call
-
-    @campaign.update!(scheduled_for: 1.day.ago)
-    assert_equal plain, confirmation.call
-  end
-
   # Regression for B6 (deep QA 2026-05-13): the "Scheduled For" label rendered
   # with no input below it because the ejected `_field.html.erb` lost the
   # content_for handoff from the gem's date_and_time_field partial. Pin a

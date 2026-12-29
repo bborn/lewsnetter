@@ -6,6 +6,7 @@ require "application_system_test_case"
 class PhoneLayoutTest < ApplicationSystemTestCase
   setup do
     @user = FactoryBot.create(:onboarded_user)
+    @user.update!(time_zone: "UTC")
     @team = @user.current_team
     @campaign = @team.campaigns.create!(subject: "Author evening on Friday", body_markdown: "Hello",
       status: "scheduled", scheduled_for: Time.utc(2030, 1, 5, 12, 30))
@@ -43,7 +44,7 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     subject, status = ["Subject", "Status"].map { |name| heading(name).evaluate_script("this.getBoundingClientRect().width") }
     assert_operator subject, :>, status
 
-    value = find("div", text: /\AJan 5, 12:30 PM\z/)
+    value = find("div", text: /\AJan 5, 2030, 12:30 PM UTC\z/)
     assert_equal value.evaluate_script("this.clientWidth"), value.evaluate_script("this.scrollWidth"), "the date is cut"
   end
 
