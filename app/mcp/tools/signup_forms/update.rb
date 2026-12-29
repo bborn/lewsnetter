@@ -8,6 +8,7 @@ module Mcp
 
         # What people agree to, where they are sent, and an email in the team's name.
         ASK_FIRST = {
+          "public_name" => "name people see",
           "consent_line" => "consent line",
           "redirect_url" => "page people are sent to",
           "confirmation_subject" => "confirmation email's subject",

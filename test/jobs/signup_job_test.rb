@@ -88,6 +88,20 @@ class SignupJobTest < ActiveSupport::TestCase
     assert first.reload.waiting?
   end
 
+  test "turning forms off for every team stops the emails at once, also of a job that has started" do
+    waiting = signup
+    Team.update_all(signup_forms_enabled: false)
+    SignupJob.perform_now(waiting.id)
+    assert_equal ["blocked", "form_closed"], [waiting.reload.state, waiting.block_reason]
+
+    Team.update_all(signup_forms_enabled: true)
+    started = signup("two@list.example")
+    Signups::MailDomain.define_singleton_method(:receives_mail?) { |_| Team.update_all(signup_forms_enabled: false) }
+    SignupJob.perform_now(started.id)
+    assert_equal ["blocked", "form_closed", nil], [started.reload.state, started.block_reason, started.confirmation_sent_at]
+    assert_empty @calls
+  end
+
   test "an email goes out with the team's sender and configuration set" do
     @sender.update!(reply_to: "help@example.com")
     @team.ses_configuration.update!(configuration_set_name: "team-set")

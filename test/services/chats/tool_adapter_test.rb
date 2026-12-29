@@ -193,7 +193,7 @@ module Chats
     # The calls the user approves in the chat panel before they run.
     APPROVED_TOOLS = %w[
       brand_update campaigns_delete email_templates_delete segments_delete subscribers_delete sequences_set_enabled
-      team_update_settings
+      team_update_settings signup_forms_publish signup_forms_unpublish
     ].freeze
 
     test "deletes, turning Sequences on or off and team settings wait for approval" do

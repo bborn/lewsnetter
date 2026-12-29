@@ -1,0 +1,51 @@
+<%# locals: (question:) -%>
+<%
+  id = "fields.#{question.key}"
+  name = "fields[#{question.key}]"
+  answer = @signup.fields[question.key]
+  problem = @signup.errors[id].first
+  aria = {invalid: (true if problem), describedby: ("#{id}-problem" if problem)}
+  optional = tag.span("(optional)") unless question.required?
+%>
+<% case question.kind %>
+<% when "checkbox" %>
+  <%# The first one says no when the box isn't ticked. %>
+  <input type="hidden" name="<%= name %>" value="0">
+  <label class="pick">
+    <%= tag.input type: "checkbox", id: id, name: name, value: "1", checked: answer == true, required: question.required?, aria: aria %>
+    <span class="words"><%= question.label %></span>
+  </label>
+<% when "choose_several", "choose_one" %>
+  <% if question.kind == "choose_one" && question.choices.size > 5 %>
+    <label for="<%= id %>"><%= question.label %> <%= optional %></label>
+    <%= tag.select id: id, name: name, required: question.required?, aria: aria do %>
+      <option value="">Choose one</option>
+      <% question.choices.each do |choice| %><%= tag.option choice, value: choice, selected: choice == answer %><% end %>
+    <% end %>
+  <% else %>
+    <%# A browser can't check that at least one of several is ticked. The server does. %>
+    <fieldset id="<%= id %>" aria-describedby="<%= aria[:describedby] %>">
+      <legend><%= question.label %> <%= optional %></legend>
+      <% question.choices.each do |choice| %>
+        <label class="pick">
+          <% if question.kind == "choose_one" %>
+            <%= tag.input type: "radio", name: name, value: choice, checked: choice == answer, required: question.required? %>
+          <% else %>
+            <%= tag.input type: "checkbox", name: "#{name}[]", value: choice, checked: Array(answer).include?(choice) %>
+          <% end %>
+          <span class="words"><%= choice %></span>
+        </label>
+      <% end %>
+    </fieldset>
+  <% end %>
+<% else %>
+  <label for="<%= id %>"><%= question.label %> <%= optional %></label>
+  <% if question.kind == "long_text" %>
+    <%= tag.textarea answer, id: id, name: name, rows: 4, maxlength: question.max_length, required: question.required?, aria: aria %>
+  <% else %>
+    <%= tag.input id: id, name: name, type: "text", value: answer, maxlength: question.max_length, required: question.required?, aria: aria %>
+  <% end %>
+<% end %>
+<% if problem %>
+  <p class="problem" id="<%= id %>-problem"><%= problem %></p>
+<% end %>

@@ -10,6 +10,8 @@ class SignupFormMailer < ApplicationMailer
 
   def closed_for_complaints(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
 
+  def closed_for_no_link_host(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
+
   def not_sending(form, user, problems)
     @problems = problems
     tell(form, user, "Your form \"#{form.name}\" can't send its confirmation email")

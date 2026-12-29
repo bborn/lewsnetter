@@ -59,8 +59,11 @@ class SignupFormTest < ActiveSupport::TestCase
 
   test "fields, tags and words that make no sense are refused" do
     {
-      extra_fields: [Array.new(4) { {key: "k#{it}", label: "L"} }, [{key: "a", label: "A"}] * 2, [{key: "A b", label: "A"}], [{key: "a", label: ""}],
-        [{key: "a"}], [{key: "a", label: "A", type: "file"}], "x", ["x"]],
+      extra_fields: [Array.new(11) { {key: "k#{it}", label: "L"} }, [{key: "a", label: "A"}] * 2, [{key: "A b", label: "A"}], [{key: "a", label: ""}],
+        [{key: "a"}], [{key: "a", label: "A", type: "file"}], "x", ["x"], {"a" => 1},
+        [{key: "a", label: "A", kind: "file"}], [{key: "a", label: "x" * 201}], [{key: "a", label: "A", kind: "choose_one"}],
+        [{key: "a", label: "A", kind: "choose_one", choices: ["One"]}], [{key: "a", label: "A", kind: "choose_several", choices: ["One", " One "]}],
+        [{key: "a", label: "A", kind: "choose_one", choices: Array.new(21) { "c#{it}" }}], [{key: "a", label: "A", kind: "choose_one", choices: ["x" * 101, "y"]}]],
       tags: [Array.new(11) { "t#{it}" }, ["x" * 51]],
       headline: ["", "Hi {{first_name}}"], confirmation_message: ["{% if x %}"], button_label: ["x" * 41]
     }.each do |name, bads|
@@ -70,6 +73,16 @@ class SignupFormTest < ActiveSupport::TestCase
         assert_not form.valid?, "#{name}: #{bad.inspect}"
       end
     end
+  end
+
+  test "questions keep their order, and a row from before there were kinds is short text" do
+    rows = [{"key" => "city", "label" => "City"}, {"key" => "size", "label" => "Size", "kind" => "choose_one", "required" => true, "choices" => %w[S M]}]
+    @form.update!(extra_fields: rows)
+    assert_equal rows, @form.reload.extra_fields
+    city, size = @form.questions
+    assert_equal ["short_text", false, []], [city.kind, city.required?, city.choices]
+    assert_equal ["choose_one", true, %w[S M]], [size.kind, size.required?, size.choices]
+    @form.update!(extra_fields: Array.new(10) { |n| {key: "k#{n}", label: "L", kind: "choose_several", choices: Array.new(20) { "c#{it}" }} })
   end
 
   test "more than 5 bounces in its last 100 emails close it and tell the admins, once" do
@@ -111,7 +124,7 @@ class SignupFormTest < ActiveSupport::TestCase
   end
 
   test "the confirmation email has no web address in its words" do
-    %i[confirmation_subject confirmation_message confirmation_button].each do |words|
+    %i[public_name confirmation_subject confirmation_message confirmation_button].each do |words|
       ["See evil.example", "https://evil.example", "www.x", "Go to EVIL.example/a"].each do |bad|
         @form.reload[words] = bad
         assert_not @form.valid?, "#{words}: #{bad}"
@@ -174,6 +187,24 @@ class SignupFormTest < ActiveSupport::TestCase
     assert_not ok.call("News.Something.com"), "another team's by now"
     Team::SesDomain.create!(team: create(:team), domain: "other.example", status: "verified")
     assert_not ok.call("Other.example")
+  end
+
+  test "one line in the log when a form closes itself or is full" do
+    lines = []
+    logger = ActiveSupport::Logger.new(StringIO.new)
+    logger.define_singleton_method(:warn) { |text = nil, &block| lines << (text || block&.call) }
+    original = Rails.logger
+    Rails.logger = logger
+    @team.update!(signups_per_form_hour: 1)
+    @form.reload.signups.create!(team: @team, email: "a@list.example", state: "waiting", confirmation_sent_at: Time.current)
+    3.times { @form.tell_admins_it_is_full }
+    @team.update!(signups_per_form_hour: nil, signups_per_day: 1)
+    2.times { @form.reload.tell_admins_it_is_full }
+    2.times { @form.signups.create!(team: @team, email: "c@list.example", state: "waiting", confirmation_sent_at: Time.current, complained_at: Time.current) }
+    2.times { SignupForm.find(@form.id).close_if_unwanted! }
+    assert_equal %w[form_limit_an_hour team_limit_a_day closed_for_complaints].map { "[forms] team=#{@team.id} form=#{@form.id} reason=#{it}" }, lines.grep(/\[forms\]/)
+  ensure
+    Rails.logger = original if original
   end
 
   test "10 of its last 100 emails that weren't asked for tell the admins, once a day" do

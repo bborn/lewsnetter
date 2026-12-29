@@ -7,6 +7,11 @@ module SignupsHelper
 
   def signup_lines(text) = safe_join(text.split(/\r?\n/), tag.br)
 
+  # Who is behind the form, with their postal address.
+  def signup_sender(form)
+    [form.team.name, PostalAddress.one_line(form.team.ses_configuration&.physical_postal_address)].compact_blank.join(" · ")
+  end
+
   # The website of the app, for "Sent with".
   def app_home
     [ENV["MARKETING_BASE_URL"], ENV["BASE_URL"]].find { it.to_s.match?(%r{\Ahttps?://}) }

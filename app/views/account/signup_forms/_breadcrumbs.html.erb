@@ -1,0 +1,7 @@
+<% form ||= @signup_form %>
+<% team ||= @team || form&.team %>
+<%= render 'account/teams/breadcrumbs', team: team %>
+<%= render 'account/shared/breadcrumb', label: "Sign-up forms", url: [:account, team, :signup_forms] %>
+<% if form&.persisted? %>
+  <%= render 'account/shared/breadcrumb', label: form.name_in_database, url: [:account, form] %>
+<% end %>

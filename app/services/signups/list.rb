@@ -22,7 +22,7 @@ module Signups
           subscribed: true,
           unsubscribed_at: nil,
           name: subscriber.name.presence || signup.first_name,
-          custom_attributes: known.merge(signup.fields.reject { |key, text| text.blank? || known[key].present? }),
+          custom_attributes: known.merge(signup.fields.select { |key, answer| SignupForm::Question.answered?(answer) && !SignupForm::Question.answered?(known[key]) }),
           tags: subscriber.tags | signup.signup_form.tags
         )
       end
