@@ -1,0 +1,7 @@
+<%# Bullet Train's partial, plus how a delete is going. %>
+<%= render 'account/shared/team', link_url: [:account, team], memberships: team.memberships.current_and_invited.first(10) do |p| %>
+  <% p.name team.name %>
+<% end %>
+<% if team.deletion_requested_at %>
+  <li><%= render 'account/teams/deletion_status', team: team, reload: true %></li>
+<% end %>
