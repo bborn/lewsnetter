@@ -225,6 +225,7 @@ Rails.application.routes.draw do
         resources :email_templates do
           member do
             get :preview_frame
+            post :replace_sample
             # Drag/paste/toolbar image upload from the MJML code editor.
             # Attaches a file to the template's assets collection and
             # returns JSON { url, name, ... } so the editor can splice

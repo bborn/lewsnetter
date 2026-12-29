@@ -9,21 +9,31 @@ module Mcp
         tool_name "email_templates_create"
 
         requires_ability :create, ::EmailTemplate
-        description "Creates a new email template on the calling team."
+        description <<~DESC
+          Creates a new email template on the calling team: the design around a campaign's text.
+          mjml_body is a full MJML document. Put {{body}} directly inside <mj-body>, on its own
+          line between your <mj-section> blocks. The campaign's text replaces it and is already
+          an <mj-section>, so inside an mj-section, mj-column, mj-text or mj-raw it breaks the
+          email or leaves stray tags in it. Also link to {{unsubscribe_url}}; an email without
+          one can't be sent. Only put text here that belongs in every email.
+          Example: <mjml><mj-body>{{body}}<mj-section><mj-column><mj-text><a
+          href="{{unsubscribe_url}}">Unsubscribe</a></mj-text></mj-column></mj-section></mj-body></mjml>
+          Returns warnings: what is wrong with the saved template. Fix them before you use it.
+        DESC
         arguments_schema(
           type: "object",
           additionalProperties: false,
           required: ["name", "mjml_body"],
           properties: {
             name: {type: "string"},
-            mjml_body: {type: "string"}
+            mjml_body: {type: "string", description: "Full MJML document with {{body}} directly inside <mj-body>"}
           }
         )
 
         def call(arguments:, context:)
           attrs = arguments.slice("name", "mjml_body")
           template = context.team.email_templates.create!(attrs)
-          {email_template: serialize_email_template(template)}
+          {email_template: serialize_email_template(template), warnings: EmailTemplateCheck.new(template).warnings}
         end
       end
     end

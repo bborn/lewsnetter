@@ -12,9 +12,8 @@ module MjmlCompiler
   class TooLarge < EmailBlocks::Error; end
 
   # Bad MJML returns "", or raises when Mjml.raise_render_exception is on, as
-  # Mjml::Parser does. Raises EmailBlocks::Worker::Unavailable when the
-  # compiler itself is missing, stuck or keeps dying, and TooLarge for MJML
-  # over MAX_BYTES or a page over the limit in worker.mjs. Pass `source`, the
+  # Mjml::Parser does. Raises what EmailBlocks::Worker does, and TooLarge
+  # for MJML over MAX_BYTES or a page over the limit in worker.mjs. Pass `source`, the
   # MJML before anyone's details are filled in, when there are many recipients.
   def self.compile(mjml, source: mjml)
     size = mjml.to_s.bytesize
@@ -22,7 +21,7 @@ module MjmlCompiler
 
     # Node would read stray bytes as U+FFFD; JSON refuses them.
     reply = EmailBlocks::Compiler.call({action: "mjml", mjml: mjml.to_s.scrub, options: options}, source: source)
-    raise TooLarge, "This email comes out as a #{reply["megabytes"]} MB page, which is too large to send. #{SMALLER}" if reply["megabytes"]
+    raise TooLarge, "This email comes out as a page of #{reply["megabytes"]} MB, which is too large to send. #{SMALLER}" if reply["megabytes"]
     if (problem = reply["invalid"])
       raise Mjml::Parser::ParseError, problem if Mjml.raise_render_exception
       return ""

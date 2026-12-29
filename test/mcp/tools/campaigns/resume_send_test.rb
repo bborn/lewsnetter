@@ -24,6 +24,8 @@ module Mcp
           @campaign.update!(status: "failed")
         end
 
+        setup { @campaign.update!(sender_address: create(:sender_address, team: @team)) }
+
         test "enqueues a resume for a failed campaign and reports who is left" do
           assert_enqueued_with(job: SendCampaignJob, args: [@campaign.id, {resume: true}]) do
             result = ResumeSend.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)

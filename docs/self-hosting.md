@@ -41,7 +41,7 @@ OK, you're self-hosting. Here's the walkthrough.
 
 Two container roles off one image: `web` and `worker`. SQLite on a Docker named volume.
 
-**Cloudflare R2 is optional.** Out of the box (no R2 setup), SQLite databases and Active Storage uploads live entirely on the persistent `lewsnetter_storage` volume and survive redeploys — zero Cloudflare account required. If you opt in, Litestream streams the DB files to Cloudflare R2 (or any S3-compatible target) so you can recover from a total server loss, and uploads move to R2 too. Opt in by setting `LITESTREAM_REPLICA_BUCKET` (+ credentials) — see the two paths in Step 4.
+**Cloudflare R2 is optional.** Out of the box (no R2 setup), SQLite databases and Active Storage uploads live entirely on the persistent `lewsnetter_storage` volume and survive redeploys — zero Cloudflare account required. If you opt in, Litestream streams the DB files to Cloudflare R2 (or any S3-compatible target) so you can recover from a total server loss. Opt in by setting `LITESTREAM_REPLICA_BUCKET` (+ credentials) — see the two paths in Step 4. Uploads are a separate switch: they move to R2 only when you give them their own keys (`UPLOADS_*`), and until then they stay on the volume, outside the Litestream backup.
 
 > The R2 backup path in the diagram above (the Litestream → R2 arrow) only exists when you enable it. The volume-only default stops at the SQLite-on-disk box.
 
@@ -109,6 +109,8 @@ Keep a copy somewhere safe, such as a password manager. If you lose the keys, th
 
 The file format + every required variable is documented in [`config/deploy.yml`](../config/deploy.yml). There are two paths — pick one.
 
+The `config/credentials.yml.enc` in this repo belongs to the hosted app and only its key opens it. You don't need that key. Follow [Running without the credentials file](#running-without-the-credentials-file) along with the path you pick, or replace the file with your own (delete it, then run `bin/rails credentials:edit`).
+
 ### Path A — Minimal (no R2, volume-only) — the default
 
 No Cloudflare R2 account needed. SQLite + uploads live on the persistent volume. Note the two `LITESTREAM_REPLICA_*` lines are still present but **left empty** — Kamal errors on a secret that's *missing* from this file, but an empty value is fine and keeps litestream dormant.
@@ -116,6 +118,7 @@ No Cloudflare R2 account needed. SQLite + uploads live on the persistent volume.
 ```sh
 cat > .kamal/secrets <<'EOF'
 KAMAL_REGISTRY_PASSWORD=$(gh auth token)
+# Only if you made your own credentials file. Otherwise leave it empty.
 RAILS_MASTER_KEY=$(cat config/master.key)
 
 # Cloudflare R2 backup is OFF — leave these empty (don't delete the lines).
@@ -157,9 +160,81 @@ LITESTREAM_REPLICA_ACCESS_KEY_ID=<r2-access-key>
 LITESTREAM_REPLICA_SECRET_ACCESS_KEY=<r2-secret-key>
 ```
 
-You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket, and (for Active Storage uploads on R2) add `cloudflare.r2_uploads.*` to your encrypted credentials (`bin/rails credentials:edit`). See `config/storage.yml`.
+You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket.
+
+This backs up the databases only. To keep uploaded files in R2 as well, set the five `UPLOADS_*` settings below, or add `cloudflare.r2_uploads` to your own encrypted credentials with `access_key_id`, `secret_access_key`, `bucket` and an `https://` `endpoint` (`email_media_bucket` is optional, `lewsnetter-email-media` if you leave it out). Without either, uploads stay on the volume and you need to back them up yourself.
 
 **Running more than one copy of the app?** Two copies that write to the same place in the same bucket overwrite each other's backups. Give each copy its own bucket, with a key that can only reach that bucket. If they have to share one, set `env.clear.LITESTREAM_REPLICA_PREFIX` to a different folder name for each copy (for example `staging`). Leave it unset on a copy that already has backups: after a change, the app looks for its backups in the new folder and the old ones stay where they were.
+
+### Running without the credentials file
+
+Every secret can come from an environment setting instead of `config/credentials.yml.enc`. Leave `RAILS_MASTER_KEY=` empty in `.kamal/secrets` and set these.
+
+**Secrets go in `.kamal/secrets`, and their names go under `env.secret` in `config/deploy.yml`. Never put a secret under `env.clear`:** that part of the file is committed to git.
+
+| Setting | Where | What it is |
+|---|---|---|
+| `SECRET_KEY_BASE` | secret | **Required.** Signs sessions. Make one with `openssl rand -hex 64` |
+| `AR_ENCRYPTION_PRIMARY_KEY` | secret | **Required.** `primary_key` from `bin/rails db:encryption:init`, which makes all three [encryption keys](#encryption-keys) |
+| `AR_ENCRYPTION_DETERMINISTIC_KEY` | secret | **Required.** `deterministic_key` from that command |
+| `AR_ENCRYPTION_KEY_DERIVATION_SALT` | secret | **Required.** `key_derivation_salt` from that command |
+| `SYSTEM_MAIL_ACCESS_KEY_ID` | secret | Amazon SES key for the app's own email: password resets, invitations, address checks |
+| `SYSTEM_MAIL_SECRET_ACCESS_KEY` | secret | The secret for that key |
+| `SYSTEM_MAIL_REGION` | clear | SES region. Optional, `us-east-1` if you leave it out |
+| `SUPPORT_EMAIL` | clear | From address of that email. It must be verified in that SES account |
+| `UPLOADS_ACCESS_KEY_ID` | secret | Cloudflare R2 key for uploaded files. It has to reach both buckets below |
+| `UPLOADS_SECRET_ACCESS_KEY` | secret | The secret for that key |
+| `UPLOADS_ENDPOINT` | clear | `https://<account id>.r2.cloudflarestorage.com`, without a bucket name at the end |
+| `UPLOADS_BUCKET` | clear | Bucket for uploaded files |
+| `UPLOADS_EMAIL_MEDIA_BUCKET` | clear | Bucket for images in emails. Keep both buckets private |
+| `ANTHROPIC_API_KEY` | secret | Optional. Turns on the AI features |
+| `CF_AIG_TOKEN` | secret | Optional. Cloudflare AI Gateway token |
+| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_DEFAULT_MODEL` | clear | Optional. Which AI provider, URL and model to use |
+
+Good to know:
+
+- **System email and uploads are each all or nothing.** Leave a whole group out and the app runs without it: uploads stay on the volume. Set part of a group and the app refuses to start and names what is missing. The same goes for a half-filled group in the credentials file. For system email the group is the key, the secret and `SUPPORT_EMAIL`. `SUPPORT_EMAIL` on its own is fine.
+- **Settings win over the credentials file.** Once one setting in a group is there, nothing in that group comes from the file.
+- **Turn on uploads to R2 before people upload files, or copy the files first.** The app doesn't move them, and images in emails you already sent stop loading if their files aren't in the new bucket.
+- **Don't remove the `UPLOADS_*` settings later** unless you copy the files back first. Files already uploaded stay in the bucket, but the app can't reach them any more.
+- **If you had backups on and no upload keys before this version**, uploads that failed then may still be listed under the storage name `amazon`. Opening or deleting one now raises a `KeyError`; the files were never stored.
+
+For example, add this to `.kamal/secrets`:
+
+```sh
+RAILS_MASTER_KEY=
+SECRET_KEY_BASE=<openssl rand -hex 64>
+AR_ENCRYPTION_PRIMARY_KEY=<primary_key>
+AR_ENCRYPTION_DETERMINISTIC_KEY=<deterministic_key>
+AR_ENCRYPTION_KEY_DERIVATION_SALT=<key_derivation_salt>
+SYSTEM_MAIL_ACCESS_KEY_ID=<ses-access-key>
+SYSTEM_MAIL_SECRET_ACCESS_KEY=<ses-secret-key>
+UPLOADS_ACCESS_KEY_ID=<r2-access-key>
+UPLOADS_SECRET_ACCESS_KEY=<r2-secret-key>
+```
+
+and this to `config/deploy.yml`, next to what is already there:
+
+```yaml
+env:
+  clear:
+    SYSTEM_MAIL_REGION: "us-east-1"
+    SUPPORT_EMAIL: "help@example.com"
+    UPLOADS_ENDPOINT: "https://<account id>.r2.cloudflarestorage.com"
+    UPLOADS_BUCKET: "acme-post-uploads"
+    UPLOADS_EMAIL_MEDIA_BUCKET: "acme-post-email-media"
+  secret:
+    - SECRET_KEY_BASE
+    - AR_ENCRYPTION_PRIMARY_KEY
+    - AR_ENCRYPTION_DETERMINISTIC_KEY
+    - AR_ENCRYPTION_KEY_DERIVATION_SALT
+    - SYSTEM_MAIL_ACCESS_KEY_ID
+    - SYSTEM_MAIL_SECRET_ACCESS_KEY
+    - UPLOADS_ACCESS_KEY_ID
+    - UPLOADS_SECRET_ACCESS_KEY
+```
+
+Write real values in `.kamal/secrets`, not a command that makes a new one, or every deploy changes your keys. List a name under `env.secret` only if it has a line in `.kamal/secrets`, even an empty one: Kamal stops on a missing one.
 
 ## Step 5: Edit `config/deploy.yml`
 
@@ -189,7 +264,7 @@ About 5-15 minutes later, your app is live at https://your-domain.com. Creating 
 
 `DEVELOPER_EMAILS` and `BILLING_EXEMPT_EMAILS` only count an account whose email address is verified, so whoever signs up first with your address can't take over the instance. Every new account gets a verification link by email when it signs up and again whenever its email changes. Until then the account works normally, without operator access.
 
-If outgoing mail is set up (`system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
+If outgoing mail is set up (`SYSTEM_MAIL_*` settings, or `system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
 
 On a fresh install, mail usually isn't set up yet. Verify your account from the server instead:
 
@@ -210,7 +285,7 @@ bundle exec kamal deploy
 There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). It expects these GitHub Actions secrets:
 - `SSH_PRIVATE_KEY` — for connecting to your server
 - `SERVER_HOST` — server IP
-- `RAILS_MASTER_KEY`
+- `RAILS_MASTER_KEY` (leave unset if you run without the credentials file. The workflow only passes on the secrets it lists, so add each extra one from Step 4 to its `env:` and to the lines that write `.kamal/secrets`)
 - `ORIGIN_CERT` + `ORIGIN_KEY`
 - `LITESTREAM_REPLICA_ACCESS_KEY_ID` + `_SECRET_ACCESS_KEY` — **optional** (Path B only); leave unset for a volume-only deploy and the workflow writes empty values
 - `STRIPE_PUBLISHABLE_KEY` + `_SECRET_KEY` + `_WEBHOOKS_ENDPOINT_SECRET` (only if you enable billing)
@@ -223,13 +298,16 @@ Add those, push to master, and CI redeploys on every commit.
 
 ## Your own brand (optional)
 
-These settings put your name and logo on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
+These settings put your name, logo, colours and font on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
 
 | Setting | What it does | Default |
 |---|---|---|
 | `BRAND_NAME` | The name of the app | `LEWSNETTER_COMPANY` if set, else Lewsnetter |
-| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text |
+| `BRAND_LOGO` | Logo in the menu bar, sign-in pages, emails and error pages | The name as text |
 | `BRAND_LOGO_DARK` | Logo for dark mode | `BRAND_LOGO` |
+| `BRAND_STYLESHEET` | Your colours and font. See [Colours and font](#colours-and-font) | The Lewsnetter colours |
+| `BRAND_EMAIL_BUTTON_COLOR` | Buttons in system emails, like `#1D4ED8`. The label is white, or black if white would be hard to read (under 4.5:1) | `#C2410C` |
+| `BRAND_EMAIL_LINK_COLOR` | Links in system emails, on white | `#C2410C` |
 | `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once the app has another name |
 | `SUPPORT_EMAIL` | From address of system emails, and the address they tell people to write to | `system_mail.from` in your credentials |
 | `BRAND_SENDER_NAME` | Name beside that address | The name of the app; no name if that is still Lewsnetter |
@@ -240,7 +318,7 @@ These settings put your name and logo on the signed-in app, the sign-in pages, s
 
 **If you already set `LEWSNETTER_COMPANY`**, it now names the whole app, not only the legal pages. With just that set:
 
-- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and signed-in pages get a row at the top with it
+- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and the menu bar starts with it
 - system emails are sent from that name, not only the bare address
 - emails show the name as text at the top
 - the browser tab shows no icon until you set `BRAND_ICON`
@@ -259,11 +337,108 @@ env:
     BRAND_NAME: "Acme Post"
     BRAND_LOGO: "/brand/logo.png"
     BRAND_ICON: "/brand/icon.png"
+    BRAND_STYLESHEET: "/brand/theme.css"
+    BRAND_EMAIL_BUTTON_COLOR: "#1D4ED8"
+    BRAND_EMAIL_LINK_COLOR: "#1D4ED8"
 ```
 
 The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later. A mounted `BRAND_LOGO` other than an SVG is attached to every system email, so it can be at most 1 MB. A symbolic link has to point to a file inside `public/`.
 
-Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
+The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop empty space around it and use a transparent background.
+
+### Colours and font
+
+`BRAND_STYLESHEET` is the path of a CSS file in the same mounted folder. It loads after the app's own CSS and sets variables, once for light mode and once for dark. Anything you leave out keeps the Lewsnetter value, so set related ones together. A button colour without its hover goes orange when you point at it, and a new card colour may need a new muted text colour to stay readable.
+
+```css
+@import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+  --brand-font: "Nunito Sans", sans-serif;
+  --brand-font-mono: "Nunito Sans", sans-serif;
+  --brand-label-case: none;
+  --brand-label-spacing: 0;
+  --brand-label-size: 12px;
+  --brand-label-weight: 500;
+
+  --brand-button: #1D4ED8;
+  --brand-button-hover: #1E40AF;
+  --brand-button-label: #FFFFFF;
+  --brand-link: #1D4ED8;
+  --brand-menu-active: #1D4ED8;
+  --brand-menu-active-wash: #EFF6FF;
+  --brand-focus: #1D4ED8;
+  --brand-accent-wash: #EFF6FF;
+  --brand-accent-border: #BFDBFE;
+  --brand-page: #F1F5F9;
+  --brand-text: #0F172A;
+  --brand-text-muted: #475569;
+}
+
+.dark {
+  --brand-button: #93C5FD;
+  --brand-button-hover: #BFDBFE;
+  --brand-button-label: #0F172A;
+  --brand-link: #93C5FD;
+  --brand-menu-active: #93C5FD;
+  --brand-menu-active-wash: rgb(147 197 253 / 0.12);
+  --brand-focus: #93C5FD;
+  --brand-accent-wash: rgb(147 197 253 / 0.12);
+  --brand-accent-border: rgb(147 197 253 / 0.3);
+  --brand-page: #0F172A;
+  --brand-card: #1E293B;
+  --brand-fill: #334155;
+  --brand-border: #334155;
+  --brand-field-border: #475569;
+  --brand-text: #F1F5F9;
+  --brand-text-muted: #CBD5E1;
+}
+```
+
+| Variable | What it colours |
+|---|---|
+| `--brand-button`, `--brand-button-hover`, `--brand-button-label` | Main buttons, checkboxes, progress bars and other solid accents |
+| `--brand-secondary`, `--brand-secondary-hover`, `--brand-secondary-label`, `--brand-secondary-border` | Secondary buttons |
+| `--brand-link`, `--brand-link-hover` | Links and accent text. Hover follows the link colour if you leave it out |
+| `--brand-menu`, `--brand-menu-active`, `--brand-menu-active-wash` | Menu items, the current one and its line, and the fill behind it in dropdowns |
+| `--brand-focus` | The ring around the button, link or field in use |
+| `--brand-accent-wash`, `--brand-accent-border` | Tinted cards, like "Finish setting up email sending", and the selected row in a list |
+| `--brand-success`, `--brand-success-wash`, `--brand-success-border` | Text, fill and border of success messages and labels |
+| `--brand-warning`, `--brand-warning-wash`, `--brand-warning-border` | The same for warnings |
+| `--brand-error`, `--brand-error-wash`, `--brand-error-border` | The same for errors, and "Delete" labels. Solid red delete buttons stay red |
+| `--brand-info`, `--brand-info-wash`, `--brand-info-border` | The same for notices |
+| `--brand-page`, `--brand-card`, `--brand-fill` | The page, the cards on it, and small grey fills such as hovered rows |
+| `--brand-border`, `--brand-field-border` | Lines and card edges, and the edges of form fields |
+| `--brand-text`, `--brand-text-muted`, `--brand-label` | Text, quieter text, and table headings with other small labels |
+| `--brand-font`, `--brand-font-mono` | Text, and labels, numbers and code. Set both to use one font everywhere |
+| `--brand-label-case`, `--brand-label-spacing`, `--brand-label-size`, `--brand-label-weight` | Table headings and small labels. `none`, `0` and `12px` turn the spaced capitals into plain text. The weight is a number like `500` |
+
+Any CSS colour works, including see-through ones. Check that text has a contrast of at least 4.5:1 with what is behind it, in both modes. The file is ordinary CSS, so you can add rules of your own, but only the variables are meant to keep working after an upgrade.
+
+Campaigns your customers send never use these colours. Error pages, charts on the sequence pages and the Markdown editor keep their own.
+
+Not covered yet: billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
+
+## Billing (optional)
+
+Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
+
+To turn it on:
+
+1. Set your price in the `pro` entry of `config/models/billing/products.yml`. The app sells one paid plan, the price that `pro.price` names. Keep both the `free` and `pro` entries.
+2. Set `STRIPE_PUBLISHABLE_KEY` and `STRIPE_SECRET_KEY` in `.kamal/secrets`.
+3. Run `bin/rails billing:stripe:populate_products_in_stripe` with your Stripe key, and put the price IDs it prints into `config/deploy.yml`, replacing the ones shipped there.
+4. In Stripe, add a webhook endpoint at `https://your-domain.com/webhooks/incoming/stripe_webhooks` for `checkout.session.completed` and `customer.subscription.created`, `updated` and `deleted`. Put its signing secret in `STRIPE_WEBHOOKS_ENDPOINT_SECRET`. While that is empty, every webhook is answered with 400.
+5. In the Stripe Dashboard, save your customer portal settings, so customers can manage and cancel their subscription.
+6. Try it with test keys first. `stripe trigger checkout.session.completed` sends a test event: the endpoint should answer 201, and the worker log should say the session doesn't match a subscription here. Live mode has its own keys, price IDs and signing secret, so repeat steps 2 to 5 with those.
+
+Things to know when running it:
+
+- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.*` job writes the status from its own event, which may be out of date by now.
+- A subscription event can arrive before its checkout has been linked, and that job fails. The checkout event copies the current state from Stripe, so you can leave it.
+- **`UnknownPrice` errors** mean Stripe is billing a price the app doesn't know. Check that the price is in `products.yml` and that its `STRIPE_PRODUCT_..._PRICE_ID` variable is set.
+- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe when it is overdue, set to cancel or canceled, but it can't go back to active.
+- Each subscription record follows one Stripe subscription. Once it has one, it can't be checked out again.
 
 ## Common gotchas
 

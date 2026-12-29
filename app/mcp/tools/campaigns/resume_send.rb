@@ -6,6 +6,7 @@ module Mcp
       class ResumeSend < Mcp::Tool::Base
         include Mcp::Tools::Serializers
         include Mcp::Tool::AudienceGuard
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_resume_send"
 
@@ -43,8 +44,10 @@ module Mcp
           end
 
           require_audience!(campaign, arguments) unless campaign.audience_confirmed?
-          if (problem = CampaignSendCheck.new(campaign).problem)
-            campaign.block_resume!(problem)
+          problems = CampaignSendCheck.new(campaign).problems
+          if (problem = send_problem(campaign, problems))
+            # The author reads this one in the app, so without the tool names.
+            campaign.block_resume!(problems.join(" "))
             return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
           end
 

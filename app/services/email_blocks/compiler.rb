@@ -16,12 +16,12 @@ module EmailBlocks
 
     class << self
       # `source` is what the author wrote, before anyone's details are filled in.
-      # Raises Worker::Unavailable when its own process can't do it either.
+      # Raises what its own process raised when that can't do it either.
       def call(request, source:)
         unless slow?(source)
           begin
             return Worker.instance.call(request)
-          rescue Worker::Unavailable => e
+          rescue Worker::Unavailable, Worker::TooSlow => e
             Rails.logger.warn("[EmailBlocks::Compiler] trying in a process of its own: #{e.message}")
           end
         end
@@ -31,13 +31,12 @@ module EmailBlocks
       private
 
       def call_alone(request, source)
-        started = now
         worker = Worker.new(timeout: OWN_TIMEOUT)
         reply = worker.call(request)
         # Quick here means the machine was busy just then, not that it is slow.
-        remember(source, now - started > Worker::TIMEOUT)
+        remember(source, worker.seconds > Worker::TIMEOUT)
         reply
-      rescue Worker::Unavailable
+      rescue Worker::TooSlow, Worker::Died
         remember(source, true)
         raise
       ensure

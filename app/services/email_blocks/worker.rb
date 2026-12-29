@@ -8,6 +8,9 @@ module EmailBlocks
   # a time, one JSON line each way. A process that dies or answers nonsense is
   # replaced and the request is tried once more. One that hangs is replaced
   # too, but not asked again.
+  #
+  # Unavailable: it can't be started, or gets stuck while starting. TooSlow and
+  # Died: it started, but this request took too long or ended it twice.
   class Worker
     # Everyone waits while one email compiles. A very large one takes under half
     # a second. Starting Node doesn't count: that can take 2 on a busy machine.
@@ -19,6 +22,13 @@ module EmailBlocks
 
     class Unavailable < Error; end
 
+    class Died < Unavailable; end
+
+    # The message is for the author.
+    class TooSlow < Error
+      def initialize(message = "This email takes too long to build. Make it shorter or simpler, then send again.") = super
+    end
+
     LOCK = Mutex.new
     private_constant :LOCK
 
@@ -27,6 +37,9 @@ module EmailBlocks
         @instance ||= new.tap { |worker| at_exit { worker.stop } }
       end
     end
+
+    # How long the last request took, without starting Node.
+    attr_reader :seconds
 
     def initialize(command: nil, timeout: TIMEOUT, start_timeout: START_TIMEOUT, max_requests: MAX_REQUESTS)
       @command = command
@@ -41,15 +54,19 @@ module EmailBlocks
       @lock.synchronize do
         attempts = 0
         begin
+          started = false
+          get_ready
+          started = true
           exchange(request)
         rescue IO::TimeoutError
           # Trying again would hold up everyone else waiting for the lock.
           stop
-          raise Unavailable, "The email compiler took too long"
+          raise TooSlow if started
+          raise Unavailable, "The email compiler took too long to start"
         rescue IOError, SystemCallError, JSON::ParserError => e
           stop
           retry if (attempts += 1) < 2
-          raise Unavailable, "The email compiler isn't answering (#{e.class}: #{e.message})"
+          raise (started ? Died : Unavailable), "The email compiler isn't answering (#{e.class}: #{e.message})"
         end
       end
     end
@@ -70,11 +87,16 @@ module EmailBlocks
 
     private
 
-    def exchange(request)
+    def get_ready
       stop if running? && @requests >= @max_requests
       start unless running?
+    end
+
+    def exchange(request)
       @requests += 1
+      asked = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       reply = ask(@stdin, @stdout, request)
+      @seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - asked
       raise Error, reply["error"] unless reply["ok"]
       reply
     end

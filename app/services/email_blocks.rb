@@ -58,6 +58,7 @@ module EmailBlocks
 
     def compile_now(request)
       reply = Compiler.call({action: "compile", **request}, source: request)
+      raise Error, "together they are too large to send" if reply["megabytes"]
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
       raise Error, problems.first(3).join("; ") if problems.any?
 

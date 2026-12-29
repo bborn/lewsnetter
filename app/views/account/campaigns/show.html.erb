@@ -16,7 +16,7 @@
   scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p")
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
-  sender_label = @campaign.sender_address&.email.presence || "Default sender"
+  sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
   template_label = @campaign.email_template&.name.presence || "No template"
   count_for_label = recipient_count || 0
   send_label = recipient_count.nil? ? "Send" : "Send to #{recipient_count} subscriber#{"s" unless recipient_count == 1}"
@@ -50,9 +50,9 @@
           <% if @campaign.sent? %>
             <%= sent_label %>
           <% elsif @campaign.scheduled? && scheduled_label %>
-            Scheduled for <%= scheduled_label %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · from <%= sender_label %>
+            Scheduled for <%= scheduled_label %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
-            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · from <%= sender_label %> · using <%= template_label %>
+            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %> · using <%= template_label %>
           <% end %>
         </p>
 
@@ -160,6 +160,16 @@
           <strong>Not sent.</strong>
           <%= @campaign.unscheduled_reason %>
         </aside>
+      <% end %>
+
+      <% if @campaign.sendable? %>
+        <% EmailTemplateCheck.campaign_warnings(@campaign).each do |warning| %>
+          <aside class="campaign-show-callout campaign-show-callout--warn">
+            <strong>Check your template.</strong>
+            <%= warning %>
+            <%= link_to "Open the template", [:account, @campaign.email_template], class: "underline" %>
+          </aside>
+        <% end %>
       <% end %>
 
       <% if @campaign.draft? %>
@@ -332,7 +342,7 @@
           </div>
           <div class="campaign-show-meta__row">
             <dt>Sender</dt>
-            <dd><span class="campaign-show-meta__mono"><%= sender_label %></span></dd>
+            <dd><span class="campaign-show-meta__mono"><%= @campaign.sender_address&.email || "No sender address" %></span></dd>
           </div>
           <div class="campaign-show-meta__row">
             <dt>Template</dt>

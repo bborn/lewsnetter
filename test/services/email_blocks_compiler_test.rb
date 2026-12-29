@@ -71,8 +71,19 @@ class EmailBlocksCompilerTest < ActiveSupport::TestCase
     assert_empty slow
   end
 
-  test "it is unavailable only when its own process can't do it either" do
-    assert_raises(EmailBlocks::Worker::Unavailable) { compile("stuck") }
+  test "starting Node doesn't count as the email being slow" do
+    @shared.define_singleton_method(:call) { |_| raise EmailBlocks::Worker::TooSlow }
+    start = EmailBlocks::Worker.instance_method(:start)
+    EmailBlocks::Worker.define_method(:start) { start.bind_call(self).tap { sleep 1.1 } }
+    assert_equal "quick", compile("quick")["say"]
+    assert_empty slow
+  ensure
+    EmailBlocks::Worker.define_method(:start, start)
+    EmailBlocks::Worker.send(:private, :start)
+  end
+
+  test "it is too slow only when its own process can't do it either" do
+    assert_raises(EmailBlocks::Worker::TooSlow) { compile("stuck") }
     assert_equal [1, 1], [@alone.size, slow.size]
     assert(@alone.none? { |w| w.send(:running?) }, "left running")
   end

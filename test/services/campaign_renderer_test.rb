@@ -1154,4 +1154,204 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_raises(LimitedLiquid::TooMuchWork) { render_mjml("{% for i in (1..200000) %}{{ i }}{% endfor %}") }
     assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
   end
+
+  LIVE = "<img src=x onerror=alert(1)>"
+
+  def mjml_with(text) = "<mjml><mj-body><mj-section><mj-column><mj-text>#{text}</mj-text></mj-column></mj-section></mj-body></mjml>"
+
+  def render_text(text, markdown: false)
+    if markdown
+      @template.update!(mjml_body: mjml_with("{{body}}"))
+      @campaign.update!(body_markdown: text)
+    else
+      @campaign.update!(body_mjml: mjml_with(text))
+    end
+    CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
+  end
+
+  [false, true].each do |markdown|
+    kind = markdown ? "Markdown" : "MJML"
+
+    test "a tag whose name isn't a plain word prints no HTML in #{kind}" do
+      refute_includes render_text(%({{ ["#{LIVE}"] }} done), markdown: markdown).html, "onerror=alert"
+      assert_includes render_text("{{ nope }} and {{ not-this }}", markdown: markdown).html, "{{nope}} and {{not-this}}"
+    end
+
+    test "a Liquid error message prints no HTML in #{kind}" do
+      @subscriber.update_columns(custom_attributes: {"nums" => [1, 2], "city" => LIVE})
+      ["{{ (1..3) | map: city }}", "{{ nums | map: city }}", "{{ nums | sort: city }}", "{{ nums | uniq: city }}"].each do |tag|
+        html = render_text(tag, markdown: markdown).html
+        assert_empty Nokogiri::HTML5(html).css("[onerror]"), "#{tag}: #{html[/Liquid error[^\n]*/]}"
+      end
+    end
+  end
+
+  test "a link in a Liquid error message stays text in Markdown" do
+    @subscriber.update_columns(custom_attributes: {"nums" => [1], "city" => "[win](https://evil.example) www.evil.example"})
+    assert_empty Nokogiri::HTML5(render_text("{{ nums | map: city }}", markdown: true).html).css("a[href*=evil]")
+  end
+
+  test "an email whose tags do too much work fails instead of holding up the send" do
+    @subscriber.update_columns(custom_attributes: {"seats" => 3_000_000})
+    for_anyone = "{% for i in (1..1000) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}"
+    ["{% for i in (1..seats) %}{% endfor %}", for_anyone].each do |tags|
+      started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+      assert_raises(LimitedLiquid::TooMuchWork) { render_text(tags) }
+      assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 3
+    end
+    # Held back before the send, because nobody could get it.
+    assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
+    assert_includes render_text("{% for i in (1..3) %}{{ i }},{% endfor %}").html, "1,2,3,"
+  end
+
+  # Block emails skip Premailer, so their HTML goes out as it was put together.
+  test "a quoted tag name prints no HTML in a block email" do
+    @campaign.update!(body_mjml: nil, email_template: nil, body_blocks: {"v" => 1, "theme" => {}, "blocks" => [
+      {"id" => "b1", "type" => "text", "props" => {"text" => %(<p>{{ ["#{LIVE}"] }}</p>)}, "style" => {}, "mobile" => {}}
+    ]})
+    refute_includes CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html, "<img src=x"
+  end
+
+  # ── {{subscriber.name}} and the other subscriber.* fields ─────────────
+  # Names that try to become markup, a link, an extra attribute or Liquid.
+  CRAFTED = [
+    "<script>alert(1)</script> <img src=x onerror=alert(1)>",
+    "[win](https://evil.example) www.evil.example https://evil.example/x a@evil.example",
+    %(x" onclick="alert(1)" data-x='y' onmouseover='alert(1)),
+    "javascript:alert(1)",
+    "{{unsubscribe_url}} {% if x %} {{ 'a' | upcase }}",
+    "\\[x\\](https://evil.example)"
+  ].freeze
+
+  # The same email with every field written as subscriber.*.
+  def respell(value)
+    case value
+    when String
+      value.gsub(/\{[{%].*?[}%]\}/) do |tag|
+        tag.gsub(/\b(?:name|first_name|last_name|email|external_id)\b/, 'subscriber.\0').gsub(/\bplan\b/, "subscriber.attributes.plan")
+      end
+    when Hash then value.transform_values { |v| respell(v) }
+    when Array then value.map { |v| respell(v) }
+    else value
+    end
+  end
+
+  def result_parts(subscriber: @subscriber, **options)
+    result = CampaignRenderer.new(campaign: @campaign, subscriber: subscriber, **options).call
+    [result.subject, result.preheader, result.html, result.text]
+  end
+
+  # Each path an email can take, given the words of its body.
+  EMAIL_PATHS = {
+    "plain text" => ->(words) { {plain_text_only: true, body_markdown: words} },
+    "Markdown" => ->(words) { {body_markdown: "#{words}\n\n[Open](https://ok.example/{{ name | url_encode }}) [go]({{ plan }})"} },
+    "MJML" => ->(words) { {body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>#{words} <a title=\"{{ name }}\" href=\"{{ plan }}\">go</a></mj-text></mj-column></mj-section></mj-body></mjml>"} },
+    "blocks" => ->(words) {
+      {email_template: nil, body_blocks: {"v" => 1, "theme" => {}, "blocks" => [
+        {"id" => "b1", "type" => "text", "props" => {"text" => "<p>#{words} <a href=\"{{ plan }}\">go</a></p>"}, "style" => {}, "mobile" => {}}
+      ]}}
+    }
+  }.freeze
+  WORDS = "{{ name }} / {{ first_name }} / {{ last_name }} / {{ email }} / {{ external_id }} / {{ plan }} / " \
+    "{{ first_name | default: 'there' }} / {{ name | upcase }} / {{ name | escape }} / " \
+    "{% if last_name %}has{% else %}no{% endif %} last / {% assign n = first_name %}{{ n }}"
+
+  FIELDS_TEMPLATE = "<mjml><mj-body>{{body}}<mj-section><mj-column><mj-text><b title=\"{{ name }}\">{{ name }}</b></mj-text></mj-column></mj-section></mj-body></mjml>"
+
+  # The email in one path, first with the plain fields and then with subscriber.*.
+  # The campaign isn't saved: a sequence step's can't be.
+  def render_both_ways(path, **options)
+    email = {plain_text_only: false, body_markdown: nil, body_mjml: nil, body_blocks: nil,
+             subject: "Hi {{ name }} {{ plan }}", preheader: "Hi {{ name }} {{ plan }}"}.merge(EMAIL_PATHS.fetch(path).call(WORDS))
+    [[email, FIELDS_TEMPLATE], [respell(email), respell(FIELDS_TEMPLATE)]].map do |attributes, mjml|
+      @campaign.assign_attributes({email_template: EmailTemplate.new(team: @team, name: "F", mjml_body: mjml)}.merge(attributes))
+      result_parts(**options)
+    end
+  end
+
+  EMAIL_PATHS.each_key do |path|
+    test "subscriber.* prints exactly what the plain fields print in a #{path} email" do
+      people = [["Bea Ortiz Lund", "gold", "ext-1"], ["Bea", "gold", "ext-1"], [nil, nil, nil], ["  ", "", ""], *CRAFTED.map { |text| [text, text, text] }]
+      people.each do |name, plan, external_id|
+        @subscriber.update_columns(name: name, external_id: external_id, custom_attributes: {"plan" => plan})
+        plain, dotted = render_both_ways(path)
+        assert_equal plain, dotted, "for #{name.inspect}"
+        assert_no_match(/subscriber\./, dotted.join)
+        assert_includes dotted.first, name.strip if name.present?
+        next unless dotted[2]
+
+        doc = Nokogiri::HTML5(dotted[2])
+        assert_empty doc.css("script, iframe, img, [onclick], [onerror], [onmouseover], a[href^=javascript]"), name
+        # The author's own links stay the only ones.
+        assert_empty doc.css("a").map(&:text) - ["go", "Open", "Unsubscribe"], name
+      end
+    end
+  end
+
+  test "subscriber.* works in a sequence email" do
+    step = create(:sequence_step, sequence: create(:sequence, team: @team))
+    @campaign = step.campaign
+    assert @campaign.sequence?
+    @subscriber.update!(name: CRAFTED.first)
+    EMAIL_PATHS.each_key do |path|
+      plain, dotted = render_both_ways(path)
+      assert_equal plain, dotted, path
+    end
+  end
+
+  test "subscriber.* uses the previewer's own email and id, as the plain fields do" do
+    me = Struct.new(:email, :external_id).new("me@example.com", "test-7")
+    EMAIL_PATHS.each_key do |path|
+      plain, dotted = render_both_ways(path, preview_identity: me)
+      assert_equal plain, dotted, path
+      assert_includes dotted.last, "me@example.com / test-7"
+      refute_includes dotted.join, "alice@example.com"
+    end
+  end
+
+  test "an attribute named like a field replaces it in both spellings" do
+    @subscriber.update!(custom_attributes: {"first_name" => "Ally", "email" => "other@example.com"})
+    assert_equal "Ally", rendered_line(%({{ subscriber["first_name"] }}))
+    assert_equal "Ally other@example.com Ally", rendered_line("{{ subscriber.first_name }} {{ subscriber.email }} {{ first_name }}")
+  end
+
+  test "subscriber.attributes holds the subscriber's own attributes, nested ones too" do
+    @subscriber.update!(custom_attributes: {"plan" => "growth", "address" => {"city" => "Oslo"}, "full name" => "A B"})
+    assert_equal "growth Oslo A B [] x", rendered_line(
+      %({{ subscriber.attributes.plan }} {{ subscriber.attributes.address.city }} {{ subscriber.attributes["full name"] }} [{{ subscriber.attributes.nope }}] {{ subscriber.attributes.nope | default: "x" }})
+    )
+  end
+
+  test "a subscriber's own attribute called subscriber keeps working" do
+    @subscriber.update!(custom_attributes: {"subscriber" => "since 2019"})
+    assert_equal "since 2019 []", rendered_line("{{ subscriber }} [{{ subscriber.name }}]")
+    @subscriber.update!(custom_attributes: {"subscriber" => {"name" => "Own", "level" => 3}})
+    assert_equal "Own 3 []", rendered_line("{{ subscriber.name }} {{ subscriber.level }} [{{ subscriber.email }}]")
+    @subscriber.update_columns(custom_attributes: {"subscriber" => nil})
+    assert_equal "[] []", rendered_line("[{{ subscriber }}] [{{ subscriber.name }}]")
+  end
+
+  # What these print didn't change when subscriber.* started to work.
+  test "subscriber on its own still shows as missing and never lists the person's details" do
+    ["{{ subscriber }}", "{{ subscriber }}{% if subscriber.nope %}x{% endif %}"].each do |text|
+      assert_equal "{{subscriber}}", rendered_line(text)
+    end
+    assert_equal "none no", rendered_line("{{ subscriber | default: 'none' }} {% if subscriber %}yes{% else %}no{% endif %}")
+    assert_equal "[none] no", rendered_line("[{{ subscriber | default: 'none' }}] {% if subscriber %}yes{% else %}no{% endif %}{{ subscriber.nope }}")
+    assert_equal "[]", rendered_line("{% assign s = subscriber %}[{{ s }}]")
+    assert_equal "[] []", rendered_line("[{{ subscriber.nmae }}] [{{ subscriber.size }}]")
+  end
+
+  test "the check before a send accepts subscriber.*" do
+    @team.create_ses_configuration!(physical_postal_address: "1 Main St, Springfield, IL 62701") unless @team.ses_configuration
+    @campaign.update!(plain_text_only: true, body_markdown: "Hi {{ subscriber.name }} {{ unsubscribe_url }}")
+    without = CampaignSendCheck.new(@campaign).email_problems
+    @campaign.update!(body_markdown: "Hi {{ name }} {{ unsubscribe_url }}")
+    assert_equal CampaignSendCheck.new(@campaign).email_problems, without
+  end
+
+  def rendered_line(text)
+    @campaign.update!(plain_text_only: true, body_markdown: text)
+    CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.text
+  end
 end

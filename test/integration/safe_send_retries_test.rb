@@ -540,11 +540,16 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     assert_equal [2, 1], c.reload.stats.values_at("sent", "failed")
   end
 
-  test "a new AWS account's unverified recipient fails alone, an unverified sender stops the send" do
+  test "a new AWS account's unverified recipient waits while the rest go, an unverified sender stops the send" do
     ses { |email, _| NOT_VERIFIED.call(email) if email == "a@example.com" }
     c = campaign
     SendCampaignJob.perform_now(c.id)
-    assert_equal [["a", "failed", "refused"], ["b", "sent", nil], ["c", "sent", nil]], rows(c)
+    assert_equal [["b", "sent", nil], ["c", "sent", nil]], rows(c)
+    assert_equal ["failed", nil, SesSender::SANDBOX, 0], [c.reload.status, c.resume_at, *c.stats.values_at("blocked_reason", "failed")]
+    ses
+    @calls.clear
+    SendCampaignJob.perform_now(c.id, resume: true)
+    assert_equal [%w[a], "sent", 3], [@calls.map { it[0] }, c.reload.status, c.stats["sent"]]
 
     @calls.clear
     ses { NOT_VERIFIED.call("Sender <From@example.com>") }
@@ -733,6 +738,228 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
     assert_equal [2, "sent", 2, 1], [tries, c.reload.status, *c.stats.values_at("sent", "failed")]
     assert_equal ["b", "failed", "unknown"], rows(c).second
+  end
+
+  test "someone SES turned away whose row can't be removed still gets the email later" do
+    ses { |email, _| NOT_VERIFIED.call(email) }
+    c = campaign
+    replacing(Delivery, :destroy!, with: ->(*) { raise ActiveRecord::StatementTimeout, "locked" }) { SendCampaignJob.perform_now(c.id) }
+    assert_equal ["failed", 3], [c.reload.status, c.deliveries.preparing.count]
+    ses
+    @calls.clear
+    travel(1.minute) { SendCampaignJob.perform_now(c.id, resume: true) }
+    assert_equal [%w[a b c], "sent"], [@calls.map { it[0] }, c.reload.status]
+  end
+
+  test "counts come from the rows when some couldn't be saved" do
+    ses { |email, _| {"b@example.com" => TOO_FAST, "c@example.com" => "MessageRejected"}[email] }
+    busy_for = ->(names) do
+      ->(original, attributes) do
+        raise ActiveRecord::StatementTimeout, "locked" if attributes[:status].in?(%w[sent failed]) && names.include?(original.receiver.subscriber.email[0])
+        original.call(attributes)
+      end
+    end
+    c = campaign
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    ses { |email, _| "MessageRejected" if email == "c@example.com" }
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[c])) { SendCampaignJob.perform_now(c.id, resume: true) }
+    assert_equal [["a", "failed", "unknown"], ["b", "sent", nil], ["c", "failed", "unknown"]], rows(c)
+    assert_equal ["sent", 1, 2], [c.reload.status, *c.stats.values_at("sent", "failed")]
+
+    # The same, but the second run saves everything.
+    ses { |email, _| TOO_FAST if email == "b@example.com" }
+    c = campaign
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    assert_equal 1, c.reload.stats["sent"]
+    ses
+    SendCampaignJob.perform_now(c.id, resume: true)
+    assert_equal ["sent", 2, 1], [c.reload.status, *c.stats.values_at("sent", "failed")]
+  end
+
+  test "a stalled run that wakes up leaves the campaign to the run that took over" do
+    d = @team.subscribers.create!(email: "d@example.com", external_id: "d", subscribed: true)
+    {
+      {status: "sending"} => ["sending", nil],
+      {status: "failed", resume_at: 1.minute.ago.floor} => ["failed", 1.minute.ago.floor]
+    }.each do |others, expected|
+      @calls.clear
+      c = campaign
+      ses do |email, _|
+        next unless email == "c@example.com"
+        c.deliveries.create!(subscriber: d, status: "preparing")
+        c.class.where(id: c.id).update_all(sending_job_id: "another", stats: {"sent" => 3}, **others)
+      end
+      SendCampaignJob.perform_now(c.id)
+      assert_equal [expected.first, expected.last&.to_i, {"sent" => 3}], [c.reload.status, c.resume_at&.to_i, c.stats]
+      assert_equal ["d", "preparing", nil], rows(c).last
+
+      c.update_columns(status: "failed", resume_at: 1.minute.ago)
+      ScheduledCampaignDispatchJob.perform_now
+      assert_equal [%w[a b c d], "sent"], [@calls.map { it[0] }, c.reload.status]
+    end
+  end
+
+  test "a stalled run that breaks leaves the campaign to the run that took over" do
+    ses do
+      Campaign.update_all(sending_job_id: "another")
+      nil
+    end
+    [ActiveRecord::StatementTimeout, ArgumentError].each do |error|
+      c = campaign
+      replacing(SendCampaignJob, :bump_last_contacted!, with: ->(*) { raise error, "broken" }) do
+        assert_raises(error) { SendCampaignJob.perform_now(c.id) }
+      end
+      assert_equal ["sending", nil], [c.reload.status, c.resume_at]
+    end
+  ensure
+    SendCampaignJob.send(:private, :bump_last_contacted!)
+  end
+
+  test "people the sandbox turned away aren't lost when the send stops for another reason" do
+    ses { |email, _| (email == "c@example.com") ? TOO_FAST : NOT_VERIFIED.call(email) }
+    c = campaign
+    SendCampaignJob.perform_now(c.id)
+    assert_equal ["failed", true, 0], [c.reload.status, c.resume_at.present?, c.deliveries.count]
+    # Nobody was mailed, so nobody has to wait for the next marketing email.
+    assert_equal [nil], Subscriber.where(id: [@a, @b, @c]).distinct.pluck(:last_marketing_sent_at)
+    ses
+    @calls.clear
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal [%w[a b c], "sent"], [@calls.map { it[0] }, c.reload.status]
+  end
+
+  TOO_MUCH = {"n" => 200_000}
+  TOO_DEEP = {"bio" => "#{"<div>" * 300}Hi#{"</div>" * 300}"}
+
+  test "one person's own details fail only their email, whatever else happens to the send" do
+    six_people
+    d, _, f = %w[d e f].map { |n| @team.subscribers.find_by!(external_id: n) }
+    template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{ bio | raw }}{% for i in (1..n) %}.{% endfor %}#{EMAIL_FOOTER}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    # Three in a row, around someone SES turns away.
+    @b.update!(custom_attributes: TOO_MUCH)
+    [@c, d, f].each { |person| person.update!(custom_attributes: TOO_DEEP) }
+    c = campaign(plain_text_only: false, body_markdown: nil, email_template: template)
+
+    ses { |email, _| TOO_FAST if email == "e@example.com" }
+    SendCampaignJob.perform_now(c.id)
+    assert_equal %w[a e], @calls.map { it[0] }.uniq
+    assert_equal ["failed", true, [1, 3]], [c.reload.status, c.resume_at.present?, c.stats.values_at("sent", "failed")]
+    assert_equal "Amazon SES said we're sending too fast for this account.", c.stats["blocked_reason"]
+
+    ses
+    @calls.clear
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal [%w[e], "sent", nil], [@calls.map { it[0] }, c.reload.status, c.resume_at]
+    assert_equal [2, 4], c.stats.values_at("sent", "failed")
+    assert_equal %w[b c d f], rows(c).select { it[1..] == ["failed", "not_rendered"] }.map(&:first)
+  end
+
+  # The compiler, except that an email with SLOW in it takes too long and one
+  # with DIED in it ends Node. Gives the number of builds for no real person.
+  def compiling
+    call = EmailBlocks::Compiler.method(:call)
+    placeholders = 0
+    EmailBlocks::Compiler.define_singleton_method(:call) do |request, **options|
+      placeholders += 1 if request[:mjml].include?("Preview Recipient")
+      raise EmailBlocks::Worker::TooSlow if request[:mjml].include?("SLOW")
+      raise EmailBlocks::Worker::Died, "it stopped" if request[:mjml].include?("DIED")
+      call.call(request, **options)
+    end
+    yield -> { placeholders }
+  ensure
+    EmailBlocks::Compiler.define_singleton_method(:call, call)
+  end
+
+  # Each is what one person's own details can do to the compiler.
+  HARD_TO_BUILD = {
+    "too large" => {"note" => "x" * 180_000},
+    "too slow" => {"note" => "SLOW"},
+    "ends Node" => {"note" => "DIED"}
+  }.freeze
+
+  def template_with(text)
+    @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{name}} #{text}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section>{{body}}</mj-body></mjml>")
+  end
+
+  HARD_TO_BUILD.each do |what, details|
+    test "one person's email being #{what} fails only theirs, and a resume carries on past them" do
+      six_people
+      d, e = %w[d e].map { |n| @team.subscribers.find_by!(external_id: n) }
+      # The first person too, so the check before the send meets one.
+      [@a, @c, d].each { |person| person.update!(custom_attributes: details) }
+      c = campaign(plain_text_only: false, body_markdown: nil, email_template: template_with("{{note}}" * 7))
+      ses { |email, _| TOO_FAST if email == "e@example.com" }
+      compiling do |placeholders|
+        SendCampaignJob.perform_now(c.id)
+        assert_equal [%w[b e], "failed", [1, 3]], [@calls.map { it[0] }.uniq, c.reload.status, c.stats.values_at("sent", "failed")]
+        assert_operator placeholders.call, :<=, 2, "built again for each such person"
+        # One more turns out that way before it carries on.
+        e.update!(custom_attributes: details)
+        ses
+        @calls.clear
+        travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+      end
+      assert_equal [%w[f], "sent", nil, [2, 4]], [@calls.map { it[0] }, c.reload.status, c.resume_at, c.stats.values_at("sent", "failed")]
+      assert_equal %w[a c d e], rows(c).select { it[1..] == ["failed", "not_rendered"] }.map(&:first)
+    end
+
+    test "sequence: one person's email being #{what} uses their attempt and doesn't hold the step for others" do
+      ses
+      @a.update!(custom_attributes: details)
+      sequence = sequence_with("One", "Two", email_template: template_with("{{note}}" * 7))
+      one, two = [@a, @b].map { sequence.enroll!(it) }
+      compiling { travel(1.minute) { [one, two].each { SequenceStepSendJob.perform_now(it.id, 0) } } }
+      assert_equal [%w[b], 1, 1], [@calls.map { it[0] }, one.reload.attempts, two.reload.current_step]
+      assert_nil sequence.steps.first.reload.sending_blocked_reason
+    end
+  end
+
+  test "an email that is too slow for everyone stops the send, and waits for its author" do
+    ses
+    template = template_with("SLOW")
+    c = campaign(plain_text_only: false, body_markdown: nil, email_template: template)
+    message = EmailBlocks::Worker::TooSlow.new.message
+    compiling do
+      SendCampaignJob.perform_now(c.id)
+      assert_equal ["draft", message], [c.reload.status, c.unscheduled_reason]
+      result = SesSender.send_bulk(campaign: c, subscribers: [@a, @b])
+      assert_equal [[@a, @b], message, false, 0], [result.refused, result.refusal, result.retry_later, c.deliveries.count]
+
+      sequence = sequence_with("One", email_template: template)
+      one = sequence.enroll!(@a)
+      travel(1.minute) { SequenceStepSendJob.perform_now(one.id, 0) }
+      assert_equal ["active", 0, message], [one.reload.state, one.attempts, sequence.steps.first.reload.sending_blocked_reason]
+    end
+    assert_empty @calls
+  end
+
+  test "a compiler that keeps ending for everyone counts as down, so the send carries on by itself" do
+    ses
+    c = campaign(plain_text_only: false, body_markdown: nil, email_template: template_with("DIED"))
+    compiling { SendCampaignJob.perform_now(c.id) }
+    assert_equal ["failed", true, 0], [c.reload.status, c.resume_at.present?, c.deliveries.count]
+    assert_equal CampaignSendCheck::COMPILER_DOWN, c.stats["blocked_reason"]
+  end
+
+  test "one person's own details between SES's missing answers don't hide that it's down" do
+    six_people
+    @b.update!(custom_attributes: TOO_MUCH)
+    c = campaign(body_markdown: "{% for i in (1..n) %}.{% endfor %}#{EMAIL_FOOTER}")
+    ses { NO_ANSWER }
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [%w[a c d], "failed", true], [@calls.map { it[0] }, c.reload.status, c.resume_at.present?]
+    assert_equal SesSender::NOT_ANSWERING, c.stats["blocked_reason"]
+  end
+
+  test "sequence: one person's own details don't hold the step for others" do
+    ses
+    @a.update!(custom_attributes: TOO_MUCH)
+    sequence = sequence_with("One", "Two")
+    sequence.steps.first.update!(body_markdown: "{% for i in (1..n) %}.{% endfor %}#{EMAIL_FOOTER}")
+    one, two = [@a, @b].map { sequence.enroll!(it) }
+    travel(1.minute) { [one, two].each { SequenceStepSendJob.perform_now(it.id, 0) } }
+    assert_equal [%w[b], 1, 1], [@calls.map { it[0] }, one.reload.attempts, two.reload.current_step]
+    assert_nil sequence.steps.first.reload.sending_blocked_reason
   end
 
   test "sequence: a click before an interrupted send is picked up again still counts" do

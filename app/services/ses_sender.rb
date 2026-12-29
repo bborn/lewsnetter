@@ -28,9 +28,15 @@
 # nobody may send it again. After UNKNOWN_LIMIT of those in a row SES is down,
 # so the send stops for now and keeps the rest of the list for later.
 #
-# In a new AWS account SES refuses everyone the team hasn't verified. After
-# UNKNOWN_LIMIT of those in a row, or when nobody else got through, the send
-# stops, and those people get it once Amazon has approved the account.
+# In a new AWS account SES refuses everyone the team hasn't verified. They
+# aren't failed: they stay in `refused`, the others in the batch still go out,
+# and the send stops there (or after UNKNOWN_LIMIT of them in a row), until
+# Amazon has approved the account.
+#
+# An email that can't be built is `failed` for that person only, because their
+# own details can be the cause. If it is too large, takes too long or ends the
+# compiler, and so does the same email for someone with no details, it stops
+# the send instead.
 #
 # No Delivery row, no email. The row is what keeps the next run from mailing
 # someone twice, so when it can't be written the send stops for now too.
@@ -138,6 +144,8 @@ class SesSender
       retry_later = false
       unknown_in_a_row = 0
       unverified = []
+      unverified_in_a_row = 0
+      build_problem = :not_asked
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -215,19 +223,26 @@ class SesSender
             ).call.tap do |result|
               problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end
+          rescue MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow, EmailBlocks::Worker::Died => e
+            # Their own details can cause this, and then only they miss out. If
+            # it happens to everyone, the send stops. Asked once per batch.
+            Rails.logger.error("[SesSender] couldn't build the email for subscriber=#{subscriber.id} campaign=#{campaign.id}: #{e.message}")
+            build_problem = CampaignSendCheck.build_problem(campaign) if build_problem == :not_asked
+            if build_problem
+              refusal = build_problem
+              retry_later = refusal == CampaignSendCheck::COMPILER_DOWN
+              refused = subscribers.drop(index)
+              discard_delivery(delivery)
+              break
+            end
+            failed << {subscriber: subscriber, error: "render_failed: #{e.message}", kind: "not_rendered"}
+            mark_delivery_failed(delivery, "render_failed: #{e.message}", "not_rendered")
+            next
           rescue EmailBlocks::Worker::Unavailable => e
-            # The compiler is down or stuck, and would be for the next person
-            # too, 10 seconds each.
+            # It would be for the next person too, 10 seconds each.
             Rails.logger.error("[SesSender] campaign=#{campaign.id}: #{e.message}")
             refusal = CampaignSendCheck::COMPILER_DOWN
             retry_later = true
-            refused = subscribers.drop(index)
-            discard_delivery(delivery)
-            break
-          rescue MjmlCompiler::TooLarge => e
-            # For the author to fix, and then everyone left still gets it.
-            Rails.logger.error("[SesSender] refused subscriber=#{subscriber.id} campaign=#{campaign.id}: #{e.message}")
-            refusal = e.message
             refused = subscribers.drop(index)
             discard_delivery(delivery)
             break
@@ -304,7 +319,7 @@ class SesSender
             waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
           message_ids << response.message_id
           unknown_in_a_row = 0
-          unverified = []
+          unverified_in_a_row = 0
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
         rescue TakenOver
           already_delivered << subscriber
@@ -321,6 +336,15 @@ class SesSender
             discard_delivery(delivery)
             break
           end
+          # A test send keeps its error, which names the address.
+          if error.recipient_not_verified? && subscriber.persisted?
+            discard_delivery(delivery)
+            unverified << subscriber
+            next if (unverified_in_a_row += 1) < UNKNOWN_LIMIT
+            refused = subscribers.drop(index + 1)
+            break
+          end
+          unverified_in_a_row = 0
           failed << {subscriber: subscriber, error: e.message, kind: error.kind.to_s}
           mark_delivery_failed(delivery, e.message, error.kind.to_s)
           unknown_in_a_row = (error.kind == :unknown) ? unknown_in_a_row + 1 : 0
@@ -330,23 +354,12 @@ class SesSender
             refused = subscribers.drop(index + 1)
             break
           end
-          unverified = error.recipient_not_verified? ? unverified + [[subscriber, delivery]] : []
-          if unverified.size >= UNKNOWN_LIMIT
-            refused = subscribers.drop(index + 1)
-            break
-          end
         end
       end
 
-      # Undo what the sandbox did to these people, so they still get the email.
-      # A test send keeps its error, which names the address.
-      if refusal.nil? && unverified.any? && subscribers.first.persisted? && (unverified.size >= UNKNOWN_LIMIT || message_ids.empty?)
-        refusal = SANDBOX
-        retry_later = false
-        people = unverified.map(&:first)
-        failed.reject! { |failure| people.include?(failure[:subscriber]) }
-        unverified.each { |_, delivery| discard_delivery(delivery) }
-        refused = people + refused
+      if unverified.any?
+        refusal ||= SANDBOX
+        refused = unverified + refused
       end
 
       Result.new(
@@ -441,12 +454,14 @@ class SesSender
       raise AlreadyDelivered
     end
 
-    # For someone who wasn't mailed and still should be. If the row can't be
-    # removed it stays, and at worst they count as "not confirmed".
+    # For someone who wasn't mailed and still should be. A row that can't be
+    # removed goes back to "preparing", which the next run mails. If that fails
+    # too, they count as "not confirmed".
     def discard_delivery(delivery)
       with_database_retries { delivery&.destroy! }
     rescue => e
       Rails.logger.error("[SesSender] couldn't remove Delivery id=#{delivery.id}: #{e.class}: #{e.message}")
+      back_to_preparing(delivery)
     end
 
     # Stamp the row as sent + tag with the SES (or stub) message id. Uses

@@ -8,6 +8,7 @@ module.exports = {
     require('postcss-import')(postcssImportConfig),
     require('tailwindcss/nesting'),
     require('tailwindcss'),
+    require('./postcss-brand-tokens'),
     require('autoprefixer'),
   ]
 }

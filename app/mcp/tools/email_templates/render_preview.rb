@@ -14,7 +14,8 @@ module Mcp
           to use that subscriber's attributes for variable substitution, or a sample_data
           hash (e.g. {"name":"Sample User","plan":"growth"}) to inject arbitrary variables.
           If neither is given, {{var}} placeholders render unfilled but the MJML chrome
-          compiles. Render errors are returned in the errors array rather than raised.
+          compiles. Render errors are returned in the errors array rather than raised. warnings
+          says when {{body}} is missing or in the wrong place.
         DESC
         arguments_schema(
           type: "object",
@@ -37,7 +38,7 @@ module Mcp
             email_template: template,
             subject: "Subject preview",
             preheader: "Preheader preview",
-            body_markdown: sample_body_markdown,
+            body_markdown: EmailTemplateCheck::SAMPLE_BODY,
             body_mjml: nil,
             status: "draft"
           )
@@ -53,7 +54,8 @@ module Mcp
           {
             html: html,
             byte_size: html&.bytesize,
-            errors: errors
+            errors: errors,
+            warnings: EmailTemplateCheck.new(template).warnings(html)
           }
         end
 
@@ -86,20 +88,6 @@ module Mcp
               custom_attributes: {}
             )
           end
-        end
-
-        def sample_body_markdown
-          <<~MD
-            ## Section heading
-
-            This is sample body content so you can see how the template chrome wraps a
-            campaign. The real campaign body goes here when this template is used.
-
-            - Lists render in the template's body font
-            - **Bold**, *italic*, and [links](https://example.com) get the chrome's typography
-
-            [Sample call to action →](https://example.com)
-          MD
         end
       end
     end

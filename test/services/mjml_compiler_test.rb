@@ -7,7 +7,7 @@ class MjmlCompilerTest < ActiveSupport::TestCase
 
   # Pages, and MJML the compiler refuses.
   TEMPLATES = {
-    "sample campaign" => -> { Teams::SampleDataSeeder.allocate.send(:sample_mjml) },
+    "sample campaign" => -> { Teams::SampleTemplate::MJML },
     "variables" => -> { page(%(<mj-raw>{% if vip %}</mj-raw>#{ROW}<mj-raw>{% endif %}</mj-raw><mj-section background-url="{{bg}}"><mj-column><mj-text>{{{raw}}}</mj-text></mj-column></mj-section>)) },
     "non-ASCII" => -> { page("<mj-section><mj-column><mj-text>Zażółć 日本語 👩‍👩‍👧 \u2028 \u2029 \u00a0 &#xD800; ‏عربي</mj-text></mj-column></mj-section>", "<mj-title>Ünï</mj-title>") },
     "large" => -> { page(ROW * 300) },
@@ -74,7 +74,24 @@ class MjmlCompilerTest < ActiveSupport::TestCase
     error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(image * 2)) }
     assert_equal "This email's MJML is 1.4 MB, and the limit is 1 MB. #{MjmlCompiler::SMALLER}", error.message
     error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page("<mj-raw>#{"<div>" * 5_000}</mj-raw>")) }
-    assert_match(/comes out as a \d+ MB page/, error.message)
+    assert_match(/comes out as a page of \d+ MB/, error.message)
+  end
+
+  # Node says "Invalid string length" then, not a size.
+  test "a page longer than JavaScript allows is too large, not bad MJML" do
+    script = File.read(EmailBlocks::Worker::SCRIPT).sub("const out = await render(mjml, options)", 'const out = {html: "x".repeat(2 ** 30), errors: []}')
+    Tempfile.create(["worker", ".mjs"], File.dirname(EmailBlocks::Worker::SCRIPT)) do |file|
+      file.write(script)
+      file.flush
+      real = EmailBlocks::Worker.instance
+      broken = EmailBlocks::Worker.new(command: ["node", file.path, real.send(:mjml_package)])
+      EmailBlocks::Worker.instance_variable_set(:@instance, broken)
+      error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(ROW)) }
+      assert_match "over 500 MB", error.message
+    ensure
+      EmailBlocks::Worker.instance_variable_set(:@instance, real)
+      broken&.stop
+    end
   end
 
   test "never reads files, even when asked" do

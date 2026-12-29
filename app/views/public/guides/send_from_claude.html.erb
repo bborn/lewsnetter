@@ -44,7 +44,7 @@ claude mcp list</code></pre>
 
     <h3>Make a template, once</h3>
     <blockquote><p>Create an email template called "Newsletter". Put {{body}} directly inside mj-body, where the campaign text goes, and a link to {{unsubscribe_url}} at the bottom.</p></blockquote>
-    <p>The template is the design around your text, and you can reuse it for every campaign. Templates are written in MJML, a markup language for email, and <code>mj-body</code> is its outer container. If <code>{{body}}</code> sits deeper inside, stray code ends up in the email. New teams start with one called “Welcome (sample)”. Don't use that one for real email, because its sample text would go out with yours.</p>
+    <p>The template is the design around your text, and you can reuse it for every campaign. Templates are written in MJML, a markup language for email, and <code>mj-body</code> is its outer container. If <code>{{body}}</code> sits deeper inside, stray code ends up in the email. New teams start with a plain one called “Welcome (sample)”. If yours still has our sample text in it, <%= name %> won't send a campaign that uses it. Open it and click <strong>Replace it with a blank layout</strong>.</p>
 
     <h3>Write the draft</h3>
     <blockquote><p>Draft a campaign to that segment announcing our new export feature. Use the "Newsletter" template and send from hello@example.com. Keep it under 200 words. Do not send anything.</p></blockquote>

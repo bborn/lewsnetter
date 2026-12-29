@@ -1,6 +1,7 @@
 # What has to be true before a campaign or sequence step goes to subscribers:
-# the team can send at all, and a marketing email has an unsubscribe link and
-# a postal address (CAN-SPAM, and the bulk sender rules at Gmail and Yahoo).
+# the team can send at all, the campaign has a sender and a template, and a
+# marketing email has an unsubscribe link and a postal address (CAN-SPAM, and
+# the bulk sender rules at Gmail and Yahoo) and isn't our sample template's text.
 #
 # Two callers use the same rules:
 #   - Before a send starts (the Send and Resume buttons, the MCP send, resume
@@ -16,8 +17,12 @@ class CampaignSendCheck
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
-  NO_SENDER = "This campaign has no sender address. Choose who it's from, then send again."
+  NO_SENDER = "This campaign has no sender address. Edit the campaign and choose who it's from, then send again."
   NO_TEMPLATE = "This campaign has no email template, so it can't be built. Choose one, or make it a plain-text email, then send again."
+  TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them, then send again."
+  TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting, then send again."
+  # What one person's own details can cause.
+  MAYBE_ONE_PERSON = [LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep, MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow].freeze
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
 
   class << self
@@ -32,11 +37,15 @@ class CampaignSendCheck
       NO_SES
     end
 
-    # Deleting a template or a sender leaves the campaigns that used it.
-    # Without this check each person would fail in turn, and the campaign
-    # would end as "sent" with nobody mailed.
-    def missing_part(campaign)
-      return NO_SENDER if campaign.sender_address.nil? && campaign.team.ses_configuration&.configured?
+    # SES needs a From address, so without one every recipient would fail.
+    def sender_problem(campaign)
+      NO_SENDER if campaign.sender_address.nil?
+    end
+
+    # Deleting a template leaves the campaigns that used it. Without this
+    # check each person would fail in turn, and the campaign would end as
+    # "sent" with nobody mailed.
+    def template_problem(campaign)
       return if campaign.plain_text_only? || campaign.body_blocks? || campaign.email_template&.mjml_body.present?
       NO_TEMPLATE if campaign.body_markdown.present? || campaign.body_mjml.blank?
     end
@@ -51,8 +60,33 @@ class CampaignSendCheck
     rescue EmailBlocks::Worker::Unavailable => e
       Rails.logger.error("[CampaignSendCheck] campaign=#{campaign.id}: #{e.message}")
       COMPILER_DOWN
+    rescue EmailBlocks::Worker::TooSlow => e
+      e.message
     rescue EmailBlocks::Error => e
       "This email's blocks have a problem: #{e.message}"
+    end
+
+    # For when one person's email couldn't be built: why nobody's can, or nil
+    # when it is only theirs. Builds it for someone with no details.
+    def build_problem(campaign)
+      CampaignRenderer.new(campaign: campaign, subscriber: campaign.placeholder_preview_subscriber).call
+      nil
+    rescue EmailBlocks::Worker::Unavailable => e
+      Rails.logger.error("[CampaignSendCheck] campaign=#{campaign.id}: #{e.message}")
+      COMPILER_DOWN
+    rescue *MAYBE_ONE_PERSON => e
+      what_to_fix(e)
+    rescue => e
+      Rails.logger.warn("[CampaignSendCheck] campaign=#{campaign.id} couldn't be rendered: #{e.class}: #{e.message}")
+      nil
+    end
+
+    def what_to_fix(error)
+      case error
+      when LimitedLiquid::TooMuchWork then TOO_MUCH_WORK
+      when CampaignRenderer::TooDeep then TOO_DEEP
+      else error.message
+      end
     end
 
     # `rendered` is a CampaignRenderer::Result. Its text part holds every
@@ -78,9 +112,9 @@ class CampaignSendCheck
   # Messages saying what to fix. Empty when the campaign can go out.
   def problems
     blocks_problem = self.class.blocks_problem(@campaign)
-    missing_part = self.class.missing_part(@campaign)
-    [self.class.team_problem(@campaign.team), missing_part, blocks_problem,
-      *(content_problems unless blocks_problem || missing_part)].compact
+    template_problem = self.class.template_problem(@campaign)
+    [self.class.team_problem(@campaign.team), self.class.sender_problem(@campaign), template_problem, blocks_problem,
+      *(content_problems unless blocks_problem || template_problem)].compact
   end
 
   # Nil when the campaign can go out.
@@ -88,26 +122,41 @@ class CampaignSendCheck
     problems.join(" ").presence
   end
 
+  # What a test send reports: everything but the team's own setup.
+  def email_problems
+    [self.class.sender_problem(@campaign), self.class.template_problem(@campaign), *content_problems].compact
+  end
+
   # An email that can't be rendered isn't judged here: the send records the
   # render error for each recipient. One whose merge tags do too much work is,
   # because it would hold up the queue for every recipient in turn. So is one
-  # that is too large, which nobody could get.
+  # nested too deeply, too large or too slow to build. If only the first
+  # recipient's own details cause it, only their email fails, so it has to
+  # happen for someone with no details too.
   def content_problems
     return [] unless @campaign.marketing?
+    return [EmailTemplateCheck::OLD_SAMPLE] if Teams::SampleTemplate.untouched_old?(EmailTemplateCheck.template_for(@campaign))
 
-    rendered = render
-    rendered ? self.class.content_problems(@campaign, rendered) : []
-  rescue LimitedLiquid::TooMuchWork => e
-    ["#{e.message} Simplify them, then send again."]
-  rescue MjmlCompiler::TooLarge => e
-    [e.message]
+    begin
+      problems_for
+    rescue *MAYBE_ONE_PERSON
+      problems_for(@campaign.placeholder_preview_subscriber)
+    end
+  rescue *MAYBE_ONE_PERSON => e
+    [self.class.what_to_fix(e)]
   end
 
   private
 
-  def render
-    CampaignRenderer.new(campaign: @campaign, subscriber: sample_subscriber).call
-  rescue LimitedLiquid::TooMuchWork, MjmlCompiler::TooLarge
+  def problems_for(subscriber = nil)
+    rendered = render(subscriber)
+    rendered ? self.class.content_problems(@campaign, rendered) : []
+  end
+
+  # Finding the first recipient can fail too, so that happens in here.
+  def render(subscriber)
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber || sample_subscriber).call
+  rescue *MAYBE_ONE_PERSON
     raise
   rescue => e
     Rails.logger.warn("[CampaignSendCheck] campaign=#{@campaign.id} couldn't be rendered: #{e.class}: #{e.message}")

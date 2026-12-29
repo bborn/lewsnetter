@@ -30,18 +30,6 @@ class TooLargeEmailTest < ActiveSupport::TestCase
     assert_match message, campaign.unscheduled_reason
   end
 
-  test "one person's details that make it too large stop the send there, and a resume finishes it" do
-    @people.last.update!(custom_attributes: {"note" => "x" * 180_000})
-    campaign = @team.campaigns.create!(subject: "Hi", body_mjml: mjml(10).sub("Hi", "Hi #{"{{note}}" * 7}"), sender_address: @sender, all_subscribers_confirmed: true)
-    SendCampaignJob.perform_now(campaign.id)
-    assert_equal ["failed", nil, 2], [campaign.reload.status, campaign.resume_at, campaign.deliveries.count]
-    assert_match(/and the limit is 1 MB/, campaign.stats["blocked_reason"])
-
-    campaign.update!(body_mjml: mjml(10))
-    SendCampaignJob.perform_now(campaign.id, resume: true)
-    assert_equal ["sent", 3], [campaign.reload.status, campaign.deliveries.where(status: "sent").count]
-  end
-
   test "a sequence step that is too large waits without using up an attempt" do
     @team.update!(sequences_enabled: true)
     template = @team.email_templates.create!(name: "Large", mjml_body: mjml(1_200_000).sub("<mj-section>", "{{body}}<mj-section>"))

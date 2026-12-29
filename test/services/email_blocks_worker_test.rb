@@ -127,9 +127,9 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
 
   test "dying or hanging mid-request fails that request and not the next" do
     w = fake(ECHO, timeout: 1)
-    %w[die hang].each do |trouble|
+    {"die" => EmailBlocks::Worker::Died, "hang" => EmailBlocks::Worker::TooSlow}.each do |trouble, error|
       pid = w.call(say: "a")["pid"]
-      assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: trouble) }
+      assert_raises(error) { w.call(say: trouble) }
       assert_gone pid
       assert_equal "b", w.call(say: "b")["say"]
     end
@@ -148,6 +148,7 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
   test "without node the error says so, and it works once node is there" do
     w = worker(command: ["no-such-node"])
     error = assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: "a") }
+    assert_instance_of EmailBlocks::Worker::Unavailable, error
     assert_match "no-such-node", error.message
     w.instance_variable_set(:@command, ["node", "--input-type=module", "-e", ECHO])
     assert_equal "b", w.call(say: "b")["say"]
@@ -218,7 +219,8 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
   test "a start that gets stuck is ended" do
     Tempfile.create("pid") do |file|
       w = fake("import fs from 'node:fs'; fs.writeFileSync(#{file.path.to_json}, String(process.pid)); setInterval(() => {}, 1000)", start_timeout: 1)
-      assert_raises(EmailBlocks::Worker::Unavailable) { w.call(say: "a") }
+      # Not the email's fault, so not TooSlow or Died.
+      assert_instance_of EmailBlocks::Worker::Unavailable, assert_raises(EmailBlocks::Error) { w.call(say: "a") }
       assert_gone Integer(file.read)
     end
   end
