@@ -65,7 +65,7 @@
                         aria-label="Open search palette (Cmd or Ctrl K)">
                   <span class="search-palette-chip__label">Search</span>
                   <%# The logo needs the room on a phone, which has no Ctrl key. %>
-                  <kbd class="search-palette-chip__kbd <%= "hidden lg:block" if Brand.custom? %>" data-search-palette-keycap>⌘K</kbd>
+                  <kbd class="search-palette-chip__kbd <%= "max-lg:hidden" if Brand.custom? %>" data-search-palette-keycap>⌘K</kbd>
                 </button>
               <% end %>
             </nav>
