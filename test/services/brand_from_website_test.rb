@@ -67,6 +67,18 @@ class BrandFromWebsiteTest < ActiveSupport::TestCase
     assert_equal 1, found["logos"].size
   end
 
+  test "the team's own logo comes before partners' logos and photos in a brand folder" do
+    pictures = %w[mark.png nike.png puma.png uploads/brand/team-photo.jpg].to_h { |path| ["https://a.example/#{path}", ["image/png", path]] }
+    [
+      "<header><a href=/><img src=mark.png></a></header><section class=brands><img src=nike.png><img src=puma.png></section>",
+      "<header><img src=mark.png></header><img src=/uploads/brand/team-photo.jpg>",
+      "<div class=logo><div><div><div><div><picture><img src=mark.png></picture></div></div></div></div></div>"
+    ].each do |html|
+      first = site(html, **pictures)&.dig("logos", 0)
+      assert_equal "data:image/png;base64,#{Base64.strict_encode64("mark.png")}", first, html
+    end
+  end
+
   test "whatever the page says, only plain values come out" do
     nasty = '"><script>alert(1)</script>{{ email }}'
     found = site(page(%(<img class="logo" src="javascript:alert(1)"><img class="logo" src="file:///etc/passwd"><svg class="logo" onload="alert(1)"><use href="#x"/></svg><a class="btn" style="background:#1d4ed8;border-radius:99999999px;font-family:#{CGI.escapeHTML(nasty)}">x</a>),

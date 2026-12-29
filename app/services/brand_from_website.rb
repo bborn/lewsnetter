@@ -109,10 +109,17 @@ class BrandFromWebsite
 
   def logo_elements
     top = @doc.xpath("//*[local-name()='img' or local-name()='svg']").first(MAX_PICTURES)
-      .select { |node| logo_like?(node) || node.ancestors.any? { |parent| %w[header nav].include?(parent.name) } }.first(60)
+      .select { |node| near_the_top_or_named_logo?(node) }.first(60)
     top.sort_by.with_index { |node, i| [logo_like?(node) ? 0 : 1, i] }.first(6)
       .select { |node| logo_like?(node) || node.name == "img" }
       .filter_map { |node| (node.name == "svg") ? node : source(node) }
+  end
+
+  # Which pictures count at all. "brand" alone doesn't: that is often a partner's
+  # logo, or a folder of photos.
+  def near_the_top_or_named_logo?(node)
+    %w[src alt].any? { |key| node[key].to_s.first(500).match?(/logo/i) } ||
+      [node, *node.ancestors].any? { |n| %w[header nav].include?(n.name) || %w[class id].any? { |key| n[key].to_s.first(500).match?(/logo|navbar-brand/i) } }
   end
 
   def logo_like?(node)
