@@ -122,11 +122,13 @@ class Account::EmailSendingController < Account::ApplicationController
       redirect_to [:account, @team, :email_sending],
         notice: I18n.t("email_sending.notifications.import_existing", email: identity)
     else
-      @team.sender_addresses.create!(
+      # Verified and ses_status come from SES, never from the request.
+      address = @team.sender_addresses.create!(
         email: identity,
-        verified: true,
-        ses_status: "verified"
+        verified: false,
+        ses_status: "pending"
       )
+      Ses::IdentityChecker.new(sender_address: address).call
       redirect_to [:account, @team, :email_sending],
         notice: I18n.t("email_sending.notifications.imported", email: identity)
     end
