@@ -60,7 +60,9 @@ class EmailEditorTest < ApplicationSystemTestCase
   end
 
   # Pictures and refused saves log a failed request, which these tests expect.
-  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource/)
+  # Chrome logs that it skipped our "Leave site?" question on a page nobody has
+  # touched. That is not an error in the page.
+  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
   test "typing, a move and a delete save, and undo in order with the keyboard" do
     open_editor

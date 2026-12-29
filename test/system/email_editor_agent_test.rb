@@ -53,7 +53,9 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     Mcp::Tools::Emails::Edit.new.invoke(arguments: {"id" => @campaign.id, "label" => label, "revision" => EmailBlocks::Autosave.revision(@campaign.reload), "ops" => ops}, context: context)
   end
 
-  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource/)
+  # Chrome logs that it skipped our "Leave site?" question on a page nobody has
+  # touched. That is not an error in the page.
+  def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
   test "asking for a change shows it in the email, and one click undoes the turn" do
     was = [@heading, @text].map { |id| @campaign.body_blocks["blocks"].find { |b| b["id"] == id }["props"]["text"] }
