@@ -106,6 +106,8 @@ Edit:
 EDITOR=vim bin/rails credentials:edit
 ```
 
+The app also runs without this file: every value has an environment setting, listed in [`docs/self-hosting.md`](docs/self-hosting.md#running-without-the-credentials-file). `lib/service_settings.rb` reads the ones for system email and uploads.
+
 Expected shape:
 
 ```yaml
