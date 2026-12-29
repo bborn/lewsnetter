@@ -55,7 +55,9 @@ class Campaign < ApplicationRecord
   scope :due_for_sending, ->(now = Time.current) { scheduled.where(scheduled_for: ..now) }
   # 🚅 add scopes above.
 
-  validates :subject, presence: true
+  # The editor saves a draft before its subject is written. It can't be
+  # scheduled like that, and the send check stops it too.
+  validates :subject, presence: true, unless: -> { draft? && body_blocks? }
   validates :status, inclusion: {in: STATUSES}
   validates :email_template, scope: true
   validates :segment, scope: true
@@ -84,6 +86,12 @@ class Campaign < ApplicationRecord
 
   STATUSES.each do |s|
     define_method("#{s}?") { status == s }
+  end
+
+  # Is the wording still open? Once a campaign is sending or sent it is the
+  # record of what went out, and a sequence step's email is edited in its step.
+  def content_editable?
+    !status.in?(%w[sending sent sequence])
   end
 
   # Marketing email needs an unsubscribe link, a postal address and one-click

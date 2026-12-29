@@ -296,7 +296,16 @@
         <header class="campaign-show-meta__header">
           <h3 class="campaign-show-meta__title">Details</h3>
           <% if can? :edit, @campaign %>
-            <%= link_to "Edit campaign", [:edit, :account, @campaign], class: "button" %>
+            <% if @campaign.body_blocks? %>
+              <span class="flex gap-2">
+                <%= link_to "Audience and sender", [:edit, :account, @campaign], class: "button-secondary" %>
+                <% if @campaign.team.email_builder_enabled? && @campaign.content_editable? %>
+                  <%= link_to "Edit email", editor_account_campaign_path(@campaign), class: "button", data: {turbo: false} %>
+                <% end %>
+              </span>
+            <% else %>
+              <%= link_to "Edit campaign", [:edit, :account, @campaign], class: "button" %>
+            <% end %>
           <% end %>
         </header>
         <dl class="campaign-show-meta__grid">

@@ -38,7 +38,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
   end
 
   test "the JavaScript rules pass their own tests" do
-    output, status = Open3.capture2e("node", "--test", Rails.root.join("test/javascript/email_blocks.test.mjs").to_s, chdir: Rails.root.to_s)
+    output, status = Open3.capture2e("node", "--test", *Rails.root.glob("test/javascript/*.test.mjs").map(&:to_s), chdir: Rails.root.to_s)
     assert status.success?, output
   end
 

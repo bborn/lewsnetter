@@ -22,6 +22,7 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull reques
 | `app/services/ai/` | Two task-specific AI services (campaign drafter, post-send analyst). The `llm_*` MCP tools wrap these. |
 | `app/services/campaign_renderer.rb` | Renders a campaign body for one subscriber: Liquid substitution → markdown → MJML → HTML → premailer-inlined. |
 | `app/javascript/email_blocks/` | Emails made of blocks (`Campaign#body_blocks`): the block types, the rules and the MJML compiler. Plain ES modules with no framework, because the browser and Rails run the same files. |
+| `app/javascript/email_editor/` | The block email editor, a React page at `/account/campaigns/:id/editor` behind `teams.email_builder_enabled`. `editor.js` holds the state, `canvas.js` draws the email, `autosave.js` saves it. The page and its saves go through `Account::Campaigns::EditorsController` and `EmailBlocks::Autosave`. |
 | `app/services/email_blocks.rb`, `lib/email_blocks/worker.mjs` | Runs those files for Rails in one long-lived Node process. An email is compiled once per campaign with its Liquid left in, then `CampaignRenderer` fills in each recipient. |
 | `app/channels/chat_channel.rb` | ActionCable channel for the in-app agent. Streaming + tool indicators. |
 | `app/models/{chat,message}.rb` | `acts_as_chat` / `acts_as_message` from `ruby_llm`. Since ruby_llm 2.0 the gem owns the model registry and tool calls (`RubyLLM::ActiveRecord::Model`, `RubyLLM::ActiveRecord::ToolCall`, tables `ruby_llm_*`). Don't add custom logic here unless necessary. |

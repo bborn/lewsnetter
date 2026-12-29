@@ -1,0 +1,17 @@
+<%# The email editor fills the window, so it has none of the app's menus. %>
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>">
+  <head>
+    <title><%= yield(:title) %> | <%= t("application.name") %></title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <%= csrf_meta_tags %>
+    <link rel="icon" href="/favicon.ico">
+    <%= stylesheet_link_tag "email_editor" %>
+    <%= javascript_include_tag "email_editor", defer: true %>
+  </head>
+  <body>
+    <%= yield %>
+  </body>
+</html>

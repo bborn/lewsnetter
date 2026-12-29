@@ -20,7 +20,7 @@ export function resolve(block, brand) {
 
 export function compile(doc, baseBrand, {preview = false, dark = false, asset = (s) => s} = {}) {
   const brand = brandFor(baseBrand, doc)
-  const used = new Set(), phone = []
+  const used = new Set(), phone = [], alts = {}
 
   const context = (block, bg, width, padX) => {
     const ink = textOn(brand, bg), onDark = isDark(roleHex(brand, bg))
@@ -30,6 +30,8 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
       link: linkOn(brand, bg),
       hex: (r) => { if (!r.startsWith("#")) used.add(r); return roleHex(brand, r) },
       font: (role) => fontStack(brand.fonts[role]),
+      // Alt text takes the image's color. Without one it is black, even on black.
+      alt: () => { alts[token(ink)] = c.hex(ink); return c.cls(`alt-${token(ink)}`) },
       cls: (extra = "") => {
         const names = [preview && `lwb b-${block.id}`, hasPhone(block) && `m-${block.id}`, extra].filter(Boolean).join(" ")
         return names ? `css-class="${names}"` : ""
@@ -98,11 +100,12 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
   const canvas = "canvas"; used.add(canvas); used.add("primary")
   const darkCss = [...used].map((r) => {
     const v = roleHex(brand, r, {dark: true}), f = roleHex(brand, r, {dark: true, fill: true})
-    return `.bg-${r},.bg-${r}>table{background:${f}!important;background-color:${f}!important}.k-${r}>div,a.k-${r},.btn.k-${r} a{color:${v}!important}.btn.f-${r} td,.btn.f-${r} a{background:${f}!important}.bd-${r} td{border-color:${v}!important}.ln-${r}>p{border-top-color:${v}!important}`
+    return `.bg-${r},.bg-${r}>table{background:${f}!important;background-color:${f}!important}.k-${r}>div,a.k-${r},.btn.k-${r} a{color:${v}!important}.btn.f-${r} td,.btn.f-${r} a{background:${f}!important}.bd-${r} td{border-color:${v}!important}.ln-${r}>p{border-top-color:${v}!important}.alt-${r} img{color:${v}!important}`
   }).join("") + `.body-bg,body{background-color:${brand.dark.canvas}!important}`
+  const altCss = Object.entries(alts).map(([r, hex]) => `.alt-${r} img{color:${hex};font-family:${fontStack(brand.fonts.body)}}`).join("")
   const phoneCss = `.px>table>tbody>tr>td{padding-left:24px!important;padding-right:24px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
 
-  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
+  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>${altCss}@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
 }
 
 // Vertical space inside a column goes on the MJML element itself.

@@ -87,3 +87,5 @@ export const fillTags = (html, person, wrap = (v) => v) => html.split(/(<[^>]*>)
     const value = esc(person?.[name] || fallback || "")
     return part[0] === "<" ? value : wrap(value, name, !person?.[name])
   })).join("")
+// The words someone reads, with tags filled in: for lists and labels.
+export const reads = (html, person) => plain(fillTags(String(html ?? ""), person))

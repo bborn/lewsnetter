@@ -228,7 +228,14 @@ Rails.application.routes.draw do
           end
         end
         resources :campaigns do
+          # The block email editor. Gated per team by
+          # teams.email_builder_enabled.
+          collection do
+            post :editor, to: "campaigns/editors#create"
+          end
           member do
+            get :editor, to: "campaigns/editors#show"
+            patch :editor, to: "campaigns/editors#update"
             post :send_now
             post :resume_send
             post :test_send

@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+module EmailBlocks
+  # What the editor in the browser starts with.
+  class EditorPage
+    IMAGES = 24
+
+    def initialize(campaign, routes:)
+      @campaign = campaign
+      @team = campaign.team
+      @routes = routes
+    end
+
+    def as_json(*)
+      {
+        email: self.class.email(@campaign),
+        status: @campaign.status,
+        scheduledFor: @campaign.scheduled? ? @campaign.scheduled_for&.iso8601 : nil,
+        from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
+        brand: EmailBlocks.brand_for(@team),
+        people: people,
+        images: images,
+        maxImageBytes: Campaign::ASSET_MAX_BYTES,
+        urls: {
+          save: @routes.editor_account_campaign_path(@campaign),
+          upload: @routes.upload_asset_account_campaign_path(@campaign),
+          test: @routes.test_send_account_campaign_path(@campaign),
+          variables: @routes.account_team_variables_path(@team, format: :json),
+          audience: @routes.edit_account_campaign_path(@campaign),
+          campaign: @routes.account_campaign_path(@campaign),
+          campaigns: @routes.account_team_campaigns_path(@team),
+          address: @routes.account_team_email_sending_path(@team)
+        }
+      }
+    end
+
+    # The part that is saved, with the version it is.
+    def self.email(campaign)
+      {
+        revision: Autosave.revision(campaign),
+        subject: campaign.subject.to_s,
+        preheader: campaign.preheader.to_s,
+        body_blocks: campaign.body_blocks
+      }
+    end
+
+    private
+
+    # Real subscribers to look at the email as, then someone we know nothing
+    # about, which is where fallbacks show.
+    def people
+      subscribers = @team.subscribers.subscribed.includes(:company).order(:id).limit(3).to_a
+      subscribers = [@campaign.placeholder_preview_subscriber] if subscribers.empty?
+      nobody = Subscriber.new(team: @team, email: "someone@example.com", custom_attributes: {})
+      subscribers.map { |s| person(s, s.name.presence || s.email) } + [person(nobody, "Someone with no details on file")]
+    end
+
+    def person(subscriber, label)
+      {label: label, values: CampaignRenderer.new(campaign: @campaign, subscriber: subscriber).printable_variables}
+    end
+
+    def images
+      return [] unless @campaign.persisted?
+
+      @team.email_images.includes(file_attachment: :blob).order(id: :desc).limit(IMAGES)
+        .map { |image| {url: image.public_url, name: image.original_filename.to_s} }
+    end
+  end
+end

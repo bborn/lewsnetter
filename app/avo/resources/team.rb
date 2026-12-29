@@ -21,6 +21,8 @@ class Avo::Resources::Team < Avo::BaseResource
     field :locale, as: :text
     # Per-team gate for Sequences (UI, enrollment and sending).
     field :sequences_enabled, as: :boolean
+    # Per-team gate for the block email editor.
+    field :email_builder_enabled, as: :boolean
     # Minimum hours between marketing emails to one subscriber; blank = off.
     field :marketing_send_gap_hours, as: :number
     field :send_window_enabled, as: :boolean

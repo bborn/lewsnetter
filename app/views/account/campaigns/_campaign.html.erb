@@ -29,7 +29,13 @@
 <% with_attribute_settings object: campaign do %>
   <tr data-id="<%= campaign.id %>" class="group">
     <%= render "shared/tables/checkbox", object: campaign %>
-    <td><%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %></td>
+    <td>
+      <% if campaign.display_subject.present? %>
+        <%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %>
+      <% else %>
+        <%= link_to "(no subject yet)", [:account, campaign] %>
+      <% end %>
+    </td>
     <td><%= status_pill(campaign.status) %></td>
     <td class="font-mono tabular-nums text-sm text-zinc-700 dark:text-zinc-300"><%= count_display %></td>
     <td>
@@ -45,7 +51,8 @@
     <td class="buttons">
       <% unless hide_actions %>
         <% if can? :edit, campaign %>
-          <%= link_to t('.buttons.shorthand.edit'), [:edit, :account, campaign], class: 'button-secondary button-smaller' %>
+          <% in_editor = campaign.body_blocks? && campaign.team.email_builder_enabled? && campaign.content_editable? %>
+          <%= link_to t('.buttons.shorthand.edit'), (in_editor ? editor_account_campaign_path(campaign) : [:edit, :account, campaign]), class: 'button-secondary button-smaller', data: ({turbo: false} if in_editor) %>
         <% end %>
         <% if can? :destroy, campaign %>
           <%= button_to t('.buttons.shorthand.destroy'), [:account, campaign], method: :delete, data: { turbo_confirm: t('.buttons.confirmations.destroy', model_locales(campaign)) }, class: 'button-secondary button-smaller button-danger' %>

@@ -140,6 +140,22 @@ class CampaignRenderer
     )
   end
 
+  # This person's values as text, under the names a tag can use, for the block
+  # editor to show. Their unsubscribe link works, so it stays out.
+  def printable_variables
+    flatten = lambda do |values, prefix|
+      values.each_with_object({}) do |(key, value), out|
+        next if key.to_s == "unsubscribe_url"
+        if value.is_a?(Hash)
+          out.merge!(flatten.call(value, "#{prefix}#{key}."))
+        elsif value.present? || value == 0
+          out["#{prefix}#{key}"] = Array(value).join
+        end
+      end
+    end
+    flatten.call(string_keyed_variables, "")
+  end
+
   private
 
   # Pure plain-text path: `body_markdown` IS the email body, sent verbatim as
