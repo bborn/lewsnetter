@@ -101,6 +101,45 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_equal [CampaignSendCheck::NO_FOOTER], CampaignSendCheck.new(@campaign).problems
   end
 
+  test "the footer's link and address have to be in the finished email" do
+    result = render
+    assert_empty CampaignSendCheck.content_problems(@campaign, result)
+    link = Nokogiri::HTML5(result.html).at_css("a.footer-link")
+    {
+      "no link" => result.html.sub("footer-link", ""),
+      "another link" => result.html.sub(%(href="#{link["href"]}"), %(href="https://example.com/")),
+      "no address" => result.html.sub("118 Quay Street", "Somewhere"),
+      "in a comment" => result.html.sub(/<a [^>]*footer-link/) { "<!-- #{$&}" }
+    }.each do |label, html|
+      refute_equal result.html, html, label
+      changed = result.dup.tap { |copy| copy.html = html }
+      assert_equal [CampaignSendCheck::FOOTER_LOST], CampaignSendCheck.content_problems(@campaign, changed), label
+    end
+  end
+
+  test "a block email with no saved address is held back" do
+    @team.ses_configuration.update_columns(physical_postal_address: nil)
+    assert_equal [CampaignSendCheck::NO_POSTAL_ADDRESS], CampaignSendCheck.new(@campaign.reload).problems
+  end
+
+  test "an email that grows too long once its tags are filled in is held back" do
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>{% for i in (1..4000) %}Another line about the bowls. {% endfor %}</p>")))
+    assert_equal [CampaignSendCheck::TOO_LONG], CampaignSendCheck.new(@campaign).problems
+
+    @campaign.update!(body_blocks: with_blocks(*Array.new(8) { |i| text_block("<p>#{"word " * 3_000}</p>", id: "long#{i}") }))
+    problems = CampaignSendCheck.new(@campaign).problems
+    assert_equal 1, problems.size
+    assert_match(/\AGmail will cut this email short\. It is \d+ KB/, problems.first)
+  end
+
+  test "one person's long details stop their email, not everyone's" do
+    @campaign.update!(body_blocks: with_blocks(text_block("<p>{{ story }}</p>")))
+    long = subscriber("long@example.com", "Lou", "story" => "word " * 25_000)
+    result = SesSender.send_bulk(campaign: @campaign, subscribers: [@subscriber, long, subscriber("bob@example.com", "Bob")])
+    assert_equal [2, [long], []], [result.message_ids.size, result.failed.pluck(:subscriber), result.refused]
+    assert_includes result.failed.first[:error], CampaignSendCheck::TOO_LONG
+  end
+
   test "an unfinished email is held back from subscribers, but can be sent as a test" do
     {
       {"id" => "pic", "type" => "image", "props" => {"src" => ""}, "style" => {}} => "Image block is empty (block pic). Pick an image or delete the block.",

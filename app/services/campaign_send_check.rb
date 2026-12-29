@@ -21,6 +21,10 @@ class CampaignSendCheck
     "Email Sending and it will be added to every marketing email."
   NO_FOOTER = "This email has no Footer block, which holds the unsubscribe link and your postal address. " \
     "Add one, then send again."
+  FOOTER_LOST = "The footer's unsubscribe link and postal address don't show in the finished email. " \
+    "Check the merge tags around the Footer block, then send again."
+  TOO_LONG = "Gmail will cut this email short. With the merge tags filled in it is over 102 KB. " \
+    "Make it shorter, then send again."
   NOT_RENDERED = "This email couldn't be put together for a test recipient, so it wasn't sent. " \
     "Simplify the formatting or merge tags you changed last, then send again."
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
@@ -66,20 +70,40 @@ class CampaignSendCheck
     def content_problems(campaign, rendered)
       problems = unfinished_blocks(campaign)
       return problems unless campaign.marketing?
-      # The Footer block is the one place where the link and address are known
-      # to be visible: anywhere else the author chose the color.
-      return problems << NO_FOOTER if campaign.body_blocks? && !EmailBlocks.footer?(campaign.body_blocks)
+      return problems.concat(footer_problems(campaign, rendered)) if campaign.body_blocks?
 
       text = rendered.text.to_s
       problems << NO_UNSUBSCRIBE_LINK unless text.include?(rendered.unsubscribe_url)
       # A saved address is added by the renderer, so this only finds nothing
       # when none is saved and the email doesn't carry its own.
-      saved = campaign.team.ses_configuration&.physical_postal_address
-      shown = PostalAddress.include?(text, saved)
-      shown ||= PostalAddress.us_address?(text) unless campaign.body_blocks?
+      shown = PostalAddress.include?(text, saved_address(campaign)) || PostalAddress.us_address?(text)
       problems << NO_POSTAL_ADDRESS unless shown
       problems
     end
+
+    # Gmail hides the end of an email this long, and often the footer with it.
+    # Judged apart from the rest: one person's long details must not stop the
+    # email for everyone else.
+    def too_long?(campaign, rendered)
+      campaign.body_blocks? && rendered.html_bytes > EmailBlocks::GMAIL_CUTS_AT
+    end
+
+    private
+
+    # The Footer block is the one place where the link and address are known to
+    # be visible: anywhere else the author chose the color. So this looks for
+    # that link, with this person's address in it, in the email as it goes out.
+    def footer_problems(campaign, rendered)
+      return [NO_FOOTER] unless EmailBlocks.footer?(campaign.body_blocks)
+      return [NO_POSTAL_ADDRESS] if saved_address(campaign).blank?
+
+      shown = Nokogiri::HTML5(rendered.html, max_tree_depth: -1).css("a.footer-link").any? do |link|
+        link["href"] == rendered.unsubscribe_url && PostalAddress.include?(link.parent.xpath(".//text()").map(&:text).join(" "), saved_address(campaign))
+      end
+      shown ? [] : [FOOTER_LOST]
+    end
+
+    def saved_address(campaign) = campaign.team.ses_configuration&.physical_postal_address
   end
 
   def initialize(campaign)
@@ -104,8 +128,13 @@ class CampaignSendCheck
     return [] unless @campaign.marketing? || @campaign.body_blocks?
 
     rendered = render
-    return self.class.content_problems(@campaign, rendered) if rendered
-    @campaign.body_blocks? ? [NOT_RENDERED] : []
+    return (@campaign.body_blocks? ? [NOT_RENDERED] : []) unless rendered
+
+    problems = self.class.content_problems(@campaign, rendered)
+    # The blocks alone may be too long already, which is one of their own checks.
+    known = problems.any? { |problem| problem.start_with?("Gmail will cut") }
+    problems << TOO_LONG if !known && self.class.too_long?(@campaign, rendered)
+    problems
   rescue LimitedLiquid::TooMuchWork => e
     ["#{e.message} Simplify them, then send again."]
   end

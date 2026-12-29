@@ -4,7 +4,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import mjmlModule from "mjml"
-import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javascript/email_blocks/document.js"
+import {History, InvalidEdit, apply, find, pieces, validate, walk} from "../../app/javascript/email_blocks/document.js"
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
@@ -149,4 +149,10 @@ test("phone settings stay inside the phone rule, and problems are reported", () 
   const doc = block("heading", {text: "Hi", level: 1}, {}, {size: 20}), out = compile({...doc, meta: {}}, kit)
   assert.match(out.split('@media (prefers-color-scheme:dark)')[0], /@media \(max-width:479px\)\{.*font-size:20px!important\}\}$/)
   const titles = check({...doc, meta: {subject: "Hi"}}, kit).map((i) => i.title); assert.ok(titles.includes("No unsubscribe link"))
+})
+
+test("the pieces Rails checks are the words as they go into the email", () => {
+  const texts = (type, text) => pieces(block(type, {text})).map((p) => p.text)
+  assert.deepEqual(texts("heading", "<p>One</p><ul><li><strong>two</strong></li></ul>"), ["One<strong>two</strong>"])
+  assert.deepEqual(texts("text", "<p>One</p><p>two</p>"), ["<p>One</p><p>two</p>"])
 })

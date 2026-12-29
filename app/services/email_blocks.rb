@@ -23,6 +23,9 @@ module EmailBlocks
   # the unsubscribe link and address, which CampaignSendCheck judges itself.
   Compiled = Struct.new(:html, :checks, keyword_init: true)
 
+  # CLIP in compile.js.
+  GMAIL_CUTS_AT = 102 * 1024
+
   CACHE_SIZE = 20
   @cache = {}
   @cache_lock = Mutex.new

@@ -60,7 +60,9 @@
 class CampaignRenderer
   # `unsubscribe_url` is this recipient's own link, the same one
   # {{unsubscribe_url}} printed. SesSender puts it in List-Unsubscribe.
-  Result = Struct.new(:html, :text, :subject, :preheader, :unsubscribe_url, keyword_init: true)
+  # `html_bytes` is the size before opens and clicks are tracked, so it is the
+  # same in the check before a send and in the send.
+  Result = Struct.new(:html, :text, :subject, :preheader, :unsubscribe_url, :html_bytes, keyword_init: true)
 
   BODY_PLACEHOLDER = "{{body}}".freeze
 
@@ -130,9 +132,11 @@ class CampaignRenderer
     end
     preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
+    html_bytes = html.bytesize
     html = inject_tracking(html) if @delivery
     Result.new(
       html: html,
+      html_bytes: html_bytes,
       text: text,
       subject: substitute(@campaign.subject.to_s, escape: nil),
       preheader: preheader,

@@ -167,7 +167,10 @@ class SesSender
             CampaignRenderer.new(
               campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
             ).call.tap do |result|
-              problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
+              if subscriber.persisted?
+                raise CampaignSendCheck::TOO_LONG if CampaignSendCheck.too_long?(campaign, result)
+                problems = CampaignSendCheck.content_problems(campaign, result)
+              end
             end
           rescue => e
             Rails.logger.warn(

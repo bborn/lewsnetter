@@ -71,7 +71,9 @@ export function richText(html, c) {
   return styleLinks(out, c)
 }
 
-export const inlineText = (html, c) => styleLinks(clean(html).replace(/<\/?(p|ul|ol|li)>/g, ""), c)
+// One line has no paragraphs or lists.
+export const inlineMarkup = (html) => clean(html).replace(/<\/?(p|ul|ol|li)>/g, "")
+export const inlineText = (html, c) => styleLinks(inlineMarkup(html), c)
 
 export const plain = (html) => String(html ?? "").replace(/<br\s*\/?>|<\/p>|<\/li>/gi, " ").replace(/<[^<>]*>/g, "")
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim()
