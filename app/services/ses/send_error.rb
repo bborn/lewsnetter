@@ -26,6 +26,9 @@ module Ses
       @kind = find_kind
     end
 
+    # A new AWS account may only mail addresses it has verified.
+    def recipient_not_verified? = kind == :refused && not_verified?
+
     def not_sent? = kind != :unknown
 
     # Nobody after this email would get theirs either.
@@ -59,11 +62,12 @@ module Ses
       (400..499).cover?(status) ? :refused : :unknown
     end
 
-    # A new AWS account may only mail addresses it has verified, and the answer
-    # then names the recipient. That's about one person. It's about everyone
-    # when it names our own address, or no one.
+    def not_verified? = service_error? && @error.message.match?(/not verified/i)
+
+    # The answer names the addresses that aren't verified. A recipient's is
+    # about one person. Our own, or none, is about everyone.
     def sender_not_verified?
-      return false unless @error.message.match?(/not verified/i)
+      return false unless not_verified?
       named = @error.message.downcase[/region [^:]+:(.*)/m, 1].to_s.scan(/[^\s,;<>"]+@[^\s,;<>"]+/).map { it.chomp(".") }
       named.empty? || @from.nil? || named.include?(@from.downcase)
     end

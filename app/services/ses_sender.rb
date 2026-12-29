@@ -28,6 +28,10 @@
 # nobody may send it again. After UNKNOWN_LIMIT of those in a row SES is down,
 # so the send stops for now and keeps the rest of the list for later.
 #
+# In a new AWS account SES refuses everyone the team hasn't verified. After
+# UNKNOWN_LIMIT of those in a row, or when nobody else got through, the send
+# stops, and those people get it once Amazon has approved the account.
+#
 # No Delivery row, no email. The row is what keeps the next run from mailing
 # someone twice, so when it can't be written the send stops for now too.
 #
@@ -53,6 +57,8 @@ class SesSender
   RETRY_WAITS = [1, 2, 4, 8].freeze
   UNKNOWN_LIMIT = 3
   NOT_ANSWERING = "Amazon SES stopped answering."
+  SANDBOX = "This AWS account is still in the Amazon SES sandbox, so it can only email addresses you've verified. " \
+    "Ask Amazon for production access in the SES console, then send the rest."
   NOT_RECORDED = "We couldn't save who was being emailed, so the send stopped before mailing anyone twice."
 
   # The value RFC 8058 fixes for List-Unsubscribe-Post.
@@ -107,7 +113,7 @@ class SesSender
         Rails.logger.error("[SesSender] refused campaign=#{campaign.id} team=#{team.id}: #{refusal}")
         return Result.new(
           message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [],
-          refused: subscribers, refusal: refusal
+          refused: subscribers, refusal: refusal, retry_later: refusal == CampaignSendCheck::COMPILER_DOWN
         )
       end
 
@@ -131,6 +137,7 @@ class SesSender
       refusal = nil
       retry_later = false
       unknown_in_a_row = 0
+      unverified = []
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -235,9 +242,19 @@ class SesSender
           break
         end
 
-        if delivery && !delivery.start_sending!
-          already_delivered << subscriber
-          next
+        begin
+          if delivery && !with_database_retries { delivery.start_sending! }
+            already_delivered << subscriber
+            next
+          end
+        rescue ActiveRecord::StatementInvalid => e
+          Rails.logger.error("[SesSender] couldn't start Delivery id=#{delivery.id}: #{e.class}: #{e.message}")
+          delivery_write_errors += 1
+          refusal = NOT_RECORDED
+          retry_later = true
+          refused = subscribers.drop(index)
+          discard_delivery(delivery)
+          break
         end
 
         if stub_mode
@@ -280,6 +297,7 @@ class SesSender
             waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
           message_ids << response.message_id
           unknown_in_a_row = 0
+          unverified = []
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
         rescue TakenOver
           already_delivered << subscriber
@@ -305,7 +323,23 @@ class SesSender
             refused = subscribers.drop(index + 1)
             break
           end
+          unverified = error.recipient_not_verified? ? unverified + [[subscriber, delivery]] : []
+          if unverified.size >= UNKNOWN_LIMIT
+            refused = subscribers.drop(index + 1)
+            break
+          end
         end
+      end
+
+      # Undo what the sandbox did to these people, so they still get the email.
+      # A test send keeps its error, which names the address.
+      if refusal.nil? && unverified.any? && subscribers.first.persisted? && (unverified.size >= UNKNOWN_LIMIT || message_ids.empty?)
+        refusal = SANDBOX
+        retry_later = false
+        people = unverified.map(&:first)
+        failed.reject! { |failure| people.include?(failure[:subscriber]) }
+        unverified.each { |_, delivery| discard_delivery(delivery) }
+        refused = people + refused
       end
 
       Result.new(
@@ -322,6 +356,21 @@ class SesSender
 
     # Its own method so tests don't have to wait.
     def pause(seconds) = sleep(seconds)
+
+    # SQLite lets in one writer at a time, so a write can fail just because
+    # the others were busy.
+    def with_database_retries
+      tries = 0
+      begin
+        yield
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey
+        raise
+      rescue ActiveRecord::StatementInvalid
+        raise if (tries += 1) > 2
+        pause(1)
+        retry
+      end
+    end
 
     private
 
@@ -354,21 +403,6 @@ class SesSender
       with_database_retries { delivery.start_sending! }
     rescue ActiveRecord::ActiveRecordError
       raise answer
-    end
-
-    # SQLite lets in one writer at a time, so a write can fail just because
-    # the others were busy.
-    def with_database_retries
-      tries = 0
-      begin
-        yield
-      rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey
-        raise
-      rescue ActiveRecord::StatementInvalid
-        raise if (tries += 1) > 2
-        pause(1)
-        retry
-      end
     end
 
     # The inbox's own unsubscribe button. The link is the one in the email;

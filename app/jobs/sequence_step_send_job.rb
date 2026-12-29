@@ -64,9 +64,9 @@ class SequenceStepSendJob < ApplicationJob
     if step
       earlier = step.campaign.deliveries.where(subscriber_id: subscriber.id)
       earlier.in_progress.settle_interrupted!
-      if earlier.may_have_arrived.exists?(created_at: enrollment.enrolled_at..)
+      if (sent = earlier.may_have_arrived.where(created_at: enrollment.enrolled_at..).order(:id).last)
         tag_after_interruption(subscriber, step)
-        return move_on(enrollment_id, step, claimed_until: claimed_until, at: now)
+        return move_on(enrollment_id, step, claimed_until: claimed_until, at: now, sent_at: sent.created_at)
       end
     end
 
@@ -172,8 +172,9 @@ class SequenceStepSendJob < ApplicationJob
   end
 
   # On to the next step, unless the block returns something: then it has
-  # already decided what happens to this enrollment.
-  def move_on(enrollment_id, step, claimed_until:, at:)
+  # already decided what happens to this enrollment. `sent_at` is when the email
+  # went out, if that was an earlier try: a click or goal since then counts.
+  def move_on(enrollment_id, step, claimed_until:, at:, sent_at: at)
     SequenceEnrollment.transaction do
       enrollment = SequenceEnrollment.lock.find_by(id: enrollment_id, next_send_at: claimed_until)
       next if enrollment.nil?
@@ -183,7 +184,7 @@ class SequenceStepSendJob < ApplicationJob
         enrollment.current_step -= 1
         enrollment.advance!(at: at)
       elsif !(block_given? && yield(enrollment))
-        enrollment.await_action!(step, enrollment.current_step, at: at)
+        enrollment.await_action!(step, enrollment.current_step, at: sent_at)
         enrollment.advance!(at: at)
       end
     end

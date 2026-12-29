@@ -179,6 +179,13 @@ class Campaign < ApplicationRecord
     end
   end
 
+  # Everything outside the campaign that decides what goes out and to whom.
+  # SendCampaignJob compares it before it lets a send carry on by itself.
+  def made_of
+    [email_template&.mjml_body, sender_address&.slice(:email, :name, :reply_to), segment&.definition,
+      email_template_id, sender_address_id, segment_id]
+  end
+
   # For the template, sender and segment, when one of them changes.
   def self.cancel_automatic_resumes!
     where.not(resume_at: nil).update_all(resume_at: nil, updated_at: Time.current)
@@ -490,11 +497,14 @@ class Campaign < ApplicationRecord
   # version history all describe it. Once a campaign is sending or sent, its
   # content stays as it went out; send a new campaign to change it.
   SENT_CONTENT_ATTRIBUTES = %w[subject preheader body_markdown body_mjml body_blocks plain_text_only email_template_id].freeze
+  # Who it goes to and who it's from can't change halfway either.
+  SENDING_ATTRIBUTES = (SENT_CONTENT_ATTRIBUTES + %w[segment_id sender_address_id]).freeze
 
   def sent_content_is_permanent
     return unless status_in_database.in?(%w[sending sent])
 
-    changed = SENT_CONTENT_ATTRIBUTES.select { |attr| will_save_change_to_attribute?(attr) }
+    fixed = (status_in_database == "sending") ? SENDING_ATTRIBUTES : SENT_CONTENT_ATTRIBUTES
+    changed = fixed.select { |attr| will_save_change_to_attribute?(attr) }
     return if changed.empty?
 
     errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_in_database}; create a new campaign instead")
