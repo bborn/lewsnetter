@@ -344,6 +344,27 @@ Campaigns your customers send never use these colours. Error pages, charts on th
 
 Not covered yet: billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 
+## Billing (optional)
+
+Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
+
+To turn it on:
+
+1. Set your price in the `pro` entry of `config/models/billing/products.yml`. The app sells one paid plan, the price that `pro.price` names. Keep both the `free` and `pro` entries.
+2. Set `STRIPE_PUBLISHABLE_KEY` and `STRIPE_SECRET_KEY` in `.kamal/secrets`.
+3. Run `bin/rails billing:stripe:populate_products_in_stripe` with your Stripe key, and put the price IDs it prints into `config/deploy.yml`, replacing the ones shipped there.
+4. In Stripe, add a webhook endpoint at `https://your-domain.com/webhooks/incoming/stripe_webhooks` for `checkout.session.completed` and `customer.subscription.created`, `updated` and `deleted`. Put its signing secret in `STRIPE_WEBHOOKS_ENDPOINT_SECRET`. While that is empty, every webhook is answered with 400.
+5. In the Stripe Dashboard, save your customer portal settings, so customers can manage and cancel their subscription.
+6. Try it with test keys first. `stripe trigger checkout.session.completed` sends a test event: the endpoint should answer 201, and the worker log should say the session doesn't match a subscription here. Live mode has its own keys, price IDs and signing secret, so repeat steps 2 to 5 with those.
+
+Things to know when running it:
+
+- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.*` job writes the status from its own event, which may be out of date by now.
+- A subscription event can arrive before its checkout has been linked, and that job fails. The checkout event copies the current state from Stripe, so you can leave it.
+- **`UnknownPrice` errors** mean Stripe is billing a price the app doesn't know. Check that the price is in `products.yml` and that its `STRIPE_PRODUCT_..._PRICE_ID` variable is set.
+- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe when it is overdue, set to cancel or canceled, but it can't go back to active.
+- Each subscription record follows one Stripe subscription. Once it has one, it can't be checked out again.
+
 ## Common gotchas
 
 **SSL handshake failed (Cloudflare error 525).**
