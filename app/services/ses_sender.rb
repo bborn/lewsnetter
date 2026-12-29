@@ -581,22 +581,18 @@ class SesSender
       back_to_preparing(delivery)
     end
 
-    # Stamp the row as sent + tag with the SES (or stub) message id. Uses
-    # update_all to skip validations/callbacks — we already validated on
-    # create and don't want to re-fire any per-save side effects.
-    #
-    # A row that has a message id got it from an SES event, which knows more.
-    # The same goes for mark_delivery_failed.
+    # Stamp the row as sent + tag with the SES (or stub) message id. Skips
+    # validations/callbacks — we already validated on create and don't want to
+    # re-fire any per-save side effects.
     def finalize_sent_delivery(delivery, ses_message_id:)
       return if delivery.nil?
       with_database_retries do
-        Delivery.where(id: delivery.id, ses_message_id: nil).update_all(
+        delivery.save_answer!(
           ses_message_id: ses_message_id,
           sent_at: Time.current,
           status: "sent",
           failure_kind: nil,
-          error_message: nil,
-          updated_at: Time.current
+          error_message: nil
         )
       end
     rescue => e
@@ -630,11 +626,10 @@ class SesSender
     def mark_delivery_failed(delivery, error_message, kind)
       return if delivery.nil?
       with_database_retries do
-        Delivery.where(id: delivery.id, ses_message_id: nil).update_all(
+        delivery.save_answer!(
           status: "failed",
           failure_kind: kind,
-          error_message: error_message,
-          updated_at: Time.current
+          error_message: error_message
         )
       end
     rescue => e

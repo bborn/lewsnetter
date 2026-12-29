@@ -132,6 +132,12 @@ class Delivery < ApplicationRecord
     end
   end
 
+  # What SES answered. A row that has a message id got it from an SES event,
+  # which knows more, and stays as it is.
+  def save_answer!(attributes)
+    self.class.where(id: id, ses_message_id: nil).update_all(attributes.merge(updated_at: Time.current))
+  end
+
   def unconfirmed? = failed? && failure_kind == "unknown"
 
   def opened?
