@@ -17,6 +17,9 @@ ENV["BILLING_EXEMPT_EMAILS"] ||= "@example.com"
 require_relative "../config/environment"
 require "rails/test_help"
 
+# Ses::ClientFor.account_id_for asks AWS whose keys these are.
+Aws.config[:sts] = {stub_responses: true}
+
 # Set the default language we test in to English.
 I18n.default_locale = :en
 
@@ -81,6 +84,20 @@ end
 # suite would never exit. In this mode debug leaves the parent alone.
 DEBUGGER__::CONFIG[:fork_mode] = :parent if defined?(DEBUGGER__::CONFIG)
 
+# Rendering an email downloads the stylesheets it links (see EmailInliner). In
+# tests every download fails unless a test sets an answer.
+module StylesheetDownloads
+  class << self
+    attr_accessor :answer
+  end
+
+  def get(url, ...)
+    answer = StylesheetDownloads.answer or raise SocketError, "no network in tests: #{url}"
+    answer.call(url)
+  end
+end
+SsrfFilter.singleton_class.prepend(StylesheetDownloads)
+
 ActiveSupport::TestCase.class_eval do
   # Run tests in parallel with specified workers
   # parallelize(workers: :number_of_processors)
@@ -90,6 +107,9 @@ ActiveSupport::TestCase.class_eval do
   # Add more helper methods to be used by all tests here...
 end
 
+# Also blocks calls to the real Stripe, in every test.
+require_relative "support/fake_stripe"
+
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
 
@@ -97,6 +117,13 @@ class ActiveSupport::TestCase
   # CampaignSendCheck): for markdown or plain-text bodies, and for MJML.
   EMAIL_FOOTER = "\n\nUnsubscribe: {{unsubscribe_url}}\n123 Main St, Austin, TX 78701"
   EMAIL_FOOTER_MJML = '<br/><a href="{{unsubscribe_url}}">Unsubscribe</a><br/>123 Main St, Austin, TX 78701'
+
+  # What the AWS client raises when SES refuses this one email.
+  def ses_refusal(message = "Message rejected")
+    context = Seahorse::Client::RequestContext.new
+    context.http_response.status_code = 400
+    Aws::SESV2::Errors::MessageRejected.new(context, message)
+  end
 
   # Runs the block as production would, where nothing may pretend to send.
   def in_production

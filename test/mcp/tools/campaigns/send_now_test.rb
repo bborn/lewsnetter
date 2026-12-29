@@ -17,7 +17,7 @@ module Mcp
           @user = create(:onboarded_user)
           @team = @user.current_team
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
-          @campaign = @team.campaigns.create!(subject: "Send Me", status: "draft", body_markdown: "Hello")
+          @campaign = @team.campaigns.create!(subject: "Send Me", status: "draft", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}")
         end
 
         setup { @campaign.update!(sender_address: create(:sender_address, team: @team)) }
@@ -94,9 +94,11 @@ module Mcp
           assert SendNow.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)[:enqueued]
           @campaign.update!(segment: nil)
           with_stub_ses { perform_enqueued_jobs }
+          ScheduledCampaignDispatchJob.perform_now
 
           assert_equal 0, @campaign.deliveries.count
           assert_equal "draft", @campaign.reload.status
+          assert_match(/without a segment/, @campaign.unscheduled_reason)
         end
 
         test "an all_subscribers send is recorded, so the queued job sends to everyone" do

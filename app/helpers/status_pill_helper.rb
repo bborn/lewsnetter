@@ -60,6 +60,15 @@ module StatusPillHelper
     content_tag(:span, display, class: "badge badge-#{color}")
   end
 
+  # A scheduled campaign whose time has come is starting, or waiting for the
+  # ones that are going out now. One that is spread over several days is
+  # "failed" between two parts, but nothing went wrong.
+  def campaign_status_pill(campaign)
+    return status_pill("sending", label: "In parts") if campaign.between_parts?
+    return status_pill(campaign.status) unless campaign.send_due?
+    status_pill(campaign.status, label: campaign.waiting_for_room? ? "Waiting" : "Starting")
+  end
+
   # Convenience: render a status pill for a SenderAddress using the humane
   # ses_status labels. Falls back to "Unknown" when the column is blank.
   def sender_address_status_pill(sender_address)
@@ -107,6 +116,8 @@ module StatusPillHelper
       status_pill("success", label: "Opened")
     elsif delivery.delivered_at.present? || delivery.status == "delivered"
       status_pill("info", label: "Delivered")
+    elsif delivery.unconfirmed?
+      status_pill("neutral", label: "Not confirmed")
     elsif delivery.status == "failed"
       status_pill("failed", label: "Failed")
     elsif delivery.ses_message_id.present?

@@ -14,14 +14,6 @@ default:
       - read
       - search
     Platform::Application: read
-    Webhooks::Outgoing::Endpoint: manage
-    Webhooks::Outgoing::Event: read
-    Webhooks::Outgoing::Delivery: read
-    Webhooks::Outgoing::DeliveryAttempt: read
-    Invitation:
-      - read
-      - create
-      - destroy
 
 editor:
   models:
@@ -50,3 +42,8 @@ admin:
     Membership: manage
     Scaffolding::AbsolutelyAbstract::CreativeConcept: manage
     Platform::Application: manage
+    Invitation: manage
+    Webhooks::Outgoing::Endpoint: manage
+    Webhooks::Outgoing::Event: read
+    Webhooks::Outgoing::Delivery: read
+    Webhooks::Outgoing::DeliveryAttempt: read

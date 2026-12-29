@@ -492,7 +492,7 @@ class SendCampaignJobTest < ActiveJob::TestCase
 
     assert_no_difference -> { Delivery.count } do
       with_stub_ses do
-        @campaign.update!(segment: nil)
+        @campaign.update_columns(segment_id: nil)
         SendCampaignJob.perform_now(@campaign.id, from_scheduler: true)
       end
     end

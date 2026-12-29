@@ -26,7 +26,8 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull reques
 | `app/javascript/email_editor/` | The block email editor, a React page at `/account/campaigns/:id/editor` behind `teams.email_builder_enabled`. `editor.js` holds the state, `canvas.js` draws the email, `autosave.js` saves it. The page and its saves go through `Account::Campaigns::EditorsController` and `EmailBlocks::Autosave`. |
 | `app/services/email_blocks.rb`, `lib/email_blocks/worker.mjs` | Runs those files for Rails in one long-lived Node process. An email is compiled once per campaign with its Liquid left in, then `CampaignRenderer` fills in each recipient. |
 | `app/models/brand_kit.rb`, `app/javascript/brand_kit/` | How a team's block emails look (name, logo, colors, type, buttons), and the page that changes it. `EmailBlocks.brand_for` hands it to the compiler. |
-| `app/services/mjml_compiler.rb` | MJML to HTML for every other campaign, once per recipient, in that same Node process. Same output as the `mjml` command. |
+| `app/services/mjml_compiler.rb` | MJML to HTML for every other campaign, once per recipient, through `EmailBlocks::Compiler`: the shared Node process for quick emails, a process of its own for slow ones. Same output as the `mjml` command. |
+| `app/services/email_inliner.rb` | Premailer, keeping the web font stylesheets it downloads so each is fetched once an hour, not once per recipient. |
 | `app/channels/chat_channel.rb` | ActionCable channel for the in-app agent. Streaming + tool indicators. |
 | `app/models/{chat,message}.rb` | `acts_as_chat` / `acts_as_message` from `ruby_llm`. Since ruby_llm 2.0 the gem owns the model registry and tool calls (`RubyLLM::ActiveRecord::Model`, `RubyLLM::ActiveRecord::ToolCall`, tables `ruby_llm_*`). Don't add custom logic here unless necessary. |
 | `app/controllers/well_known_controller.rb` | OAuth 2.1 RFC 8414 + 9728 metadata endpoints. |
@@ -111,6 +112,8 @@ Edit:
 EDITOR=vim bin/rails credentials:edit
 ```
 
+The app also runs without this file: every value has an environment setting, listed in [`docs/self-hosting.md`](docs/self-hosting.md#running-without-the-credentials-file). `lib/service_settings.rb` reads the ones for system email and uploads.
+
 Expected shape:
 
 ```yaml
@@ -141,6 +144,7 @@ cloudflare:
     secret_access_key: ...
     bucket: ...
     endpoint: https://<acct>.r2.cloudflarestorage.com
+    email_media_bucket: ...   # optional, lewsnetter-email-media if left out
 ```
 
 Per-team SES creds are stored in `Team::SesConfiguration` (Rails 7 `encrypts`), not in `credentials.yml.enc`.

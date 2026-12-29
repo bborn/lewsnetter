@@ -126,13 +126,15 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
     assert_equal "sent", campaign.deliveries.find_by!(subscriber: @fresh).status
   end
 
-  test "a failed send gives the gap back" do
+  test "a refused send gives the gap back" do
+    refusal = ses_refusal
     @team.update!(marketing_send_gap_hours: 48)
     failing = Object.new
-    failing.define_singleton_method(:send_email) { |**| raise "SES down" }
+    failing.define_singleton_method(:send_email) { |**| raise refusal }
+    failing.define_singleton_method(:get_account) { raise refusal }
     Rails.application.config.ses_client = nil
     original_client_for = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| failing }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| failing }
     begin
       send_campaign
     ensure

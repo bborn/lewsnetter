@@ -22,7 +22,7 @@ Source of truth: `app/mcp/tools/`. Names are `<group>_<verb>`, and ids are integ
 | Domain | Tools |
 |---|---|
 | **Subscribers** | `subscribers_list`, `subscribers_get`, `subscribers_find_by_external_id`, `subscribers_count`, `subscribers_create`, `subscribers_update`, `subscribers_bulk_upsert`, `subscribers_delete` |
-| **Campaigns** | `campaigns_list`, `campaigns_get`, `campaigns_create`, `campaigns_update`, `campaigns_delete`, `campaigns_schedule`, `campaigns_send_now`, `campaigns_resume_send`, `campaigns_send_test`, `campaigns_postmortem` |
+| **Campaigns** | `campaigns_list`, `campaigns_get`, `campaigns_create`, `campaigns_update`, `campaigns_delete`, `campaigns_schedule`, `campaigns_send_now`, `campaigns_resume_send`, `campaigns_cancel_resume`, `campaigns_send_test`, `campaigns_postmortem` |
 | **Designed emails** | `emails_create`, `emails_read`, `emails_edit`, `emails_preview`, `emails_block_guide` (campaigns made of blocks; only for teams with the block email editor) |
 | **Brand** | `brand_get`, `brand_update` (how the team's designed emails look; same teams) |
 | **Segments** | `segments_list`, `segments_get`, `segments_create`, `segments_update`, `segments_delete`, `segments_count_matching`, `segments_sample_matching` |

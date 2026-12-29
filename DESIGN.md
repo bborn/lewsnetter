@@ -75,7 +75,7 @@ Disciplined monochrome + one warm accent. **The accent is rare and meaningful** 
 | `--surface` | `#FFFFFF` | `#18181B` (Zinc 900) |
 | `--text` | `#09090B` | `#FAFAFA` |
 | `--text-muted` | `#52525B` (Zinc 600) | `#A1A1AA` (Zinc 400) |
-| `--text-faint` | `#71717A` (Zinc 500) | `#71717A` |
+| `--text-faint` | `#71717A` (Zinc 500) | `#A1A1AA` (Zinc 400) |
 | `--border` | `#E4E4E7` (Zinc 200) | `#27272A` (Zinc 800) |
 | `--border-strong` | `#D4D4D8` (Zinc 300) | `#3F3F46` (Zinc 700) |
 
@@ -150,7 +150,7 @@ Where motion appears: AI drafter writing into the editor (200ms type-in), segmen
 
 ### Buttons
 
-- **Primary** (`.btn-primary`): orange-600 background, white text. Use for the most consequential action on a page.
+- **Primary** (`.btn-primary`): orange-700 (`#C2410C`) background, white text. Hover orange-800 (`#9A3412`), with an orange-500 edge in dark mode. Use for the most consequential action on a page.
 - **Secondary** (`.btn-secondary`): transparent background, text-color text, border-strong border. Use for "do this but it's not the main thing."
 - **Ghost** (`.btn-ghost`): transparent, text-muted color, no border. Use for tertiary actions.
 - **Danger** (`.btn-danger`): transparent, rose-600 text. Use for delete/destroy. Always confirmation-gated.
@@ -322,7 +322,7 @@ Avoid ejecting `shared/fields/*` partials — that road leads to drift with futu
 
 Write views with the zinc, orange and state classes in this document, as before. After Tailwind runs, `postcss-brand-tokens.js` wraps each colour and font in a `--brand-*` variable, with today's value as the fallback. An install changes them with a stylesheet of its own; `docs/self-hosting.md` lists the variables. So:
 
-- Pick a shade for the job it has in this document. The step works out the job from the property, the shade and light or dark mode: `text-zinc-500` is muted text, `bg-orange-600` is a button.
+- Pick a shade for the job it has in this document. The step works out the job from the property, the shade and light or dark mode: `text-zinc-500` is muted text, `bg-orange-700` is a button.
 - Don't put colours in `style=""` or JavaScript. The step only sees CSS.
 - Type small labels in sentence case and let the `uppercase` class do the rest, so an install can turn capitals off.
 - System emails have no variables. Their button and link colour is `#C2410C` (orange-700), because white on `#EA580C` is only 3.56:1.
@@ -342,3 +342,5 @@ Write views with the zinc, orange and state classes in this document, as before.
 | 2026-05-14 | Apply via Tailwind config + theme.rb tweaks first | BulletTrain doc explicitly recommends extending Light over ejecting whole theme |
 | 2026-12-04 | Sequence analytics pages: five deviations (chart palette, `--sq-*` classes, SVG `<title>` tooltips, index columns, vertical path cards) | Approved by Bruno on PR #177; see "Sequence analytics" above |
 | 2026-12-29 | System email buttons and links use `#C2410C` | The framework's blue was never ours. White on orange-700 is 5.18:1 |
+| 2026-12-29 | Orange buttons use `#C2410C`, hover `#9A3412` | White on the old `#F97316` was 2.80:1, now 5.18:1. Other accents keep their colour. Approved by Bruno |
+| 2026-12-29 | Faint text is `#71717A` in light mode and `#A1A1AA` in dark mode | It was 2.56:1 and 3.67:1 on a card, now 4.83:1 and 6.91:1. Approved by Bruno |

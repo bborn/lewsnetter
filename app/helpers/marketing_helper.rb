@@ -10,12 +10,17 @@ module MarketingHelper
     ENV["APP_BASE_URL"].presence
   end
 
+  # With ALLOWED_HOSTS set, BASE_URL stands in for the request's host.
+  def app_address
+    app_base_url || AllowedHosts.origin
+  end
+
   def app_sign_in_url
-    app_base_url ? "#{app_base_url}/users/sign_in" : new_user_session_url
+    app_address ? "#{app_address}/users/sign_in" : new_user_session_url
   end
 
   def app_sign_up_url
-    app_base_url ? "#{app_base_url}/users/sign_up" : new_user_registration_url
+    app_address ? "#{app_address}/users/sign_up" : new_user_registration_url
   end
 
   def source_repo_url
@@ -57,11 +62,11 @@ module MarketingHelper
   # The one URL search engines should index for a public page, so copies on
   # app. or branded hosts don't compete with it.
   def canonical_url(path)
-    base = ENV["MARKETING_BASE_URL"].presence&.chomp("/") || request.base_url
+    base = ENV["MARKETING_BASE_URL"].presence&.chomp("/") || AllowedHosts.origin || request.base_url
     "#{base}#{path}"
   end
 
   def app_dashboard_url
-    app_base_url ? "#{app_base_url}/account" : account_dashboard_url
+    app_address ? "#{app_address}/account" : account_dashboard_url
   end
 end
