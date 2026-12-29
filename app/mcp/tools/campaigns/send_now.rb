@@ -49,9 +49,10 @@ module Mcp
             return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: problem}
           end
 
-          campaign.update_column(:all_subscribers_confirmed, campaign.segment_id.nil?)
           subscriber_count = campaign.recipient_count || 0
-          SendCampaignJob.perform_later(campaign.id)
+          unless campaign.send_now!
+            return {enqueued: false, campaign_id: campaign.id, status_after: campaign.status, error: "This campaign has already started."}
+          end
 
           {
             enqueued: true,

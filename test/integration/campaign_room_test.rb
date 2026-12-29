@@ -43,7 +43,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     busy.update_columns(status: "sent")
     get account_campaign_url(c)
     assert_select "[data-note=waiting-for-room]", false
-    assert_select "form[action='#{send_now_account_campaign_path(c)}']"
+    assert_select "[data-note=starting]"
     scheduler
     assert_equal ["sent", 3], [c.reload.status, @calls.size]
   end
@@ -124,7 +124,8 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     # It started after the page was loaded.
     stale = Campaign.find(resent.id)
     resent.update_columns(status: "sending")
-    stale.update!(subject: "Too late")
+    assert_not stale.update(subject: "Too late")
+    assert_includes stale.errors.full_messages.to_sentence, "can't change once a campaign is sending"
     assert_equal "sending", resent.reload.status
 
     busy.each { it.update_columns(status: "sent") }
@@ -146,6 +147,32 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     post unschedule_account_campaign_url(c)
     assert_equal "sending", c.reload.status
     assert_includes flash[:alert], "nothing to cancel"
+  end
+
+  test "back to draft right after Send means nobody is mailed" do
+    c = campaign
+    post send_now_account_campaign_url(c)
+    assert c.reload.send_due?
+    get account_campaign_url(c)
+    assert_select "[data-note=starting]"
+    post unschedule_account_campaign_url(c)
+    perform_enqueued_jobs(only: SendCampaignJob)
+    assert_equal ["draft", nil, []], [c.reload.status, c.unscheduled_reason, @calls]
+
+    post send_now_account_campaign_url(c)
+    perform_enqueued_jobs(only: SendCampaignJob)
+    assert_equal ["sent", 3], [c.reload.status, @calls.size]
+  end
+
+  test "a campaign that is no longer valid can't be sent, and can go back to draft" do
+    c = campaign
+    c.update_columns(status: "scheduled", scheduled_for: 1.day.from_now, subject: "")
+    post send_now_account_campaign_url(c)
+    assert_includes flash[:alert], "Not sent."
+    assert c.reload.scheduled_for.future?
+    post unschedule_account_campaign_url(c)
+    assert_equal "draft", c.reload.status
+    assert_no_enqueued_jobs only: SendCampaignJob
   end
 
   test "someone on another team can't take a campaign off the schedule" do

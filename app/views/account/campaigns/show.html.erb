@@ -59,7 +59,7 @@
 
         <% unless @campaign.sent? %>
           <div class="campaign-show-hero__actions">
-            <% if @campaign.sendable? && !waiting_for_room && can?(:update, @campaign) %>
+            <% if @campaign.sendable? && !@campaign.send_due? && can?(:update, @campaign) %>
               <% if send_disabled %>
                 <button type="button"
                         class="btn-editorial btn-editorial--primary"
@@ -164,10 +164,17 @@
         </aside>
       <% end %>
 
+      <% if @campaign.send_due? && !waiting_for_room %>
+        <aside class="campaign-show-callout campaign-show-callout--accent" data-note="starting">
+          <strong>Starting.</strong>
+          This campaign goes out within a minute or so.
+        </aside>
+      <% end %>
+
       <% if @campaign.scheduled? && waiting_for_room %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="waiting-for-room">
           <strong>Waiting its turn.</strong>
-          Other campaigns are going out now. This one starts by itself when one of them has finished. If you edit it first, it goes back to draft.
+          Other campaigns are going out now. This one starts by itself when one of them has finished. If you edit it first, it goes back to draft. It uses its template, sender and segment as they are when it starts.
         </aside>
       <% end %>
 
