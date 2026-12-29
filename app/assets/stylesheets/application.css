@@ -141,14 +141,15 @@ th,
 
 /* EasyMDE's table toolbar button has class="fa fa-table no-disable", which
    collides with Tailwind's `.table { display: table }` utility — making the
-   <a> stretch like a <table> across the toolbar row. Force inline-block
-   layout so it sits next to the other icons. */
-.EasyMDEContainer .editor-toolbar a.table {
+   button stretch like a <table> across the toolbar row. Give it back
+   EasyMDE's own layout so it sits next to the other icons. */
+.EasyMDEContainer .editor-toolbar button.table {
   display: inline-block;
   width: auto;
   height: 30px;
   min-width: 30px;
   padding: 0 6px;
+  text-align: center;
   border-collapse: separate;
 }
 
@@ -249,20 +250,43 @@ th,
   color: var(--tw-prose-links);
 }
 
-/* On a phone a long breadcrumb scrolls by itself, so the Search button beside
-   it stays on screen. The end fades out where there is more to scroll to, and
-   the padding keeps the fade off a breadcrumb that fits. */
+/* Beside the menu button there is no room for a whole breadcrumb. Long names
+   end in an ellipsis, so the Search button always stays on the screen. */
 @media (max-width: 1023px) {
   nav > .breadcrumb {
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 4px 16px 4px 4px;
-    margin: -4px 8px -4px -4px;
-    mask-image: linear-gradient(to left, transparent, #000 16px);
+    margin-right: 16px;
+  }
+  nav > .breadcrumb > li,
+  nav > .breadcrumb > li > div > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   nav > .search-palette-chip {
     flex-shrink: 0;
+  }
+}
+/* On a phone only the page you are on shows. The pages above it are still
+   there for screen readers, and show while a keyboard is on them. */
+@media (max-width: 767px) {
+  nav > .breadcrumb > li:not(:last-child):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  nav > .breadcrumb > li:focus-within {
+    flex-shrink: 0;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child {
+    margin-left: 0 !important;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child svg {
+    display: none;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child svg + * {
+    margin-left: 0;
   }
 }
 
@@ -592,6 +616,20 @@ th,
     border-radius: 6px;
     min-width: 240px;
     line-height: 1.2;
+  }
+  @media (max-width: 480px) {
+    .campaign-show-hero__preview-as,
+    .campaign-show-hero__preview-as-form {
+      @apply flex w-full flex-col items-start;
+    }
+    .campaign-show-hero__preview-as-input-wrap,
+    .campaign-show-hero__preview-as-input {
+      @apply w-full;
+    }
+    /* On a line of its own it needs an edge to look like a button. */
+    .campaign-show-hero__preview-as-form .btn-editorial--ghost {
+      @apply border-zinc-300 dark:border-zinc-700;
+    }
   }
   .campaign-show-hero__preview-as-input::placeholder {
     @apply text-zinc-400 dark:text-zinc-500;

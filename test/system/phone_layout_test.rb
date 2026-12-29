@@ -63,13 +63,47 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_button "Remove Campaign"
   end
 
-  test "a long breadcrumb scrolls by itself, and Search stays on the screen" do
+  test "a phone shows only the current page's name in the breadcrumb, and Search stays on the screen" do
+    @campaign.update!(subject: "Everything new at the shop this winter, and what we are reading")
+    visit account_campaign_path(@campaign)
+    assert_equal ["DASHBOARD", "CAMPAIGNS", @campaign.subject.upcase], shown_in_breadcrumb
+
     phone(390, 844)
-    visit edit_account_campaign_path(@campaign)
+    assert_equal [@campaign.subject.upcase], shown_in_breadcrumb
+    name = find("nav > .breadcrumb > li:last-child span")
+    assert_equal "ellipsis", name.evaluate_script("getComputedStyle(this).textOverflow")
+    assert_operator name.evaluate_script("this.scrollWidth"), :>, name.evaluate_script("this.clientWidth")
+    assert_operator right_edge(name), :<=, find(".search-palette-chip").evaluate_script("this.getBoundingClientRect().left")
     assert_operator right_edge(find(".search-palette-chip")), :<=, 390
-    breadcrumb = find("nav > .breadcrumb")
-    assert_operator breadcrumb.evaluate_script("this.scrollWidth"), :>, breadcrumb.evaluate_script("this.clientWidth")
-    assert_operator right_edge(breadcrumb), :<=, find(".search-palette-chip").evaluate_script("this.getBoundingClientRect().left")
+
+    # What a screen reader is told. The phone menu is closed, so these links are
+    # the breadcrumb's.
+    read_out = page.driver.browser.execute_cdp("Accessibility.getFullAXTree")["nodes"]
+      .filter_map { |node| node.dig("name", "value")&.upcase if !node["ignored"] && node.dig("role", "value") == "link" }
+    assert_empty ["DASHBOARD", "CAMPAIGNS"] - read_out
+
+    page.execute_script("document.querySelector('nav > .breadcrumb > li:nth-child(2) a').focus()")
+    assert_equal ["CAMPAIGNS", @campaign.subject.upcase], shown_in_breadcrumb
+    assert_link "Back", href: account_team_campaigns_path(@team)
+  end
+
+  test "Preview as is stacked on a phone, inside its card" do
+    @campaign.update!(status: "draft", scheduled_for: nil)
+    phone(390, 844)
+    visit account_campaign_path(@campaign)
+    input, button = find("[name=preview_as]"), find("input[value='Send as']")
+    card = find(".campaign-show-hero").evaluate_script("(() => { const s = getComputedStyle(this); return this.getBoundingClientRect().right - parseFloat(s.paddingRight) })()")
+    [input, button].each { |element| assert_operator right_edge(element), :<=, card + 0.5 }
+    assert_operator button.evaluate_script("this.getBoundingClientRect().top"), :>=, input.evaluate_script("this.getBoundingClientRect().bottom")
+  end
+
+  test "the Markdown toolbar is one row where it fits, and wraps from the left on a phone" do
+    visit edit_account_campaign_path(@campaign)
+    assert_equal 1, toolbar_rows.size
+    phone(390, 844)
+    starts = toolbar_rows
+    assert_equal 2, starts.size
+    assert_equal 1, starts.uniq.size, "a row starts away from the left edge"
   end
 
   test "the footer's links line up in columns on a phone" do
@@ -85,6 +119,25 @@ class PhoneLayoutTest < ApplicationSystemTestCase
 
   def phone(width, height)
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 1, mobile: false)
+  end
+
+  # The breadcrumb's names that take up room on the screen, in capitals.
+  def shown_in_breadcrumb
+    page.evaluate_script(<<~JS)
+      [...document.querySelectorAll("nav > .breadcrumb > li")]
+        .filter((item) => item.getBoundingClientRect().width > 1).map((item) => item.innerText.trim().toUpperCase())
+    JS
+  end
+
+  # Where each row of buttons starts.
+  def toolbar_rows
+    assert_selector ".editor-toolbar button.table"
+    page.evaluate_script(<<~JS)
+      Object.values(Object.groupBy(
+        [...document.querySelectorAll(".editor-toolbar button")].filter((button) => button.offsetParent).map((button) => button.getBoundingClientRect()),
+        ({top}) => Math.round(top)
+      )).map((row) => Math.round(Math.min(...row.map(({left}) => left))))
+    JS
   end
 
   def right_edge(element) = element.evaluate_script("this.getBoundingClientRect().right")
