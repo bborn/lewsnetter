@@ -765,6 +765,15 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     replacing(Delivery, :update_columns, with: busy_for.call(%w[c])) { SendCampaignJob.perform_now(c.id, resume: true) }
     assert_equal [["a", "failed", "unknown"], ["b", "sent", nil], ["c", "failed", "unknown"]], rows(c)
     assert_equal ["sent", 1, 2], [c.reload.status, *c.stats.values_at("sent", "failed")]
+
+    # The same, but the second run saves everything.
+    ses { |email, _| TOO_FAST if email == "b@example.com" }
+    c = campaign
+    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    assert_equal 1, c.reload.stats["sent"]
+    ses
+    SendCampaignJob.perform_now(c.id, resume: true)
+    assert_equal ["sent", 2, 1], [c.reload.status, *c.stats.values_at("sent", "failed")]
   end
 
   test "a stalled run that wakes up leaves the campaign to the run that took over" do
@@ -811,6 +820,8 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     c = campaign
     SendCampaignJob.perform_now(c.id)
     assert_equal ["failed", true, 0], [c.reload.status, c.resume_at.present?, c.deliveries.count]
+    # Nobody was mailed, so nobody has to wait for the next marketing email.
+    assert_equal [nil], Subscriber.where(id: [@a, @b, @c]).distinct.pluck(:last_marketing_sent_at)
     ses
     @calls.clear
     travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
