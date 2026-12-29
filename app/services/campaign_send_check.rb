@@ -87,14 +87,14 @@ class CampaignSendCheck
   def content_problems
     return [] unless @campaign.marketing?
 
-    problems = problems_for(sample_subscriber)
+    problems = problems_for
     return problems unless (problems & MAYBE_ONE_PERSON).any?
     problems_for(@campaign.placeholder_preview_subscriber)
   end
 
   private
 
-  def problems_for(subscriber)
+  def problems_for(subscriber = nil)
     rendered = render(subscriber)
     rendered ? self.class.content_problems(@campaign, rendered) : []
   rescue LimitedLiquid::TooMuchWork
@@ -103,8 +103,9 @@ class CampaignSendCheck
     [TOO_DEEP]
   end
 
+  # Finding the first recipient can fail too, so that happens in here.
   def render(subscriber)
-    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber).call
+    CampaignRenderer.new(campaign: @campaign, subscriber: subscriber || sample_subscriber).call
   rescue LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep
     raise
   rescue => e
