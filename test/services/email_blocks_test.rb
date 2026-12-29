@@ -164,7 +164,30 @@ class EmailBlocksTest < ActiveSupport::TestCase
     long = subscriber("long@example.com", "Lou", "story" => "word " * 25_000)
     result = SesSender.send_bulk(campaign: @campaign, subscribers: [@subscriber, long, subscriber("bob@example.com", "Bob")])
     assert_equal [2, [long], []], [result.message_ids.size, result.failed.pluck(:subscriber), result.refused]
-    assert_includes result.failed.first[:error], CampaignSendCheck::TOO_LONG
+    assert_includes result.failed.first[:error], CampaignRenderer::TOO_LONG
+
+    # Also when that person is the one the check looks at first.
+    @subscriber.update!(custom_attributes: {"story" => "word " * 25_000})
+    assert_empty CampaignSendCheck.new(@campaign.reload).problems
+    assert_includes render(@campaign, @subscriber).html, "word word", "the author can still look at it"
+  end
+
+  test "the room that tracked links take counts toward the limit" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, for_send: true,
+      delivery: Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent"))
+    [20, 90, 900].each do |length|
+      links = Array.new(40) { |i| %(<a href="https://a.example/#{i}#{"x" * length}">x</a>) }.join
+      html = "<!doctype html><html><head></head><body>#{links}</body></html>"
+      sent = renderer.send(:inject_tracking, html).bytesize
+      assert_includes sent..(sent * 1.1), renderer.send(:sent_size, html), "links of #{length}"
+    end
+  end
+
+  test "the address is read on its own line" do
+    @team.ses_configuration.update!(physical_postal_address: "York House, Leeds, England")
+    blocks = @blocks["blocks"].map { |b| (b["type"] == "footer") ? b.merge("props" => {"reason" => "New"}) : b }
+    @campaign.reload.update!(body_blocks: @blocks.merge("blocks" => blocks))
+    assert_empty CampaignSendCheck.new(@campaign).problems
   end
 
   test "an unfinished email is held back from subscribers, but can be sent as a test" do

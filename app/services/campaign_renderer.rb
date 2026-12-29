@@ -60,9 +60,7 @@
 class CampaignRenderer
   # `unsubscribe_url` is this recipient's own link, the same one
   # {{unsubscribe_url}} printed. SesSender puts it in List-Unsubscribe.
-  # `html_bytes` is the size before opens and clicks are tracked, so it is the
-  # same in the check before a send and in the send.
-  Result = Struct.new(:html, :text, :subject, :preheader, :unsubscribe_url, :html_bytes, keyword_init: true)
+  Result = Struct.new(:html, :text, :subject, :preheader, :unsubscribe_url, keyword_init: true)
 
   BODY_PLACEHOLDER = "{{body}}".freeze
 
@@ -113,11 +111,15 @@ class CampaignRenderer
   # tracking markup so previews don't pollute stats and don't crash on the
   # in-memory placeholder subscriber. SesSender always passes a real Delivery
   # for production sends.
-  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil)
+  #
+  # `for_send:` raises TooLong for a block email that Gmail would cut short.
+  # Previews and test sends still show it to the author.
+  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil, for_send: false)
     @campaign = campaign
     @subscriber = subscriber
     @delivery = delivery
     @preview_identity = preview_identity
+    @for_send = for_send
   end
 
   def call
@@ -132,11 +134,9 @@ class CampaignRenderer
     end
     preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
-    html_bytes = html.bytesize
     html = inject_tracking(html) if @delivery
     Result.new(
       html: html,
-      html_bytes: html_bytes,
       text: text,
       subject: substitute(@campaign.subject.to_s, escape: nil),
       preheader: preheader,
@@ -188,30 +188,46 @@ class CampaignRenderer
 
   def render_html
     @render_html ||= if @campaign.body_blocks?
-      neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
+      html = substitute(EmailBlocks.compile(@campaign).html)
+      # Before anything reads it, so a huge one costs little.
+      raise TooLong, TOO_LONG if @for_send && sent_size(html) > EmailBlocks::GMAIL_CUTS_AT
+      neutralize_unsafe_hrefs(html)
     else
       raw_html = MjmlCompiler.compile(resolved_mjml)
       # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
-      premailer = Premailer.new(
-        raw_html,
-        with_html_string: true,
-        warn_level: Premailer::Warnings::SAFE
-      )
-      html = premailer.to_inline_css
-      raise TooDeep, TOO_DEEP if cut_short?(premailer)
-      neutralize_unsafe_hrefs(html)
+      neutralize_unsafe_hrefs(inline_styles(raw_html))
     end
   end
 
-  TooDeep = Class.new(StandardError)
-  TOO_DEEP = "The HTML is nested too deeply to send."
+  TooLong = Class.new(StandardError)
+  TOO_LONG = "Gmail will cut this email short. With merge tags filled in and links tracked it is over 102 KB."
 
-  # Premailer's parser drops everything after 256 levels, often with the footer.
-  # Raising here fails this one email. Without the footer, the send check would
-  # stop the email for everyone after this person too.
-  def cut_short?(premailer)
-    premailer.doc.errors.any? { |error| error.fatal? && error.message.include?("Excessive depth") }
+  # About how big the email is once opens and clicks are tracked. A tracking
+  # link holds the address it leads to, and that takes a third more room.
+  def sent_size(html)
+    links = html.scan(/\shref="(https?:[^"]*)"/i).sum { |(url)| 100 + tracking_host.bytesize + url.bytesize / 3 }
+    html.bytesize + links + 600
+  end
+
+  TooDeep = Class.new(StandardError)
+  TOO_DEEP = "The HTML in this email is nested too deeply to send."
+
+  def inline_styles(html)
+    raise TooDeep, TOO_DEEP if cut_short?(html)
+    Premailer.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
+  end
+
+  # Premailer's parser stops reading at 256 levels and drops the rest without
+  # saying so, often with the footer. This reads a copy the way Premailer does,
+  # with a marker at the end, and looks whether the marker got through. If it
+  # didn't, this one email fails: without a footer, the send check would stop
+  # the email for everyone after this person too.
+  def cut_short?(html)
+    return false unless (close = html.rindex(/<\/body>/i))
+    marker = SecureRandom.hex(16)
+    doc = Nokogiri::HTML4(html.dup.insert(close, "<!--#{marker}-->"), nil, "BINARY", &:recover)
+    doc.xpath("//comment()").none? { |comment| comment.content == marker }
   end
 
   SAFE_HREF_SCHEMES = %w[http https mailto tel sms].freeze

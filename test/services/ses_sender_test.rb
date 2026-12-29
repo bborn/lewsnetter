@@ -369,6 +369,40 @@ class SesSenderTest < ActiveSupport::TestCase
     assert_empty capture_send_args([@s2])
   end
 
+  test "one person's own details fail their email, not the campaign" do
+    client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: {send_email: {message_id: "ok"}})
+    others = %w[c d].map { |name| @team.subscribers.create!(email: "#{name}@example.com", external_id: "ses-#{name}", subscribed: true) }
+    {
+      ["{{ bio | raw }}", {bio: "#{"<div>" * 300}Hi#{"</div>" * 300}"}] => "nested too deeply",
+      ["{% for i in (1..seats) %}{% endfor %}", {seats: 200_000}] => "do too much work"
+    }.each do |(tag, details), error|
+      @campaign.deliveries.delete_all
+      @campaign.update!(body_mjml: @template.mjml_body.sub('<a href="{{unsubscribe_url}}">', %(#{tag} <a href="{{unsubscribe_url}}">)))
+      @s1.update!(custom_attributes: details)
+
+      assert_empty CampaignSendCheck.new(@campaign).problems, "the first recipient is #{@s1.email}"
+      with_fake_ses_client(client) do
+        result = SesSender.send_bulk(campaign: @campaign, subscribers: [@s1, *others])
+        assert_equal [2, [@s1], []], [result.message_ids.size, result.failed.pluck(:subscriber), result.refused], error
+        assert_includes result.failed.first[:error], error
+      end
+    end
+  end
+
+  test "HTML nested too deeply for everyone is held back" do
+    @campaign.update!(body_mjml: @template.mjml_body.sub('<a href="{{unsubscribe_url}}">', %(#{"<div>" * 300}<a href="{{unsubscribe_url}}">)))
+    assert_equal [CampaignSendCheck::TOO_DEEP], CampaignSendCheck.new(@campaign).problems
+  end
+
+  test "a tag with hundreds of attributes is still tracked" do
+    @campaign.update!(body_mjml: @template.mjml_body.sub('<a href="{{unsubscribe_url}}">', '{{ bio | raw }} <a href="{{unsubscribe_url}}">'))
+    @s1.update!(custom_attributes: {bio: "<b #{(1..500).map { |i| "data-a#{i}=\"1\"" }.join(" ")}>Hi</b>"})
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @s1, status: "sent")
+    html = CampaignRenderer.new(campaign: @campaign, subscriber: @s1, delivery: delivery).call.html
+    assert_includes html, "data-a500"
+    assert_includes html, delivery.tracking_token
+  end
+
   test "an email without an unsubscribe link stops the batch and leaves no Delivery behind" do
     # Shown to everyone except people on the free plan.
     @campaign.update!(body_mjml: @template.mjml_body.sub('<a href="{{unsubscribe_url}}">Unsubscribe</a>',
