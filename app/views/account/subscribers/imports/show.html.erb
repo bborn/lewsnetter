@@ -9,7 +9,7 @@
 
       <% box.body do %>
         <%# Status + counts header — KPI strip pattern for tabular numbers. %>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-5 mb-6">
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5 mb-6">
           <div>
             <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Status</div>
             <div><%= status_pill(@import.status.to_s) %></div>
@@ -30,6 +30,12 @@
             <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Updated</div>
             <div class="font-sans text-[20px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-300 leading-none">
               <%= number_with_delimiter(@import.updated_count.to_i) %>
+            </div>
+          </div>
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Not subscribed</div>
+            <div class="font-sans text-[20px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-300 leading-none">
+              <%= number_with_delimiter(@import.not_subscribed_count) %>
             </div>
           </div>
           <div>
@@ -61,6 +67,25 @@
             </div>
           </div>
         </div>
+
+        <% if @import.not_subscribed_count.positive? %>
+          <div class="mt-5 space-y-2 text-sm text-zinc-700 dark:text-zinc-300" data-note="not-subscribed">
+            <p>
+              Of the created and updated people, <%= number_with_delimiter(@import.not_subscribed_count) %>
+              <%= (@import.not_subscribed_count == 1) ? "is" : "are" %> not subscribed, so campaigns skip them. A later import doesn't
+              change that. You can, on the subscriber's own page.
+            </p>
+          </div>
+        <% end %>
+
+        <% if @import.unknown_statuses.any? %>
+          <div class="mt-5 text-sm text-zinc-700 dark:text-zinc-300" data-note="unknown-statuses">
+            <p>
+              We didn't know these statuses: <%= to_sentence(@import.unknown_statuses.map { |value, count| "#{value.present? ? "\"#{value}\"" : "empty"} (#{number_with_delimiter(count)})" }) %>.
+              New people with one of them came in as not subscribed. People you already had stayed as they were.
+            </p>
+          </div>
+        <% end %>
 
         <% if @import.notes.present? %>
           <div class="mt-5">

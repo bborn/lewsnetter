@@ -20,7 +20,7 @@ when_to_use: When the user wants to import subscribers in bulk from a CSV, sprea
 
 ## The UI path (also valid)
 
-The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the <%= Brand.name %> UI to upload a CSV directly. That goes through the same `subscribers_bulk_upsert`-equivalent code path under the hood. Use it if the user has a CSV file rather than data already in memory.
+The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the <%= Brand.name %> UI to upload a CSV directly. It also understands the files of Mailchimp, Kit, Flodesk and Substack: names, tags and who has unsubscribed. Unlike `subscribers_bulk_upsert`, an upload never subscribes someone again who unsubscribed, bounced or complained. Use it if the user has a CSV file rather than data already in memory.
 
 ## Idempotent on `external_id`
 
