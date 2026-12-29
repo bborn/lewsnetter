@@ -99,6 +99,53 @@ class BrandSettingsTest < ActiveSupport::TestCase
     assert_equal Rails.public_path.join("icon.png").to_s, Brand.email_logo
   end
 
+  # Every system email attaches it, and SES refuses messages over 40 MB, so a
+  # huge logo would stop password resets.
+  test "refuses a mounted logo too big to attach to every email" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.binwrite("#{dir}/logo.png", "0" * (Brand::MAX_EMAIL_LOGO_BYTES + 1))
+      set "BRAND_LOGO" => "/#{File.basename(dir)}/logo.png"
+      error = assert_raises(Brand::InvalidSetting) { Brand.validate! }
+      assert_match(/BRAND_LOGO .* 1 MB/, error.message)
+
+      File.binwrite("#{dir}/logo.png", "0" * Brand::MAX_EMAIL_LOGO_BYTES)
+      Brand.validate!
+    end
+  end
+
+  test "a big SVG logo is fine, because emails leave it out" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.binwrite("#{dir}/logo.svg", "0" * (Brand::MAX_EMAIL_LOGO_BYTES + 1))
+      set "BRAND_LOGO" => "/#{File.basename(dir)}/logo.svg"
+      Brand.validate!
+    end
+  end
+
+  test "refuses a link to a file outside public/" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      name = File.basename(dir)
+      File.symlink(Rails.root.join("config/database.yml"), "#{dir}/file.png")
+      %w[BRAND_LOGO BRAND_ICON].each do |key|
+        set key => "/#{name}/file.png"
+        error = assert_raises(Brand::InvalidSetting) { Brand.validate! }
+        assert_match(/#{key} .* outside/, error.message)
+        set key => nil
+      end
+
+      # A folder that is a link, with an image in it that isn't.
+      Dir.mktmpdir do |outside|
+        FileUtils.cp(Rails.public_path.join("icon.png"), "#{outside}/logo.png")
+        File.symlink(outside, "#{dir}/elsewhere")
+        set "BRAND_LOGO" => "/#{name}/elsewhere/logo.png"
+        assert_raises(Brand::InvalidSetting) { Brand.validate! }
+      end
+
+      File.symlink(Rails.public_path.join("icon.png"), "#{dir}/inside.png")
+      set "BRAND_LOGO" => "/#{name}/inside.png"
+      Brand.validate!
+    end
+  end
+
   test "an SVG logo is left out of emails" do
     set "BRAND_LOGO" => "/icon.svg"
     assert_nil Brand.email_logo

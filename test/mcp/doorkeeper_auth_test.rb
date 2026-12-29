@@ -64,6 +64,75 @@ module Mcp
       assert_equal 401, status
     end
 
+    def call_with(token)
+      env = Rack::MockRequest.env_for("/mcp", "HTTP_AUTHORIZATION" => "Bearer #{token.token}", :method => "POST")
+      @middleware.call(env)
+    end
+
+    def count_updates
+      count = 0
+      sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        count += 1 if payload[:sql].match?(/\AUPDATE\b/i)
+      end
+      yield
+      count
+    ensure
+      ActiveSupport::Notifications.unsubscribe(sub)
+    end
+
+    test "first use records last_used_at" do
+      assert_nil @token.reload.last_used_at
+      freeze_time do
+        call_with(@token)
+        assert_equal Time.current, @token.reload.last_used_at
+      end
+    end
+
+    test "second use inside the hour does not write" do
+      call_with(@token)
+      stamped = @token.reload.last_used_at
+      assert_not_nil stamped
+
+      travel 30.minutes do
+        writes = count_updates { call_with(@token) }
+        assert_equal 0, writes
+      end
+      assert_equal stamped, @token.reload.last_used_at
+    end
+
+    test "use after an hour updates last_used_at" do
+      call_with(@token)
+      stamped = @token.reload.last_used_at
+
+      travel 61.minutes do
+        call_with(@token)
+        assert_operator @token.reload.last_used_at, :>, stamped
+      end
+    end
+
+    test "revoked token gets 401 and is not touched" do
+      @token.revoke
+      status, = call_with(@token)
+      assert_equal 401, status
+      assert_nil @token.reload.last_used_at
+    end
+
+    test "expired token gets 401 and is not touched" do
+      @token.update_columns(expires_in: 60, created_at: 2.hours.ago)
+      status, = call_with(@token)
+      assert_equal 401, status
+      assert_nil @token.reload.last_used_at
+    end
+
+    test "a failed last_used_at write does not fail the request" do
+      failing = Object.new
+      failing.define_singleton_method(:update_all) { |*| raise ActiveRecord::StatementInvalid, "database is locked" }
+      @middleware.define_singleton_method(:stale_use_scope) { |*| failing }
+
+      status, = call_with(@token)
+      assert_equal 200, status
+    end
+
     test "401 includes WWW-Authenticate header pointing at protected-resource metadata" do
       env = Rack::MockRequest.env_for("/mcp", method: "POST")
       _status, headers, _body = @middleware.call(env)

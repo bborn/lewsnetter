@@ -59,9 +59,9 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "links are read by a browser's rules, and an email with safe ones is sent as compiled" do
     renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
     filled = renderer.send(:substitute, EmailBlocks.compile(@campaign).html)
-    assert_equal filled, renderer.send(:neutralize_block_hrefs, filled)
+    assert_equal filled, renderer.send(:neutralize_unsafe_hrefs, filled)
 
-    changed = renderer.send(:neutralize_block_hrefs, "<p>Hi</p><a href=note:one>1</a><a href='https://a.example/?b=1&amp;c=2'>2</a>")
+    changed = renderer.send(:neutralize_unsafe_hrefs, "<p>Hi</p><a href=note:one>1</a><a href='https://a.example/?b=1&amp;c=2'>2</a>")
     assert_equal ["#", "https://a.example/?b=1&c=2"], Nokogiri::HTML5(changed).css("a").map { |a| a["href"] }
   end
 
@@ -85,6 +85,17 @@ class EmailBlocksTest < ActiveSupport::TestCase
     refute_match(/<script|<img src=x|href="javascript:/, html)
     assert_includes html, "&lt;img src=x onerror=alert(1)&gt;{{ email }}{% if %}"
     assert_includes html, render(@campaign, evil).unsubscribe_url
+  end
+
+  test "an ordinary block email keeps its HTML exactly as compiled" do
+    html = render.html
+    assert_equal html, CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).send(:neutralize_unsafe_hrefs, html)
+  end
+
+  test "deeply nested HTML doesn't stop the links from being checked" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
+    html = "<html><body>#{"<div>" * 1000}<a href=\"https://example.com\">go</a></body></html>"
+    assert_equal html, renderer.send(:neutralize_unsafe_hrefs, html)
   end
 
   test "opens and clicks are tracked, and the unsubscribe link is left alone" do

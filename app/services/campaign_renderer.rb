@@ -188,18 +188,30 @@ class CampaignRenderer
 
   def render_html
     @render_html ||= if @campaign.body_blocks?
-      neutralize_block_hrefs(substitute(EmailBlocks.compile(@campaign).html))
+      neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
     else
       raw_html = MjmlCompiler.compile(resolved_mjml)
       # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
-      html = Premailer.new(
+      premailer = Premailer.new(
         raw_html,
         with_html_string: true,
         warn_level: Premailer::Warnings::SAFE
-      ).to_inline_css
+      )
+      html = premailer.to_inline_css
+      raise TooDeep, TOO_DEEP if cut_short?(premailer)
       neutralize_unsafe_hrefs(html)
     end
+  end
+
+  TooDeep = Class.new(StandardError)
+  TOO_DEEP = "The HTML is nested too deeply to send."
+
+  # Premailer's parser drops everything after 256 levels, often with the footer.
+  # Raising here fails this one email. Without the footer, the send check would
+  # stop the email for everyone after this person too.
+  def cut_short?(premailer)
+    premailer.doc.errors.any? { |error| error.fatal? && error.message.include?("Excessive depth") }
   end
 
   SAFE_HREF_SCHEMES = %w[http https mailto tel sms].freeze
@@ -213,12 +225,14 @@ class CampaignRenderer
   # attributes of tags count: the same letters in the words of an email, or
   # inside another attribute, are text and stay as they are.
   #
-  # These patterns expect HTML that Premailer has written out: every value in
-  # quotes, every tag closed. They also read inside Outlook's comments, which
-  # an HTML parser skips. For HTML that didn't go through Premailer, use
-  # neutralize_block_hrefs.
+  # The patterns expect HTML that Premailer has written out: every value in
+  # quotes, every tag closed. Block emails skip Premailer.
+  #
+  # They don't read HTML the way a browser does in every case, so
+  # the result is then read with a browser's rules. A link they missed is
+  # changed there, and only then is the HTML written out again.
   def neutralize_unsafe_hrefs(html)
-    html.gsub(TAG_OR_ASIDE) do |part|
+    rewritten = html.gsub(TAG_OR_ASIDE) do |part|
       part.gsub(START_TAG) do |tag|
         tag.gsub(ATTRIBUTE) do |attribute|
           name, equals, value = $1, $2, $3
@@ -228,28 +242,23 @@ class CampaignRenderer
         end
       end
     end
-  end
-
-  # The same for an email made of blocks. It skips Premailer, so its links are
-  # read by a browser's rules. An email with only safe links, which is nearly
-  # all of them, is returned exactly as it came.
-  def neutralize_block_hrefs(html)
-    doc = Nokogiri::HTML5(html, max_tree_depth: -1)
-    unsafe = doc.css("[href]").reject { |element| safe_scheme?(element["href"]) }
-    return html if unsafe.empty?
-    unsafe.each { |element| element["href"] = "#" }
+    # With its limits on, the parser raises for very deeply nested HTML.
+    doc = Nokogiri::HTML5(rewritten, max_tree_depth: -1, max_attributes: -1)
+    missed = doc.css("[href]").reject { |element| safe_scheme?(element["href"]) }
+    return rewritten if missed.empty?
+    missed.each { |element| element["href"] = "#" }
     doc.to_html
   end
 
-  # An HTML parser decodes the value, so every entity a browser knows is read
-  # here too. A value it can't read counts as unsafe.
+  # The value is decoded first, so every entity a browser knows is read here
+  # too. A value it can't read counts as unsafe.
   def safe_href?(value)
     href = Nokogiri::HTML5.fragment("<a href=#{value}>").at_css("a")&.[]("href")
     href ? safe_scheme?(href) : false
   end
 
-  # Whitespace and control characters go first, because browsers ignore those
-  # inside a scheme ("java&#9;script:").
+  # Whitespace and control characters are stripped first, because browsers
+  # ignore those inside a scheme ("java&#9;script:").
   def safe_scheme?(href)
     scheme = href.gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")[/\A([a-z][a-z0-9+.-]*):/i, 1]
     scheme.nil? || SAFE_HREF_SCHEMES.include?(scheme.downcase)
@@ -264,7 +273,7 @@ class CampaignRenderer
   # MJML's output has nested anchors inside table cells and a regex would
   # mis-handle attributes that contain '>'.
   def inject_tracking(html)
-    doc = Nokogiri::HTML5(html)
+    doc = Nokogiri::HTML5(html, max_tree_depth: -1, max_attributes: -1)
     rewrite_links(doc)
     prepend_honeypot_link(doc)
     append_pixel(doc)
@@ -713,7 +722,10 @@ class CampaignRenderer
   # images as their alt text. Hidden elements (preheader, honeypot) are left
   # out.
   def html_to_text(html)
-    doc = Nokogiri::HTML5(html.to_s)
+    # The depth limit stays on. append_text calls itself for each level, and
+    # running out of stack would end the whole send. This raises an ordinary
+    # error, so only this one email fails.
+    doc = Nokogiri::HTML5(html.to_s, max_attributes: -1)
     doc.css("head, style, script, title").remove
     out = +""
     append_text(doc.at_css("body") || doc, out)
