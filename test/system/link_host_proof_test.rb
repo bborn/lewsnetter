@@ -13,7 +13,7 @@ class LinkHostProofSystemTest < ApplicationSystemTestCase
     fill_in "Unsubscribe Host", with: "news.brand.example"
     click_on "Save"
     assert_text "One more step for news.brand.example"
-    assert_equal "pending", evaluate_script("document.activeElement.dataset.linkHost"), "the panel is in view and read out"
+    assert_selector "[data-link-host='pending']:focus" # so it's in view and read out
 
     # What a page may write isn't the test's to read, so listen in.
     execute_script("window.copied = []; Object.defineProperty(navigator, 'clipboard', {value: {writeText: async (text) => { copied.push(text) }}})")
