@@ -263,10 +263,11 @@ th,
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The pages above are short, so they stay whole and the current page's
-     name takes the cut. */
+  /* The pages above stay whole and the current page's name takes the cut. One
+     of them can be a campaign's own name, so a long one is cut as well. */
   nav > .breadcrumb > li:not(:last-child) {
     flex-shrink: 0;
+    max-width: 12rem;
   }
   nav > .search-palette-chip {
     flex-shrink: 0;

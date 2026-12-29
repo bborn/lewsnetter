@@ -102,6 +102,16 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_operator right_edge(name), :<=, find(".search-palette-chip").evaluate_script("this.getBoundingClientRect().left")
   end
 
+  test "on a tablet a long campaign name is cut above its edit page, not run under Search" do
+    @campaign.update!(subject: "Everything new at the shop this winter, and what we are reading")
+    phone(768, 1024)
+    visit edit_account_campaign_path(@campaign)
+    current = find("nav > .breadcrumb > li:last-child span")
+    assert_equal "EDIT", current.text
+    assert_equal current.evaluate_script("this.clientWidth"), current.evaluate_script("this.scrollWidth"), "Edit is cut"
+    assert_operator right_edge(current), :<=, find(".search-palette-chip").evaluate_script("this.getBoundingClientRect().left")
+  end
+
   test "Preview as is stacked on a phone, inside its card" do
     @campaign.update!(status: "draft", scheduled_for: nil)
     phone(390, 844)
