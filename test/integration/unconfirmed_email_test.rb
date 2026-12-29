@@ -243,6 +243,7 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
     assert_equal "none", said.call(tags: {"ses:configuration-set" => ["lewsnetter-default"]})
     assert_equal "none", said.call(tags: nil)
     assert_equal "no_row", said.call(id: "unknown")
+    assert_equal "not_checked", said.call(tags: {"delivery" => ["BROKEN"]})
 
     lookup = Webhooks::Ses::SnsController.instance_method(:delivery_for)
     tries = 0
@@ -297,7 +298,7 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
                "bounce" => {"bounceType" => bounce_type, "bounceSubType" => "General", "bouncedRecipients" => people},
                "complaint" => {"complainedRecipients" => people}, "reject" => {"reason" => "Bad content"}}
     post "/webhooks/ses/sns", headers: {"CONTENT_TYPE" => "application/json"},
-      params: {"Type" => "Notification", "TopicArn" => topic, "Message" => message.to_json}.to_json
+      params: {"Type" => "Notification", "TopicArn" => topic, "Message" => message.to_json.sub("BROKEN", '\udc00x')}.to_json
     assert_response :ok
   end
 end

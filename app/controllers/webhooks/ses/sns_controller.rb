@@ -204,14 +204,14 @@ class Webhooks::Ses::SnsController < ApplicationController
 
   # For the log: does SES send our tag back, and is it the right row's?
   # `no_row`: no row has this message id (yet). A log line must not cost us the
-  # event, so a lookup that fails only says so.
+  # event, so whatever goes wrong here only says so.
   def tag_check(team, mail, message_id)
     tag = tag_on(mail)
     return "none" if tag.blank?
     row = delivery_for(team, message_id)
     return "no_row" if row.nil?
     (tag.to_s == row.id.to_s) ? "match" : "mismatch"
-  rescue ActiveRecord::ActiveRecordError
+  rescue
     "not_checked"
   end
 
