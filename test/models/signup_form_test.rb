@@ -121,6 +121,48 @@ class SignupFormTest < ActiveSupport::TestCase
     @form.reload.update!(consent_line: "Read https://shop.example/privacy", intro: "From shop.example")
   end
 
+  test "a web address around its words stops it from being published" do
+    @team.create_brand_kit!(name: "Harbor")
+    form = signup_form(name: "New")
+    fine = {name: "St. Paul Books, Inc.", email: "first.last@example.com", reply_to: "jo.smith@example.com"}
+    @sender.update_columns(fine)
+    @team.update!(name: "Not shown.example")
+    assert_empty form.reload.publish_problems, "the brand kit's name is the one in the email"
+
+    {
+      -> { @sender.update_columns(name: "Prize at evil.example") } => /sender's name .*\(evil\.example\)/,
+      -> { @sender.update_columns(email: "www.evil@example.com") } => /sender's address/,
+      -> { @sender.update_columns(reply_to: "www.evil@example.com") } => /reply-to/,
+      -> { @team.brand_kit.update!(name: "https://evil.example/a now") } => %r{brand kit .*\(https://evil\.example/a\)},
+      -> { @team.brand_kit.update!(name: nil) } => /team name .*shown\.example/,
+      -> { @team.ses_configuration.update!(physical_postal_address: "1 Pier Road\nwww.evil.example") } => /postal address/
+    }.each do |change, words|
+      change.call
+      form = SignupForm.find(form.id)
+      assert_match words, form.publish_problems.sole
+      assert_raises(ActiveRecord::RecordInvalid) { form.publish! }
+      @sender.update_columns(fine)
+      @team.brand_kit.update!(name: "Harbor")
+    end
+  end
+
+  test "10 of its last 100 emails that weren't asked for tell the admins, once a day" do
+    rows = 9.times.map { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "waiting", confirmation_sent_at: Time.current) }
+    # Turned away without an email, so it doesn't count.
+    @form.signups.create!(team: @team, email: "again@list.example").block!("not_requested")
+    assert_no_difference(-> { ActionMailer::Base.deliveries.size }) { rows.each { Signups::Refusal.new(it).call } }
+
+    more = 2.times.map { @form.signups.create!(team: @team, email: "m#{it}@list.example", state: "waiting", confirmation_sent_at: Time.current) }
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { more.each { Signups::Refusal.new(Signup.find(it.id)).call } }
+    mail = ActionMailer::Base.deliveries.last
+    [mail.html_part, mail.text_part].each { assert_includes it.body.to_s, "still open" }
+    assert @form.reload.published?
+
+    travel 25.hours
+    row = @form.signups.create!(team: @team, email: "next@list.example", state: "waiting", confirmation_sent_at: Time.current)
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { Signups::Refusal.new(row).call }
+  end
+
   test "deleting a form, a subscriber or a team leaves no sign-up behind" do
     make = ->(email) { @form.signups.create!(team: @team, email: email) }
     subscriber = @team.subscribers.create!(email: "x@list.example")

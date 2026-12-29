@@ -22,6 +22,7 @@ module Signups
         @address.subscribers.select(&:subscribed).each { it.update!(subscribed: false, unsubscribed_at: Time.current) }
         @signup.block!(REASON) unless @signup.confirmed? || @signup.added?
       end
+      @signup.signup_form.tell_admins_about_refusals
     end
 
     def done? = Address.new(@signup.team, @signup.email).suppression.then { it.present? && it.reason != "repeated_soft_bounce" } && @address.subscribers.none?(&:subscribed)

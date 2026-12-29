@@ -1,0 +1,9 @@
+<h1>Your form can't send its confirmation email</h1>
+<p style="margin: 0 0 12px;">Somebody signed up on "<%= @form.name %>", and we can't send them the email that asks them to confirm. Fix this first:</p>
+<ul style="margin: 0 0 12px; padding-left: 20px;">
+<% @problems.each do |problem| %>
+  <li><%= problem %></li>
+<% end %>
+</ul>
+<p style="margin: 0 0 12px;">We keep each sign-up for a day and send its email as soon as this is fixed. Your form is still open.</p>
+<p style="margin: 0 0 12px;">You get this email because you're an admin of <%= @form.team.name %>.</p>

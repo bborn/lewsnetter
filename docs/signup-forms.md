@@ -8,7 +8,12 @@ or `Team.find(id).update!(signup_forms_enabled: true)`).
 
 A form only adds people. It can't send a campaign. The confirmation email's
 subject, message and button can't hold a web address, because it goes to any
-address people type.
+address people type. The same goes for what stands around them: the team's name
+(or its brand kit's), its postal address, the sender's name, and the part before
+the @ in the sender's and reply-to addresses. They're checked when the form is
+published and again before every email. If one has a web address in it, nothing
+goes out, the sign-up is tried again every hour for a day, and the admins are
+told what to fix.
 
 ## Addresses
 
@@ -54,9 +59,11 @@ hadn't given. Nothing the team knows is replaced.
 | A team | 1,000 sign-ups a day. `teams.signups_per_day` changes it |
 | Bounces | The form closes when more than 5 of its last 100 confirmation emails bounce |
 | Spam reports | The form closes when 2 of its last 100 confirmation emails are reported |
+| "I didn't ask for this" | The form stays open. Admins are told when 10 of its last 100 confirmation emails get this answer |
 
-Admins get an email when a form or team is at its limit (at most once a day),
-and when a form closes itself.
+Admins get an email when a form closes itself, and at most once a day when a
+form or team is at its limit, when a form can't send its confirmation email, and
+when many people say they didn't ask for it.
 
 `SignupUpkeepJob` runs every five minutes. It tries again what Amazon SES
 couldn't take, gives up after a day, and deletes sign-ups nobody confirmed

@@ -12,6 +12,8 @@ class SignupForm < ApplicationRecord
   COMPLAINTS = "complaints"
   BOUNCES_ALLOWED = 5
   COMPLAINTS_ALLOWED = 1
+  # "I didn't ask for this". The form stays open, but its admins hear about it.
+  REFUSALS_WORTH_TELLING = 10
   # Its last confirmation emails.
   COUNTED_IN = 100
   MAX_EXTRA_FIELDS = 3
@@ -88,7 +90,26 @@ class SignupForm < ApplicationRecord
   end
 
   # What has to be fixed before it can go on the web.
-  def publish_problems = [sending_problem, sender_problem].compact
+  def publish_problems = [sending_problem, sender_problem, *web_address_problems].compact
+
+  # The confirmation email goes to whatever address a stranger types, so a web
+  # address must not get into it through the words around the owner's own
+  # (email_has_no_links) either. These can change while the form is published,
+  # so they're checked again for every email.
+  def web_address_problems
+    brand = EmailBlocks.brand_for(team)
+    words = {
+      (team.brand_kit&.name ? "The name in your brand kit" : "Your team name") => brand[:name],
+      "Your postal address" => brand[:address],
+      "The sender's name" => sender_address&.name
+    }
+    found = words.filter_map { |what, text| [what, text[Signup::WHOLE_LINK]] if text.to_s.match?(Signup::LINK) }
+    # An email address always has a domain in it, so only what comes before the @ counts.
+    {"The sender's address" => sender_address&.email, "The reply-to address" => sender_address&.reply_to}.each do |what, address|
+      found << [what, address] if address.to_s.split("@").first.to_s.match?(%r{//|www\.}i)
+    end
+    found.map { |what, text| "#{what} has a web address in it (#{text}). The confirmation email goes to any address people type, so it can't have one." }
+  end
 
   def publish! = update!(status: "published", closed_reason: nil, published_at: Time.current)
 
@@ -109,14 +130,26 @@ class SignupForm < ApplicationRecord
     tell_admins(:full) if told == 1
   end
 
+  # A sign-up is waiting for an email that can't go out until they fix this.
+  def tell_admins_what_to_fix
+    problems = web_address_problems
+    once_a_day(:not_sending_told_at) { tell_admins(:not_sending, problems) } if problems.any?
+  end
+
+  # Somebody may be typing in other people's addresses.
+  def tell_admins_about_refusals
+    return unless published? && last_emails.pluck(:block_reason).count(Signups::Refusal::REASON) >= REFUSALS_WORTH_TELLING
+
+    once_a_day(:refusals_told_at) { tell_admins(:many_refusals) }
+  end
+
   # Addresses that don't exist, and people who report the email as spam, hurt
   # the team's name with Amazon, which can stop all of its email. So a form that
   # keeps collecting them closes itself.
   def close_if_unwanted!
     return unless published?
 
-    recent = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
-      .pluck(:confirmation_bounced_at, :complained_at)
+    recent = last_emails.pluck(:confirmation_bounced_at, :complained_at)
     if recent.count(&:last) > COMPLAINTS_ALLOWED
       close_by_itself(COMPLAINTS)
     elsif recent.count(&:first) > BOUNCES_ALLOWED
@@ -126,14 +159,23 @@ class SignupForm < ApplicationRecord
 
   private
 
+  def last_emails = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
+
+  # However many jobs and requests find the same thing at once.
+  def once_a_day(column)
+    return if self[column]&.after?(1.day.ago)
+
+    yield if SignupForm.where(:id => id, column => self[column]).update_all(column => Time.current) == 1
+  end
+
   def close_by_itself(reason)
     closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: reason, updated_at: Time.current)
     tell_admins(:"closed_for_#{reason}") if closed == 1
   end
 
-  def tell_admins(what)
+  def tell_admins(what, *details)
     team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
-      SignupFormMailer.public_send(what, self, user).deliver_later
+      SignupFormMailer.public_send(what, self, user, *details).deliver_later
     end
   end
 
