@@ -898,6 +898,22 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_equal signups.map(&:email).sort, second_team.suppressions.map(&:email).sort
   end
 
+  test "spam reports about a form's confirmation emails suppress the address and close the form" do
+    second_team = share_topic_with_other_team
+    form = second_team.signup_forms.create!(name: "F", headline: "F")
+    form.update_columns(status: "published", published_at: 1.hour.ago)
+    2.times do |n|
+      form.signups.create!(team: second_team, email: "p#{n}@example.com", state: "waiting", confirmation_sent_at: Time.current, ses_message_id: "form-#{n}")
+    end
+
+    2.times { complaint_about("p0@example.com", "form-0") } # Amazon may say it twice
+    assert_equal "published", form.reload.status
+    complaint_about("p1@example.com", "form-1")
+    assert_equal ["closed", "complaints"], form.reload.values_at(:status, :closed_reason)
+    assert_equal %w[p0@example.com p1@example.com], second_team.suppressions.map(&:email).sort
+    assert_empty @team.suppressions
+  end
+
   test "an event on a shared topic about a message none of its teams sent is ignored" do
     second_team = share_topic_with_other_team
     outsider = create(:team)

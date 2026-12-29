@@ -71,6 +71,23 @@ class SignupJobTest < ActiveSupport::TestCase
     assert_empty @calls
   end
 
+  test "a web address in the team's name holds the email back, and the admins hear once a day" do
+    @team.update!(name: "Harbor.example Books")
+    first = signup
+    second = signup("two@list.example")
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { [first, second].each { SignupJob.perform_now(it.id) } }
+    mail = ActionMailer::Base.deliveries.last
+    [mail.html_part, mail.text_part].each { assert_match(/Your team name has a web address in it \(harbor.example\)/, it.body.to_s) }
+    assert_equal ["received", nil], [first.reload.state, first.confirmation_sent_at]
+    assert_empty @calls
+
+    @team.update!(name: "Harbor Books")
+    travel 61.minutes
+    SignupUpkeepJob.perform_now
+    assert_equal %w[new@list.example two@list.example], @calls.sort
+    assert first.reload.waiting?
+  end
+
   test "an email goes out with the team's sender and configuration set" do
     @sender.update!(reply_to: "help@example.com")
     @team.ses_configuration.update!(configuration_set_name: "team-set")

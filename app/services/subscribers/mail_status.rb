@@ -5,7 +5,7 @@ module Subscribers::MailStatus
   BY_REASON = {
     "complaint" => "complained",
     "hard_bounce" => "bounced", "repeated_soft_bounce" => "bounced",
-    "manual" => "unsubscribed", "gdpr_request" => "unsubscribed"
+    "manual" => "unsubscribed", "gdpr_request" => "unsubscribed", "not_requested" => "unsubscribed"
   }.freeze
 
   # `reason` and `suppressed_at` are the address's suppression, if it has one.
