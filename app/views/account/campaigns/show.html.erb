@@ -59,7 +59,7 @@
 
         <% unless @campaign.sent? %>
           <div class="campaign-show-hero__actions">
-            <% if @campaign.sendable? && can?(:update, @campaign) %>
+            <% if @campaign.sendable? && !waiting_for_room && can?(:update, @campaign) %>
               <% if send_disabled %>
                 <button type="button"
                         class="btn-editorial btn-editorial--primary"

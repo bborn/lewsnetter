@@ -38,10 +38,12 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     assert_equal "scheduled", c.reload.status
     get account_campaign_url(c)
     assert_select "[data-note=waiting-for-room]", /starts by itself/
+    assert_select "form[action='#{send_now_account_campaign_path(c)}']", 0
 
     busy.update_columns(status: "sent")
     get account_campaign_url(c)
     assert_select "[data-note=waiting-for-room]", false
+    assert_select "form[action='#{send_now_account_campaign_path(c)}']"
     scheduler
     assert_equal ["sent", 3], [c.reload.status, @calls.size]
   end
