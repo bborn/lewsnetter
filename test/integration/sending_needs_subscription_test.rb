@@ -134,6 +134,39 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     assert_not @team.sending_paid_for?
   end
 
+  test "Stripe giving up on the card doesn't shorten the 14 days" do
+    freeze_time
+    subscription = subscribe("active")
+    stripe_says("past_due")
+    assert_equal ["Your card was declined"], mails.map(&:subject)
+    travel 5.days
+    stripe_says("canceled")
+    assert_equal ["canceled", 9.days.from_now], [subscription.reload.status, @team.sending_stops_at]
+    assert_empty mails(stripe: "canceled")
+    travel 6.days
+    assert_match(/\ASending stops on /, mails(stripe: "canceled").sole.subject)
+    assert_empty mails(stripe: "canceled")
+
+    travel 1.day
+    paid = subscribe("active")
+    assert_nil @team.sending_stops_at
+    paid.update!(status: "canceled")
+    travel 3.days
+    assert_not @team.sending_paid_for?
+  end
+
+  test "a payment that comes in while Stripe is asked wins" do
+    subscription = subscribe("overdue")
+    old = stripe_subscription("sub_1", status: "past_due")
+    replace_singleton_method(Stripe::Subscription, :retrieve) do |_id|
+      Billing::Subscription.find(subscription.id).update!(status: "active")
+      old
+    end
+    perform_enqueued_jobs { CardDeclinedJob.perform_now }
+    assert_equal "active", subscription.reload.status
+    assert_empty ActionMailer::Base.deliveries
+  end
+
   test "a card declined on a subscription that is already ending gets 14 days, and paying keeps it to the end" do
     freeze_time
     subscription = subscribe("canceling")
