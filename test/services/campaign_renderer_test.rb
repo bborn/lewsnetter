@@ -1204,6 +1204,13 @@ class CampaignRendererTest < ActiveSupport::TestCase
     assert_includes render_text("{% for i in (1..3) %}{{ i }},{% endfor %}").html, "1,2,3,"
   end
 
+  test "links are checked after the styles are inlined, not before" do
+    campaign = @team.campaigns.new(subject: "Hi", sender_address: @sender, body_mjml: @template.mjml_body)
+    renderer = CampaignRenderer.new(campaign: campaign, subscriber: campaign.placeholder_preview_subscriber)
+    renderer.define_singleton_method(:inline_styles) { |html| super(html).sub("</body>", '<a href="javascript:alert(1)">x</a></body>') }
+    assert_includes renderer.call.html, '<a href="#">x</a></body>'
+  end
+
   # Block emails skip Premailer, so their HTML goes out as it was put together.
   test "a quoted tag name prints no HTML in a block email" do
     @campaign.update!(body_mjml: nil, email_template: nil, body_blocks: {"v" => 1, "theme" => {}, "blocks" => [

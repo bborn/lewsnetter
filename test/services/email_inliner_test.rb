@@ -45,6 +45,13 @@ class EmailInlinerTest < ActiveSupport::TestCase
     by.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
   end
 
+  test "a campaign downloads its fonts once, whoever it is for" do
+    campaign = create(:team).campaigns.new(subject: "Hi", body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{name}}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    people = %w[Ana Ben].map { |name| campaign.placeholder_preview_subscriber.tap { |person| person.name = name } }
+    urls = downloads { people.each { |person| assert_includes CampaignRenderer.new(campaign: campaign, subscriber: person).call.html, person.name } }
+    assert_equal 1, urls.size
+  end
+
   test "two emails cause one download, and are what Premailer alone would make" do
     real = MjmlCompiler.compile("<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>")
     assert_includes real, "fonts.googleapis.com", "MJML no longer links its default font"
