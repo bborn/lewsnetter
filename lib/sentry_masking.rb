@@ -18,6 +18,7 @@ module SentryMasking
 
   class << self
     def mask(event)
+      whole(event, :contexts) { |contexts| event.contexts = filter_request(contexts) }
       parts(event, *EVENT_PARTS)
       whole(event, :request) { |request| parts(request, *REQUEST_PARTS) }
       whole(event, :breadcrumbs) { |buffer| event.breadcrumbs = breadcrumbs(buffer) }
@@ -43,6 +44,17 @@ module SentryMasking
     end
 
     private
+
+    # BulletTrain adds the request with its form fields. They are filtered like
+    # in the log, and the address goes without its query, as everywhere else.
+    def filter_request(contexts)
+      contexts.to_h do |name, context|
+        next [name, context] unless name.to_s == "request"
+
+        filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+        [name, filter.filter(context).to_h { |key, value| [key, (key.to_s == "url") ? value.to_s.split("?").first : value] }]
+      end
+    end
 
     def text(value)
       value.scrub.gsub(SignedAddresses::SIGNED, MASK).gsub(STORAGE_PARAMETER) { "#{$1}#{MASK}" }

@@ -32,20 +32,27 @@ class SentryMaskingTest < ActiveSupport::TestCase
         span.set_data("url", storage)
         span.set_data("http.query", URI(storage).query)
       end
-      raise "failed on #{request.fullpath}"
+      raise "failed on #{request.path.start_with?("/users") ? request.path : request.fullpath}"
     end
     ActiveStorage::DiskController.before_action { raise "failed on #{request.fullpath}" }
 
-    links.each do |name, path|
+    ask = lambda do |env|
       sent.clear
+      Rails.application.call(env)
+    rescue RuntimeError
+      nil
+    end
+
+    links.each do |name, path|
       env = Rack::MockRequest.env_for("https://post.acme.example#{path}?next=#{CGI.escape(links[:click])}", "HTTP_REFERER" => "https://post.acme.example#{path}", "HTTP_USER_AGENT" => "check")
-      begin
-        Rails.application.call(env)
-      rescue RuntimeError
-        nil
-      end
+      ask.call(env)
       puts "SENT #{{name: name, events: sent}.to_json}"
     end
+
+    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/sign_in", method: "POST", params: {user: {email: "ann@acme.example", password: "pass-ef56"}, page: "2"}))
+    puts "FORM #{sent.to_json}"
+    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/password/edit?reset_password_token=reset-ef56&page=2"))
+    puts "FORM #{sent.to_json}"
   RUBY
 
   test "errors and sampled requests carry no signed address" do
@@ -54,6 +61,13 @@ class SentryMaskingTest < ActiveSupport::TestCase
     assert status.success?, out
     sent = out.scan(/^SENT (.*)$/).flatten.map { JSON.parse(it) }
     assert_equal 7, sent.size, out
+
+    forms = out.scan(/^FORM (.*)$/).flatten
+    assert_equal 2, forms.size, out
+    forms.each do |events|
+      refute_match(/ef56|ann@/, events)
+      JSON.parse(events).each { assert_equal "2", it.dig("contexts", "request", "params", "page") }
+    end
 
     sent.each do |request|
       name, events = request.values_at("name", "events")

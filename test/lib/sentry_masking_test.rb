@@ -12,6 +12,7 @@ class SentryMaskingUnitTest < ActiveSupport::TestCase
     @event.request.query_string = "id=#{TOKEN}"
     @event.transaction = "/e/#{TOKEN}"
     @event.tags = {page: "/e/#{TOKEN}", team: 5}
+    @event.contexts = {"request" => {url: "https://a.example/x?code=ab12", params: {"user" => {"password" => "ab12"}, "page" => "2"}}}
     @event.breadcrumbs = Sentry::BreadcrumbBuffer.new(5)
     @event.breadcrumbs.record(Sentry::Breadcrumb.new(category: "http", message: "GET /e/#{TOKEN}", data: {path: "/e/#{TOKEN}", status: 302}))
   end
@@ -25,6 +26,7 @@ class SentryMaskingUnitTest < ActiveSupport::TestCase
     assert_equal "id=[FILTERED]", sent["request"]["query_string"]
     assert_equal({"page" => "/e/[FILTERED]", "team" => 5}, sent["tags"])
     assert_equal({"path" => "/e/[FILTERED]", "status" => 302}, sent["breadcrumbs"]["values"][0]["data"])
+    assert_equal({"url" => "https://a.example/x", "params" => {"user" => {"password" => "[FILTERED]"}, "page" => "2"}}, sent["contexts"]["request"])
     # A request that is still running keeps its own.
     assert_includes original.peek.message, TOKEN
   end
@@ -32,7 +34,7 @@ class SentryMaskingUnitTest < ActiveSupport::TestCase
   test "a part that can't be masked is left out and the event still goes" do
     broken = ->(*) { raise "no" }
     {
-      @event.request => %i[url= query_string= headers=], @event => %i[transaction= message= tags= breadcrumbs=]
+      @event.request => %i[url= query_string= headers=], @event => %i[transaction= message= tags= contexts= breadcrumbs=]
     }.each { |object, setters| setters.each { object.define_singleton_method(it, &broken) } }
 
     sent = SentryMasking.mask(@event).to_json_compatible
