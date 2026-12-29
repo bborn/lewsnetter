@@ -1,0 +1,72 @@
+<% name = t("application.name") %>
+<% month = NewsletterCostComparison::CHECKED_ON.strftime("%B %Y") %>
+<% low, high = @costs.range(10_000) %>
+<% content_for :title, "What it costs to send a newsletter, by list size (#{month})" %>
+<% content_for :description, "Monthly prices of email tools for a weekly newsletter to 1,000, 5,000, 10,000, 25,000 and 50,000 subscribers. Checked #{month}." %>
+<% content_for :canonical_path, sending_cost_path %>
+
+<div class="min-h-screen bg-white dark:bg-zinc-950">
+  <%= render "public/pages/header" %>
+  <article class="max-w-3xl mx-auto px-6 py-16 prose prose-zinc dark:prose-invert">
+    <h1>What it costs to send a newsletter, by list size (<%= month %>)</h1>
+    <p>A weekly newsletter to 10,000 people costs between <%= short_price(low) %> and <%= short_price(high) %> a month with the email tools we checked. Amazon's sending alone, without a tool to write and manage the newsletter, is <%= short_price(@costs.amazon(10_000)) %> to <%= short_price(@costs.amazon(10_000, rate: ses_rate(:essentials))) %>. The gap gets wider as the list grows. We make <%= name %>, one of the tools in this table, so check our numbers: every row links to the company's own pricing page.</p>
+
+    <h2>How we counted</h2>
+    <ul>
+      <li>One email a week, counted as <strong><%= NewsletterCostComparison::EMAILS_PER_SUBSCRIBER %> emails per subscriber per month</strong>. 10,000 subscribers is <%= number_with_delimiter(NewsletterCostComparison.emails(10_000)) %> emails.</li>
+      <li>Monthly billing in US dollars, before tax, without introductory discounts.</li>
+      <li>The cheapest paid plan that covers the list size. Some tools also have a free plan, covered in the notes. Plans differ a lot in what they include.</li>
+      <li>Checked <%= NewsletterCostComparison::CHECKED_ON.strftime("%B %-d, %Y") %>.</li>
+    </ul>
+
+    <h2>Price per month, by number of subscribers</h2>
+    <p class="sm:hidden">Scroll the table sideways for bigger lists.</p>
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Price per month, by number of subscribers">
+    <table>
+      <thead>
+        <tr>
+          <%# On a phone the name column stays put while the prices scroll. %>
+          <th scope="col" class="sticky left-0 bg-white dark:bg-zinc-950 min-w-[8.5rem]">Tool and plan</th>
+          <% NewsletterCostComparison::LIST_SIZES.each do |size| %>
+            <th scope="col" class="!text-right"><%= number_with_delimiter(size) %></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @costs.rows.each do |row| %>
+          <tr>
+            <th scope="row" class="sticky left-0 bg-white dark:bg-zinc-950 py-2 pr-2 text-left align-top font-normal"><%= link_to row.name, row.url %> <%= row.plan %><% if row.note %> <a href="#note-<%= row.note %>" aria-label="Note <%= row.note %>">(<%= row.note %>)</a><% end %></th>
+            <% row.prices.each do |price| %>
+              <td class="text-right font-mono tabular-nums whitespace-nowrap"><%= price ? short_price(price) : "not sold" %></td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+
+    <ol>
+      <li id="note-1">Kit has a free plan for up to 10,000 subscribers, with broadcasts and forms but no email sequences. Kit's price steps go from 45,000 to 55,000 subscribers, so 50,000 is charged at the 55,000 price.</li>
+      <li id="note-2">beehiiv is free for up to 2,500 subscribers.</li>
+      <li id="note-3">Brevo charges mainly by emails sent, and its smaller steps also limit contacts. The $9 step covers 5,000 emails but only 500 contacts, so 1,000 subscribers need the $17 step. The Starter plan stops at 100,000 emails a month. For 50,000 subscribers you need its Standard plan, at $249.</li>
+      <li id="note-4">EmailOctopus is free for up to 2,500 subscribers and 10,000 emails a month, with its branding on your emails.</li>
+      <li id="note-5">Mailchimp <a href="https://mailchimp.com/help/about-your-contacts/">counts unsubscribed contacts</a> toward your bill too.</li>
+    </ol>
+
+    <h2>What Amazon charges</h2>
+    <p>Some rows use your own account with Amazon SES, Amazon's email sending service. The table uses its à la carte rate of $<%= format("%.2f", ses_rate(:a_la_carte)) %> per 1,000 emails. New AWS accounts start on the Essentials plan at $<%= format("%.2f", ses_rate(:essentials)) %> per 1,000, and you can switch. On Essentials, sending alone costs <%= NewsletterCostComparison::LIST_SIZES.map { |size| short_price(@costs.amazon(size, rate: ses_rate(:essentials))) }.to_sentence %> at the five list sizes. Amazon also charges $0.12 per GB of data, which is not in the table.</p>
+
+    <h2>Running it yourself</h2>
+    <p>Free software moves the cost to a server and your time. If your server costs $5 a month, a weekly newsletter to 10,000 people costs about <%= short_price(5 + @costs.amazon(10_000)) %> a month with <a href="https://listmonk.app/">listmonk</a> or a self-hosted <%= name %>. <a href="https://sendy.co/">Sendy</a> costs the same each month plus $69 once. You also do the setup, updates and backups.</p>
+
+    <h2>Reading the table</h2>
+    <ul>
+      <li><strong>Small lists can be free.</strong> If you only need to send broadcasts, check the free plans from Kit, beehiiv and EmailOctopus before paying anyone.</li>
+      <li><strong>A flat price suits a big list.</strong> Flodesk charges the same $46 at 1,000 and at 50,000 subscribers.</li>
+      <li><strong>Using your own Amazon account costs little but asks more of you:</strong> an AWS account, DNS records and Amazon's approval to send.</li>
+      <li><strong>Look past the price.</strong> Visual editors, forms, automations, delivery help and support differ widely. Several of these tools do much more than ours. The <a href="/facts">facts page</a> lists what <%= name %> does and does not do.</li>
+    </ul>
+
+    <p>Found a wrong price? <a href="<%= source_repo_url %>/issues">Tell us</a>.</p>
+  </article>
+</div>
