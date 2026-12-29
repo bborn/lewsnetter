@@ -17,17 +17,39 @@ export const FRAME = {
   padBottom: n("Space below", 0, 120, "px", {mobile: true})
 }
 
+const showsPicture = (b, brand) => !!brand.logo && b.props.show !== "name"
+
+// Two pictures when there is a version for dark backgrounds, and one of them is
+// hidden. Hidden inline too, because some inboxes drop the style sheet, and
+// from Outlook on Windows, which ignores display:none on a picture.
+function logoPicture(b, c) {
+  const {logo, name} = c.brand, width = Math.round(Math.min(b.style.width, c.width))
+  const img = (src, cls, off) => `<img src="${esc(c.asset(src))}" alt="${esc(name)}" width="${width}" class="${cls}" style="display:${off ? "none" : "inline-block"};width:${width}px;max-width:100%;height:auto;border:0;vertical-align:middle" />`
+  const day = c.onDark && logo.dark ? logo.dark : logo.src, night = c.nightDark && logo.dark ? logo.dark : logo.src
+  return day === night ? img(day, "lg") : `${img(day, "lg-day")}<!--[if !mso]><!-->${img(night, "lg-night", true)}<!--<![endif]-->`
+}
+
 export const BLOCKS = {
   logo: {
     label: "Logo",
-    hint: "Your name or logo image, from the brand kit",
-    content: {href: {type: "url", label: "Links to"}},
-    style: {align: {...ALIGN, label: "Align", mobile: true}, size: n("Text size", 12, 60, "px", {mobile: true})},
-    defaults: {props: {href: ""}, style: {align: "center", size: 20, ...pad(28, 24)}},
-    compile: (b, c) => c.text({
-      size: b.style.size, lineHeight: 1.2, align: b.style.align, font: "heading", color: c.ink,
-      html: b.props.href ? `<a href="${esc(b.props.href)}" style="color:${c.hex(c.ink)};text-decoration:none" class="k-${c.ink}">${esc(c.brand.name)}</a>` : esc(c.brand.name)
-    })
+    hint: "Your logo, or your name",
+    content: {
+      show: {type: "seg", label: "Show", options: [["picture", "Logo"], ["name", "Name"]], when: (b, brand) => !!brand.logo},
+      href: {type: "url", label: "Links to"}
+    },
+    style: {
+      align: {...ALIGN, label: "Align", mobile: true},
+      width: n("Logo width", 40, 400, "px", {inherit: (b, brand) => brand.logo?.width || 160, when: showsPicture}),
+      size: n("Text size", 12, 60, "px", {mobile: true, when: (b, brand) => !showsPicture(b, brand)})
+    },
+    defaults: {props: {href: "", show: "picture"}, style: {align: "center", size: 20, ...pad(28, 24)}},
+    compile: (b, c) => {
+      const inside = showsPicture(b, c.brand) ? logoPicture(b, c) : esc(c.brand.name)
+      return c.text({
+        size: b.style.size, lineHeight: 1.2, align: b.style.align, font: "heading", color: c.ink,
+        html: b.props.href ? `<a href="${esc(b.props.href)}" style="color:${c.hex(c.ink)};text-decoration:none" class="k-${c.ink}">${inside}</a>` : inside
+      })
+    }
   },
 
   heading: {
@@ -88,7 +110,7 @@ export const BLOCKS = {
     compile: (b, c) => {
       const inner = b.style.bleed ? c.width : c.width - c.padX * 2
       const px = Math.round(inner * b.style.width / 100)
-      return `<mj-image ${c.cls()} src="${esc(c.asset(b.props.src))}" alt="${esc(b.props.alt)}" ${b.props.href ? `href="${esc(b.props.href)}"` : ""} width="${px}px" align="${b.style.align}" border-radius="${b.style.radius}px" padding="0" font-size="14px" ${b.style.width === 100 ? 'fluid-on-mobile="true"' : ""} />`
+      return `<mj-image ${c.alt()} src="${esc(c.asset(b.props.src))}" alt="${esc(b.props.alt)}" ${b.props.href ? `href="${esc(b.props.href)}"` : ""} width="${px}px" align="${b.style.align}" border-radius="${b.style.radius}px" padding="0" font-size="14px" ${b.style.width === 100 ? 'fluid-on-mobile="true"' : ""} />`
     }
   },
 

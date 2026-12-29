@@ -1,0 +1,7 @@
+<%# All of the team's subscribers, or the ones in `segment`. %>
+<% if can?(:download, Subscriber.new(team: team)) %>
+  <%= button_to "Download CSV", account_team_subscribers_download_path(team),
+        params: { segment_id: local_assigns[:segment]&.id }.compact,
+        class: "button-secondary",
+        form: { class: "inline", data: { turbo: false } } %>
+<% end %>

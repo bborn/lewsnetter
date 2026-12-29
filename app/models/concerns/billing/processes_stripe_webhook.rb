@@ -14,6 +14,7 @@ module Billing::ProcessesStripeWebhook
       # The checkout isn't linked yet, or isn't ours. The gem raises.
       return super if topic.nil?
 
+      use_current_state
       subscription = topic.generic_subscription
       status = Billing::SyncsCheckoutSession.status_for(subscription_status, object["cancel_at_period_end"])
 
@@ -21,17 +22,33 @@ module Billing::ProcessesStripeWebhook
         subscription.update!(status: status)
       elsif subscription.status == "canceled"
         # Stripe never restarts a canceled subscription, so this event is late.
-      elsif catalog_prices?
-        super
-      else
+      elsif status == "pending" && subscription.active?
+        # The first payment came through, so this event is late.
+      elsif !catalog_prices?
         apply_status_without_catalog_price(subscription, status)
+      elsif status == "overdue"
+        # The gem would say "canceling" if it's also set to cancel.
+        subscription.update!(status: status)
+        topic.update_included_prices(object.dig("items", "data"))
+      else
+        super
       end
     else
       super
     end
   end
 
+  def object = @current_state || super
+
   private
+
+  # Events can arrive in any order, so this uses what Stripe says now. When
+  # Stripe doesn't answer, the event's own copy has to do: the job isn't retried.
+  def use_current_state
+    @current_state = JSON.parse(::Stripe::Subscription.retrieve(topic_id).to_json)
+  rescue ::Stripe::StripeError => error
+    Rails.logger.warn("[stripe] used #{type}'s own copy of #{topic_id}: #{error.class}")
+  end
 
   # Stripe may send the subscription's own events before this one, when there's
   # no linked record to apply them to, so this also copies its current state.
@@ -55,11 +72,11 @@ module Billing::ProcessesStripeWebhook
   end
 
   # Only catalog prices start a subscription. One that's already running still
-  # follows Stripe when it's ending, overdue or paused.
+  # follows Stripe.
   def apply_status_without_catalog_price(subscription, status)
     raise_unknown_price unless Billing::Subscription.active.exists?(subscription.id)
 
-    subscription.update!(status: status) unless %w[pending trialing active].include?(status)
+    subscription.update!(status: status) if subscription.active? || %w[pending trialing active].exclude?(status)
   end
 
   def raise_unknown_price

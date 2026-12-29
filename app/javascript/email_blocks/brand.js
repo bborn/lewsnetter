@@ -4,6 +4,7 @@
 export const PLAIN = {
   name: "",
   address: "",
+  logo: null, // {src, dark, width, tone}: the picture, one for dark backgrounds, and whether it is itself "dark" or "light"
   colors: {primary: "#1f2937", accent: "#fde68a", ink: "#18181b", muted: "#52525b", paper: "#ffffff", tint: "#f4f4f5", canvas: "#e9e9ec", line: "#d4d4d8"},
   darkFill: {primary: "#374151", accent: "#6b5310", ink: "#0a0a0b", muted: "#52525b"},
   dark: {primary: "#c7d2fe", accent: "#fde68a", ink: "#f4f4f5", muted: "#a1a1aa", paper: "#18181b", tint: "#27272a", canvas: "#0f0f11", line: "#3f3f46"},
@@ -35,11 +36,25 @@ export const isDark = (hex) => lum(hex) < 0.2125
 
 // Mix two hex colors. Used to derive a dark value when a role is changed.
 const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("")
-export function darkFor(role, hex, brand) {
-  if (["paper", "tint", "canvas"].includes(role)) return brand.dark[role]
-  let out = hex, t = 0
-  while (contrast(out, brand.dark.paper) < 5.5 && t < 1) { t += 0.1; out = mix(hex, "#ffffff", t) }
-  return out
+const toward = (hex, to, enough) => { let out = hex, t = 0; while (!enough(out) && t < 1) { t = Math.min(1, t + 0.05); out = mix(hex, to, t) } return out }
+const PAPERS = ["paper", "tint", "canvas"]
+
+// The change to a look that gives a role a new color. Its dark values follow:
+// one that reads as text on dark paper, and one that light text reads on.
+export function recolor(role, hex, brand) {
+  const patch = {colors: {[role]: hex}}
+  if (PAPERS.includes(role)) return patch
+  // Words are read for longer than a link or a line, so they get more.
+  patch.dark = {[role]: toward(hex, "#ffffff", (c) => contrast(c, brand.dark.paper) >= (role === "ink" ? 13 : 5.5))}
+  if (role === "line") return patch
+  // White or near black text is the same in both modes, so the color stays too.
+  // Only a color that takes the words' own color has to go deep.
+  const text = textOn({...brand, colors: {...brand.colors, [role]: hex}}, role)
+  if (text.startsWith("#")) return {...patch, darkFill: {[role]: hex}}
+  const deep = text === "on" ? hex : toward(hex, "#000000", (c) => contrast(c, brand.dark.ink) >= 4.5)
+  // Black on black would hide a button's edges.
+  patch.darkFill = {[role]: toward(deep, "#ffffff", (c) => contrast(c, brand.dark.paper) >= 1.2)}
+  return patch
 }
 
 // A role has one light value and up to two dark ones: as text or a line, and as
@@ -52,20 +67,21 @@ export function roleHex(brand, role, {dark = false, fill = false} = {}) {
   if (!dark) return brand.colors[role]
   return (fill && brand.darkFill?.[role]) || brand.dark[role]
 }
-// The text role that reads on a given fill. A custom hex fill does not change
-// in dark mode, so its text must not either.
+// The text role that reads on a given fill, or a fixed near black for a
+// middling color that neither reads on. A custom hex fill does not change in
+// dark mode, so its text must not either.
 export function textOn(brand, fill) {
-  if (fill === "on") return "deep"
-  const deep = isDark(roleHex(brand, fill))
-  if (fill.startsWith("#")) return deep ? "on" : contrast(brand.colors.ink, fill) >= 4.5 ? brand.colors.ink : brand.dark.canvas
-  const reads = contrast(brand.colors.ink, roleHex(brand, fill)) >= 4.5
+  if (fill === "on") return contrast(brand.colors.primary, "#ffffff") >= 4.5 ? "deep" : brand.dark.canvas
+  const hex = roleHex(brand, fill), light = !isDark(hex), reads = contrast(brand.colors.ink, hex) >= 4.5
+  if (fill.startsWith("#")) { if (light && reads) return brand.colors.ink }
   // An email restyled for night has light text of its own on dark paper.
-  if (deep) return ["paper", "tint", "canvas"].includes(fill) && reads ? "ink" : "on"
-  return reads ? "ink" : brand.dark.canvas
+  else if (reads && (light || PAPERS.includes(fill))) return "ink"
+  if (contrast("#ffffff", hex) >= 4.5) return "on"
+  return contrast(brand.dark.canvas, hex) >= 4.5 ? brand.dark.canvas : "#000000"
 }
 const shows = (brand, role, bg, need) => contrast(roleHex(brand, role), roleHex(brand, bg)) >= need
 export const linkOn = (brand, bg) => textOn(brand, bg) === "ink" && bg !== "accent" && shows(brand, "primary", bg, 4.5) ? "primary" : textOn(brand, bg)
-export const quietOn = (brand, bg) => textOn(brand, bg) === "ink" && bg !== "accent" && shows(brand, "muted", bg, 4.5) ? "muted" : textOn(brand, bg)
+export const quietOn = (brand, bg) => textOn(brand, bg) === "ink" && PAPERS.includes(bg) && shows(brand, "muted", bg, 4.5) ? "muted" : textOn(brand, bg)
 export function buttonOn(brand, bg, {fill, variant}) {
   fill ||= !isDark(roleHex(brand, bg)) ? bg === "accent" ? "ink" : "primary" : textOn(brand, bg) === "ink" && shows(brand, "primary", bg, 4.5) ? "primary" : "on"
   if (variant === "outline") return {fill, label: fill}

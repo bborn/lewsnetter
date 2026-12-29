@@ -6,6 +6,7 @@
 if defined?(BulletTrain::Billing::Stripe)
   Rails.autoloaders.main.on_load("Billing::Subscription") do |model, _path|
     model.prepend(Billing::ClosesCheckoutFirst)
+    model.prepend(Billing::GivesDeclinedCardTime)
   end
 
   Rails.autoloaders.main.on_load("Billing::Stripe::Subscription") do |model, _path|

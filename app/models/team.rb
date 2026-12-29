@@ -32,6 +32,7 @@ class Team < ApplicationRecord
   # forever. Destroying a team must NOT purge its email images. See
   # app/models/email_image.rb for the full rationale.
   has_many :email_images
+  has_many :brand_readings, dependent: :delete_all
   # 🚅 add has_many associations above.
 
   # 🚅 add oauth providers above.
@@ -41,6 +42,8 @@ class Team < ApplicationRecord
   # table allows many; the has_one keeps the wizard simple and reflects
   # today's product surface.
   has_one :ses_domain, class_name: "Team::SesDomain", dependent: :destroy
+  # How its block emails look. Nil until someone saves one.
+  has_one :brand_kit, dependent: :destroy
   # 🚅 add has_one associations above.
 
   # 🚅 add scopes above.
@@ -79,8 +82,8 @@ class Team < ApplicationRecord
     Teams::SampleDataSeeder.call(self)
   end
 
-  # The only paywalled action is connecting SES (saving AWS credentials).
-  # Everything else in the app is free. A team passes the gate if it has
+  # The only paywalled actions are connecting SES (saving AWS credentials) and
+  # sending (Teams::Subscribed#sending_paid_for?). Everything else in the app is free. A team passes the gate if it has
   # an active billing subscription, or if any member with a verified email
   # matches the comma-separated BILLING_EXEMPT_EMAILS allowlist (operator
   # accounts).

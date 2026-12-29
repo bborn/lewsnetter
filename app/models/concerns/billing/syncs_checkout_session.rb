@@ -12,9 +12,10 @@ module Billing::SyncsCheckoutSession
     "canceled" => "canceled"
   }.freeze
 
+  # Overdue wins over canceling: that month isn't paid either.
   def self.status_for(stripe_status, cancel_at_period_end)
     status = STATUSES[stripe_status]
-    (cancel_at_period_end && status != "canceled") ? "canceling" : status
+    (cancel_at_period_end && %w[canceled overdue].exclude?(status)) ? "canceling" : status
   end
 
   # Every price in config/models/billing/products.yml counts, including retired
@@ -59,6 +60,14 @@ module Billing::SyncsCheckoutSession
 
     update!(stripe_subscription_id: stripe_subscription.id)
     :waiting
+  end
+
+  # For CardDeclinedJob: events can get lost.
+  def refresh_status
+    current = ::Stripe::Subscription.retrieve(stripe_subscription_id)
+    generic_subscription.update!(status: Billing::SyncsCheckoutSession.status_for(current.status, current.cancel_at_period_end))
+  rescue ::Stripe::InvalidRequestError => error
+    raise unless error.code == "resource_missing"
   end
 
   private

@@ -55,10 +55,28 @@ module EmailBlocks
       known
     end
 
-    # The team's name and saved address on a plain look, until brand kits exist.
+    # The team's brand kit, with its name and saved address.
     def brand_for(team)
-      {name: team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
-        .transform_values { |value| MergeTags.defuse(value.to_s.first(500)) }
+      kit = team&.brand_kit&.to_brand || {}
+      words = {name: kit[:name] || team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
+      kit.merge(words.transform_values { |value| MergeTags.defuse(value.to_s.first(500)) })
+    end
+
+    # Messages saying what is wrong with a brand kit's or an email's look.
+    def look_errors(look)
+      Compiler.call({action: "look", look: look}, source: look).fetch("errors").map { |e| "#{e["path"]} #{e["message"]}" }
+    end
+
+    # What a new email starts with.
+    def starter
+      block = ->(id, type, props, style = {}) { {"id" => id, "type" => type, "props" => props, "style" => style, "mobile" => {}} }
+      {"v" => 1, "theme" => {}, "blocks" => [
+        block.call("logo1", "logo", {"href" => ""}),
+        block.call("heading1", "heading", {"text" => "Say the main thing here", "level" => 1}),
+        block.call("text1", "text", {"text" => "<p>Hi {{ first_name | default: &quot;there&quot; }}, write two or three sentences on why this matters today.</p>"}),
+        block.call("button1", "button", {"text" => "Read more", "href" => ""}),
+        block.call("footer1", "footer", {"reason" => "You signed up for our emails."})
+      ]}
     end
 
     # The words of the email, for excerpts.

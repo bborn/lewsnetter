@@ -1,0 +1,17 @@
+<%# On every page: the card was declined, or sending has stopped because the
+    subscription isn't paid. Nothing for a team that never connected SES. %>
+<%
+  return unless billing_enabled? && team&.persisted?
+  stops_at = team.sending_stops_at
+  return unless stops_at || (team.ses_configuration&.configured? && !team.sending_paid_for?)
+  scope = stops_at ? "account.sending_notice.declined" : "account.sending_notice.stopped"
+%>
+<div class="mb-6 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-5 flex items-center justify-between gap-4 flex-wrap" role="status">
+  <div class="min-w-0">
+    <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400 mb-2"><%= t("title", scope: scope) %></div>
+    <p class="text-sm text-zinc-700 dark:text-zinc-300"><%= t("text", scope: scope, date: (l(stops_at.in_time_zone(current_user.time_zone.presence || team.time_zone.presence || "UTC"), format: "%A, %B %-d at %-I:%M %p %Z") if stops_at)) %></p>
+  </div>
+  <% if current_membership&.admin? %>
+    <%= link_to t("button", scope: scope), account_team_billing_subscriptions_path(team), class: "button shrink-0" %>
+  <% end %>
+</div>

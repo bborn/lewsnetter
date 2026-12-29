@@ -1,0 +1,5 @@
+email,status,firstName,lastName
+ann@example.com,active,Ann,Lee
+cat@example.com,unsubscribed,Cat,Moe
+dan@example.com,bounced,Dan,Poe
+eve@example.com,marked as spam,Eve,Roe

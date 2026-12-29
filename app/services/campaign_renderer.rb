@@ -144,6 +144,23 @@ class CampaignRenderer
     )
   end
 
+  # This person's values as text, under the names a tag can use, for the block
+  # editor to show. Their unsubscribe link works, so it stays out.
+  def printable_variables
+    flatten = lambda do |values, prefix|
+      values.each_with_object({}) do |(key, value), out|
+        next if key.to_s == "unsubscribe_url"
+        if value.is_a?(Hash)
+          out.merge!(flatten.call(value, "#{prefix}#{key}."))
+        elsif value.present? || value == 0
+          out["#{prefix}#{key}"] = Array(value).join
+        end
+      end
+    end
+    vars = string_keyed_variables
+    flatten.call({"subscriber" => subscriber_fields(vars)}.merge(vars), "")
+  end
+
   private
 
   # Pure plain-text path: `body_markdown` IS the email body, sent verbatim as
@@ -208,10 +225,12 @@ class CampaignRenderer
 
   # About how big the email is once opens and clicks are tracked and the hidden
   # preheader is in. A tracking link holds the address it leads to, and that
-  # takes a third more room.
+  # takes a third more room. Tracking writes a non-breaking space, 2 bytes, as
+  # &nbsp;, 6 bytes.
   def sent_size(html)
     links = html.scan(/\shref="(https?:[^"]*)"/i).sum { |(url)| 100 + tracking_host.bytesize + url.bytesize / 3 }
-    html.bytesize + links + 600 + (preheader.present? ? 1_200 + ERB::Util.html_escape(preheader).bytesize : 0)
+    hidden = preheader.present? ? ERB::Util.html_escape(preheader) : ""
+    html.bytesize + links + 600 + hidden.bytesize + (hidden.empty? ? 0 : 1_200) + 4 * (html.count("\u00a0") + hidden.count("\u00a0"))
   end
 
   TooDeep = Class.new(StandardError)
@@ -656,9 +675,11 @@ class CampaignRenderer
   # "subscriber" wins. Emails that never look inside it aren't touched.
   def add_subscriber_fields!(vars, source)
     return if vars.key?("subscriber") || !LOOKS_INSIDE_SUBSCRIBER.match?(source)
-    vars["subscriber"] = SubscriberFields.new(
-      vars.slice(*SubscriberFields::NAMES).merge("attributes" => custom_attributes)
-    )
+    vars["subscriber"] = SubscriberFields.new(subscriber_fields(vars))
+  end
+
+  def subscriber_fields(vars)
+    vars.slice(*SubscriberFields::NAMES).merge("attributes" => custom_attributes)
   end
 
   # Liquid renders unknown variables as empty by default. Lewsnetter's

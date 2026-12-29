@@ -4,6 +4,7 @@ default:
     Team::SesConfiguration: read
     Campaign: read
     EmailTemplate: read
+    BrandKit: read
     Segment: read
     Event: read
     Subscriber: read
@@ -32,6 +33,7 @@ admin:
     Team::SesConfiguration: manage
     Campaign: manage
     EmailTemplate: manage
+    BrandKit: manage
     Segment: manage
     Event: manage
     Subscriber: manage
