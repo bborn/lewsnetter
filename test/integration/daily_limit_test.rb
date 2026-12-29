@@ -128,6 +128,18 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     assert_equal ["sent", 60, 60], [c.reload.status, c.stats["sent"], c.deliveries.where(status: "sent").count]
   end
 
+  test "a spread one that Amazon turned away for now says that, and tries again like any other" do
+    amazon { |_, _| TOO_FAST }
+    c = press(:send_now, campaign, spread_over_days: true)
+    assert_equal ["failed", false, 1], [c.status, c.between_parts?, c.stats["automatic_resumes"]]
+    get account_campaign_url(c)
+    assert_select "[data-note=automatic-resume]", /by itself in 5 minutes/
+    amazon
+    travel 6.minutes
+    scheduler
+    assert_equal "sent", c.reload.status
+  end
+
   test "Amazon's own no stops one that isn't spread, and the page offers to spread the rest" do
     amazon { |_, _| "LimitExceededException" if @calls.size == 2 }
     c = press(:send_now, campaign)
@@ -186,6 +198,10 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     assert_select "[data-note=too-big]", /It has 40 left now for this one, because other campaigns are going out/
 
     going.update_columns(spread_over_days: true, stats: {"left_today" => 10})
+    other = create(:team)
+    other.create_ses_configuration!(encrypted_access_key_id: "OTHER", encrypted_secret_access_key: "s", region: "us-east-1", status: "verified")
+    50.times { |i| other.subscribers.create!(external_id: i.to_s, email: "o#{i}@example.com", subscribed: true) }
+    other.campaigns.create!(subject: "Busy", body_markdown: "Hi").update_columns(status: "sending")
     assert_equal ["sent", 60], [press(:send_now, c).status, @calls.size]
   end
 
@@ -221,6 +237,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
 
   test "a send cut off by a restart isn't stopped for the limit, and a part keeps to it" do
     people(120)
+    Ses::Pace.refresh(@team)
     job = SendCampaignJob.new
     [[false, 120], [true, 90]].each do |spread, sent|
       @calls.clear
