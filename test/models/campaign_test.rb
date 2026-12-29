@@ -552,4 +552,59 @@ class CampaignTest < ActiveSupport::TestCase
 
     assert_equal "News", @campaign.label_string
   end
+
+  test "editing what a scheduled campaign sends puts it back to draft" do
+    team = @campaign.team
+    other_segment = team.segments.create!(name: "Other", definition: {"predicate" => "subscribed = 1"})
+    changes = {
+      subject: "Changed", body_markdown: "Changed body", preheader: "Changed pre",
+      segment_id: other_segment.id
+    }
+    changes.each do |attr, value|
+      campaign = team.campaigns.create!(subject: "Approved", body_markdown: "Approved body", status: "scheduled", scheduled_for: 1.day.from_now)
+      campaign.update!(attr => value)
+      campaign.reload
+      assert_equal "draft", campaign.status, attr.to_s
+      assert campaign.unscheduled_reason.present?, attr.to_s
+    end
+  end
+
+  test "an edited campaign keeps a time that is still ahead, but doesn't go out then" do
+    at = 1.day.from_now.change(usec: 0)
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: at, all_subscribers_confirmed: true)
+    campaign.update!(subject: "Changed")
+    assert_equal ["draft", at], [campaign.reload.status, campaign.scheduled_for]
+
+    ScheduledCampaignDispatchJob.perform_now(now: at + 1.minute)
+    assert_equal ["draft", 0], [campaign.reload.status, campaign.deliveries.count]
+  end
+
+  test "an edit from a page that was opened before the campaign went out doesn't make it a draft" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.minute.ago)
+    segment = @campaign.team.segments.create!(name: "Other", definition: {"predicate" => "subscribed = 1"})
+    stale = Campaign.find(campaign.id)
+    campaign.update_columns(status: "sent", sent_at: Time.current)
+    stale.update(segment: segment)
+    assert_equal "sent", campaign.reload.status
+  end
+
+  test "an edited campaign loses a time that has passed" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.minute.ago)
+    campaign.update!(subject: "Changed")
+    assert_equal ["draft", nil], [campaign.reload.status, campaign.scheduled_for]
+  end
+
+  test "changing only the time of a scheduled campaign keeps it scheduled" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+    later = 2.days.from_now.change(usec: 0)
+    campaign.update!(scheduled_for: later)
+    assert_equal "scheduled", campaign.reload.status
+    assert_equal later, campaign.scheduled_for
+  end
+
+  test "sending a scheduled campaign with edits in the same save is not reverted" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+    campaign.update!(subject: "Edited", status: "sending")
+    assert_equal "sending", campaign.reload.status
+  end
 end

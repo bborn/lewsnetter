@@ -85,6 +85,19 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     assert_equal 1, events("message_full").count { |e| e["role"] == "user" }
   end
 
+  test "a turn's events are numbered in the order they were sent, its approval included" do
+    ask_to_delete_campaign
+    perform :approve, tool_call_id: pending_approval.id
+    stub_replies "Hello."
+    perform :send_message, content: "hi"
+
+    all = broadcasts(ChatChannel.broadcasting_for(ChatChannel.stream_key(@chat))).map { |payload| JSON.parse(payload) }
+    turns = all.chunk_while { |a, b| a["turn"] == b["turn"] }.to_a
+    assert_equal 2, turns.size
+    turns.each { |events| assert_equal (0...events.size).to_a, events.map { |e| e["n"] } }
+    assert_includes turns.first.map { |e| e["type"] }, "approval_decided"
+  end
+
   test "approving twice runs the call once" do
     ask_to_delete_campaign
     id = pending_approval.id
@@ -201,5 +214,49 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
 
     assert_not Campaign.exists?(@campaign.id)
     assert_equal "Deleted it.", last_reply
+  end
+
+  test "a message over the limit isn't taken, and comes back" do
+    stub_replies "Hello."
+    long = "a" * (ChatChannel::MAX_LENGTH + 1)
+    perform :send_message, content: long
+    assert_equal ["error", long], transmissions.last.values_at("type", "content")
+    assert_match(/under 8,000 characters/, transmissions.last["message"])
+    assert_empty @chat.messages
+
+    perform :send_message, content: "a" * ChatChannel::MAX_LENGTH
+    assert_equal "Hello.", last_reply
+  end
+
+  test "with no room for another turn, nothing is lost" do
+    ask_to_delete_campaign
+    Chats::Turns.run(@chat) do
+      perform :send_message, content: "One more thing"
+      assert_equal ["error", "One more thing"], transmissions.last.values_at("type", "content")
+
+      perform :approve, tool_call_id: pending_approval.id
+      assert_equal %w[error approval_request], transmissions.last(2).map { |t| t["type"] }
+      assert Campaign.exists?(@campaign.id), "the answer waits too"
+    end
+    perform :approve, tool_call_id: pending_approval.id
+    assert_not Campaign.exists?(@campaign.id)
+  end
+
+  test "each turn reads the team again" do
+    @chat.team # read and remembered
+    names = []
+    Chats::ToolAdapter.singleton_class.alias_method(:adapt_all_for_real, :adapt_all)
+    Chats::ToolAdapter.define_singleton_method(:adapt_all) do |context:|
+      names << context.team.name
+      []
+    end
+    stub_replies "Hello."
+    ["Before", "After"].each do |name|
+      Team.find(@team.id).update!(name: name)
+      perform :send_message, content: name
+    end
+    assert_equal ["Before", "After"], names
+  ensure
+    Chats::ToolAdapter.singleton_class.alias_method(:adapt_all, :adapt_all_for_real)
   end
 end
