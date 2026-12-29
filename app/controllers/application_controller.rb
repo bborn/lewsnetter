@@ -11,6 +11,18 @@ class ApplicationController < ActionController::Base
   # assuming a signed-in user is present.
   before_action :set_paper_trail_whodunnit
 
+  # Replaces BulletTrain's, which runs before every action. Sentry gets the
+  # address, controller, action and user id. lib/sentry_masking.rb masks the
+  # signed part of an address.
+  def set_sentry_context
+    return unless Sentry.initialized?
+
+    Sentry.configure_scope do |scope|
+      scope.set_user(id: current_user.id, email: current_user.email) if current_user
+      scope.set_context("request", {url: request.base_url + request.path, controller: controller_path, action: action_name})
+    end
+  end
+
   def user_for_paper_trail
     return nil unless respond_to?(:current_user)
     current_user&.id&.to_s
