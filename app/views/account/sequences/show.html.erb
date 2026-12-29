@@ -33,7 +33,7 @@
         <%= button_to "Activate", account_sequence_path(@sequence), method: :patch,
               params: {sequence: {status: "active"}},
               disabled: @sequence.steps.empty? || @sequence.sender_address.nil?,
-              class: "px-4 py-2 rounded-md bg-orange-600 hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[14px] font-medium cursor-pointer transition-colors" %>
+              class: "button cursor-pointer whitespace-normal disabled:opacity-40 disabled:cursor-not-allowed" %>
       <% end %>
       <%= link_to "Edit", edit_account_sequence_path(@sequence),
             class: "px-4 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-[14px] text-zinc-900 dark:text-zinc-100" %>
@@ -240,7 +240,7 @@
       </details>
     <% else %>
       <div class="<%= card %> text-center py-12 px-6">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No steps</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No steps</div>
         <%= link_to "Add the first email →", new_account_sequence_sequence_step_path(@sequence), class: "button" %>
       </div>
     <% end %>

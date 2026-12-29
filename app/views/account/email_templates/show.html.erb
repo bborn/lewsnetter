@@ -56,7 +56,7 @@
       <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden mb-6">
         <div class="px-6 py-4 flex items-baseline justify-between border-b border-zinc-200 dark:border-zinc-800">
           <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Rendered preview</div>
-          <div class="font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+          <div class="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
             <%= number_with_delimiter(byte_size) %> bytes
           </div>
         </div>
@@ -74,8 +74,8 @@
       <details class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg mb-6 group">
         <summary class="px-6 py-4 cursor-pointer select-none flex items-center justify-between hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
           <span class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400">MJML source</span>
-          <span class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 group-open:hidden">Show ▾</span>
-          <span class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 hidden group-open:inline">Hide ▴</span>
+          <span class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 group-open:hidden">Show ▾</span>
+          <span class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 hidden group-open:inline">Hide ▴</span>
         </summary>
         <pre class="text-[12px] font-mono whitespace-pre-wrap text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-950 px-6 py-4 overflow-auto max-h-96 border-t border-zinc-200 dark:border-zinc-800"><%= @email_template.mjml_body %></pre>
       </details>
