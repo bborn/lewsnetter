@@ -25,16 +25,16 @@ class EmailBlocksTest < ActiveSupport::TestCase
   # The actions asked of the compiler while the block runs.
   def compiler_calls(instead = nil)
     calls = []
-    worker = EmailBlocks::Worker.instance
-    worker.define_singleton_method(:call) do |request|
+    compiler = EmailBlocks::Compiler.method(:call).unbind
+    EmailBlocks::Compiler.define_singleton_method(:call) do |request, **options|
       calls << request[:action]
       instead&.call
-      super(request)
+      compiler.bind_call(self, request, **options)
     end
     yield
     calls
   ensure
-    worker.singleton_class.remove_method(:call)
+    EmailBlocks::Compiler.define_singleton_method(:call, compiler)
   end
 
   test "the JavaScript rules pass their own tests" do
@@ -204,6 +204,6 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "campaigns without blocks don't touch the block compiler" do
     template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}</mj-body></mjml>")
     campaign = @team.campaigns.create!(subject: "Old", email_template: template, sender_address: @sender, body_markdown: "Hello {{first_name}}")
-    assert_empty compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
+    assert_equal ["mjml"], compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
   end
 end

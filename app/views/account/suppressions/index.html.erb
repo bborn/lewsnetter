@@ -18,7 +18,7 @@
         row lets the next campaign re-add the address to its audience.
       </p>
     </div>
-    <div class="font-mono text-[13px] tabular-nums text-zinc-400 dark:text-zinc-500 whitespace-nowrap">
+    <div class="font-mono text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
       <%= number_with_delimiter(@team.suppressions.count) %> total
     </div>
   </header>
@@ -58,7 +58,7 @@
 
         <div class="flex-1 min-w-[200px]">
           <label class="block text-[13px] font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-            Note <span class="text-zinc-400 font-normal">(optional)</span>
+            Note <span class="text-zinc-500 dark:text-zinc-400 font-normal">(optional)</span>
           </label>
           <%= f.text_field :note,
                 placeholder: "Why you added it",
@@ -67,7 +67,7 @@
 
         <div>
           <%= f.submit "Add to list",
-                class: "px-4 py-2 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-[14px] font-medium cursor-pointer transition-colors" %>
+                class: "button cursor-pointer" %>
         </div>
       </div>
     <% end %>
@@ -136,7 +136,7 @@
     <% end %>
   <% else %>
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center py-16 px-6">
-      <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Nothing suppressed yet</div>
+      <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Nothing suppressed yet</div>
       <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Clean slate</h3>
       <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
         Bounces and complaints will appear here automatically as SES reports

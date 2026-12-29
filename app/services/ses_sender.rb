@@ -36,6 +36,11 @@
 # Pace: every email takes the next free slot of its AWS account (Ses::Pace), so
 # all senders together stay under the account's own limit.
 #
+# An email that can't be built is `failed` for that person only, because their
+# own details can be the cause. If it is too large, takes too long or ends the
+# compiler, and so does the same email for someone with no details, it stops
+# the send instead.
+#
 # No Delivery row, no email. The row is what keeps the next run from mailing
 # someone twice, so when it can't be written the send stops for now too.
 #
@@ -153,6 +158,7 @@ class SesSender
       unknown_in_a_row = 0
       unverified = []
       unverified_in_a_row = 0
+      only_theirs_when_too_large = false
       marketing = campaign.marketing?
 
       subscribers.each_with_index do |subscriber, index|
@@ -235,6 +241,7 @@ class SesSender
         # Test sends and previews go to the author, who may still be writing
         # the footer, so only a real recipient's email has to pass the check.
         problems = []
+        tried_again = false
         rendered =
           begin
             CampaignRenderer.new(
@@ -242,9 +249,33 @@ class SesSender
             ).call.tap do |result|
               problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end
+          rescue MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow, EmailBlocks::Worker::Died => e
+            # Their own details can cause this, and then only they miss out. If
+            # it happens to everyone, the send stops. Whether everyone's email
+            # is too large can't change during a batch, so that is asked once.
+            # Node can start to die or slow down at any moment, so that is
+            # asked each time.
+            Rails.logger.error("[SesSender] couldn't build the email for subscriber=#{subscriber.id} campaign=#{campaign.id}: #{e.message}")
+            too_large = e.is_a?(MjmlCompiler::TooLarge)
+            build_problem = CampaignSendCheck.build_problem(campaign) unless too_large && only_theirs_when_too_large
+            if build_problem
+              refusal = build_problem
+              retry_later = refusal == CampaignSendCheck::COMPILER_DOWN
+              refused = subscribers.drop(index)
+              discard_delivery(delivery)
+              break
+            end
+            only_theirs_when_too_large ||= too_large
+            # The trouble may have passed just before the other email was built.
+            if !too_large && !tried_again
+              tried_again = true
+              retry
+            end
+            failed << {subscriber: subscriber, error: "render_failed: #{e.message}", kind: "not_rendered"}
+            mark_delivery_failed(delivery, "render_failed: #{e.message}", "not_rendered")
+            next
           rescue EmailBlocks::Worker::Unavailable => e
-            # The compiler is down or stuck, and would be for the next person
-            # too, 10 seconds each while every other send waits for it.
+            # It would be for the next person too, 10 seconds each.
             Rails.logger.error("[SesSender] campaign=#{campaign.id}: #{e.message}")
             refusal = CampaignSendCheck::COMPILER_DOWN
             retry_later = true

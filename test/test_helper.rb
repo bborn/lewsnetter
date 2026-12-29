@@ -84,6 +84,20 @@ end
 # suite would never exit. In this mode debug leaves the parent alone.
 DEBUGGER__::CONFIG[:fork_mode] = :parent if defined?(DEBUGGER__::CONFIG)
 
+# Rendering an email downloads the stylesheets it links (see EmailInliner). In
+# tests every download fails unless a test sets an answer.
+module StylesheetDownloads
+  class << self
+    attr_accessor :answer
+  end
+
+  def get(url, ...)
+    answer = StylesheetDownloads.answer or raise SocketError, "no network in tests: #{url}"
+    answer.call(url)
+  end
+end
+SsrfFilter.singleton_class.prepend(StylesheetDownloads)
+
 ActiveSupport::TestCase.class_eval do
   # Run tests in parallel with specified workers
   # parallelize(workers: :number_of_processors)

@@ -65,6 +65,11 @@ html.dark a:hover,
 [data-theme="dark"] a:hover {
   color: var(--primary-400);
 }
+/* The rules above outrank a button's own label colour. */
+html.dark a:is(.button, .btn-editorial--primary),
+[data-theme="dark"] a:is(.button, .btn-editorial--primary) {
+  color: var(--brand-scope-on-panel, var(--brand-button-label, #fff));
+}
 
 /* ============================================================
    Brand variables
@@ -339,8 +344,7 @@ th,
      Buttons — override BulletTrain's defaults so secondary actions
      are actually discoverable. See DESIGN.md → "Buttons".
 
-     .button         primary  → orange CTA (theme default already
-                                renders bg-primary-500 / hover-600)
+     .button         primary  → orange CTA
      .button-secondary        → secondary: hairline-bordered, zinc
                                 text. Replaces the orange-text-link
                                 BT default.
@@ -349,7 +353,37 @@ th,
                                 text. For tertiary actions only.
      ============================================================ */
 
-  /* Primary button polish — keep BT's bg-primary, tighten typography. */
+  /* The current page in the breadcrumb. The framework's partial sets no colour
+     for dark mode. */
+  .dark .breadcrumb span.text-base-500 {
+    @apply text-zinc-400;
+  }
+
+  /* Every filled orange button. White on orange-700 is 5.18:1. In dark mode the
+     hover fill sinks into the card, so it gets a lighter edge. An install's own
+     button colour takes the edge too, so ours never shows around it. */
+  .button,
+  form.button_to input[type=submit].button,
+  .btn-editorial--primary,
+  .file-chooser::file-selector-button {
+    @apply bg-orange-700 text-white hover:bg-orange-800 hover:text-white;
+  }
+  :is(.button, .btn-editorial--primary):hover:where(.dark *) {
+    border-color: var(--brand-button-hover, var(--brand-button, #F97316));
+  }
+  /* The field around this one is a lighter grey, so it needs the edge at rest too. */
+  .file-chooser::file-selector-button {
+    @apply mr-3 rounded-md border border-transparent text-sm font-medium;
+    padding: 5px 11px;
+  }
+  .file-chooser:where(.dark *)::file-selector-button {
+    border-color: var(--brand-button, #F97316);
+  }
+  .file-chooser:where(.dark *)::file-selector-button:hover {
+    border-color: var(--brand-button-hover, var(--brand-button, #F97316));
+  }
+
+  /* Primary button polish — tighten typography. */
   .button,
   form.button_to input[type=submit].button {
     @apply inline-flex items-center justify-center font-medium border border-transparent;
@@ -496,7 +530,7 @@ th,
   }
   /* Destructive confirm — red button instead of orange. */
   .confirm-dialog.is-destructive .confirm-dialog__confirm {
-    @apply bg-rose-600 hover:bg-rose-700;
+    @apply bg-rose-600 hover:bg-rose-700 border-transparent;
     color: #fff;
   }
 
@@ -583,7 +617,7 @@ th,
     @apply opacity-50 cursor-not-allowed;
   }
   .btn-editorial--primary {
-    @apply bg-orange-600 text-white border-transparent hover:bg-orange-700 hover:no-underline hover:text-white;
+    @apply border-transparent hover:no-underline;
     padding: 16px 28px;
     font-size: 17px;
     font-weight: 600;
@@ -638,7 +672,7 @@ th,
     }
   }
   .campaign-show-hero__preview-as-input::placeholder {
-    @apply text-zinc-400 dark:text-zinc-500;
+    @apply text-zinc-500 dark:text-zinc-400;
   }
   .campaign-show-hero__preview-as-input:focus {
     @apply outline-none border-orange-500 ring-2 ring-orange-100 dark:ring-orange-900/40;
@@ -761,7 +795,7 @@ th,
     @apply text-zinc-800 dark:text-zinc-200;
   }
   .campaign-show-meta__empty {
-    @apply text-zinc-400 dark:text-zinc-500;
+    @apply text-zinc-500 dark:text-zinc-400;
   }
   @media (max-width: 768px) {
     .campaign-show-meta__grid {
@@ -1061,7 +1095,7 @@ th,
     border-bottom-color: #FB923C;
   }
   .campaign-show-recipients__tab-count {
-    @apply text-zinc-400 dark:text-zinc-500;
+    @apply text-zinc-500 dark:text-zinc-400;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
@@ -1111,7 +1145,7 @@ th,
     font-weight: 500;
   }
   .campaign-show-recipients__name--gone {
-    @apply text-zinc-400 dark:text-zinc-500;
+    @apply text-zinc-500 dark:text-zinc-400;
     font-style: italic;
     font-weight: 400;
   }
@@ -2094,7 +2128,7 @@ th,
     height: 52px;
   }
   .search-palette__input {
-    @apply flex-1 bg-transparent border-0 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500;
+    @apply flex-1 bg-transparent border-0 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400;
     font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
     font-size: 15px;
     line-height: 1.4;
