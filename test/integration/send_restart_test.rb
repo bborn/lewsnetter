@@ -98,6 +98,9 @@ class SendRestartTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: SendCampaignJob, args: [c.id]) { SendCampaignJob.deserialize(job.serialize).perform_now }
     assert_equal [%w[a b], "sending"], [@calls.map { it[0] }, c.reload.status]
 
+    # Another copy of the job took it between the look and the claim.
+    assert_not SendCampaignJob.deserialize(job.serialize).send(:claim_campaign, c, resume: true, from_scheduler: true)
+
     travel(2.minutes) { perform_enqueued_jobs(only: SendCampaignJob) }
     assert_equal [%w[a b b c], "sent"], [@calls.map { it[0] }, c.reload.status]
   end
@@ -292,7 +295,13 @@ class SendRestartTest < ActionDispatch::IntegrationTest
     row.update_columns(status: "preparing", ses_message_id: nil)
     ScheduledCampaignDispatchJob.perform_now
     assert row.reload.status == "preparing", "the run that has it may still be alive"
-    travel(2.hours) { ScheduledCampaignDispatchJob.perform_now }
+    travel 2.hours do
+      row.update_columns(created_at: 5.minutes.ago)
+      ScheduledCampaignDispatchJob.perform_now
+      assert row.reload.status == "preparing", "the run that has it may still be alive"
+      row.update_columns(created_at: 2.hours.ago)
+      ScheduledCampaignDispatchJob.perform_now
+    end
     assert_equal %w[failed refused], row.reload.values_at(:status, :failure_kind)
     assert_equal 2, c.deliveries.sent.count
   end
