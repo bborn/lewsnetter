@@ -22,7 +22,8 @@
 #
 #   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
 #     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
-#     subscriber.custom_attributes.
+#     subscriber.custom_attributes. {{subscriber.name}} and so on work too
+#     (see SubscriberFields).
 #   - Compile MJML → HTML via mjml-rails.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
 #   - Add the hidden preheader and build a plain-text alternative.
@@ -450,6 +451,7 @@ class CampaignRenderer
     source = rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
+    add_subscriber_fields!(vars, source)
     fill_unknown_vars_with_literals!(vars, template)
     add_escaping_filters!(template.root) if escape
     LimitedLiquid.render(template, vars, filters: [MissingAttributeFilters, OutputEscaping],
@@ -513,6 +515,20 @@ class CampaignRenderer
     def size = 0
 
     def empty? = true
+  end
+
+  # Lets people write {{subscriber.first_name}} for {{first_name}}. Only the
+  # fields inside it exist: on its own, {{subscriber}} is still an unknown
+  # variable, so it never prints everything we hold about a person.
+  class SubscriberFields < UnknownVariable
+    NAMES = %w[name first_name last_name email external_id].freeze
+
+    def initialize(fields)
+      super("{{subscriber}}")
+      @fields = fields
+    end
+
+    def [](key) = @fields[key]
   end
 
   # Filters that treat a missing attribute as empty rather than as its
@@ -590,6 +606,18 @@ class CampaignRenderer
     end
   end
 
+  LOOKS_INSIDE_SUBSCRIBER = /\bsubscriber\s*[.\[]/
+
+  # The fields are copied from the plain ones, so both spellings give the same
+  # value and get the same escaping. A subscriber's own attribute called
+  # "subscriber" wins. Emails that never look inside it aren't touched.
+  def add_subscriber_fields!(vars, source)
+    return if vars.key?("subscriber") || !LOOKS_INSIDE_SUBSCRIBER.match?(source)
+    vars["subscriber"] = SubscriberFields.new(
+      vars.slice(*SubscriberFields::NAMES).merge("attributes" => custom_attributes)
+    )
+  end
+
   # Liquid renders unknown variables as empty by default. Lewsnetter's
   # convention is to leave them as `{{name}}` so the author notices.
   # Walk the parsed template's variable references; for any name that
@@ -643,7 +671,7 @@ class CampaignRenderer
       external_id: identity.external_id.presence
     }
 
-    custom = (@subscriber.custom_attributes || {}).each_with_object({}) do |(k, v), h|
+    custom = custom_attributes.each_with_object({}) do |(k, v), h|
       h[k.to_sym] = v
     end
 
@@ -653,7 +681,7 @@ class CampaignRenderer
     # "custom_data" or "company".
     company = @subscriber.company
     namespaced = {
-      custom_data: (@subscriber.custom_attributes || {}).to_h,
+      custom_data: custom_attributes,
       company: {
         "name" => company&.name.presence,
         "custom_data" => (company&.custom_attributes || {}).to_h
@@ -666,6 +694,8 @@ class CampaignRenderer
     own[:sender_postal_address] = sender_postal_address if sender_postal_address
     base.merge(namespaced).merge(custom).merge(own)
   end
+
+  def custom_attributes = (@subscriber.custom_attributes || {}).to_h
 
   # This recipient's unsubscribe link: a signed GlobalID for a saved
   # subscriber, a readable `/unsubscribe/preview-only` for the in-memory
