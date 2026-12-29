@@ -3,8 +3,8 @@ module Signups
   # the form's page. The visitor goes on there, in a new tab.
   #
   # Site builders change what is pasted, so the code has no script, no <style>,
-  # no ids, nothing that is loaded from elsewhere and no { } that Shopify would
-  # read. It opens a new tab because Wix puts pasted code in a frame, and our
+  # no ids and no { } that Shopify would read. All it loads is a picture of one
+  # pixel, which counts views and which the form does without. It opens a new tab because Wix puts pasted code in a frame, and our
   # pages can't be shown in one. docs/signup-forms.md lists what each does to it.
   #
   #   card    The look of the team's brand kit, written into each tag.

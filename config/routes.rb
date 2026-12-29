@@ -32,6 +32,7 @@ Rails.application.routes.draw do
     get "/f/:slug/welcome", to: "pages#welcome"
     get "/f/:slug/style.css", to: "pages#style"
     get "/f/:slug/logo", to: "pages#logo"
+    get "/f/:slug/seen.gif", to: "pages#seen"
     get "/confirm/style.css", to: "confirmations#style"
     get "/confirm/:token", to: "confirmations#show"
     post "/confirm/:token", to: "confirmations#update"

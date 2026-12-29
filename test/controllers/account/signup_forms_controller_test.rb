@@ -64,8 +64,8 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     other = signup_form(name: "Second")
     make.call("a@list.example", "waiting", other)
     get account_team_signup_forms_url(@team)
-    rows = css_select("tbody tr").to_h { |row| [row.at_css("a").text, row.css("td")[2].text.squish] }
-    assert_equal({"Sunday notes" => "2 1 not confirmed", "Second" => "0 1 not confirmed"}, rows)
+    rows = css_select("tbody tr").to_h { |row| [row.at_css("a").text, row.css("td")[2..4].map { it.text.squish }] }
+    assert_equal({"Sunday notes" => ["0", "3", "2 67%"], "Second" => ["–", "–", "–"]}, rows)
   end
 
   test "another team's form is a 404, and a plain member can't open the pages" do

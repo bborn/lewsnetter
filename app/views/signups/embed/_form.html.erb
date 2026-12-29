@@ -13,6 +13,7 @@
     <%= render "signups/embed/question", embed: embed, question: question %>
   <% end %>
   <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input type="text" name="<%= Signups::PagesController::TRAP %>" tabindex="-1" autocomplete="off"></label></div>
+  <img src="<%= form.url %>/seen.gif" alt="" width="1" height="1" style="position:absolute;width:1px;height:1px;border:0">
   <input type="hidden" name="embed" value="<%= embed.note %>">
   <%= tag.button form.button_label, type: "submit", style: embed.style(:button) %>
   <%= tag.p style: embed.style(:small) do %><small style="font-size:inherit"><%= signup_lines form.consent_line %></small><% end %>
