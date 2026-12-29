@@ -215,4 +215,48 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     assert_not Campaign.exists?(@campaign.id)
     assert_equal "Deleted it.", last_reply
   end
+
+  test "a message over the limit isn't taken, and comes back" do
+    stub_replies "Hello."
+    long = "a" * (ChatChannel::MAX_LENGTH + 1)
+    perform :send_message, content: long
+    assert_equal ["error", long], transmissions.last.values_at("type", "content")
+    assert_match(/under 8,000 characters/, transmissions.last["message"])
+    assert_empty @chat.messages
+
+    perform :send_message, content: "a" * ChatChannel::MAX_LENGTH
+    assert_equal "Hello.", last_reply
+  end
+
+  test "with no room for another turn, nothing is lost" do
+    ask_to_delete_campaign
+    Chats::Turns.run(@chat) do
+      perform :send_message, content: "One more thing"
+      assert_equal ["error", "One more thing"], transmissions.last.values_at("type", "content")
+
+      perform :approve, tool_call_id: pending_approval.id
+      assert_equal %w[error approval_request], transmissions.last(2).map { |t| t["type"] }
+      assert Campaign.exists?(@campaign.id), "the answer waits too"
+    end
+    perform :approve, tool_call_id: pending_approval.id
+    assert_not Campaign.exists?(@campaign.id)
+  end
+
+  test "each turn reads the team again" do
+    @chat.team # read and remembered
+    names = []
+    Chats::ToolAdapter.singleton_class.alias_method(:adapt_all_for_real, :adapt_all)
+    Chats::ToolAdapter.define_singleton_method(:adapt_all) do |context:|
+      names << context.team.name
+      []
+    end
+    stub_replies "Hello."
+    ["Before", "After"].each do |name|
+      Team.find(@team.id).update!(name: name)
+      perform :send_message, content: name
+    end
+    assert_equal ["Before", "After"], names
+  ensure
+    Chats::ToolAdapter.singleton_class.alias_method(:adapt_all, :adapt_all_for_real)
+  end
 end

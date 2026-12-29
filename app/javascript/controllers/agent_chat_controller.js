@@ -111,6 +111,7 @@ export default class extends Controller {
         break
       case "error":
         this.appendHtml(event.html || `<div class="text-rose-700 text-sm">error</div>`)
+        if (event.content && this.hasInputTarget && !this.inputTarget.value) this.inputTarget.value = event.content
         break
       default:
         // Unknown event — render as a small debug line so we don't silently

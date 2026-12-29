@@ -9,7 +9,9 @@
 
 default: &default
   adapter: sqlite3
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # The web server's threads, plus Action Cable's 16 and a few of its own.
+  # Connections are only opened when needed.
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 20 %>
   timeout: 5000
 
 development:
