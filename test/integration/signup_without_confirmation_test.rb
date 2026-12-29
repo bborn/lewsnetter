@@ -140,6 +140,17 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/f/#{@form.slug}/sent"
   end
 
+  test "a form that closed meanwhile adds nobody, and says so" do
+    turnstile { sure }
+    check = go_to_check
+    get check
+    @form.close!
+    post check, params: {"cf-turnstile-response" => "token"}
+    assert_redirected_to path
+    assert last_signup.received?
+    assert_empty @team.subscribers.with_email("new@list.example")
+  end
+
   test "a made-up link, a confirmation link and a team without forms have no check" do
     turnstile { sure }
     check = go_to_check

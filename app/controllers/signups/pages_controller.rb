@@ -70,8 +70,8 @@ class Signups::PagesController < Signups::BaseController
   def sent
   end
 
-  # Where the confirmation button leads, and a form without one. A form can send people on to a page of
-  # the owner's. From here and not from the button itself, because the policy
+  # Where the confirmation button leads, and a form without one. A form can send
+  # people on to a page of the owner's. From here and not from the button itself, because the policy
   # on these pages stops a form that ends up on another site. Only right after
   # the button: a bare link to this page forwards nobody.
   def welcome
@@ -180,13 +180,6 @@ class Signups::PagesController < Signups::BaseController
   def forward_verifier = Rails.application.message_verifier(:signup_forward)
 
   def trap = TRAP
-
-  # The row is saved. If the queue is busy, SignupUpkeepJob finds it.
-  def start_job(signup)
-    SignupJob.perform_later(signup.id)
-  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError => e
-    Rails.logger.error("[Signups] couldn't start the job for signup=#{signup.id}: #{e.message}")
-  end
 
   def finish = go_to("/f/#{@form.slug}/sent")
 

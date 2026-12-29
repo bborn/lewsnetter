@@ -22,13 +22,13 @@ class Signups::ChecksController < Signups::BaseController
   # the confirmation email, which is what every other form sends.
   def update
     if params[:email_me].present?
-      SignupJob.perform_later(@signup.id)
+      start_job(@signup)
       return go_on("sent")
     end
     return unsure unless Signups::BotCheck.on? && Signups::BotCheck.new(@signup).passed?(params["cf-turnstile-response"], host: request.host)
 
     Signup.where(id: @signup.id, state: "received", checked_at: nil).update_all(checked_at: Time.current)
-    SignupJob.perform_later(@signup.id)
+    start_job(@signup)
     go_on(form.adds_at_once? ? "welcome" : "sent")
   end
 
@@ -49,7 +49,9 @@ class Signups::ChecksController < Signups::BaseController
   # email to those who never finished.
   def settled
     return go_on("welcome") if @signup.checked_at
-    go_on("sent") if !@signup.received? || @signup.created_at < Signup::JOB_LOST_AFTER.ago || !form.open?
+    return go_on("sent") if !@signup.received? || @signup.created_at < Signup::JOB_LOST_AFTER.ago
+    # The form's own page says that it's closed.
+    go_on unless form.open?
   end
 
   def unsure
@@ -58,8 +60,8 @@ class Signups::ChecksController < Signups::BaseController
   end
 
   # Back to the form's own host.
-  def go_on(page)
-    path = "/f/#{form.slug}/#{page}"
+  def go_on(page = nil)
+    path = ["/f", form.slug, page].compact.join("/")
     path += "?go=#{Signups::PagesController.forward_token(form)}&at_once=1" if page == "welcome"
     go_to(elsewhere? ? "https://#{form.host}#{path}" : path)
   end
