@@ -1,5 +1,5 @@
 <%# Ejected from bullet_train-themes-light 1.45.1 so the masthead shows this
-    install's brand (see lib/brand.rb). Nothing else is changed. %>
+    install's logo or name (see lib/brand.rb). Nothing else is changed. %>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="<%= I18n.locale %>">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -326,10 +326,10 @@
             <tr>
               <td class="email-masthead p-6 text-center">
                 <a href="<%= root_url %>" class="email-masthead_name text-base no-underline">
-                  <% if Brand.custom? %>
-                    <%= brand_email_logo_tag || Brand.name %>
+                  <% if (logo = brand_email_logo_tag) %>
+                    <%= logo %>
                   <% else %>
-                    <%= email_image_tag("logo/logo.png", width: image_width_for_height("logo/logo.png", BulletTrain::Themes.logo_height), height: BulletTrain::Themes.logo_height, style: "width: #{image_width_for_height('logo/logo.png', BulletTrain::Themes.logo_height)}px; height: #{BulletTrain::Themes.logo_height}px;") %>
+                    <span style="font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: #09090B;"><%= Brand.name %></span><% unless Brand.custom_name? %><span aria-hidden="true" style="font-size: 24px; font-weight: 600; color: #EA580C;">.</span><% end %>
                   <% end %>
                 </a>
               </td>
