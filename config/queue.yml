@@ -6,8 +6,10 @@ default: &default
   # processes for each. It doesn't let more campaigns go out at once.
   workers:
     # solid_queue_recurring: the "command" entries in config/recurring.yml.
+    # Two imports and one ReadBrandJob at most, so one thread is always left for
+    # payments, account emails and due campaigns.
     - queues: [default, solid_queue_recurring]
-      threads: 3
+      threads: 4
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
     # Everything that emails subscribers. These jobs spend their time waiting for
