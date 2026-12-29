@@ -122,7 +122,7 @@ class Webhooks::Ses::SnsController < ApplicationController
     #   2. "SES Event Publishing" (configuration set → SNS destination, what we use): uses `eventType`.
     # We accept either key so the handler works for both wirings.
     event_type = message["eventType"] || message["notificationType"]
-    Rails.logger.info("[SNS] received event_type=#{event_type.inspect} team=#{team.id} topic=#{topic_arn} message_id=#{message_id.inspect}")
+    Rails.logger.info("[SNS] received event_type=#{event_type.inspect} team=#{team.id} topic=#{topic_arn} message_id=#{message_id.inspect} tag=#{tag_check(team, mail, message_id)}")
 
     find_unconfirmed_delivery(team, mail, message_id, message, event_type)
 
@@ -197,12 +197,28 @@ class Webhooks::Ses::SnsController < ApplicationController
     :busy
   end
 
+  def tag_on(mail)
+    tags = mail["tags"] if mail.is_a?(Hash)
+    Array(tags[Delivery::SES_TAG]).first if tags.is_a?(Hash)
+  end
+
+  # For the log: does SES send our tag back, and is it the right row's?
+  # `no_row`: no row has this message id (yet). A log line must not cost us the
+  # event, so a lookup that fails only says so.
+  def tag_check(team, mail, message_id)
+    tag = tag_on(mail)
+    return "none" if tag.blank?
+    row = delivery_for(team, message_id)
+    return "no_row" if row.nil?
+    (tag.to_s == row.id.to_s) ? "match" : "mismatch"
+  rescue ActiveRecord::ActiveRecordError
+    "not_checked"
+  end
+
   # The row the event's tag names, if it is one of these teams' and went to
   # the event's address.
   def tagged_delivery(team_ids, mail)
-    tags = mail["tags"] if mail.is_a?(Hash)
-    return unless tags.is_a?(Hash)
-    id = Array(tags[Delivery::SES_TAG]).first
+    id = tag_on(mail)
     return unless id.to_s.match?(/\A\d{1,18}\z/)
     delivery = Delivery.joins(:campaign).where(campaigns: {team_id: team_ids}).find_by(id: id.to_i)
     address = delivery&.subscriber&.email.to_s.strip

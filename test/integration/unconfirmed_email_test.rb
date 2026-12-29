@@ -233,6 +233,30 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
     assert_equal "delivered", row.reload.status
   end
 
+  test "the log says whether the tag came back, and whether it is the row's" do
+    ses { |email, _| {message_id: "ses-#{email[0]}"} }
+    SendCampaignJob.perform_now((@campaign = campaign).id)
+    said = ->(**options) { logged { event "Delivery", **options }[/received event_type="Delivery".* tag=(\S+)$/, 1] }
+
+    assert_equal "match", said.call
+    assert_equal "mismatch", said.call(tags: {"delivery" => ["0"]})
+    assert_equal "none", said.call(tags: {"ses:configuration-set" => ["lewsnetter-default"]})
+    assert_equal "none", said.call(tags: nil)
+    assert_equal "no_row", said.call(id: "unknown")
+
+    lookup = Webhooks::Ses::SnsController.instance_method(:delivery_for)
+    tries = 0
+    Webhooks::Ses::SnsController.define_method(:delivery_for) do |*arguments|
+      ((tries += 1) == 1) ? raise(ActiveRecord::StatementTimeout, "locked") : lookup.bind_call(self, *arguments)
+    end
+    Webhooks::Ses::SnsController.send(:private, :delivery_for)
+    assert_equal "not_checked", said.call(id: "ses-b", tags: @tags[@b.email])
+    assert_equal "delivered", @campaign.deliveries.find_by!(subscriber: @b).status
+  ensure
+    Webhooks::Ses::SnsController.define_method(:delivery_for, lookup) if lookup
+    Webhooks::Ses::SnsController.send(:private, :delivery_for)
+  end
+
   test "a test send has no row, so it has no tag" do
     ses
     SesSender.send_bulk(campaign: campaign, subscribers: [Subscriber.new(team: @team, email: "me@example.com")])
@@ -240,6 +264,15 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def logged
+    log = StringIO.new
+    Rails.logger.broadcast_to(logger = ActiveSupport::Logger.new(log))
+    yield
+    log.string
+  ensure
+    Rails.logger.stop_broadcasting_to(logger)
+  end
 
   def send_with_a_unanswered
     ses { |email, _| FakeSes::NO_ANSWER if email == @a.email }
