@@ -153,7 +153,7 @@ class Account::CampaignsController < Account::ApplicationController
     return if @campaign.sendable? && refuse_unsendable!
 
     if @campaign.send_now!
-      redirect_to [:account, @campaign], notice: "Campaign queued for sending.", flash: {forget_unsaved_campaign: unsaved_key}
+      redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
@@ -171,7 +171,7 @@ class Account::CampaignsController < Account::ApplicationController
       return if refuse_unsendable!(resume: true)
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id, resume: true)
-      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it.", flash: {forget_unsaved_campaign: unsaved_key}
+      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
     end

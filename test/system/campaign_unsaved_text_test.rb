@@ -196,21 +196,43 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     assert_nothing_kept
   end
 
-  test "sending drops the text, a refused send doesn't" do
-    @team.subscribers.create!(email: "reader@example.com", external_id: "reader", subscribed: true)
-    @template.update!(mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{body}}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>")
+  test "a refused send doesn't drop the text" do
+    sendable
+    @campaign.update!(sender_address: nil)
     open_editor
     fill_in "campaign_subject", with: "Typed subject"
     click_on "campaign overview"
     confirm { click_on "Send to 1 subscriber" }
     assert_text "Not sent."
     assert_kept "Typed subject"
+  end
 
-    @campaign.update_columns(sender_address_id: @sender.id)
-    # Jobs don't run in tests, so nothing goes out.
+  test "a send that is still in line can be undone, so the text goes once it starts" do
+    sendable
+    open_editor
+    fill_in "campaign_subject", with: "Typed subject"
+    click_on "campaign overview"
+    # In line, as when no worker has got to it yet.
+    adapter = SendCampaignJob.queue_adapter
+    SendCampaignJob.queue_adapter = ActiveJob::QueueAdapters::TestAdapter.new
     confirm { click_on "Send to 1 subscriber" }
     assert_text "Campaign queued for sending."
+    assert_kept "Typed subject"
+    click_on "Back to draft"
+    assert_text "This campaign is a draft again."
+    click_on "Edit campaign"
+    assert_text KEPT
+    assert_field "campaign_subject", with: "Typed subject"
+
+    # Now the job runs, with a stand-in for Amazon.
+    SendCampaignJob.queue_adapter = adapter
+    click_on "campaign overview"
+    confirm { click_on "Send to 1 subscriber" }
+    assert_text "Campaign queued for sending."
+    assert_equal "sent", @campaign.reload.status
     assert_nothing_kept
+  ensure
+    SendCampaignJob.queue_adapter = adapter if adapter
   end
 
   test "deleting the campaign drops the text" do
@@ -270,6 +292,12 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
   end
 
   private
+
+  def sendable
+    @team.subscribers.create!(email: "reader@example.com", external_id: "reader", subscribed: true)
+    @template.update!(mjml_body: "<mjml><mj-body><mj-section><mj-column><mj-text>{{body}}#{EMAIL_FOOTER_MJML}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    @campaign.update!(sender_address: @sender)
+  end
 
   def open_editor
     visit account_campaign_path(@campaign)

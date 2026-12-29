@@ -10,7 +10,7 @@ import { read, write, forget, forgetAll } from "../unsaved_campaigns"
 //           offered in a notice and never put over the saved version by itself.
 //
 // UnsavedCampaignHelper#unsaved_campaign_data has the values, and
-// ForgetUnsavedCampaignController removes the copy after a save, send or delete.
+// ForgetUnsavedCampaignController removes the copy after a save or delete, or once it goes out.
 export default class extends Controller {
   static targets = ["draftNotice", "olderNotice"]
   static values = {
