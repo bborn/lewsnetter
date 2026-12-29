@@ -33,8 +33,11 @@ class Signups::PagesController < Signups::BaseController
   def create
     return finish if params[TRAP].present?
 
+    # Code on the owner's site can't have a stamp: it's the same for everybody,
+    # for as long as it's there. Its note says which words were read.
+    @read = Signups::Embed.words(params[:embed], @form) unless params[:stamp]
     @signup = @form.signups.new(typed)
-    @again = stamp_problem
+    @again = stamp_problem unless @read
     return render(:show, status: :unprocessable_content) if @again || !@signup.valid?(:typed)
     return busy if @form.full?
 
@@ -57,6 +60,20 @@ class Signups::PagesController < Signups::BaseController
   def style
     response.set_header("Cache-Control", "public, max-age=300")
     render plain: look.css, content_type: "text/css"
+  end
+
+  def logo
+    logo = Signups::Logo.for(@form.team)
+    return head(:not_found) unless logo
+
+    response.set_header("Cache-Control", "public, max-age=#{1.week.to_i}")
+    response.set_header("ETag", %("#{logo.version}"))
+    return head(:not_modified) if request.headers["If-None-Match"].to_s.include?(logo.version)
+
+    send_data logo.blob.download, type: logo.blob.content_type, disposition: "inline"
+  rescue ActiveStorage::FileNotFoundError
+    response.delete_header("Cache-Control")
+    head :not_found
   end
 
   def self.forward_token(form)
@@ -90,7 +107,7 @@ class Signups::PagesController < Signups::BaseController
       email: Signup.tidy(params[:email]),
       first_name: (Signup.tidy(params[:first_name]).presence if @form.ask_first_name?),
       fields: @form.questions.to_h { [it.key, it.read(sent[it.key])] }.compact,
-      wording: @form.wording,
+      wording: @read || @form.wording,
       source_host: source_host,
       ip: client_ip,
       user_agent: request.user_agent.to_s.scrub("").first(300),
@@ -110,7 +127,10 @@ class Signups::PagesController < Signups::BaseController
   # presses the button again at once would be too fast each time.
   def stamp
     return params[:stamp] if @stamp_holds
-    stamp_verifier.generate([@form.id, words_digest, Time.current.to_i], expires_in: STAMP_LASTS)
+    # Somebody who comes from pasted code has filled it in already, and only has
+    # something to put right.
+    made_at = @read ? TOO_FAST.ago : Time.current
+    stamp_verifier.generate([@form.id, words_digest, made_at.to_i], expires_in: STAMP_LASTS)
   end
 
   def stamp_problem

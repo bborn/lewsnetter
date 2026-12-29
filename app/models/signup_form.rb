@@ -88,6 +88,9 @@ class SignupForm < ApplicationRecord
   # Takes sign-ups now.
   def open? = published? && team.signup_forms_enabled? && address_problem.nil?
 
+  # Who the pages and the email are from.
+  def brand_name = team.brand_kit&.name || team.name
+
   def url = "https://#{host}/f/#{slug}"
 
   # The team's link host, unless that is another team's by now.
@@ -126,6 +129,13 @@ class SignupForm < ApplicationRecord
 
   # The team took its link host away while the form was on the web.
   def close_without_address! = (close_by_itself(NO_LINK_HOST) if published? && address_problem)
+
+  # What to do before the page can be on the web, nil when it has its place.
+  def address_problem
+    return unless needs_own_address? && host == UnsubscribeUrlHelper.host_for(team: nil)
+
+    "The page needs a web address of your own, like email.example.com. Add it as your link host."
+  end
 
   # Not once somebody has signed up: it holds what they agreed to.
   def deletable? = !published? && signups.none?
@@ -243,12 +253,6 @@ class SignupForm < ApplicationRecord
     team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
       SignupFormMailer.public_send(what, self, user, *details).deliver_later
     end
-  end
-
-  def address_problem
-    return unless needs_own_address? && host == UnsubscribeUrlHelper.host_for(team: nil)
-
-    "The page needs a web address of your own, like email.example.com. Add it as your link host."
   end
 
   def sending_problem

@@ -1,6 +1,7 @@
 * { box-sizing: border-box }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 56px 16px 28px; background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--body-font); -webkit-text-size-adjust: 100% }
-.name { margin: 0 0 26px; color: var(--primary); font: var(--heading-weight) 21px/1.2 var(--heading-font); text-align: center; overflow-wrap: anywhere }
+.name { margin: 0 0 26px; color: var(--name); font: var(--heading-weight) 21px/1.2 var(--heading-font); text-align: center; overflow-wrap: anywhere }
+body > .name img { display: block; max-width: 100%; height: auto; max-height: 120px; object-fit: contain; margin: 0 auto }
 main { width: 100%; max-width: 480px; padding: 36px 36px 30px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere }
 main.note { padding: 40px 36px; text-align: center }
 h1 { margin: 0 0 10px; font: var(--heading-weight) 30px/1.2 var(--heading-font); letter-spacing: -.005em; text-wrap: balance }
@@ -9,7 +10,7 @@ main.note > :last-child { margin-bottom: 0 }
 form { margin: 20px 0 0 }
 label, legend { display: block; margin: 0 0 5px; padding: 0; font-size: 13px; font-weight: 700 }
 label span, legend span { color: var(--quiet); font-weight: 400 }
-input, select, textarea { display: block; width: 100%; margin: 0 0 14px; padding: 11px 12px; border: 1px solid var(--field); border-radius: var(--radius); background: #fff; color: #18181b; font: 16px/1.3 var(--body-font) }
+input, select, textarea { display: block; width: 100%; margin: 0 0 14px; padding: 11px 12px; border: 1px solid var(--field); border-radius: var(--field-radius); background: #fff; color: #18181b; font: 16px/1.3 var(--body-font) }
 textarea { resize: vertical }
 fieldset { margin: 0 0 14px; padding: 0; border: 0; min-width: 0 }
 .pick { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; font-size: 16px; font-weight: 400; line-height: 1.4 }
@@ -19,14 +20,14 @@ fieldset .pick { margin: 0; padding: 5px 0 }
 input::placeholder { color: #71717a; opacity: 1 }
 input[aria-invalid], select[aria-invalid], textarea[aria-invalid] { margin-bottom: 6px; border-color: var(--problem) }
 button { display: block; width: 100%; padding: 13px 24px; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--on-primary); font: 700 16px/1.25 var(--body-font); cursor: pointer }
-input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px }
-a { color: var(--primary) }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
+a { color: var(--link) }
 .small { margin: 12px 0 0; color: var(--quiet); font-size: 13px }
 .problem { margin: 0 0 14px; color: var(--problem); font-size: 14px }
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden }
-footer { margin-top: auto; padding-top: 28px; color: var(--quiet); font-size: 12px; text-align: center; overflow-wrap: anywhere }
+footer { margin-top: auto; padding-top: 28px; color: var(--canvas-quiet); font-size: 12px; text-align: center; overflow-wrap: anywhere }
 footer p { margin: 0 }
-footer a { color: var(--quiet) }
+footer a { color: var(--canvas-quiet) }
 @media (max-width: 520px) {
   body { padding-top: 28px }
   main { padding: 26px 20px 22px }

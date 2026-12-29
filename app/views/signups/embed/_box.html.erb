@@ -1,0 +1,2 @@
+<%# locals: (embed:, label:, name:, type: "text", required: false, autocomplete: nil, maxlength: nil, placeholder: nil) -%>
+<%= tag.label style: embed.style(:label) do %><%= label %><%= tag.span(" (optional)", style: embed.style(:optional)) unless required %> <%= tag.input type: type, name: name, required: required, autocomplete: autocomplete, maxlength: maxlength, placeholder: placeholder, style: embed.style(:box) %><% end %>

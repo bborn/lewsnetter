@@ -43,6 +43,7 @@ told what to fix.
 |---|---|
 | `GET /f/:slug` | The form |
 | `POST /f/:slug` | Saves the sign-up, starts `SignupJob`, goes to `/sent` |
+| `GET /f/:slug/logo` | The brand kit's logo |
 | `GET /f/:slug/sent` | "Check your email" |
 | `GET /f/:slug/welcome` | "You're in", or on to the owner's own page |
 | `GET /confirm/:token` | Asks "add this address?" |
@@ -54,6 +55,44 @@ They're served on the team's link host: its own, its name under
 `CUSTOMER_DOMAIN`, or the app's host if there is neither. A link
 host has only the forms of the team that owns it. No page sets a cookie or runs
 a script. A slug is never used for a second form.
+
+The pages have the look of the team's brand kit: its name, logo, colors, fonts
+and buttons. Only checked values get in (`Signups::Look`), and a color that
+couldn't be read is replaced by another of the kit's. The logo is served from
+the form's own address (`GET /f/:slug/logo`), because the pages load nothing from
+elsewhere. One that wasn't uploaded in Lewsnetter, or can't be seen on the
+kit's background, is left out and the name is there instead.
+
+## On the team's own site
+
+The setup page has code to paste (`Signups::Embed`), and `signup_forms_get` returns
+it as `embed_code`. **Card** has the brand kit's look written into every tag.
+**Plain** takes the site's fonts and boxes. It is a plain HTML form that posts to
+the form's address and opens our page in a new tab, where the visitor reads
+"Check your email" or what is missing.
+
+Site builders change what people paste, so the code has no script, no `<style>`,
+no ids, no `{ }` and loads nothing. Required questions are required without
+scripts. A browser can't check "choose at least one" by itself, so our page
+asks for that.
+
+| Site | Where | Good to know |
+|---|---|---|
+| Plain HTML | Anywhere in the page | A `form-action` policy on the site has to allow the form's address |
+| Squarespace | Code block, set to HTML | |
+| WordPress | Custom HTML block | WordPress takes forms out for people who may not post unfiltered HTML, and on the free WordPress.com plan. Link to the page instead |
+| Shopify | Custom Liquid section or block | |
+| Wix | Embed Code → Embed HTML | Shown in a frame, so the box has to be high enough |
+| Webflow | Code Embed element | Up to 50,000 characters. Not inside a Webflow form |
+
+Code that was pasted before a change keeps working. It carries a signed note with the
+words that were on it, and those are saved with the sign-up as what the person
+agreed to. New questions and words show up once the code is pasted again. If the
+team changes its link host, the code has to be pasted again too.
+
+The page has a stamp that turns away a form sent within 2 seconds. Pasted code
+is the same for every visitor and can't have one. The hidden field, the limits
+below and the confirmation email work the same for both.
 
 ## One answer for every address
 

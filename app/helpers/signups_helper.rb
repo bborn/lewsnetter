@@ -7,9 +7,16 @@ module SignupsHelper
 
   def signup_lines(text) = safe_join(text.split(/\r?\n/), tag.br)
 
+  # The picture, or nil for the name.
+  def signup_logo(form, preview: false)
+    return unless (logo = Signups::Logo.for(form.team))
+
+    tag.img src: preview ? logo.preview_path : "/f/#{form.slug}/logo?v=#{logo.version}", alt: form.brand_name, width: logo.width
+  end
+
   # Who is behind the form, with their postal address.
   def signup_sender(form)
-    [form.team.name, PostalAddress.one_line(form.team.ses_configuration&.physical_postal_address)].compact_blank.join(" · ")
+    [form.brand_name, PostalAddress.one_line(form.team.ses_configuration&.physical_postal_address)].compact_blank.join(" · ")
   end
 
   # The website of the app, for "Sent with".

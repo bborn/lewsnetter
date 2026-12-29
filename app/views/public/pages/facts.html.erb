@@ -27,7 +27,7 @@
     <ul>
       <li>Campaigns written in Markdown, wrapped in MJML email templates, personalised with Liquid.</li>
       <li>A visual segment builder over subscriber and company attributes, with a live match count. Segments can also be SQL conditions, which can filter on events.</li>
-      <li>Signup forms, each with a page of its own, up to 10 questions and a confirmation email.</li>
+      <li>Signup forms, each with <%= AllowedHosts.customer_domain ? "a page of its own" : "a page on your own web address" %>, code for your own site, up to 10 questions and a confirmation email.</li>
       <li>Automated sequences of several emails, switched on per team.</li>
       <li>Open and click tracking that reports link scanners and automated opens separately from people.</li>
       <li>Bounce and complaint handling from Amazon SES, and a suppression list for each team.</li>

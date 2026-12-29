@@ -89,3 +89,21 @@ export function buttonOn(brand, bg, {fill, variant}) {
   if (fill !== "on" && !isDark(roleHex(brand, fill))) fill = roleHex(brand, fill)
   return {fill, label: textOn(brand, fill)}
 }
+
+// How a sign-up form looks, on its page and in the code for the owner's site.
+// Everything in it can be read, whatever colors the kit has. A form has no dark
+// mode, and its boxes are always white.
+export function formStyle(brand) {
+  const {paper, canvas, line} = brand.colors, on = (role) => roleHex(brand, role)
+  const ink = on(textOn(brand, "paper")), button = buttonOn(brand, "paper", {})
+  const seen = (hex, need, ...papers) => papers.every((p) => contrast(hex, p) >= need)
+  return {
+    primary: on(button.fill), on_primary: on(button.label),
+    ink, quiet: on(quietOn(brand, "paper")), link: on(linkOn(brand, "paper")), paper, line, canvas, canvas_tone: isDark(canvas) ? "dark" : "light",
+    name: on(linkOn(brand, "canvas")), canvas_quiet: on(quietOn(brand, "canvas")),
+    field: toward(line, isDark(paper) ? "#ffffff" : "#000000", (hex) => seen(hex, 3, paper)),
+    problem: ["#be123c", "#fda4af"].find((hex) => seen(hex, 4.5, paper)) || ink,
+    heading_font: fontStack(brand.fonts.heading), body_font: fontStack(brand.fonts.body), heading_weight: brand.headingWeight,
+    radius: `${Math.min(brand.button.radius, 24)}px`, field_radius: `${Math.min(brand.button.radius, 10)}px`
+  }
+}

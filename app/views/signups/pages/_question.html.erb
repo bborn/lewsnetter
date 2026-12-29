@@ -16,7 +16,7 @@
     <span class="words"><%= question.label %></span>
   </label>
 <% when "choose_several", "choose_one" %>
-  <% if question.kind == "choose_one" && question.choices.size > 5 %>
+  <% if question.menu? %>
     <label for="<%= id %>"><%= question.label %> <%= optional %></label>
     <%= tag.select id: id, name: name, required: question.required?, aria: aria do %>
       <option value="">Choose one</option>

@@ -175,6 +175,37 @@
               <% end %>
             </p>
           </div>
+          <div data-signup-form-target="codes">
+            <div class="<%= lbl %>" id="embed-label">Add it to your own site</div>
+            <% if form.address_problem %>
+            <p class="<%= help %>">The code is here as soon as you've added your link host.</p>
+            <% else %>
+            <% Signups::Embed::STYLES.each do |style| %>
+              <div data-controller="clipboard" data-code="<%= style %>" <%= "hidden" unless style == "card" %>>
+                <div class="flex justify-between items-center gap-2 mb-2">
+                  <div class="<%= seg %>" role="group" aria-labelledby="embed-label">
+                    <% {"card" => "Card", "plain" => "Plain"}.each do |other, text| %>
+                      <button type="button" data-action="signup-form#code" data-signup-form-name-param="<%= other %>" aria-pressed="<%= other == style %>" class="<%= segment %>"><%= text %></button>
+                    <% end %>
+                  </div>
+                  <button type="button" data-clipboard-target="button" data-action="clipboard#copy" class="button-secondary shrink-0">Copy code</button>
+                </div>
+                <pre data-clipboard-target="source" tabindex="0" role="region" aria-label="Code for your site" class="max-h-48 overflow-auto px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all text-zinc-700 dark:text-zinc-300"><%= Signups::Embed.new(form, style).html %></pre>
+              </div>
+            <% end %>
+            <p class="<%= help %>">Card has your brand's look. Plain takes the fonts of your site. If you change the questions, the words or your brand, save the form and paste the code again. Old code keeps working, unless you change your link host.</p>
+            <details class="<%= help %>">
+              <summary class="cursor-pointer text-orange-700 dark:text-orange-400">Where do I paste it?</summary>
+              <ul class="mt-2 space-y-1 list-disc pl-5">
+                <li><b>Squarespace:</b> a Code block, set to HTML.</li>
+                <li><b>WordPress:</b> a Custom HTML block. On the free WordPress.com plan, forms are taken out, so link to the page address instead.</li>
+                <li><b>Shopify:</b> a Custom Liquid section or block.</li>
+                <li><b>Wix:</b> Embed Code, then Embed HTML. Make the box high enough for the whole form.</li>
+                <li><b>Webflow:</b> a Code Embed element, but not inside a Webflow form.</li>
+              </ul>
+            </details>
+            <% end %>
+          </div>
           <div>
             <%= f.label :name, "Name of the form", class: lbl %>
             <%= f.text_field :name, required: true, maxlength: 120, class: input %>
