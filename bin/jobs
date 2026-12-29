@@ -3,4 +3,8 @@
 require_relative "../config/environment"
 require "solid_queue/cli"
 
+# Tidies up memory before the workers are forked, so they share more of it. That
+# saves about as much as the second worker in config/queue.yml costs.
+Process.warmup
+
 SolidQueue::Cli.start(ARGV)

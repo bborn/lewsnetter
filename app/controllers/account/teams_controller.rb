@@ -5,9 +5,14 @@ class Account::TeamsController < Account::ApplicationController
   # delete (restrict_with_error, throw :abort) still reported success.
   def destroy
     respond_to do |format|
-      raise RemovingLastTeamException if current_user.one_team?
+      # A team that's on its way out doesn't count as another team.
+      raise RemovingLastTeamException if (current_user.teams.to_a - [@team]).all?(&:deleting?)
 
-      if @team.destroy
+      if @team.delete_later?
+        @team.delete_later
+        format.html { redirect_to account_teams_url, notice: t("account.teams.deletion.in_progress") }
+        format.json { render json: {message: t("account.teams.deletion.in_progress")}, status: :accepted }
+      elsif @team.destroy
         format.html { redirect_to account_teams_url, notice: t("account.teams.notifications.destroyed") }
         format.json { head :no_content }
       else
