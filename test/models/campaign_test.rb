@@ -552,4 +552,34 @@ class CampaignTest < ActiveSupport::TestCase
 
     assert_equal "News", @campaign.label_string
   end
+  test "editing what a scheduled campaign sends puts it back to draft" do
+    team = @campaign.team
+    other_segment = team.segments.create!(name: "Other", definition: {"predicate" => "subscribed = 1"})
+    changes = {
+      subject: "Changed", body_markdown: "Changed body", preheader: "Changed pre",
+      segment_id: other_segment.id
+    }
+    changes.each do |attr, value|
+      campaign = team.campaigns.create!(subject: "Approved", body_markdown: "Approved body", status: "scheduled", scheduled_for: 1.day.from_now)
+      campaign.update!(attr => value)
+      campaign.reload
+      assert_equal "draft", campaign.status, attr.to_s
+      assert_nil campaign.scheduled_for, attr.to_s
+      assert campaign.unscheduled_reason.present?, attr.to_s
+    end
+  end
+
+  test "changing only the time of a scheduled campaign keeps it scheduled" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+    later = 2.days.from_now.change(usec: 0)
+    campaign.update!(scheduled_for: later)
+    assert_equal "scheduled", campaign.reload.status
+    assert_equal later, campaign.scheduled_for
+  end
+
+  test "sending a scheduled campaign with edits in the same save is not reverted" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+    campaign.update!(subject: "Edited", status: "sending")
+    assert_equal "sending", campaign.reload.status
+  end
 end

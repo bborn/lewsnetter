@@ -84,6 +84,25 @@ module Mcp
           end
         end
 
+        test "editing a scheduled campaign puts it back to draft and clears the time" do
+          campaign = @team.campaigns.create!(subject: "Approved", body_markdown: "Approved body", status: "scheduled", scheduled_for: 1.day.from_now)
+
+          result = Update.new.invoke(arguments: {"id" => campaign.id, "body_markdown" => "Edited"}, context: @ctx)
+
+          campaign.reload
+          assert_equal "draft", campaign.status
+          assert_nil campaign.scheduled_for
+          assert_equal "draft", result[:campaign][:status]
+        end
+
+        test "changing only scheduled_for keeps a scheduled campaign scheduled" do
+          campaign = @team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.day.from_now)
+
+          Update.new.invoke(arguments: {"id" => campaign.id, "scheduled_for" => 3.days.from_now.iso8601}, context: @ctx)
+
+          assert_equal "scheduled", campaign.reload.status
+        end
+
         test "rejects a scheduled_for that isn't a datetime as invalid arguments" do
           tool = Update.new
           ["not-a-date", ""].each do |value|
