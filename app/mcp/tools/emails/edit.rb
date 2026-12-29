@@ -68,7 +68,7 @@ module Mcp
         def changed_meanwhile(campaign)
           {
             saved: false,
-            error: "Someone changed this email after you read it, so nothing was saved. This is the email now. Make your edit again on top of it, and keep what they wrote.",
+            error: "This email changed after you read it, so nothing was saved. This is the email now. Make your edit again on top of it, and keep what they wrote.",
             email: email(campaign)
           }
         end

@@ -3,7 +3,9 @@
 # when present, otherwise by email. Per-row validation errors are captured
 # in the import's errors_log rather than aborting the run. Progress is
 # flushed to the import record every PROGRESS_INTERVAL rows so the UI can
-# show live counts.
+# show live counts. When the app is stopping, the job saves where it is, puts
+# itself back on the queue and ends, and the next run carries on from there. An
+# import whose worker was killed doesn't run again (InterruptedImportsJob).
 #
 # Subscribers::ImportFormat knows the columns and statuses, of our own files
 # and of other tools' exports. Any other column is folded into the
@@ -39,57 +41,81 @@ class ImportSubscribersJob < ApplicationJob
       return
     end
 
-    import.update_columns(status: "processing", started_at: Time.current,
-      processed: 0, created_count: 0, updated_count: 0, error_count: 0,
-      not_subscribed_count: 0, errors_log: [], unknown_statuses: {})
+    unless import.processing?
+      import.update_columns(status: "processing", started_at: Time.current,
+        processed: 0, created_count: 0, updated_count: 0, error_count: 0,
+        not_subscribed_count: 0, errors_log: [], unknown_statuses: {})
+    end
 
-    created = 0
-    updated = 0
-    errors = 0
+    # A worker thread that is replaced while the app runs on leaves this set for
+    # good (SendCampaignJob). Coming back again and again would never end.
+    @ignore_stopping = queue_adapter.stopping?
+    already_done = import.processed
     processed = 0
-    not_subscribed = 0
-    errors_log = []
-    unknown_statuses = Hash.new(0)
+    created = import.created_count
+    updated = import.updated_count
+    errors = import.error_count
+    not_subscribed = import.not_subscribed_count
+    errors_log = import.errors_log
+    unknown_statuses = Hash.new(0).merge(import.unknown_statuses)
     problem = nil
 
-    import.csv.open do |tempfile|
-      format = read_format(tempfile.path, import.csv.filename.to_s)
-      problem = problem_with(format)
-      next if problem
+    stopped = catch(:stopping) do
+      import.csv.open do |tempfile|
+        format = read_format(tempfile.path, import.csv.filename.to_s)
+        problem = problem_with(format)
+        next if problem
 
-      format.each_chunk(tempfile.path, CHUNK_SIZE) do |chunk|
-        chunk.each do |row|
-          processed += 1
-          result = upsert_row(import.team, row, format)
-          not_subscribed += 1 if result[:not_subscribed]
-          result[:unknown].to_a.each do |value|
-            value = value.truncate(60)
-            unknown_statuses[value] += 1 if unknown_statuses.key?(value) || unknown_statuses.size < MAX_UNKNOWN_STATUSES
-          end
+        format.each_chunk(tempfile.path, CHUNK_SIZE) do |chunk|
+          # The last row of a chunk has saved its counts.
+          throw :stopping, true if stopping?
+          chunk.each do |row|
+            processed += 1
+            next if processed <= already_done
 
-          case result[:outcome]
-          when :created then created += 1
-          when :updated then updated += 1
-          when :error
-            errors += 1
-            if errors_log.size < MAX_ERRORS_LOGGED
-              errors_log << {row: processed, email: result[:email], errors: result[:errors]}
+            stopping = false
+            # A row and the count that includes it are saved together, or neither is.
+            import.transaction do
+              result = upsert_row(import.team, row, format)
+              not_subscribed += 1 if result[:not_subscribed]
+              result[:unknown].to_a.each do |value|
+                value = value.truncate(60)
+                unknown_statuses[value] += 1 if unknown_statuses.key?(value) || unknown_statuses.size < MAX_UNKNOWN_STATUSES
+              end
+
+              case result[:outcome]
+              when :created then created += 1
+              when :updated then updated += 1
+              when :error
+                errors += 1
+                if errors_log.size < MAX_ERRORS_LOGGED
+                  errors_log << {row: processed, email: result[:email], errors: result[:errors]}
+                end
+              end
+
+              stopping = stopping?
+              if (processed % PROGRESS_INTERVAL).zero? || stopping
+                import.update_columns(
+                  processed: processed,
+                  created_count: created,
+                  updated_count: updated,
+                  error_count: errors,
+                  not_subscribed_count: not_subscribed,
+                  errors_log: errors_log,
+                  unknown_statuses: unknown_statuses
+                )
+              end
             end
-          end
-
-          if (processed % PROGRESS_INTERVAL).zero?
-            import.update_columns(
-              processed: processed,
-              created_count: created,
-              updated_count: updated,
-              error_count: errors,
-              not_subscribed_count: not_subscribed,
-              errors_log: errors_log
-            )
+            throw :stopping, true if stopping
           end
         end
       end
+      false
     end
+
+    # The worker is killed a few seconds from now, and a killed job isn't run
+    # again. So end here, and carry on when the app is back.
+    return retry_job(wait: 5.seconds) if stopped
 
     if problem
       import.update_columns(status: "failed", notes: problem, finished_at: Time.current)
@@ -121,10 +147,15 @@ class ImportSubscribersJob < ApplicationJob
 
   private
 
+  def stopping? = !@ignore_stopping && queue_adapter.stopping?
+
   # Reads the whole file once, before anyone is changed.
   def read_format(path, filename)
     format = Subscribers::ImportFormat.of(path, filename: filename)
-    format.each_chunk(path, CHUNK_SIZE) { |chunk| chunk.each { |row| format.survey(row) } }
+    format.each_chunk(path, CHUNK_SIZE) do |chunk|
+      throw :stopping, true if stopping?
+      chunk.each { |row| format.survey(row) }
+    end
     format
   end
 
@@ -174,7 +205,7 @@ class ImportSubscribersJob < ApplicationJob
     # Existing custom_attributes are preserved and merged.
     subscriber.custom_attributes = (subscriber.custom_attributes || {}).merge(format.custom_attributes(row))
 
-    saved = subscriber.transaction do
+    saved = subscriber.transaction(requires_new: true) do
       if format.ours? && !was_new && same_status?(team, subscriber, verdict)
         subscriber.save
       elsif verdict.status.in?(%i[unsubscribed bounced complained])

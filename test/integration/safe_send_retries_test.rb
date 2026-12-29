@@ -679,7 +679,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
       raise ActiveRecord::StatementTimeout, "locked" if changes[:status] == "sent" && (tries += 1) == 1
       original.call(**changes)
     end
-    replacing(Delivery, :update_columns, with: lost_id) do
+    replacing(Delivery, :save_answer!, with: lost_id) do
       replacing(Campaign, :update!, with: busy_once) { SendCampaignJob.perform_now(c.id) }
     end
     assert_equal [2, "sent", 2, 1], [tries, c.reload.status, *c.stats.values_at("sent", "failed")]
@@ -706,16 +706,16 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
       end
     end
     c = campaign
-    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    replacing(Delivery, :save_answer!, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
     ses { |email, _| "MessageRejected" if email == "c@example.com" }
-    replacing(Delivery, :update_columns, with: busy_for.call(%w[c])) { SendCampaignJob.perform_now(c.id, resume: true) }
+    replacing(Delivery, :save_answer!, with: busy_for.call(%w[c])) { SendCampaignJob.perform_now(c.id, resume: true) }
     assert_equal [["a", "failed", "unknown"], ["b", "sent", nil], ["c", "failed", "unknown"]], rows(c)
     assert_equal ["sent", 1, 2], [c.reload.status, *c.stats.values_at("sent", "failed")]
 
     # The same, but the second run saves everything.
     ses { |email, _| TOO_FAST if email == "b@example.com" }
     c = campaign
-    replacing(Delivery, :update_columns, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
+    replacing(Delivery, :save_answer!, with: busy_for.call(%w[a])) { SendCampaignJob.perform_now(c.id) }
     assert_equal 1, c.reload.stats["sent"]
     ses
     SendCampaignJob.perform_now(c.id, resume: true)

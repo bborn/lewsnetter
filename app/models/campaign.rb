@@ -453,6 +453,14 @@ class Campaign < ApplicationRecord
     end
   end
 
+  # How many emails the send counted, for a list. SES can confirm some of the
+  # failed ones later, so only then are the rows counted too.
+  def sent_count
+    counted = stats["sent"] if stats.is_a?(Hash)
+    return counted unless counted.is_a?(Integer) && stats["failed"].to_i.positive?
+    [counted, deliveries.sent.count].max
+  end
+
   # Aggregated per-recipient stats sourced from the Delivery table. This is
   # what the campaign show page renders into its stats card and what an
   # external dashboard or webhook payload should reach for. The previous

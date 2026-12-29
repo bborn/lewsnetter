@@ -31,6 +31,13 @@ class Delivery < ApplicationRecord
   NOT_REACHED = "The send ended before this email could go out."
   INTERRUPTED = "The send was interrupted, so we can't tell whether this email went out."
 
+  # SesSender puts the row's id on each email as a message tag. SES repeats it
+  # in every event, which is how an event finds a row that never got its
+  # message id.
+  SES_TAG = "delivery"
+  # Longer than the AWS library waits for an answer.
+  HANDING_OVER = 90.seconds
+
   # 🚅 add attribute accessors above.
 
   belongs_to :campaign
@@ -108,6 +115,30 @@ class Delivery < ApplicationRecord
     won == 1
   end
 
+  # SES never answered for this email, but an event about it proves it was
+  # accepted. Returns :confirmed when the row now has the message id (or had
+  # it), and :handing_over when SesSender may still be waiting for the answer,
+  # and then this changes nothing. Nil for any other row.
+  def confirm_sent!(message_id)
+    with_lock do
+      if ses_message_id.present?
+        (ses_message_id == message_id) ? :confirmed : nil
+      elsif status == "sending" && updated_at > HANDING_OVER.ago
+        :handing_over
+      elsif status == "sending" || unconfirmed?
+        update!(ses_message_id: message_id, status: "sent", sent_at: created_at, failure_kind: nil, error_message: nil)
+        note_contact!
+        :confirmed
+      end
+    end
+  end
+
+  # What SES answered. A row that has a message id got it from an SES event,
+  # which knows more, and stays as it is.
+  def save_answer!(attributes)
+    self.class.where(id: id, ses_message_id: nil).update_all(attributes.merge(updated_at: Time.current))
+  end
+
   def unconfirmed? = failed? && failure_kind == "unknown"
 
   def opened?
@@ -175,17 +206,37 @@ class Delivery < ApplicationRecord
     Rails.application.message_verifier(:delivery_click).generate(payload)
   end
 
-  def mark_delivered!
+  def mark_delivered!(at: Time.current)
     with_lock do
-      self.delivered_at ||= Time.current
+      self.delivered_at ||= at
       self.status = "delivered" if status == "sent"
       save! if changed?
     end
   end
 
+  def mark_bounced!(type:, subtype:, at: Time.current)
+    update!(status: "bounced", bounced_at: bounced_at || at, bounce_type: type, bounce_subtype: subtype)
+  end
+
+  def mark_complained!(at: Time.current)
+    update!(status: "complained", complained_at: complained_at || at)
+  end
+
+  def mark_rejected!(reason:)
+    update!(status: "failed", failure_kind: "refused", error_message: "rejected: #{reason}")
+  end
+
   # 🚅 add methods above.
 
   private
+
+  # What the send does for everyone SES took. It may have done so for this
+  # person too, if only the row couldn't be saved.
+  def note_contact!
+    Subscriber.where(id: subscriber_id).where("last_contacted_at IS NULL OR last_contacted_at < ?", created_at)
+      .update_all(["last_contacted_at = ?, times_contacted = COALESCE(times_contacted, 0) + 1", created_at])
+    subscriber.add_tag!(sequence_step.sent_tag) if sequence_step&.sent_tag
+  end
 
   def tag_sequence_step
     return if sequence_step_id.present? || campaign.nil?

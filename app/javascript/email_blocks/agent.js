@@ -2,7 +2,7 @@
 // with friendlier positions and stricter limits, and gets told exactly what was
 // wrong when one is refused. No model and no network in here: the MCP tools and
 // the in-app agent both come through this file.
-import {apply, find, merge, walk, InvalidEdit} from "./document.js"
+import {apply, find, merge, same, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
 import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
@@ -33,20 +33,29 @@ export function edit(doc, ops, kit) {
     touched.add(op.block?.id || op.id || op.op)
   })
   if (hasFooter(doc) && !hasFooter(next)) throw bad("footer", "must stay. It holds the address and the unsubscribe link, which the law requires")
+  if (same(doc, next)) throw bad("ops", "change nothing: the email already is like this. Make the change that was asked for, or say why the email is fine as it is")
   return {doc: next, touched: [...touched], removed: removed(doc, next)}
 }
 
 // What the person wrote that isn't anywhere in the email after an edit, piece by
 // piece, so an agent can't drop it without noticing. A piece that was reworded
-// a little, or moved, isn't in here. One that lost a number always is.
+// a little, or moved, isn't in here. One that lost a number always is, and so is
+// one that lost a "not" or a "no", which turns what it says around.
 export function removed(before, after) {
-  const now = places(after).map((texts) => new Set(texts.flatMap(words))), all = new Set(now.flatMap((place) => [...place]))
-  return places(before).flat().flatMap((text) => text.split(/(?<=[.!?;:,])\s+/)).filter((piece) => {
-    const own = words(piece)
-    if (!own.length || own.some((word) => /\d/.test(word) && !all.has(word))) return own.length > 0
-    return !now.some((place) => own.filter((word) => place.has(word)).length * 2 > own.length)
+  const texts = places(after), now = texts.map((lines) => new Set(lines.flatMap(words))), all = new Set(now.flatMap((place) => [...place]))
+  const left = texts.flat().flatMap(pieces).map((piece) => ({has: new Set(words(piece)), nots: nots(piece), all: plainly(piece)}))
+  const most = (own, has) => own.filter((word) => has.has(word)).length * 2 > own.length
+  return places(before).flat().flatMap(pieces).filter((piece) => {
+    const own = words(piece), no = nots(piece)
+    if (!own.length) return no > 0 && !left.some((one) => one.all.includes(plainly(piece)))
+    if (own.some((word) => /\d/.test(word) && !all.has(word))) return true
+    if (no && !left.some((one) => one.nots >= no && most(own, one.has))) return true
+    return !now.some((place) => most(own, place))
   }).slice(0, 30).map((piece) => piece.length > 200 ? `${piece.slice(0, 199)}…` : piece)
 }
+const pieces = (text) => text.split(/(?<=[.!?;:,])\s+/)
+const plainly = (text) => ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ")} `
+const nots = (text) => (text.toLowerCase().match(/n[’']t\b|\b(?:not|no|never|none|nothing|nobody|nor|neither|without|cannot)\b/g) || []).length
 // The words that carry something: not "and", "a" or "you".
 const words = (text) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((word) => word.length > 3 || /\d/.test(word))
 // The lines of text in each part of the email: the subject and preview text,

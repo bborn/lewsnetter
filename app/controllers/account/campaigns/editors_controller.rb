@@ -11,7 +11,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
       return redirect_to [:account, @campaign], alert: "This email can't be changed in the editor#{" once it's #{@campaign.status}" if @campaign.body_blocks?}."
     end
 
-    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)))
+    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)), user: current_user)
   end
 
   # GET /account/campaigns/:id/editor/people (JSON)

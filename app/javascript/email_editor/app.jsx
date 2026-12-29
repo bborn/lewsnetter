@@ -4,15 +4,17 @@ import {bytes, CLIP} from "../email_blocks/compile.js"
 import {find} from "../email_blocks/document.js"
 import {detail, reads, tag} from "../email_blocks/markup.js"
 import {Dialog, EditorProvider, Glyph, Popover, Seg, useEditor} from "./parts.jsx"
-import {Issues, LeftPanel, RightPanel} from "./panels.jsx"
+import {Issues, LeftPanel} from "./panels.jsx"
+import {Chat} from "./agent_panel.jsx"
+import {AskLine, BoxInside} from "./ask_box.jsx"
 import {BlockBar, Overlay} from "./overlay.jsx"
 
 export const App = ({editor}) => <EditorProvider value={editor}><Shell /></EditorProvider>
 
 function Shell() {
-  const editor = useEditor(), {phone, small, sheet, dragging, toast, pop, review, conflict} = editor.state
-  return <div className={`editor${phone ? " phone" : ""}`} data-sheet={small ? sheet || "" : ""}>
-    <Top /><LeftPanel /><Stage /><RightPanel />{small && <Dock />}
+  const editor = useEditor(), {phone, small, chat, sheet, dragging, toast, pop, review, conflict} = editor.state
+  return <div className={`editor${phone ? " phone" : ""}${chat && !small ? " chatting" : ""}`} data-sheet={small ? sheet || "" : ""}>
+    <Top /><LeftPanel /><Stage />{(small ? sheet === "chat" : chat) && <Chat />}{small && sheet === "box" && <aside className="box-sheet" aria-label="Change this block"><BoxInside /></aside>}{small && <Dock />}
     {dragging?.label && <div className="drag-label" style={{transform: `translate(${dragging.x + 12}px,${dragging.y + 8}px)`}}>{dragging.label}</div>}
     <div className={toast ? "toast on" : "toast"} role="status">{toast?.text}{toast?.action && <button type="button" onClick={() => { editor.update({toast: null}); toast.run() }}>{toast.action}</button>}</div>
     {pop && <Pop key={pop.kind + pop.index} />}
@@ -37,6 +39,8 @@ function Top() {
       <button type="button" className="btn ghost" disabled={!history.canUndo} title="Undo (Ctrl or Cmd Z)" onClick={() => editor.step("undo")}>Undo</button>
       <button type="button" className="btn ghost" disabled={!history.canRedo} title="Redo (Ctrl or Cmd Shift Z)" onClick={() => editor.step("redo")}>Redo</button>
       {small && <button type="button" className="btn ghost" onClick={() => editor.view({dark: !dark})}>{dark ? "Light" : "Dark"}</button>}
+      {!small && <button type="button" className="btn ghost" aria-pressed={state.left === "versions"} onClick={() => editor.openPanel("versions")}>Versions</button>}
+      {!small && <button type="button" className="btn" aria-pressed={state.chat} onClick={() => state.chat ? editor.closeChat() : editor.openChat({focus: true})}>Agent</button>}
       <button type="button" className="btn primary" onClick={() => editor.update({review: true, pop: null})}>Review{stops.length > 0 && <span className="count" aria-label={`, ${stops.length} to fix`}>{stops.length}</span>}</button>
     </div>
   </header>
@@ -87,7 +91,7 @@ function MetaRow() {
 
 function Envelope() {
   const editor = useEditor(), {meta} = editor.doc, {from} = editor.page, subject = useRef(null)
-  const field = (key, label, hint, ref) => <input ref={ref} aria-label={label} value={meta[key] || ""} placeholder={hint} spellCheck onFocus={() => editor.select(null)} onChange={(e) => editor.setMeta(key, e.target.value)} />
+  const field = (key, label, hint, ref) => <input ref={ref} aria-label={label} value={meta[key] || ""} placeholder={hint} spellCheck onFocus={() => editor.aboutLine(key)} onChange={(e) => editor.setMeta(key, e.target.value)} />
   const personalize = (e) => {
     const el = subject.current, at = el.selectionStart ?? el.value.length
     editor.openPop("tags", e.currentTarget, {onInsert: ({name, fallback}) => {
@@ -95,10 +99,12 @@ function Envelope() {
       editor.setMeta("subject", el.value.slice(0, at) + t + el.value.slice(at)); el.focus(); setTimeout(() => el.setSelectionRange(to, to))
     }})
   }
+  const {line, small} = editor.state
   return <div className="env">
     <div><span>From</span><span>{from || <a href={editor.urls.audience} onClick={(e) => { e.preventDefault(); editor.leave(editor.urls.audience) }}>Choose a sender</a>}</span></div>
     <div><span aria-hidden="true">Subject</span>{field("subject", "Subject", "What is this email about?", subject)}<button type="button" className="link quiet" aria-haspopup="dialog" aria-label="Personalize the subject" onClick={personalize}>Personalize</button></div>
     <div><span aria-hidden="true">Preview text</span>{field("preheader", "Preview text", "The line after the subject in the inbox")}</div>
+    {line && !small && editor.page.agent.ready && <div className="ask-box line"><AskLine key={line} label={`Ask the agent about the ${line === "subject" ? "subject" : "preview text"}`} /></div>}
   </div>
 }
 
@@ -106,11 +112,11 @@ function Envelope() {
 
 function Dock() {
   const editor = useEditor(), {selected, sheet, issues, left} = editor.state
-  const open = sheet === "checks" ? "checks" : sheet && sheet !== "design" ? left : null
-  const pick = (k, panel) => () => editor.update(open === k ? {sheet: null} : {sheet: k === "checks" ? "checks" : "add", ...panel})
+  const open = sheet === "chat" ? "agent" : sheet === "panel" ? left : null
+  const pick = (k) => () => open === k ? editor.update({sheet: null}) : k === "agent" ? editor.openChat() : editor.openPanel(k)
   return <nav className="dock" aria-label="Tools">{selected && <BlockBar />}<div className="dock-row">
-    {[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k, {left: k})}>{label}</button>)}
-    <button type="button" aria-pressed={open === "checks"} onClick={pick("checks", {right: "checks"})}>{issues.length ? `Checks ${issues.length}` : "Checks"}</button></div></nav>
+    {[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k)}>{label}</button>)}
+    <button type="button" aria-pressed={open === "checks"} onClick={pick("checks")}>{issues.length ? `Checks ${issues.length}` : "Checks"}</button></div></nav>
 }
 
 /* ---------- Popovers ---------- */

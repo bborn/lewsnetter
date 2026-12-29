@@ -111,7 +111,7 @@ class Webhooks::Ses::SnsController < ApplicationController
 
     mail = message["mail"] || {}
     message_id = mail["messageId"]
-    team = team_for_message(configs, message_id)
+    team = team_for_message(configs, message_id, mail)
     if team.nil?
       Rails.logger.warn("[SNS] topic=#{topic_arn} is used by #{configs.size} teams and none of them sent message_id=#{message_id.inspect}; ignored")
       return
@@ -123,6 +123,8 @@ class Webhooks::Ses::SnsController < ApplicationController
     # We accept either key so the handler works for both wirings.
     event_type = message["eventType"] || message["notificationType"]
     Rails.logger.info("[SNS] received event_type=#{event_type.inspect} team=#{team.id} topic=#{topic_arn} message_id=#{message_id.inspect}")
+
+    find_unconfirmed_delivery(team, mail, message_id, message, event_type)
 
     # Every handler below receives `team` so the Delivery lookup can be
     # scoped to the team that owns the SNS topic (H2 — prevents cross-
@@ -155,13 +157,56 @@ class Webhooks::Ses::SnsController < ApplicationController
   # When several teams claim it, the event goes to the team that sent the
   # message, found by its Delivery row; with none, it is ignored. A topic
   # with one team behaves as it always has.
-  def team_for_message(configs, message_id)
+  def team_for_message(configs, message_id, mail)
     return configs.first.team if configs.one?
     return nil if message_id.blank?
 
     teams = configs.map(&:team_id)
     Team.joins(campaigns: :deliveries).find_by(id: teams, deliveries: {ses_message_id: message_id}) ||
-      Signup.find_by(team_id: teams, ses_message_id: message_id)&.team
+      Signup.find_by(team_id: teams, ses_message_id: message_id)&.team ||
+      tagged_delivery(teams, mail)&.campaign&.team
+  end
+
+  # SES never answered for some emails, so their rows have no message id. The
+  # event carries the row's id as a tag (see Delivery::SES_TAG). A row that is
+  # still being handed to SES is left alone, and DeliveryEventJob comes back
+  # to it. It does that for a busy database too.
+  def find_unconfirmed_delivery(team, mail, message_id, message, event_type)
+    return if message_id.blank? || !DeliveryEventJob::EVENTS.include?(event_type)
+    return if delivery_for(team, message_id)
+    return unless (delivery = tagged_delivery(team.id, mail))
+
+    case confirm_sent(delivery, message_id)
+    when :confirmed
+      @deliveries[[team.id, message_id]] = delivery
+      Rails.logger.info("[SNS] Delivery id=#{delivery.id} confirmed by #{event_type}")
+    when :handing_over, :busy
+      DeliveryEventJob.set(wait: DeliveryEventJob::WAIT).perform_later(delivery.id, message_id, event_type,
+        at: Time.current,
+        bounce_type: message.dig("bounce", "bounceType"), bounce_subtype: message.dig("bounce", "bounceSubType"),
+        reason: message.dig("reject", "reason"))
+    end
+  rescue => e
+    # As in update_delivery_for: the subscriber still has to be updated.
+    Rails.logger.warn("[SNS] couldn't confirm a Delivery for message_id=#{message_id.inspect}: #{e.class}: #{e.message}")
+  end
+
+  def confirm_sent(delivery, message_id)
+    delivery.confirm_sent!(message_id)
+  rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout
+    :busy
+  end
+
+  # The row the event's tag names, if it is one of these teams' and went to
+  # the event's address.
+  def tagged_delivery(team_ids, mail)
+    tags = mail["tags"] if mail.is_a?(Hash)
+    return unless tags.is_a?(Hash)
+    id = Array(tags[Delivery::SES_TAG]).first
+    return unless id.to_s.match?(/\A\d{1,18}\z/)
+    delivery = Delivery.joins(:campaign).where(campaigns: {team_id: team_ids}).find_by(id: id.to_i)
+    address = delivery&.subscriber&.email.to_s.strip
+    delivery if address.present? && Array(mail["destination"]).any? { it.to_s.strip.casecmp?(address) }
   end
 
   def configs_for_topic(topic_arn)
@@ -198,12 +243,7 @@ class Webhooks::Ses::SnsController < ApplicationController
     replay = false
     update_delivery_for(team, message_id) do |delivery|
       replay = delivery.bounced_at.present? && delivery.bounce_type == bounce_type
-      delivery.update!(
-        status: "bounced",
-        bounced_at: delivery.bounced_at || Time.current,
-        bounce_type: bounce_type,
-        bounce_subtype: bounce_subtype
-      )
+      delivery.mark_bounced!(type: bounce_type, subtype: bounce_subtype)
     end
 
     handle_soft_bounce(team, bounce, bounce_subtype, message_id) if bounce_type == "Transient"
@@ -273,11 +313,7 @@ class Webhooks::Ses::SnsController < ApplicationController
     replay = false
     update_delivery_for(team, message_id) do |delivery|
       replay = delivery.status == "failed"
-      delivery.update!(
-        status: "failed",
-        failure_kind: "refused",
-        error_message: "rejected: #{reason}"
-      )
+      delivery.mark_rejected!(reason: reason)
     end
 
     Array(mail["destination"]).each do |raw_email|
@@ -301,7 +337,7 @@ class Webhooks::Ses::SnsController < ApplicationController
     replay = false
     update_delivery_for(team, message_id) do |delivery|
       replay = delivery.complained_at.present?
-      delivery.update!(status: "complained", complained_at: delivery.complained_at || Time.current)
+      delivery.mark_complained!
     end
 
     feedback_type = complaint["complaintFeedbackType"]

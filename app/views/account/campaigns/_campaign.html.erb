@@ -8,7 +8,7 @@
   count = campaign.recipient_count
   count_display =
     if campaign.sent?
-      sent = campaign.stats.is_a?(Hash) ? campaign.stats["sent"] : nil
+      sent = campaign.sent_count
       sent ? "#{sent} sent" : "—"
     elsif count.nil?
       "—"

@@ -70,7 +70,7 @@ class ChatChannel < ApplicationCable::Channel
     return if content.blank?
     return refuse(TOO_LONG, content) if content.length > MAX_LENGTH
 
-    full = Chats::Turns.run(@chat) { take_turn(content, selected: data["selected"]) }
+    full = Chats::Turns.run(@chat) { take_turn(content, selected: data["selected"], line: data["line"], undone: data["undone"]) }
     refuse(BUSY.fetch(full), content) if full
   end
 
@@ -107,7 +107,7 @@ class ChatChannel < ApplicationCable::Channel
     false
   end
 
-  def take_turn(content, selected:)
+  def take_turn(content, selected:, line: nil, undone: nil)
     start_turn
 
     unless ::Llm::Configuration.current.usable?
@@ -125,7 +125,7 @@ class ChatChannel < ApplicationCable::Channel
       # ruby_llm takes no new message while a call waits for an answer, so
       # treat the message as the user moving on.
       decline_pending_approvals(MOVED_ON_NOTE)
-      content = editor.request(content, selected: selected, context: tool_context) if editor
+      content = editor.request(content, selected: selected, line: line, undone: undone, context: tool_context) if editor
       @chat.ask(content, &on_chunk)
     end
   rescue => e

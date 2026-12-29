@@ -207,13 +207,13 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".campaign-show-hero__subhead", text: /\ASent on/
   end
 
-  test "the sent heading omits a count contradicted by accepted deliveries" do
+  test "the sent heading counts the accepted deliveries when the send counted fewer" do
     recipient = @team.subscribers.create!(email: "accepted@example.com", external_id: "accepted")
     @campaign.deliveries.create!(subscriber: recipient, status: "sent", ses_message_id: "accepted")
     @campaign.update!(status: "sent", sent_at: 1.hour.ago, stats: {"sent" => 0})
 
     get account_campaign_url(@campaign)
-    assert_select ".campaign-show-hero__subhead", text: /\ASent on/
+    assert_select ".campaign-show-hero__subhead", text: /\ASent to 1 recipient on/
   end
 
   test "a sent campaign without a timestamp does not fall back to its live audience" do
