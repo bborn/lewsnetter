@@ -144,6 +144,16 @@ class CampaignRenderer
     )
   end
 
+  # The email with this person's details in it, before Premailer, which
+  # downloads the stylesheets it links to.
+  def built_html
+    @built_html ||= if @campaign.body_blocks?
+      substitute(EmailBlocks.compile(@campaign).html)
+    else
+      MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
+    end
+  end
+
   # This person's values as text, under the names a tag can use, for the block
   # editor to show. Their unsubscribe link works, so it stays out.
   def printable_variables
@@ -210,16 +220,14 @@ class CampaignRenderer
 
   def render_html
     @render_html ||= if @campaign.body_blocks?
-      html = substitute(EmailBlocks.compile(@campaign).html)
       # Before anything reads it, so a huge one costs little.
-      raise TooLong, TOO_LONG if @for_send && sent_size(html) > EmailBlocks::GMAIL_CUTS_AT
-      neutralize_unsafe_hrefs(html)
+      raise TooLong, TOO_LONG if @for_send && sent_size(built_html) > EmailBlocks::GMAIL_CUTS_AT
+      neutralize_unsafe_hrefs(built_html)
     else
-      raw_html = MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
       # Bad MJML compiles to "" outside development.
-      raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
+      raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if built_html.blank?
       # Last, because inlining writes the HTML out again.
-      neutralize_unsafe_hrefs(inline_styles(raw_html))
+      neutralize_unsafe_hrefs(inline_styles(built_html))
     end
   end
 

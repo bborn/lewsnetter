@@ -148,8 +148,9 @@ views, sign-ups, confirmed, and how many of the ones before that is.
 - **Views** are page loads, on the form's page and wherever its code is. They're
   kept as one number per form and day (`signup_form_days`), with no cookie and
   nothing about who looked. Known robots and pages a browser loads ahead aren't
-  counted, and one visitor counts at most 20 times a day per form. Code that was
-  pasted without the picture counts no views.
+  counted, and one visitor counts at most 20 times a day per form. For that the
+  address is scrambled with the app's secret and forgotten after a day. Code that
+  was pasted without the picture counts no views.
 - **Sign-ups** count each address once per form, and leave out blocked ones.
   Without a rate, there were fewer views than sign-ups.
 - Not longer than 30 days, because sign-ups nobody confirms are deleted then.

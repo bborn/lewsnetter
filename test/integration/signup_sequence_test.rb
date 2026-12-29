@@ -64,6 +64,16 @@ class SignupSequenceTest < ActionDispatch::IntegrationTest
     assert_raises(ActiveRecord::RecordInvalid) { @form.publish! }
   end
 
+  test "a sequence that fails to start doesn't keep them off the list" do
+    @sequence.update!(exit_segment: create(:segment, team: @team, definition: {"predicate" => "abs(-9223372036854775807 - 1) = 1"}))
+    sign_up "new@list.example"
+    confirm(last_signup)
+    assert_response :see_other
+    assert_equal "confirmed", last_signup.state
+    assert @team.subscribers.with_email("new@list.example").first.subscribed
+    assert_empty @sequence.enrollments
+  end
+
   test "a form without one, and one whose sequence was deleted, go on" do
     @sequence.reload.destroy!
     assert_nil @form.reload.sequence_id

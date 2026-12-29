@@ -93,6 +93,7 @@ export class Editor {
   changed({typing = false} = {}) { this.autosave.change(); this.redraw({typing}) }
   redraw({typing = false} = {}) {
     if (this.state.selected && !find(this.doc, this.state.selected)) this.state.selected = null
+    if (this.state.also.some((id) => !find(this.doc, id))) this.state.also = this.state.also.filter((id) => find(this.doc, id))
     if (typing) this.canvas.fit(); else this.canvas.draw()
     clearTimeout(this.measureTimer); this.measureTimer = setTimeout(() => this.measure(), 200)
     this.moved()

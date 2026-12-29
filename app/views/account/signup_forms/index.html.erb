@@ -24,7 +24,7 @@
       <% [["Views · #{Signups::Numbers::DAYS} days", total.views, ("#{"+" if change.positive?}#{number_with_delimiter(change)} on the #{Signups::Numbers::DAYS} before" if total.views_before.positive?)],
           ["Sign-ups", total.signups, ("#{percent.(total.signup_rate)} of views" if total.signup_rate)],
           ["Confirmed", total.confirmed, ("#{percent.(total.confirmed_rate)} of sign-ups" if total.confirmed_rate)],
-          ["Not confirmed yet", total.not_confirmed, "removed after 30 days"]].each do |name, number, note| %>
+          ["Not confirmed yet", total.not_confirmed, "removed after #{Signups::Numbers::DAYS} days"]].each do |name, number, note| %>
         <div class="bg-white dark:bg-zinc-900 px-4 sm:px-6 py-5">
           <dt class="<%= eyebrow %>"><%= name %></dt>
           <dd class="mt-2 font-mono text-[28px] leading-tight tabular-nums text-zinc-900 dark:text-zinc-50"><%= number_with_delimiter(number) %></dd>

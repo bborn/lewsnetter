@@ -28,6 +28,9 @@ class SignupNumbersTest < ActionDispatch::IntegrationTest
 
   test "what isn't somebody looking doesn't count" do
     look agent: "Googlebot/2.1"
+    look agent: "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+    look agent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
+    look agent: "Mozilla/5.0 (compatible; AhrefsBot/7.0)"
     look agent: ""
     look "Sec-Purpose": "prefetch;prerender"
     head path, headers: {"User-Agent" => BROWSER}
@@ -41,6 +44,11 @@ class SignupNumbersTest < ActionDispatch::IntegrationTest
     look "#{path}/seen.gif"
     assert_response :ok
     assert_equal 0, SignupFormDay.count
+  end
+
+  test "a phone whose name has bot in it is a person" do
+    look agent: "Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+    assert_equal 1, numbers.views
   end
 
   test "one visitor can't fill the numbers" do
