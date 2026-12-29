@@ -2,8 +2,10 @@ require "test_helper"
 
 class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
   MESSAGE = "We couldn't cancel this team's subscription, so nothing was deleted. Please try again in a few minutes."
+  PERMANENT = "We couldn't cancel this team's subscription, so nothing was deleted. Please contact support, because trying again won't help."
 
   setup { @team = create(:team) }
+  teardown { Stripe::Instrumentation.unsubscribe(:request_begin, :while_cancelling) }
 
   # Every status Stripe has that isn't over yet, with what our row says. Paused
   # has no local status, so the webhook saves nil.
@@ -99,16 +101,6 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
-  test "closes checkouts before looking for subscriptions, so nobody can pay in between" do
-    @team.update!(stripe_customer_id: "cus_1")
-    row = subscribe(nil, status: "initiated")
-    with_stripe do |stripe|
-      add_session(stripe, "cs_1", row)
-      @team.destroy
-      assert_operator stripe.paths.index("POST /v1/checkout/sessions/cs_1/expire"), :<, stripe.paths.index("GET /v1/subscriptions")
-    end
-  end
-
   test "cancels a checkout that was paid before we heard about it" do
     row = subscribe(nil, status: "initiated")
     with_stripe do |stripe|
@@ -132,11 +124,99 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
+  test "closes every checkout opened for a record, not just the newest" do
+    row = subscribe(nil, status: "initiated")
+    with_stripe do |stripe|
+      %w[cs_1 cs_2].each { |id| add_session(stripe, id, row) }
+
+      assert @team.destroy
+      assert_equal %w[expired expired], stripe.sessions.values.pluck(:status)
+    end
+  end
+
+  test "never lists the Stripe account's checkouts when we saved ours" do
+    row = subscribe(nil, status: "initiated")
+    with_stripe do |stripe|
+      add_session(stripe, "cs_1", row)
+      250.times { |n| stripe.add_session("cs_product_#{n}", client_reference_id: "x", success_url: "https://product.test/thanks") }
+
+      assert @team.destroy
+      assert_equal ["GET /v1/checkout/sessions/cs_1", "POST /v1/checkout/sessions/cs_1/expire"], stripe.paths
+    end
+  end
+
+  test "a closed checkout can be opened again when the delete fails" do
+    row = subscribe("sub_1", status: "initiated")
+    row.update_columns(updated_at: 1.hour.ago)
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      add_session(stripe, "cs_1", row)
+      stripe.fail_with(500, type: "api_error", message: "down", only: /DELETE/)
+
+      assert_not @team.destroy
+      assert_equal "expired", stripe.sessions["cs_1"][:status]
+      assert_operator row.reload.updated_at, :>, 1.minute.ago
+    end
+  end
+
+  test "deletes nothing when a checkout is paid just before we close it, and a second try works" do
+    row = subscribe(nil)
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_new")
+      add_session(stripe, "cs_1", row)
+      Stripe::Instrumentation.subscribe(:request_begin, :while_cancelling) do |event|
+        stripe.sessions["cs_1"].merge!(status: "complete", subscription: "sub_new") if event.path.end_with?("/expire")
+      end
+      assert_refused "couldn't close checkout cs_1"
+
+      assert Team.find(@team.id).destroy
+      assert_equal ["sub_new"], stripe.cancelled
+    end
+  end
+
+  test "a checkout from before we saved ids is found by our address, for a day" do
+    row = subscribe(nil, status: "initiated")
+    with_own_host("app.test") do
+      with_stripe do |stripe|
+        stripe.add_subscription("sub_paid", customer: "cus_paid")
+        ours = return_address(row)
+        stripe.add_session("cs_open", client_reference_id: row.id, success_url: ours)
+        stripe.add_session("cs_paid", client_reference_id: row.id, success_url: ours, status: "complete", subscription: "sub_paid")
+        stripe.add_session("cs_old", client_reference_id: row.id, success_url: ours, created: 25.hours.ago.to_i)
+
+        assert @team.destroy
+        assert_equal ["sub_paid"], stripe.cancelled
+        assert_equal %w[expired complete open], stripe.sessions.values.pluck(:status)
+      end
+    end
+  end
+
+  # Bullet Train's id obfuscation is the same in every app, so another one on
+  # the same Stripe account sends the same record id and the same path.
+  test "leaves another Bullet Train app's checkouts alone" do
+    row = subscribe(nil, status: "initiated")
+    [["app.test", "https://other.test"], ["app.test", "https://app.test.other.test"], [nil, "https://other.test"]].each do |own_host, address|
+      with_own_host(own_host) do
+        with_stripe do |stripe|
+          stripe.add_subscription("sub_theirs")
+          stripe.add_session("cs_open", client_reference_id: row.id, success_url: return_address(row, address))
+          stripe.add_session("cs_paid", client_reference_id: row.id, success_url: return_address(row, address), status: "complete", subscription: "sub_theirs")
+          stripe.add_session("cs_odd", client_reference_id: row.id, success_url: "not a {url}")
+
+          Billing::CancelTeamSubscriptions.new(@team).call
+          assert_equal %w[open complete open], stripe.sessions.values.pluck(:status)
+          assert_empty stripe.cancelled
+        end
+      end
+    end
+  end
+
   test "leaves other teams' checkouts and other apps' checkouts alone" do
     row = subscribe(nil, status: "initiated")
     other = create(:billing_stripe_subscription, team: create(:team), stripe_subscription_id: nil)
     with_stripe do |stripe|
       stripe.add_subscription("sub_other_app")
+      add_session(stripe, "cs_ours", row)
       add_session(stripe, "cs_other_team", other)
       stripe.add_session("cs_other_app", client_reference_id: row.id, success_url: "https://other.test/thanks",
         status: "complete", subscription: "sub_other_app")
@@ -152,7 +232,7 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     with_stripe do |stripe|
       stripe.add_subscription("sub_1")
       stripe.fail_with(403, type: "invalid_request_error", message: "not allowed", only: /DELETE/)
-      assert_refused "not allowed"
+      assert_refused "not allowed", PERMANENT
     end
   end
 
@@ -160,10 +240,10 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     subscribe("sub_1")
     with_stripe do |stripe|
       stripe.fail_with(400, type: "invalid_request_error", message: "account restricted", only: %r{GET /v1/subscriptions})
-      assert_refused "account restricted"
+      assert_refused "account restricted", PERMANENT
       stripe.fail_with(403, type: "invalid_request_error", message: "key not allowed", only: %r{GET /v1/subscriptions})
       @team.errors.clear
-      assert_refused "key not allowed"
+      assert_refused "key not allowed", PERMANENT
     end
   end
 
@@ -175,15 +255,142 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
-  test "a Stripe call that hangs gives up before the proxy's 30 seconds" do
-    assert_operator (Stripe.open_timeout + Stripe.read_timeout) * (Stripe.max_network_retries + 1), :<=, 30
+  # A real socket that never answers, with the retries the app really uses.
+  test "one Stripe call that hangs gives up within 30 seconds" do
+    subscribe("sub_1")
+    configured = {retries: Stripe.max_network_retries, open: Stripe.open_timeout, read: Stripe.read_timeout}
+    server = TCPServer.new("127.0.0.1", 0)
+    connections = []
+    accepting = Thread.new { loop { connections << server.accept } }
+    with_stripe do
+      Stripe.api_base = "http://127.0.0.1:#{server.addr[1]}"
+      Stripe.max_network_retries = configured[:retries]
+      Stripe.read_timeout = 0.2
+      assert_refused "APIConnectionError"
+    end
+    assert_operator connections.size, :>=, 1
+    assert_operator connections.size * (configured[:open] + configured[:read]), :<=, 30
+  ensure
+    Stripe.read_timeout = configured[:read]
+    accepting.kill
+    [server, *connections].each(&:close)
+  end
+
+  test "all the Stripe calls together have a time limit" do
+    subscribe("sub_1")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      stripe.slow = {only: //, seconds: 0.2}
+      stub_const(Billing::CancelTeamSubscriptions, :TIME_LIMIT, 0.1.seconds) { assert_refused "TookTooLong" }
+      assert_empty stripe.cancelled
+    end
+  end
+
+  test "carries on when Stripe cancelled but the answer got lost" do
+    subscribe("sub_1")
+    read_timeout = Stripe.read_timeout
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      stripe.slow = {only: /DELETE/, seconds: 0.6}
+      Stripe.read_timeout = 0.3
+
+      assert @team.destroy
+      assert_operator stripe.cancelled.size, :>, 1 # Ruby asked again by itself
+      assert_team_gone
+    end
+  ensure
+    Stripe.read_timeout = read_timeout
+  end
+
+  test "deletes nothing when another team has the same subscription" do
+    subscribe("sub_1")
+    create(:billing_stripe_subscription, team: create(:team), stripe_subscription_id: "sub_1")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      assert_refused "SharedBilling", PERMANENT
+      assert_only_read stripe
+    end
+  end
+
+  test "deletes nothing when another team has the same customer" do
+    subscribe("sub_1")
+    [@team, create(:team)].each { |team| team.update!(stripe_customer_id: "cus_1") }
+    row = subscribe(nil, status: "active")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1", customer: "cus_1")
+      add_session(stripe, "cs_1", row)
+      assert_refused "SharedBilling", PERMANENT
+      assert_only_read stripe
+    end
+  end
+
+  test "deletes nothing when another team has the same customer, even with nothing to cancel" do
+    [@team, create(:team)].each { |team| team.update!(stripe_customer_id: "cus_1") }
+    with_stripe { assert_not @team.destroy }
+    assert_equal [PERMANENT], @team.errors.full_messages
+  end
+
+  test "deletes nothing when the subscription belongs to another team's customer" do
+    subscribe("sub_1")
+    create(:team, stripe_customer_id: "cus_theirs")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1", customer: "cus_theirs")
+      assert_refused "SharedBilling", PERMANENT
+      assert_only_read stripe
+    end
+  end
+
+  test "closes a checkout opened while the subscription was being cancelled" do
+    subscribe("sub_1")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      while_cancelling { add_session(stripe, "cs_late", subscribe(nil, status: "initiated")) }
+
+      assert @team.destroy
+      assert_equal "expired", stripe.sessions["cs_late"][:status]
+      assert_team_gone
+    end
+  end
+
+  test "cancels a checkout paid while the subscription was being cancelled" do
+    subscribe("sub_1")
+    with_stripe do |stripe|
+      %w[sub_1 sub_late].each { |id| stripe.add_subscription(id) }
+      while_cancelling { add_session(stripe, "cs_late", subscribe(nil), status: "complete", subscription: "sub_late") }
+
+      assert @team.destroy
+      assert_equal %w[sub_1 sub_late], stripe.cancelled
+    end
+  end
+
+  test "says so in the log when a late checkout can't be closed" do
+    subscribe("sub_1")
+    with_stripe do |stripe|
+      stripe.add_subscription("sub_1")
+      while_cancelling { add_session(stripe, "cs_late", subscribe(nil)) }
+      stripe.fail_with(500, type: "api_error", message: "down", only: /expire/)
+
+      log = capture_log { assert @team.destroy }
+      assert_match(/team #{@team.id} deleted, but a checkout may still be open/, log)
+    end
+  end
+
+  test "tells Sentry when a subscription that's active here is missing in Stripe" do
+    {"active" => 1, "canceled" => 0}.each do |status, messages|
+      @team = create(:team)
+      subscribe("sub_gone_#{status}", status:)
+      with_stripe do
+        sent = capture_sentry { assert @team.destroy }
+        assert_equal messages, sent.grep(/sub_gone_#{status}/).size
+      end
+    end
   end
 
   test "deletes nothing when there is a subscription but no Stripe key" do
     subscribe("sub_1")
     with_stripe do |stripe|
       Stripe.api_key = nil
-      assert_refused "No API key"
+      assert_refused "No API key", PERMANENT
       assert_empty stripe.requests
     end
   end
@@ -202,7 +409,7 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     with_stripe do |stripe|
       stripe.fail_with(404, type: "invalid_request_error", code: "resource_missing", only: %r{/subscriptions/},
         message: "No such subscription: 'sub_1'; a similar object exists in live mode, but a test mode key was used to make this request.")
-      assert_refused "live mode"
+      assert_refused "live mode", PERMANENT
     end
   end
 
@@ -339,17 +546,31 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
+  # A checkout whose id we saved.
   def add_session(stripe, id, row, **)
-    path = Rails.application.routes.url_helpers.refresh_account_billing_stripe_subscription_path(row)
-    stripe.add_session(id, client_reference_id: row.id, success_url: "https://app.test#{path}?session_id=x", **)
+    row.remember_checkout_session(id)
+    stripe.add_session(id, client_reference_id: row.id, success_url: return_address(row), **)
   end
 
-  def assert_refused(reason)
+  def return_address(row, origin = "https://app.test")
+    "#{origin}#{Rails.application.routes.url_helpers.refresh_account_billing_stripe_subscription_path(row)}?session_id={CHECKOUT_SESSION_ID}"
+  end
+
+  def with_own_host(host)
+    routes = Rails.application.routes
+    before = routes.default_url_options
+    routes.default_url_options = {host:}.compact
+    yield
+  ensure
+    routes.default_url_options = before
+  end
+
+  def assert_refused(reason, message = MESSAGE)
     before = [Team, Billing::Subscription, Billing::Stripe::Subscription].map(&:count)
     log = capture_log { assert_not @team.destroy }
     assert_equal before, [Team, Billing::Subscription, Billing::Stripe::Subscription].map(&:count)
-    assert_equal [MESSAGE], @team.errors.full_messages
-    assert_equal ["active"], Billing::Subscription.where(team_id: @team.id).pluck(:status)
+    assert_equal [message], @team.errors.full_messages
+    assert_equal ["active"], Billing::Subscription.where(team_id: @team.id).distinct.pluck(:status)
     assert_match(/team #{@team.id} not deleted.*#{Regexp.escape(reason)}/, log)
   end
 
@@ -357,6 +578,30 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     assert_not Team.exists?(@team.id)
     assert_empty Billing::Subscription.where(team_id: @team.id)
     assert_empty Billing::Stripe::Subscription.where(team_id: @team.id)
+  end
+
+  def assert_only_read(stripe)
+    assert_empty stripe.paths.grep_v(/\AGET/)
+  end
+
+  # Runs the block once, just before the first cancel is sent.
+  def while_cancelling(&block)
+    Stripe::Instrumentation.subscribe(:request_begin, :while_cancelling) do |event|
+      if event.method == :delete
+        Stripe::Instrumentation.unsubscribe(:request_begin, :while_cancelling)
+        block.call
+      end
+    end
+  end
+
+  def capture_sentry
+    messages = []
+    original = Sentry.method(:capture_message)
+    Sentry.define_singleton_method(:capture_message) { |message, **| messages << message }
+    yield
+    messages
+  ensure
+    Sentry.define_singleton_method(:capture_message, original)
   end
 
   def capture_log

@@ -39,12 +39,23 @@ en:
         heading: *send_window_time_zone
         help: "Zone used when a subscriber has no valid \"timezone\" or \"time_zone\" attribute."
       # 🚅 super scaffolding will insert new fields above this line.
+  account:
+    teams:
+      buttons:
+        confirmations:
+          destroy: "Are you sure you want to delete this team? This can't be undone. If it has a subscription, that ends right away, without a refund."
+      deletion:
+        deleting: Deleting
+        in_progress: "We're cancelling this team's subscription, then we'll delete the team. This can take a few minutes."
+        not_deleted: Not deleted
+        failed: "Something went wrong, so this team wasn't deleted. Please try again in a few minutes."
   activerecord:
     errors:
       models:
         team:
           attributes:
             base:
+              subscription_cancel_refused: "We couldn't cancel this team's subscription, so nothing was deleted. Please contact support, because trying again won't help."
               subscription_not_cancelled: "We couldn't cancel this team's subscription, so nothing was deleted. Please try again in a few minutes."
     attributes:
       team:

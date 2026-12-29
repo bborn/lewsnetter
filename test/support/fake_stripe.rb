@@ -22,13 +22,15 @@ class FakeStripe
   attr_reader :requests, :subscriptions, :sessions
   # Set to a Rack response to make every matching request fail.
   attr_accessor :failure
+  # {only: /DELETE/, seconds: 1} does the work, then keeps the answer back.
+  attr_accessor :slow
 
   # Points the stripe gem at a fresh fake for the block.
   def self.run
     fake = new
     config = Stripe.config
     before = {api_key: Stripe.api_key, api_base: config.api_base, max_network_retries: config.max_network_retries}
-    server = Puma::Server.new(fake, nil, {min_threads: 0, max_threads: 1, log_writer: Puma::LogWriter.null})
+    server = Puma::Server.new(fake, nil, {min_threads: 0, max_threads: 5, log_writer: Puma::LogWriter.null})
     port = server.add_tcp_listener("127.0.0.1", 0).addr[1]
     server.run
     Stripe.api_key = "sk_test_fake"
@@ -66,7 +68,13 @@ class FakeStripe
   def call(env)
     request = Rack::Request.new(env)
     line = "#{request.request_method} #{request.path}"
-    requests << {line:, params: request.params}
+    requests << {line:, params: request.params, idempotency_key: env["HTTP_IDEMPOTENCY_KEY"]}
+    answer(line, request).tap { sleep slow[:seconds] if slow && line.match?(slow[:only]) }
+  end
+
+  private
+
+  def answer(line, request)
     return failure[:response] if failure && line.match?(failure[:only])
 
     case line
@@ -82,10 +90,13 @@ class FakeStripe
       json(subscription)
     when "GET /v1/checkout/sessions"
       since = request.params.dig("created", "gte").to_i
-      list(sessions.values.select { |s| s[:status] == request.params["status"] && s[:created] >= since }, request)
+      list(sessions.values.select { |s| s[:created] >= since }, request)
+    when %r{\AGET /v1/checkout/sessions/(\w+)\z}
+      sessions[$1] ? json(sessions[$1]) : missing("checkout.session", $1)
     when "POST /v1/checkout/sessions"
-      id = "cs_#{sessions.size + 1}"
-      add_session(id, **request.params.slice("client_reference_id", "success_url").symbolize_keys)
+      # The same key gets the first answer again, for a day.
+      id = replays[requests.last[:idempotency_key]] ||= "cs_#{sessions.size + 1}"
+      sessions[id] || add_session(id, **request.params.slice("client_reference_id", "success_url").symbolize_keys)
       json(sessions[id].merge(url: "https://checkout.example.test/#{id}"))
     when %r{\APOST /v1/checkout/sessions/(\w+)/expire\z}
       session = sessions[$1]
@@ -97,7 +108,7 @@ class FakeStripe
     end
   end
 
-  private
+  def replays = @replays ||= {}
 
   # Newest first, a page at a time, like Stripe.
   def list(items, request)

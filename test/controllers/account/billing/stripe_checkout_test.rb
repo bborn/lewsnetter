@@ -39,7 +39,7 @@ class Account::Billing::StripeCheckoutTest < ActionDispatch::IntegrationTest
     sessions.alias_method :_orig_create, :create
     sessions.define_method(:create) do |attributes, _options = {}|
       items = attributes.dig(:subscription_data, :items)
-      Struct.new(:url).new("https://checkout.example.test/session")
+      Struct.new(:id, :url).new("cs_1", "https://checkout.example.test/session")
     end
     yield
     items
