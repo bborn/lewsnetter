@@ -30,6 +30,21 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     assert_equal 1, @import.errors_log.size
   end
 
+  test "two imports run at a time, and other jobs still get a thread" do
+    queue = ActiveJob::QueueAdapters::SolidQueueAdapter.new
+    imports = 3.times.map { ImportSubscribersJob.new(@import.id).tap { |job| queue.enqueue(job) } }
+    queue.enqueue(other = DeleteTeamJob.new(0))
+    ready = -> { SolidQueue::ReadyExecution.joins(:job).pluck("solid_queue_jobs.active_job_id") }
+    assert_equal [*imports.first(2), other].map(&:job_id).sort, ready.call.sort
+
+    process = SolidQueue::Process.register(kind: "Worker", pid: 1, name: "test-worker")
+    SolidQueue::ReadyExecution.claim("default", 1, process.id).each(&:perform)
+    assert_equal [*imports.last(2), other].map(&:job_id).sort, ready.call.sort
+
+    worker = Rails.application.config_for(:queue)[:workers].find { it[:queues].include?("default") }
+    assert_operator worker[:threads], :>, ImportSubscribersJob.concurrency_limit + ReadBrandJob.concurrency_limit
+  end
+
   test "upsert by external_id updates existing subscriber" do
     @team.subscribers.create!(external_id: "ext-001", email: "old@example.com", name: "Old Name")
 

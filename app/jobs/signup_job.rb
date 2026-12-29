@@ -67,7 +67,9 @@ class SignupJob < ApplicationJob
     case result.outcome
     when :sent then signup.update!(ses_message_id: result.message_id)
     when :refused then signup.update!(state: "blocked", block_reason: "refused", confirmation_sent_at: nil)
-    when :later then signup.update!(state: "received", confirmation_sent_at: nil, next_try_at: result.wait.from_now)
+    when :later
+      signup.update!(state: "received", confirmation_sent_at: nil, next_try_at: result.wait.from_now)
+      signup.signup_form.tell_admins_what_to_fix
     end
   end
 end

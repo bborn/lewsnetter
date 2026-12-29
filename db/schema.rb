@@ -796,6 +796,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.integer "sender_address_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "not_sending_told_at"
+    t.datetime "refusals_told_at"
     t.index ["sender_address_id"], name: "index_signup_forms_on_sender_address_id"
     t.index ["slug"], name: "index_signup_forms_on_slug", unique: true
     t.index ["team_id"], name: "index_signup_forms_on_team_id"
@@ -823,6 +825,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.string "confirmed_ip"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "complained_at"
     t.index ["created_at"], name: "index_signups_on_created_at"
     t.index ["mailbox_digest", "confirmation_sent_at"], name: "index_signups_on_mailbox_digest_and_confirmation_sent_at"
     t.index ["next_try_at"], name: "index_signups_on_next_try_at", where: "next_try_at IS NOT NULL"

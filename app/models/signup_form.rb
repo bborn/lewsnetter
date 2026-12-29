@@ -9,8 +9,13 @@ class SignupForm < ApplicationRecord
   STATUSES = %w[draft published closed].freeze
   # `closed_reason` when we closed it, not the owner.
   BOUNCES = "bounces"
+  COMPLAINTS = "complaints"
   BOUNCES_ALLOWED = 5
-  BOUNCES_COUNTED_IN = 100
+  COMPLAINTS_ALLOWED = 1
+  # "I didn't ask for this". The form stays open, but its admins hear about it.
+  REFUSALS_WORTH_TELLING = 10
+  # Its last confirmation emails.
+  COUNTED_IN = 100
   MAX_EXTRA_FIELDS = 3
   MAX_TAGS = 10
 
@@ -45,6 +50,7 @@ class SignupForm < ApplicationRecord
   validates :intro, :thanks_message, length: {maximum: 1000}
   validates :sender_address, scope: true
   validate :words_have_no_merge_tags
+  validate :email_has_no_links
   validate :redirect_must_be_a_web_page, if: -> { redirect_url.present? }
   validate :extra_fields_must_make_sense
   validate :tags_must_make_sense
@@ -76,7 +82,13 @@ class SignupForm < ApplicationRecord
 
   def url = "https://#{host}/f/#{slug}"
 
-  def host = UnsubscribeUrlHelper.host_for(team: team)
+  # The team's link host, unless that is another team's by now.
+  def host
+    host = UnsubscribeUrlHelper.host_for(team: team)
+    return host unless LinkHost.exists?(team_id: team_id, host: host, duplicate: true)
+
+    team.customer_host || UnsubscribeUrlHelper.host_for(team: nil)
+  end
 
   # The exact words a visitor sees, saved with each sign-up.
   def wording
@@ -84,7 +96,28 @@ class SignupForm < ApplicationRecord
   end
 
   # What has to be fixed before it can go on the web.
-  def publish_problems = [sending_problem, sender_problem].compact
+  def publish_problems = [sending_problem, sender_problem, *web_address_problems].compact
+
+  # The confirmation email goes to whatever address a stranger types, so a web
+  # address must not get into it through the words around the owner's own
+  # (email_has_no_links) either. These can change while the form is published,
+  # so they're checked again for every email.
+  def web_address_problems
+    brand = EmailBlocks.brand_for(team)
+    own = own_domains
+    found = {
+      (team.brand_kit&.name ? "The name in your brand kit" : "Your team name") => web_addresses(brand[:name]) - own,
+      "Your postal address" => web_addresses(brand[:address]),
+      "The sender's name" => web_addresses(sender_address&.name) - own
+    }
+    # An email address always has a domain in it, so only what comes before the @ counts.
+    {"The sender's address" => sender_address&.email, "The reply-to address" => sender_address&.reply_to}.each do |what, address|
+      found[what] = [address].grep(%r{\A[^@]*(?://|www\.)}i)
+    end
+    found.reject { |_, addresses| addresses.empty? }.map do |what, addresses|
+      "#{what} has a web address in it (#{addresses.join(", ")}). The confirmation email goes to any address people type, so it can't have one."
+    end
+  end
 
   def publish! = update!(status: "published", closed_reason: nil, published_at: Time.current)
 
@@ -105,22 +138,65 @@ class SignupForm < ApplicationRecord
     tell_admins(:full) if told == 1
   end
 
-  # Addresses that don't exist hurt the team's name with Amazon, which can stop
-  # all of its email. So a form that keeps collecting them closes itself.
-  def close_if_bouncing!
+  # A sign-up is waiting for an email that can't go out until they fix this.
+  def tell_admins_what_to_fix
+    problems = web_address_problems
+    once_a_day(:not_sending_told_at) { tell_admins(:not_sending, problems) } if problems.any?
+  end
+
+  # Somebody may be typing in other people's addresses.
+  def tell_admins_about_refusals
+    return unless published? && last_emails.pluck(:block_reason).count(Signups::Refusal::REASON) >= REFUSALS_WORTH_TELLING
+
+    once_a_day(:refusals_told_at) { tell_admins(:many_refusals) }
+  end
+
+  # Addresses that don't exist, and people who report the email as spam, hurt
+  # the team's name with Amazon, which can stop all of its email. So a form that
+  # keeps collecting them closes itself.
+  def close_if_unwanted!
     return unless published?
 
-    recent = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(BOUNCES_COUNTED_IN)
-    return if recent.pluck(:confirmation_bounced_at).compact.size <= BOUNCES_ALLOWED
-    closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: BOUNCES, updated_at: Time.current)
-    tell_admins(:closed_for_bounces) if closed == 1
+    recent = last_emails.pluck(:confirmation_bounced_at, :complained_at)
+    if recent.count(&:last) > COMPLAINTS_ALLOWED
+      close_by_itself(COMPLAINTS)
+    elsif recent.count(&:first) > BOUNCES_ALLOWED
+      close_by_itself(BOUNCES)
+    end
   end
 
   private
 
-  def tell_admins(what)
+  # Whole words, so "shop.example/a" and "shop.example.evil.biz" are never
+  # taken for shop.example.
+  def web_addresses(text)
+    text.to_s.split(/[[:space:]]+/).grep(Signup::LINK).map { it.downcase.gsub(/\A[("']+|[)"',;:!?.]+\z/, "") }
+  end
+
+  # A team called "Shop.example" can use its name when the domain is its own.
+  # DNS has to say so: having an address at gmail.com doesn't make it theirs.
+  def own_domains
+    hosts = LinkHost.where(team_id: team_id, host: team.ses_configuration&.unsubscribe_host, duplicate: false).pluck(:host)
+    Team::SesDomain.verified.where(team_id: team_id).pluck(:domain).map(&:downcase) + hosts
+  end
+
+  def last_emails = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
+
+  # However many jobs and requests find the same thing at once.
+  def once_a_day(column)
+    return if self[column]&.after?(1.day.ago)
+
+    yield if SignupForm.where(:id => id, column => self[column]).update_all(column => Time.current) == 1
+  end
+
+  def close_by_itself(reason)
+    closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: reason, updated_at: Time.current)
+    tell_admins(:"closed_for_#{reason}") if closed == 1
+  end
+
+  def tell_admins(what, *details)
     team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
-      SignupFormMailer.public_send(what, self, user).deliver_later
+      SignupFormMailer.public_send(what, self, user, *details).deliver_later
     end
   end
 
@@ -156,6 +232,14 @@ class SignupForm < ApplicationRecord
   def words_have_no_merge_tags
     %i[headline intro button_label consent_line confirmation_subject confirmation_message confirmation_button thanks_heading thanks_message].each do |words|
       errors.add(words, "can't have merge tags like {{first_name}}") if self[words].to_s.match?(MERGE_TAG)
+    end
+  end
+
+  # The confirmation email goes to whatever address a stranger types, so it has
+  # one link, and it's ours.
+  def email_has_no_links
+    %i[confirmation_subject confirmation_message confirmation_button].each do |words|
+      errors.add(words, "can't have a web address in it. This email goes to any address people type") if self[words].to_s.match?(Signup::LINK)
     end
   end
 

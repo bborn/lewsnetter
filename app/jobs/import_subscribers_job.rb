@@ -17,6 +17,10 @@
 # subscribed.
 class ImportSubscribersJob < ApplicationJob
   queue_as :default
+  # A big file takes minutes, and other jobs need this queue's threads too (see
+  # config/queue.yml). The duration only has to be longer than any import: one
+  # that ends or is killed gives its place back without it.
+  limits_concurrency to: 2, key: "imports", duration: 24.hours
 
   PROGRESS_INTERVAL = 100
   CHUNK_SIZE = 500

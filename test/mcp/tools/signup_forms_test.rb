@@ -68,6 +68,12 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     assert_includes summary, @sender.email
   end
 
+  test "the descriptions say to ask the user first" do
+    [Tools::Publish, Tools::Unpublish, Tools::Update].each { assert_match(/ask the user/i, it.description) }
+    ["consent line", "redirect", "sender", "wording of the confirmation email"].each { assert_includes Tools::Update.description, it }
+    assert_match(/Ask the user before changing/, Tools::Update.description)
+  end
+
   test "another team's form, a plain member and a team without the switch are refused" do
     other = create(:team).signup_forms.create!(name: "X", headline: "X")
     (ALL - [Tools::List, Tools::Create]).each do |tool|

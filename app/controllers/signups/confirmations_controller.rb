@@ -3,6 +3,7 @@
 # because mail scanners open every link: the button adds the person.
 class Signups::ConfirmationsController < Signups::BaseController
   before_action :find_signup, except: :style
+  before_action :already_decided, only: %i[show update]
 
   def show
   end
@@ -10,6 +11,17 @@ class Signups::ConfirmationsController < Signups::BaseController
   def update
     return render(:refused, status: :gone) unless Signups::Confirmation.new(@signup, ip: client_ip).call
     go_to "/f/#{@form.slug}/welcome?go=#{Signups::PagesController.forward_token(@form)}"
+  end
+
+  # "I didn't ask for this", also in the email. Works as long as we have the
+  # sign-up, even when the button to confirm no longer does.
+  def stop
+    render :stopped if Signups::Refusal.new(@signup).done?
+  end
+
+  def refuse
+    Signups::Refusal.new(@signup).call
+    render :stopped
   end
 
   # For the pages that belong to no form.
@@ -25,9 +37,11 @@ class Signups::ConfirmationsController < Signups::BaseController
     @form = @signup&.signup_form
     unless @form && here?(@form)
       @form = nil
-      return page_missing
+      page_missing
     end
+  end
 
+  def already_decided
     if Signups::Confirmation.new(@signup, ip: nil).done?
       go_to "/f/#{@form.slug}/welcome"
     elsif @signup.blocked?
