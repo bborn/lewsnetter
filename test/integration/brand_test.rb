@@ -203,18 +203,30 @@ class BrandTest < ActionDispatch::IntegrationTest
       invited: UserMailer.invited(invitation.uuid),
       reset_password: DeviseMailer.reset_password_instructions(@user, "token"),
       unlock: DeviseMailer.unlock_instructions(@user, "token"),
+      verify_email: EmailVerificationMailer.verify(@user),
       email_changed: DeviseMailer.email_changed(@user),
       password_change: DeviseMailer.password_change(@user),
       webhook_limit: Webhooks::Outgoing::EndpointMailer.deactivation_limit_reached(endpoint),
       webhook_off: Webhooks::Outgoing::EndpointMailer.deactivated(endpoint)
     }
     mails.each do |name, mail|
-      assert mail.body.present?, "#{name} rendered nothing"
+      assert html(mail).present?, "#{name} rendered nothing"
       refute_match(/lewsnetter/i, mail.header.to_s, "#{name} headers")
       refute_match(/lewsnetter/i, html(mail), "#{name} body")
+      refute_match(/lewsnetter/i, mail.text_part.decoded, "#{name} text") if mail.text_part
       assert_equal "Acme Post <help@acme.example>", mail[:from].to_s, name
       assert_includes html(mail), LOGO, name
       assert_empty mail.attachments, name
+    end
+  end
+
+  test "emails show our name when no brand is set" do
+    use_brand({})
+
+    [UserMailer.welcome(@user), DeviseMailer.reset_password_instructions(@user, "token"),
+      EmailVerificationMailer.verify(@user)].each do |mail|
+      assert_masthead_text "Lewsnetter.", mail
+      assert_empty mail.attachments
     end
   end
 
@@ -229,7 +241,7 @@ class BrandTest < ActionDispatch::IntegrationTest
 
   test "emails show the name as text when the logo can't be shown" do
     use_brand("BRAND_LOGO" => "/icon.svg")
-    assert_masthead_text "Lewsnetter", UserMailer.welcome(@user)
+    assert_masthead_text "Lewsnetter.", UserMailer.welcome(@user)
 
     Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
       FileUtils.cp(Rails.public_path.join("icon.png"), "#{dir}/logo.png")

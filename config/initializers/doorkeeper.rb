@@ -125,8 +125,12 @@ Doorkeeper.configure do
   # Oauth::RegistrationsController). MCP_ACCESS_TOKEN_MINUTES sets how long
   # their access tokens last. Unset, they never expire (Float::INFINITY).
   # Returning nil for any non-MCP token falls back to access_token_expires_in
-  # above. A renewed token keeps the lifetime of the one before it, so changing
-  # this only affects apps connected afterwards.
+  # above.
+  #
+  # Changing this doesn't reach apps that are already connected. A renewed
+  # token keeps the lifetime of the one before it, and approving an app again
+  # returns its current token (reuse_access_token below). Revoke their tokens
+  # to make them pick it up.
   mcp_minutes = ENV["MCP_ACCESS_TOKEN_MINUTES"].presence
   Rails.application.config.x.mcp_access_token_lifetime =
     if mcp_minutes.nil?

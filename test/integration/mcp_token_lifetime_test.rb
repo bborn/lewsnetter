@@ -50,6 +50,18 @@ class McpTokenLifetimeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "approving a connected app again keeps its lifetime until its tokens are revoked" do
+    unlimited = connect
+    with_lifetime(1.hour.to_i) do
+      again = approve(unlimited["client_id"])
+      assert_equal unlimited["access_token"], again["access_token"]
+      refute again.key?("expires_in")
+
+      Platform::AccessToken.by_token(unlimited["access_token"]).revoke
+      assert_equal 3600, approve(unlimited["client_id"])["expires_in"]
+    end
+  end
+
   private
 
   def with_lifetime(seconds)
@@ -64,8 +76,11 @@ class McpTokenLifetimeTest < ActionDispatch::IntegrationTest
     post "/oauth/register",
       params: {redirect_uris: [REDIRECT_URI], client_name: "MCP client", token_endpoint_auth_method: "none"}.to_json,
       headers: {"Content-Type" => "application/json"}
-    @client_id = JSON.parse(response.body).fetch("client_id")
+    approve(JSON.parse(response.body).fetch("client_id"))
+  end
 
+  def approve(client_id)
+    @client_id = client_id
     post "/oauth/authorize", params: {
       client_id: @client_id, redirect_uri: REDIRECT_URI, response_type: "code", scope: "mcp:read mcp:write",
       code_challenge: Base64.urlsafe_encode64(Digest::SHA256.digest(VERIFIER), padding: false),
