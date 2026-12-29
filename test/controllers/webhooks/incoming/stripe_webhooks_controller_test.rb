@@ -54,6 +54,7 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     complete_checkout(session)
     assert_first_checkout_done subscription, session
 
+    stub_stripe # Stripe doesn't answer any more, so the events have to do.
     deliver_subscription(session.subscription, status: "past_due")
     assert_status "overdue", subscription
 
@@ -198,6 +199,43 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
       deliver_subscription(subscription.stripe_subscription_id, price: "price_other", **attributes)
       assert_status expected, subscription
     end
+  end
+
+  test "a late event doesn't undo what Stripe says now" do
+    {"past_due" => "active", "incomplete" => "active", "active" => "past_due"}.each do |late, now|
+      subscription = create_stripe_subscription(create(:team), status: "active", stripe_subscription_id: "sub_#{SecureRandom.hex(4)}")
+      stub_stripe(stripe_subscription(subscription.stripe_subscription_id, status: now))
+      deliver_subscription(subscription.stripe_subscription_id, status: late)
+      assert_status((now == "past_due") ? "overdue" : now, subscription)
+    end
+  end
+
+  test "a running subscription doesn't go back to waiting for its first payment" do
+    %w[trialing active canceling overdue].each do |status|
+      subscription = create_stripe_subscription(create(:team), status: status, stripe_subscription_id: "sub_#{SecureRandom.hex(4)}")
+      deliver_subscription(subscription.stripe_subscription_id, status: "incomplete")
+      assert_status status, subscription
+    end
+  end
+
+  test "canceling while the card is declined doesn't restart its 14 days" do
+    freeze_time
+    subscription = create_stripe_subscription(create(:team), status: "overdue", stripe_subscription_id: "sub_1")
+    since = Time.current
+    travel 5.days
+    [true, false].each do |cancel|
+      deliver_subscription("sub_1", status: "past_due", cancel_at_period_end: cancel)
+      assert_status "overdue", subscription
+      assert_equal since, subscription.generic_subscription.reload.overdue_since
+    end
+    deliver_subscription("sub_1", status: "active", cancel_at_period_end: true)
+    assert_status "canceling", subscription
+  end
+
+  test "a card that works again counts at a price outside the catalog too" do
+    subscription = create_stripe_subscription(create(:team), status: "overdue", stripe_subscription_id: "sub_1")
+    deliver_subscription("sub_1", status: "active", price: "price_other")
+    assert_status "active", subscription
   end
 
   test "a completed checkout is linked to the subscription it was opened for" do

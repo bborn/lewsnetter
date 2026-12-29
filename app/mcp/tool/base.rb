@@ -78,6 +78,17 @@ module Mcp
           @_destructive == true || !@_approval_condition.nil?
         end
 
+        # Limits the tool to teams the block returns true for, e.g.
+        # `available_to(&:email_builder_enabled?)`. Other teams don't see it
+        # listed and can't call it.
+        def available_to(&condition)
+          @_available_to = condition
+        end
+
+        def available_to?(team)
+          @_available_to.nil? || @_available_to.call(team) == true
+        end
+
         # The CanCan ability a caller needs on the calling team, e.g.
         # `requires_ability :destroy, Subscriber`. Checked by #invoke against
         # the user's current roles (config/models/roles.yml); a tool that
@@ -85,19 +96,6 @@ module Mcp
         def requires_ability(action = nil, subject = nil)
           return @_required_ability if action.nil?
           @_required_ability = [action, subject]
-        end
-
-        # For a feature that is off unless the team has it: a boolean on teams.
-        # Without it, #invoke refuses with the message, and the in-app agent
-        # doesn't see the tool.
-        def team_switch(column, off_message)
-          @_team_switch = [column, off_message]
-        end
-
-        # Why this team can't use the tool, nil when it can.
-        def switched_off(team)
-          column, message = @_team_switch
-          message if column && !team[column]
         end
 
         # Tracks every subclass so the loader doesn't have to walk the
@@ -126,8 +124,7 @@ module Mcp
       # this — never #call directly — so schema validation is centralized.
       def invoke(arguments:, context:)
         authorize!(context)
-        off = self.class.switched_off(context.team)
-        raise Mcp::Tool::ArgumentError, off if off
+        raise NotAvailable unless self.class.available_to?(context.team)
         validate!(arguments)
         call(arguments: arguments, context: context)
       end

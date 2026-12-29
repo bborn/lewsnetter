@@ -1,0 +1,3 @@
+email,active_subscription,expiry,email_disabled,prefer_digests,created_at
+ann@example.com,false,,false,false,2023-01-01T00:00:00.000Z
+ben@example.com,true,,true,false,2023-01-02T00:00:00.000Z

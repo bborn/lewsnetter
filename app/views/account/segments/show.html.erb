@@ -123,11 +123,16 @@
           sorted_scope = matching_scope.reorder("#{sort_col} #{sort_dir}, id #{sort_dir}")
         %>
 
-        <div class="px-1 -mb-2 flex items-center justify-between gap-3">
+        <div class="px-1 -mb-2 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
           <p class="text-sm text-zinc-700 dark:text-zinc-300 segment-show-audience-count">
             <strong><%= number_with_delimiter(match_count) %></strong>
             <%= "subscriber".pluralize(match_count) %> match this segment.
           </p>
+          <% if match_count.positive? %>
+            <%= render "account/subscribers/downloads/button", team: @team, segment: @segment %>
+          <% end %>
+          </div>
           <form method="get" action="<%= url_for([:account, @segment]) %>" class="flex items-center gap-2 text-sm">
             <label for="segment-sort" class="text-zinc-500 dark:text-zinc-400 font-mono text-[11px] uppercase tracking-widest">Sort</label>
             <select id="segment-sort" name="sort" onchange="this.form.submit()"

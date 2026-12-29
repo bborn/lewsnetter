@@ -16,6 +16,8 @@
 class CampaignSendCheck
   NO_SES = "Email sending isn't set up for this team, so nothing can be sent. " \
     "Connect Amazon SES under Email Sending, then send again."
+  NOT_PAID = "Sending needs a paid subscription, and this team doesn't have one right now. " \
+    "Check Billing, then send again."
   NO_UNSUBSCRIBE_LINK = "This email has no unsubscribe link. Add a link to {{unsubscribe_url}} in the template's " \
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
@@ -39,7 +41,8 @@ class CampaignSendCheck
   MAYBE_ONE_PERSON = [LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep, CampaignRenderer::TooLong,
     MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow, NotRendered].freeze
   # How many more people to try when an email can't be built for the first one,
-  # and the seconds after which no new one is started.
+  # and the seconds after which no new one is started. The email is only held
+  # back when all of them were tried.
   MORE_PEOPLE = 3
   MORE_SECONDS = 10
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
@@ -52,6 +55,7 @@ class CampaignSendCheck
     end
 
     def team_problem(team)
+      return NOT_PAID unless team.sending_paid_for?
       return if pretend_sends_allowed? || team.ses_configuration&.configured?
       NO_SES
     end
@@ -216,7 +220,7 @@ class CampaignSendCheck
 
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     recipients.drop(1).all? do |person|
-      next true if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > MORE_SECONDS
+      next false if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > MORE_SECONDS
       problems_for(person)
       false
     rescue *MAYBE_ONE_PERSON

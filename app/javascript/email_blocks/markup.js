@@ -81,14 +81,19 @@ export const plain = (html) => String(html ?? "").replace(/<br\s*\/?>|<\/p>|<\/l
 // {{ first_name | default: "there" }}
 export const TAG = /\{\{\s*([\w.]+)\s*(?:\|\s*default:\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*)?\}\}/g
 export const tag = (name, fallback) => fallback ? `{{ ${name} | default: "${fallback.replace(/"/g, "'")}" }}` : `{{ ${name} }}`
+// This person's value for a tag. A tag can be named after something every
+// JavaScript object has, such as `constructor`, so only their own details count.
+export const detail = (person, name) => (person && Object.hasOwn(person, name) && person[name]) || ""
 // Fills tags with one person's details. `wrap` decorates values in the text but
 // never inside an attribute such as href.
 export const fillTags = (html, person, wrap = (v) => v) => html.split(/(<[^>]*>)/).map((part) =>
   part.replace(TAG, (all, name, fallback) => {
     if (name === "unsubscribe_url") return "#unsubscribe"
-    const value = esc(person?.[name] || fallback || "")
-    return part[0] === "<" ? value : wrap(value, name, !person?.[name])
+    const own = detail(person, name), value = esc(own || fallback || "")
+    return part[0] === "<" ? value : wrap(value, name, !own)
   })).join("")
+// The words someone reads, with tags filled in: for lists and labels.
+export const reads = (html, person) => plain(fillTags(String(html ?? ""), person))
 // What is left of a text without its merge tags, for rules about length. One
 // pass, so no input can make it slow.
 export function withoutTags(value) {

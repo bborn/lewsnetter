@@ -37,6 +37,14 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     end
   end
 
+  test "a segment's count, Download CSV and sort fit a phone" do
+    @team.subscribers.create!(email: "ann@example.com")
+    phone(375, 667)
+    visit account_segment_path(@team.segments.create!(name: "Everybody"))
+    assert_button "Download CSV"
+    assert page.evaluate_script("document.documentElement.scrollWidth === document.documentElement.clientWidth"), "it scrolls sideways"
+  end
+
   test "the home screen fits a phone" do
     phone(390, 844)
     visit account_team_path(@team)

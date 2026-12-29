@@ -216,6 +216,7 @@ Rails.application.routes.draw do
         # not subscriber-scoped.
         namespace :subscribers do
           resources :imports, only: %i[index new create show]
+          resource :download, only: :create
         end
 
         resources :segments do
@@ -252,7 +253,19 @@ Rails.application.routes.draw do
           end
         end
         resources :campaigns do
+          # The block email editor. Gated per team by
+          # teams.email_builder_enabled.
+          collection do
+            post :editor, to: "campaigns/editors#create"
+          end
           member do
+            get :editor, to: "campaigns/editors#show"
+            get "editor/people", to: "campaigns/editors#people", as: :editor_people
+            # The email as saved, and the chat with the agent about it.
+            get "editor/email", to: "campaigns/editors#email", as: :editor_email
+            get "editor/chat", to: "campaigns/editors#chat", as: :editor_chat
+            post "editor/chat", to: "campaigns/editors#start_chat"
+            patch :editor, to: "campaigns/editors#update"
             post :send_now
             post :resume_send
             post :cancel_resume
@@ -294,6 +307,13 @@ Rails.application.routes.draw do
         end
 
         resources :chats, only: [:index, :show, :create, :destroy]
+
+        # How the team's block emails look. Gated per team by
+        # teams.email_builder_enabled.
+        resource :brand, only: [:show, :update], controller: "brand_kits" do
+          post :picture
+          resources :readings, only: [:create, :show], controller: "brand_readings", shallow: false
+        end
 
         # Singleton "Email Sending" page — there's at most one
         # Team::SesConfiguration per team. We use member routes rather than

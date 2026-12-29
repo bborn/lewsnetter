@@ -80,8 +80,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     assert_equal 7, names.call.size
     @team.update!(signup_forms_enabled: false)
     assert_empty names.call
-    error = assert_raises(Mcp::Tool::ArgumentError) { run_tool(Tools::Get, id: @form.id) }
-    assert_match(/aren't turned on/, error.message)
+    ALL.each { |tool| assert_raises(Mcp::Tool::NotAvailable, tool.name) { run_tool(tool, id: @form.id) } }
 
     @team.update!(signup_forms_enabled: true)
     member = create(:user)

@@ -3,6 +3,8 @@ class Chat < ApplicationRecord
 
   belongs_to :team
   belongs_to :user
+  # Set when the chat is with the agent in the email editor (EmailBlocks::EditorChat).
+  belongs_to :campaign, optional: true
 
   validates :team_id, presence: true
   validates :user_id, presence: true

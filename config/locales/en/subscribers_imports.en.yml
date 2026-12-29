@@ -86,7 +86,7 @@ en:
     new:
       section: "Import Subscribers for %{team_name}"
       header: Upload Subscribers CSV
-      description: "Drop in a CSV with columns for external_id, email, name, and subscribed. Any other columns will be folded into the subscriber's custom_attributes. Existing subscribers (matched by external_id or email) will be updated."
+      description: "Subscribers you already have, matched by external_id or email, are updated. Columns we don't know are kept as custom attributes."
       buttons: *buttons
     notifications:
       created: "Import queued — refresh this page to watch progress."

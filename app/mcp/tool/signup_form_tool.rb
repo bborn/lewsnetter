@@ -34,7 +34,7 @@ module Mcp
         redirect_url: {type: "string", description: "An https:// page to send people to after they confirm. Empty for none."}
       }.freeze
 
-      included { team_switch :signup_forms_enabled, "Sign-up forms aren't turned on for this team." }
+      included { available_to(&:signup_forms_enabled?) }
 
       private
 

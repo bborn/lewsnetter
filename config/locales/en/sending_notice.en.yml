@@ -1,0 +1,11 @@
+en:
+  account:
+    sending_notice:
+      declined:
+        title: Card declined
+        text: "Your emails go out as normal until %{date}. After that, nothing goes out until the subscription is paid."
+        button: Update your card
+      stopped:
+        title: Sending has stopped
+        text: "Emails need a paid subscription, and this team doesn't have one right now. Nothing was deleted."
+        button: Go to Billing
