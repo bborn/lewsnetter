@@ -1,6 +1,7 @@
 # A team that can send, and an Amazon SES that answers what the test says. It
 # goes through the real AWS client, so `@calls` holds the addresses Amazon
-# would have been asked to mail, and `@waits` the seconds between tries.
+# would have been asked to mail, `@waits` the seconds between tries, and
+# `@slot_waits` the seconds each email waited for its turn (Ses::Pace).
 module FakeSes
   extend ActiveSupport::Concern
 
@@ -27,12 +28,16 @@ module FakeSes
       @waits = waits = []
       @original_pause = SesSender.method(:pause)
       SesSender.define_singleton_method(:pause) { |seconds| waits << seconds }
+      @slot_waits = slot_waits = []
+      @original_slot_pause = Ses::Pace.method(:pause)
+      Ses::Pace.define_singleton_method(:pause) { |seconds| slot_waits << seconds }
     end
 
     teardown do
       Rails.application.config.ses_client = @original_ses
       Aws.config[:sesv2] = @original_aws
       SesSender.define_singleton_method(:pause, @original_pause)
+      Ses::Pace.define_singleton_method(:pause, @original_slot_pause)
     end
   end
 
