@@ -4,7 +4,7 @@ class Account::TeamsController < Account::ApplicationController
   # With one team, Bullet Train goes to that team's page. That one is gone once
   # the delete has finished, so wait for it here.
   def index
-    return super if current_team.deletion_requested_at.nil?
+    return super unless current_team.deleting? || current_team.deletion_failure
     @team = current_team # for the breadcrumbs
   end
 
@@ -14,7 +14,7 @@ class Account::TeamsController < Account::ApplicationController
   # is (`only_team`): afterwards their account has no team (Teams::Deletion).
   def destroy
     respond_to do |format|
-      raise RemovingLastTeamException if @team.only_team_of?(current_user) && params[:only_team].blank?
+      raise RemovingLastTeamException if @team.only_team_of?(current_user) && !ActiveModel::Type::Boolean.new.cast(params[:only_team])
 
       if @team.delete_later?
         @team.delete_later

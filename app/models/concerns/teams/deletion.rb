@@ -18,13 +18,7 @@ module Teams::Deletion
   def destroy
     @billing = Billing::CancelTeamSubscriptions.new(self)
     return false unless cancel_stripe_subscriptions
-    people = memberships.pluck(:user_id)
-    super.tap do |deleted|
-      next unless deleted
-      close_late_checkouts
-      # Bullet Train then offers them to join or create a team.
-      User.where(id: people).where.missing(:memberships).update_all(former_user: true)
-    end
+    super.tap { |deleted| close_late_checkouts if deleted }
   end
 
   # Cancelling takes several calls to Stripe, too slow for a web request.

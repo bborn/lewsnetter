@@ -1,7 +1,7 @@
 <%# Bullet Train's page, plus deleting your account when you have no team. That
     can happen after deleting your only team (Teams::Deletion). %>
 <%
-no_team = current_user.former_user? && current_user.teams.none?
+no_team = current_user.teams.none?
 @title = no_team ? t('.no_team_header') : t('teams.new.header')
 %>
 
@@ -15,7 +15,9 @@ no_team = current_user.former_user? && current_user.teams.none?
       <% if no_team %>
         <p><%= t('.no_team', user_email: current_user.email) %></p>
 
-        <h3 class="text-lg leading-5 font-semibold"><%= t('.new_team_header') %></h3>
+        <% if invited? || !invitation_only? %>
+          <h3 class="text-lg leading-5 font-semibold"><%= t('.new_team_header') %></h3>
+        <% end %>
       <% end %>
 
       <% if invited? || !invitation_only? %>

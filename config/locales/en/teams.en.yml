@@ -44,7 +44,7 @@ en:
       buttons:
         confirmations:
           destroy: "Are you sure you want to delete this team? This can't be undone. If it has a subscription, that ends right away, without a refund."
-          destroy_only_team: "This is your only team. Deleting it can't be undone: its subscribers, campaigns and everything else in it are gone. If it has a subscription, that ends right away, without a refund. Your account stays, so afterwards you can create or join another team, or delete your account too."
+          destroy_only_team: "This is your only team. Deleting it can't be undone: its subscribers, campaigns and everything else in it are gone, for everyone in the team. If it has a subscription, that ends right away, without a refund. Your account stays, without a team."
       notifications:
         destroyed: The team was deleted.
       new:

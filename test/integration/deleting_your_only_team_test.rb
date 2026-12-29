@@ -38,9 +38,11 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_account_team_url(@team)
     assert_equal I18n.t("account.teams.deletion.only_team"), flash[:alert]
 
-    delete account_team_url(@team, format: :json)
-    assert_response :unprocessable_entity
-    assert_match(/only_team=true/, response.parsed_body["base"].first)
+    [nil, "", "false", "0"].each do |answer|
+      delete account_team_url(@team, format: :json), params: {only_team: answer}
+      assert_response :unprocessable_entity
+      assert_match(/only_team=true/, response.parsed_body["base"].first)
+    end
     assert Team.exists?(@team.id)
 
     delete account_team_url(@team, format: :json), params: {only_team: true}
@@ -79,7 +81,7 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
     get account_dashboard_url
     post account_teams_url, params: {team: {name: "Second try", time_zone: "UTC"}}
     team = @user.reload.teams.sole
-    assert_equal ["Second try", team, false], [team.name, @user.current_team, @user.former_user]
+    assert_equal ["Second try", team], [team.name, @user.current_team]
     assert team.memberships.sole.admin?
     follow_redirect!
     3.times { follow_redirect! if response.redirect? }
@@ -94,7 +96,7 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
     get account_invitation_url(invitation.uuid)
     assert_response :success
     get accept_account_invitation_url(invitation.uuid)
-    assert_equal [host.current_team, false], [@user.reload.current_team, @user.former_user]
+    assert_equal host.current_team, @user.reload.current_team
   end
 
   test "they can delete their account" do
@@ -126,8 +128,12 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
     [mate, busy].each { create(:membership, team: @team, user: it, user_email: it.email) }
     busy.update!(current_team: @team)
     delete_only_team
-    assert_equal [true, false], [mate, busy].map { it.reload.former_user }
+    sign_in mate
+    get new_account_team_url
+    assert_select "form[action='#{user_registration_path}']"
     sign_in busy
+    get new_account_team_url
+    assert_select "form[action='#{user_registration_path}']", false
     get account_dashboard_url
     3.times { follow_redirect! if response.redirect? }
     assert_equal [account_team_path(busy.teams.sole), 200], [path, status]
@@ -141,11 +147,9 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
       assert_redirected_to account_teams_url
       follow_redirect!
       assert_select "[data-controller=reload]", /cancelling this team's subscription/
-      assert_not @user.reload.former_user
-
       perform_enqueued_jobs(only: DeleteTeamJob)
       assert_equal ["sub_1"], stripe.cancelled
-      assert_equal [nil, true], [@user.reload.current_team, @user.former_user]
+      assert_nil @user.reload.current_team
       get account_teams_url
       assert_redirected_to new_account_team_url
     end
@@ -160,8 +164,24 @@ class DeletingYourOnlyTeamTest < ActionDispatch::IntegrationTest
       perform_enqueued_jobs(only: DeleteTeamJob)
       get account_teams_url
       assert_select "[role=alert]", /couldn't cancel this team's subscription, so nothing was deleted/
-      assert_equal [@team, false], [@user.reload.current_team, @user.former_user]
+      assert_equal @team, @user.reload.current_team
+
+      travel 25.hours
+      get account_teams_url
+      assert_redirected_to account_team_url(@team), "an old failure is over"
     end
+  end
+
+  test "where only invited people can create teams, the page says so and offers the rest" do
+    delete_only_team
+    ENV["INVITATION_KEYS"], before = "key", ENV["INVITATION_KEYS"]
+    get new_account_team_url
+    assert_select "input[name='team[name]']", false
+    assert_select "p", I18n.t("teams.notifications.invitation_only")
+    assert_select "h3", ["Accept an invitation", "Log out", "Delete your account"].size
+    assert_select "form[action='#{user_registration_path}']"
+  ensure
+    ENV["INVITATION_KEYS"] = before
   end
 
   private
