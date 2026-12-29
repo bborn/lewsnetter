@@ -39,6 +39,11 @@ module Mcp
           description: "Put on everybody who confirms. To send to them later, make a segment from the tag."
         },
         sender_address_id: {type: "integer", description: "Who the confirmation email is from (see sender_addresses_list)"},
+        sequence_id: {
+          type: ["integer", "null"],
+          description: "A sequence to start when somebody confirms, null for none. Only one with trigger_type \"form\" " \
+            "(see sequences_list), which a person sets in the web app"
+        },
         confirmation_subject: {type: "string"},
         confirmation_message: {type: "string", description: "The one paragraph in the confirmation email"},
         confirmation_button: {type: "string", description: "The button in the confirmation email, like \"Yes, add me\""},

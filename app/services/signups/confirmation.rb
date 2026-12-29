@@ -18,6 +18,8 @@ module Signups
           next false
         end
         List.add(@signup, state: "confirmed", confirmed_at: Time.current, confirmed_ip: @ip)
+        # Its own rules decide: once each, not for somebody in its exit segment, and so on.
+        @signup.signup_form.welcome&.enroll!(@signup.subscriber)
         true
       end
     end

@@ -14,14 +14,15 @@ module Mcp
           "confirmation_subject" => "confirmation email's subject",
           "confirmation_message" => "confirmation email's message",
           "confirmation_button" => "confirmation email's button",
-          "sender_address_id" => "sender"
+          "sender_address_id" => "sender",
+          "sequence_id" => "sequence it starts"
         }.freeze
 
         tool_name "signup_forms_update"
         requires_ability :manage, ::Team
         requires_approval { |arguments| arguments.keys.intersect?(ASK_FIRST.keys) }
         description "Changes a sign-up form. On a published form the change is live at once. Its web address stays " \
-          "the same. Ask the user before changing the consent line, the redirect, the sender or the wording of " \
+          "the same. Ask the user before changing the consent line, the redirect, the sender, the sequence or the wording of " \
           "the confirmation email. Whether people have to confirm can only be changed by a person, in the web app."
         arguments_schema(
           type: "object", additionalProperties: false, required: ["id"],
@@ -30,7 +31,7 @@ module Mcp
 
         def approval_summary(arguments:, context:)
           changes = ASK_FIRST.slice(*arguments.keys).map do |setting, label|
-            "#{label}: #{(setting == "sender_address_id") ? sender(arguments[setting], context) : "\"#{arguments[setting]}\""}"
+            "#{label}: #{shown(setting, arguments[setting], context)}"
           end
           "Change the sign-up form #{record_label(context.team.signup_forms, arguments["id"], :name)}. #{changes.join("; ")}"
         end
@@ -43,7 +44,13 @@ module Mcp
 
         private
 
-        def sender(id, context) = record_label(context.team.sender_addresses, id, :email)
+        def shown(setting, value, context)
+          case setting
+          when "sender_address_id" then record_label(context.team.sender_addresses, value, :email)
+          when "sequence_id" then value ? record_label(context.team.sequences, value, :name) : "none"
+          else "\"#{value}\""
+          end
+        end
       end
     end
   end

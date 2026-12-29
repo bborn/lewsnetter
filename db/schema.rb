@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_230500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_233000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -800,7 +800,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_230500) do
     t.datetime "refusals_told_at"
     t.string "public_name"
     t.boolean "first_name_required", default: false, null: false
+    t.integer "sequence_id"
     t.index ["sender_address_id"], name: "index_signup_forms_on_sender_address_id"
+    t.index ["sequence_id"], name: "index_signup_forms_on_sequence_id"
     t.index ["slug"], name: "index_signup_forms_on_slug", unique: true
     t.index ["team_id"], name: "index_signup_forms_on_team_id"
   end
@@ -1161,6 +1163,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_230500) do
   add_foreign_key "sequences", "sender_addresses", on_delete: :nullify
   add_foreign_key "sequences", "teams"
   add_foreign_key "signup_forms", "sender_addresses", on_delete: :nullify
+  add_foreign_key "signup_forms", "sequences", on_delete: :nullify
   add_foreign_key "signup_forms", "teams"
   add_foreign_key "signups", "signup_forms", on_delete: :cascade
   add_foreign_key "signups", "subscribers", on_delete: :cascade

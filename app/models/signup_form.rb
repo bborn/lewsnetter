@@ -33,6 +33,8 @@ class SignupForm < ApplicationRecord
 
   belongs_to :team
   belongs_to :sender_address, optional: true
+  # Starts when somebody confirms.
+  belongs_to :sequence, optional: true
   has_many :signups, dependent: :delete_all
 
   scope :published, -> { where(status: "published") }
@@ -53,12 +55,13 @@ class SignupForm < ApplicationRecord
   validates :consent_line, :confirmation_message, presence: true, length: {maximum: 500}
   validates :intro, :thanks_message, length: {maximum: 1000}
   validates :sender_address, scope: true
+  validates :sequence, scope: true
   validate :words_have_no_merge_tags
   validate :email_has_no_links
   validate :redirect_must_be_a_web_page, if: -> { redirect_url.present? }
   validate :questions_must_make_sense
   validate :tags_must_make_sense
-  validate :ready_to_publish, if: -> { published? && (status_changed? || sender_address_id_changed?) }
+  validate :ready_to_publish, if: -> { published? && (status_changed? || sender_address_id_changed? || (sequence_id && sequence_id_changed?)) }
 
   STATUSES.each { |name| define_method("#{name}?") { status == name } }
 
@@ -81,9 +84,14 @@ class SignupForm < ApplicationRecord
 
   def valid_sender_addresses = team.sender_addresses
 
+  def valid_sequences = team.sequences.where(trigger_type: "form")
+
   # The sender, when it's the team's own. The checks run together with
   # validation and name the address, so they never look at another team's.
   def sender = (sender_address if sender_address&.team_id == team_id)
+
+  # The same for the sequence.
+  def welcome = (sequence if sequence&.team_id == team_id)
 
   # Takes sign-ups now.
   def open? = published? && team.signup_forms_enabled? && address_problem.nil?
@@ -116,6 +124,7 @@ class SignupForm < ApplicationRecord
       {about: :sending, done: "Amazon SES is connected and can email anyone", problem: sending_problem},
       {about: :sender, done: "#{sender&.email} is verified", problem: sender_problem},
       ({about: :address, done: "It's on your own web address, #{host}", problem: address_problem} if needs_own_address?),
+      ({about: :sequence, done: "The sequence \"#{welcome.name}\" is on", problem: sequence_problem} if welcome),
       *web_address_problems.map { {about: :words, problem: it} }
     ].compact
   end
@@ -266,6 +275,17 @@ class SignupForm < ApplicationRecord
       NO_SENDER
     elsif !sender.verified?
       "#{sender.email} isn't verified yet, so it can't send the confirmation email."
+    end
+  end
+
+  # People sign up all the same, but nothing would be sent.
+  def sequence_problem
+    if !team.sequences_enabled?
+      "Sequences are turned off for your team, so \"#{welcome.name}\" won't start."
+    elsif !welcome.active?
+      "The sequence \"#{welcome.name}\" isn't on."
+    elsif welcome.steps.empty?
+      "The sequence \"#{welcome.name}\" has no emails."
     end
   end
 

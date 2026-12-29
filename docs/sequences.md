@@ -24,6 +24,9 @@ sequence's own status says.
      enroll, so backfills don't fire sequences.
    - *Segment trigger*: `SegmentEnrollmentSweepJob` runs hourly and enrolls
      everyone who matches the trigger segment.
+   - *Form trigger*: picked on a [sign-up form](signup-forms.md), it enrolls
+     whoever confirms their address there. Several forms can start the same
+     sequence.
 2. **Wait, then send.** Step 1's wait counts from enrollment; each later
    step's wait counts from the previous send. `SequenceDispatchJob` runs every
    minute and hands due enrollments to `SequenceStepSendJob`.

@@ -10,7 +10,7 @@ class Account::SequencesController < Account::ApplicationController
 
   # GET /account/teams/:team_id/sequences
   def index
-    @sequences = @team.sequences.includes(:steps, :trigger_segment).order(updated_at: :desc).to_a
+    @sequences = @team.sequences.includes(:steps, :trigger_segment, :signup_forms).order(updated_at: :desc).to_a
     @summary = Sequences::IndexSummary.new(@sequences)
   end
 
@@ -21,7 +21,7 @@ class Account::SequencesController < Account::ApplicationController
 
   # GET /account/teams/:team_id/sequences/new
   def new
-    @sequence = @team.sequences.new(trigger_type: "event", status: "draft")
+    @sequence = @team.sequences.new(trigger_type: (params[:trigger] == "form") ? "form" : "event", status: "draft")
   end
 
   # GET /account/sequences/:id/edit

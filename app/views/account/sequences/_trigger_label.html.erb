@@ -1,5 +1,6 @@
-<% if sequence.trigger_type == "event" %>
-  event · <span class="text-zinc-700 dark:text-zinc-300"><%= sequence.trigger_event_name %></span>
-<% else %>
-  segment · <span class="text-zinc-700 dark:text-zinc-300"><%= sequence.trigger_segment&.name || "—" %></span>
-<% end %>
+<% kind, what = case sequence.trigger_type
+   when "event" then ["event", sequence.trigger_event_name]
+   when "form" then ["form", sequence.signup_forms.map(&:name).sort.to_sentence.presence || "none yet"]
+   else ["segment", sequence.trigger_segment&.name || "—"]
+   end %>
+<%= kind %> · <span class="text-zinc-700 dark:text-zinc-300"><%= what %></span>
