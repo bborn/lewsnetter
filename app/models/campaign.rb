@@ -235,13 +235,12 @@ class Campaign < ApplicationRecord
   end
 
   # It was due and couldn't go out, so it's a draft again. Nobody may be
-  # looking at its page then. Only to addresses that were verified: the email
-  # has the campaign's subject in it, and goes out from our own address.
+  # looking at its page then.
   def tell_admins_not_sent(due_at)
     reason = unscheduled_reason
     ActiveRecord.after_all_transactions_commit do
       team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
-        CampaignMailer.not_sent(self, user, reason, due_at).deliver_later if user.email_verified?
+        CampaignMailer.not_sent(self, user, reason, due_at).deliver_later
       end
     end
   end

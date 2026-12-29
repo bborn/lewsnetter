@@ -63,6 +63,37 @@ class CampaignNotSentEmailTest < ActionDispatch::IntegrationTest
     assert_equal [@user.email, admin.email].sort, scheduler.flat_map(&:to).sort
   end
 
+  test "not to an address that changed while the email waited" do
+    broken
+    perform_enqueued_jobs(except: ActionMailer::MailDeliveryJob) { ScheduledCampaignDispatchJob.perform_now }
+    @user.update_columns(email: "someone.else@example.test", email_verified_at: nil)
+    perform_enqueued_jobs
+    assert_empty ActionMailer::Base.deliveries
+  end
+
+  test "a campaign that isn't valid any more comes back to draft too" do
+    template = create(:email_template, team: @team)
+    c = broken(sender_address: @sender, email_template: template, plain_text_only: false, body_markdown: nil)
+    template.update_columns(mjml_body: nil)
+    assert_not c.reload.valid?
+    scheduler
+    assert_equal ["draft", 1], [c.reload.status, scheduler.size]
+    assert c.unscheduled_reason.present?
+  end
+
+  test "shows the subject people would read, and doesn't say nothing went out when some did" do
+    c = broken
+    c.update_columns(subject: "{% if first_name %}{{ first_name }}, your January news{% else %}Your January news{% endif %}")
+    c.deliveries.create!(subscriber: @team.subscribers.first, status: "sent", ses_message_id: "m1")
+    mail = scheduler.sole
+    assert_equal "Not sent: Your January news", mail.subject
+    [mail.html_part, mail.text_part].each do |part|
+      text = Nokogiri::HTML(part.decoded).text.squish
+      assert_includes text, "but it couldn't be sent. It's a draft again."
+      assert_not_includes text, "No emails went out"
+    end
+  end
+
   test "nothing when a person did it, or when a stopped send waits for one" do
     get root_url
     mine = campaign(status: "scheduled", scheduled_for: 1.hour.from_now)

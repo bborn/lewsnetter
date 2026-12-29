@@ -1,5 +1,5 @@
 <h1>Your campaign wasn't sent</h1>
-<p style="margin: 0 0 12px;">"<%= @name %>" was due to go out on <%= l(@due_at, format: "%A, %B %-d at %-I:%M %p %Z") %>, but it couldn't be sent. No emails went out, and it's a draft again.</p>
+<p style="margin: 0 0 12px;">"<%= @name %>" was due to go out on <%= l(@due_at, format: "%A, %B %-d at %-I:%M %p %Z") %>, but it couldn't be sent. <%= @some_sent ? "It's" : "No emails went out, and it's" %> a draft again.</p>
 <p style="margin: 0 0 12px;">Why: <%= @reason %></p>
 <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0">
   <tr>

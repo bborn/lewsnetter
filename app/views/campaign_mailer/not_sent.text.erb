@@ -1,6 +1,6 @@
 Your campaign wasn't sent
 
-"<%= @name %>" was due to go out on <%= l(@due_at, format: "%A, %B %-d at %-I:%M %p %Z") %>, but it couldn't be sent. No emails went out, and it's a draft again.
+"<%= @name %>" was due to go out on <%= l(@due_at, format: "%A, %B %-d at %-I:%M %p %Z") %>, but it couldn't be sent. <%= @some_sent ? "It's" : "No emails went out, and it's" %> a draft again.
 
 Why: <%= @reason %>
 

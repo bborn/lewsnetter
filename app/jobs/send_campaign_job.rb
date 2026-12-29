@@ -405,7 +405,10 @@ class SendCampaignJob < ApplicationJob
       next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
 
       due_at = campaign.scheduled_for if campaign.scheduled?
-      campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
+      # No validation: something it needs can be missing since it was scheduled,
+      # and it would stay scheduled and be tried again every minute.
+      campaign.assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: problem)
+      campaign.save!(validate: false)
       campaign.tell_admins_not_sent(due_at) if due_at
     end
   rescue ActiveRecord::RecordInvalid => e
