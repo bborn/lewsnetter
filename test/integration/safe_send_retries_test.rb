@@ -99,7 +99,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
 
     get account_campaign_url(c)
     assert_includes CGI.unescapeHTML(response.body), "Amazon SES said we're sending too fast for this account."
-    assert_select "[data-note=automatic-resume]", /in about 5 minutes/
+    assert_select "[data-note=automatic-resume]", /by itself in 5 minutes/
 
     # Too early: nothing. Still turned away: a longer wait.
     ScheduledCampaignDispatchJob.perform_now

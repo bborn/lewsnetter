@@ -38,6 +38,11 @@ module Ses
     # wrong key or an unverified sender is one team's own.
     def holds_account? = kind == :wait || (kind == :stop && (daily_limit? || code.match?(/SendingPaused|AccountSuspended/i)))
 
+    # The account has sent all it may in 24 hours.
+    def daily_limit?
+      service_error? && (code.match?(/\ALimitExceeded/i) || @error.message.match?(/daily|24.hour/i))
+    end
+
     def too_fast? = kind == :wait && service_error?
 
     # Amazon answered, whatever it said.
@@ -85,10 +90,6 @@ module Ses
     def code = @error.code.presence || @error.class.name.demodulize
 
     def status = @error.context&.http_response&.status_code.to_i
-
-    def daily_limit?
-      service_error? && (code.match?(/\ALimitExceeded/i) || @error.message.match?(/daily|24.hour/i))
-    end
 
     def not_connected?
       cause = @error.is_a?(Seahorse::Client::NetworkingError) ? @error.original_error : @error

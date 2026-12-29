@@ -59,7 +59,8 @@ class Ses::Pace < ApplicationRecord
       known = {
         aws_account_id: config.aws_account_id || Ses::ClientFor.account_id_for(team),
         quota_max_send_24h: quota&.max_24_hour_send&.to_i,
-        quota_sent_last_24h: quota&.sent_last_24_hours&.to_i
+        quota_sent_last_24h: quota&.sent_last_24_hours&.to_i,
+        quota_checked_at: (Time.current if quota)
       }.compact
       # Someone may have saved other keys while Amazon was answering.
       same_keys = config.class.transaction do
