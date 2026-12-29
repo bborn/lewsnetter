@@ -65,6 +65,23 @@ class TextContrastTest < ApplicationSystemTestCase
       assert_readable "#mobile-menu-backdrop a:hover", includes: ["Dashboard"]
     end
 
+    test "(optional) can be read on every form in #{scheme} mode" do
+      @team.update!(sequences_enabled: true)
+      sequence = @team.sequences.create!(name: "Welcome", trigger_event_name: "signed_up")
+      Team::SesConfiguration.create!(team: @team, encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "secret", region: "us-east-1", status: "verified")
+      [
+        new_account_team_subscriber_path(@team),
+        new_account_team_sequence_path(@team),
+        new_account_sequence_sequence_step_path(sequence),
+        account_team_suppressions_path(@team),
+        account_team_setup_email_sending_path(@team)
+      ].each do |path|
+        visit path
+        use_scheme(scheme)
+        assert_readable "label span:not(.text-red-500), legend span", includes: ["(optional)"]
+      end
+    end
+
     test "the campaign editor's labels can be read in #{scheme} mode" do
       campaign = @team.campaigns.create!(subject: "Winter reading list", body_markdown: "Hello")
       visit edit_account_campaign_path(campaign)
