@@ -81,24 +81,14 @@ class Billing::CancelTeamSubscriptions
     pairs.reject { |_row, session| @closed_session_ids.include?(session.id) }
   end
 
+  # By the ids we saved, never by listing: the Stripe account can be shared with
+  # other apps. A checkout opened before we saved ids isn't found, and Stripe
+  # closes it within 24 hours. If it's paid after the team is gone, the webhook
+  # reports it (see Billing::ChecksUnknownSubscriptions).
   def checkout_sessions(row)
-    return unsaved_checkout_sessions(row) if row.checkout_session_ids.empty?
     (row.checkout_session_ids - @closed_session_ids).filter_map do |id|
       unless_missing(id) { ::Stripe::Checkout::Session.retrieve(id) }
     end
-  end
-
-  # Checkouts opened before we saved their ids. Stripe closes a checkout after
-  # 24 hours, so this can go a day after it ships. Another Bullet Train app can
-  # have the same record id and the same path, so the host must be ours too.
-  def unsaved_checkout_sessions(row)
-    host = Rails.application.routes.default_url_options[:host]
-    return [] if host.blank?
-    path = Rails.application.routes.url_helpers.refresh_account_billing_stripe_subscription_path(row)
-    return_address = %r{\Ahttps?://#{Regexp.escape(host)}(:\d+)?#{Regexp.escape(path)}\?}
-
-    sessions = every { ::Stripe::Checkout::Session.list(created: {gte: 24.hours.ago.to_i}, limit: 100) }
-    sessions.select { |session| session.client_reference_id == row.id.to_s && return_address.match?(session.success_url.to_s) }
   end
 
   # Includes subscriptions we have no row for.

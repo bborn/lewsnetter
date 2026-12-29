@@ -52,8 +52,8 @@ class FakeStripe
     subscriptions[id] = {id:, object: "subscription", status:, customer:, **attributes}
   end
 
-  def add_session(id, client_reference_id:, success_url:, status: "open", subscription: nil, created: Time.now.to_i)
-    sessions[id] = {id:, object: "checkout.session", status:, subscription:, created:, success_url:,
+  def add_session(id, client_reference_id:, status: "open", subscription: nil)
+    sessions[id] = {id:, object: "checkout.session", status:, subscription:,
                     client_reference_id: client_reference_id.to_s}
   end
 
@@ -89,14 +89,13 @@ class FakeStripe
       subscription[:status] = (subscription[:status] == "incomplete") ? "incomplete_expired" : "canceled"
       json(subscription)
     when "GET /v1/checkout/sessions"
-      since = request.params.dig("created", "gte").to_i
-      list(sessions.values.select { |s| s[:created] >= since }, request)
+      raise RealNetworkCall, "a test listed every checkout on the Stripe account"
     when %r{\AGET /v1/checkout/sessions/(\w+)\z}
       sessions[$1] ? json(sessions[$1]) : missing("checkout.session", $1)
     when "POST /v1/checkout/sessions"
       # The same key gets the first answer again, for a day.
       id = replays[requests.last[:idempotency_key]] ||= "cs_#{sessions.size + 1}"
-      sessions[id] || add_session(id, **request.params.slice("client_reference_id", "success_url").symbolize_keys)
+      sessions[id] || add_session(id, client_reference_id: request.params["client_reference_id"])
       json(sessions[id].merge(url: "https://checkout.example.test/#{id}"))
     when %r{\APOST /v1/checkout/sessions/(\w+)/expire\z}
       session = sessions[$1]

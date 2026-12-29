@@ -134,17 +134,6 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
-  test "never lists the Stripe account's checkouts when we saved ours" do
-    row = subscribe(nil, status: "initiated")
-    with_stripe do |stripe|
-      add_session(stripe, "cs_1", row)
-      250.times { |n| stripe.add_session("cs_product_#{n}", client_reference_id: "x", success_url: "https://product.test/thanks") }
-
-      assert @team.destroy
-      assert_equal ["GET /v1/checkout/sessions/cs_1", "POST /v1/checkout/sessions/cs_1/expire"], stripe.paths
-    end
-  end
-
   test "a closed checkout can be opened again when the delete fails" do
     row = subscribe("sub_1", status: "initiated")
     row.update_columns(updated_at: 1.hour.ago)
@@ -174,56 +163,26 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
     end
   end
 
-  test "a checkout from before we saved ids is found by our address, for a day" do
-    row = subscribe(nil, status: "initiated")
-    with_own_host("app.test") do
-      with_stripe do |stripe|
-        stripe.add_subscription("sub_paid", customer: "cus_paid")
-        ours = return_address(row)
-        stripe.add_session("cs_open", client_reference_id: row.id, success_url: ours)
-        stripe.add_session("cs_paid", client_reference_id: row.id, success_url: ours, status: "complete", subscription: "sub_paid")
-        stripe.add_session("cs_old", client_reference_id: row.id, success_url: ours, created: 25.hours.ago.to_i)
-
-        assert @team.destroy
-        assert_equal ["sub_paid"], stripe.cancelled
-        assert_equal %w[expired complete open], stripe.sessions.values.pluck(:status)
-      end
-    end
-  end
-
-  # Bullet Train's id obfuscation is the same in every app, so another one on
-  # the same Stripe account sends the same record id and the same path.
-  test "leaves another Bullet Train app's checkouts alone" do
-    row = subscribe(nil, status: "initiated")
-    [["app.test", "https://other.test"], ["app.test", "https://app.test.other.test"], [nil, "https://other.test"]].each do |own_host, address|
-      with_own_host(own_host) do
-        with_stripe do |stripe|
-          stripe.add_subscription("sub_theirs")
-          stripe.add_session("cs_open", client_reference_id: row.id, success_url: return_address(row, address))
-          stripe.add_session("cs_paid", client_reference_id: row.id, success_url: return_address(row, address), status: "complete", subscription: "sub_theirs")
-          stripe.add_session("cs_odd", client_reference_id: row.id, success_url: "not a {url}")
-
-          Billing::CancelTeamSubscriptions.new(@team).call
-          assert_equal %w[open complete open], stripe.sessions.values.pluck(:status)
-          assert_empty stripe.cancelled
-        end
-      end
-    end
-  end
-
-  test "leaves other teams' checkouts and other apps' checkouts alone" do
-    row = subscribe(nil, status: "initiated")
-    other = create(:billing_stripe_subscription, team: create(:team), stripe_subscription_id: nil)
+  test "asks for our own checkouts by id and never lists the account's" do
     with_stripe do |stripe|
-      stripe.add_subscription("sub_other_app")
+      row = subscribe(nil, status: "initiated")
       add_session(stripe, "cs_ours", row)
-      add_session(stripe, "cs_other_team", other)
-      stripe.add_session("cs_other_app", client_reference_id: row.id, success_url: "https://other.test/thanks",
-        status: "complete", subscription: "sub_other_app")
+      # From another app on the same account, with the same record id.
+      stripe.add_session("cs_theirs", client_reference_id: row.id, status: "complete", subscription: "sub_theirs")
+      stripe.add_subscription("sub_theirs", customer: "cus_theirs")
 
       assert @team.destroy
-      assert_equal "open", stripe.sessions["cs_other_team"][:status]
-      assert_empty stripe.cancelled
+      assert_equal ["GET /v1/checkout/sessions/cs_ours", "POST /v1/checkout/sessions/cs_ours/expire"], stripe.paths
+    end
+  end
+
+  test "a record without a saved checkout doesn't block the delete" do
+    with_stripe do |stripe|
+      subscribe(nil, status: "initiated")
+
+      assert @team.destroy
+      assert_empty stripe.paths
+      assert_team_gone
     end
   end
 
@@ -549,20 +508,7 @@ class Billing::CancelTeamSubscriptionsTest < ActiveSupport::TestCase
   # A checkout whose id we saved.
   def add_session(stripe, id, row, **)
     row.remember_checkout_session(id)
-    stripe.add_session(id, client_reference_id: row.id, success_url: return_address(row), **)
-  end
-
-  def return_address(row, origin = "https://app.test")
-    "#{origin}#{Rails.application.routes.url_helpers.refresh_account_billing_stripe_subscription_path(row)}?session_id={CHECKOUT_SESSION_ID}"
-  end
-
-  def with_own_host(host)
-    routes = Rails.application.routes
-    before = routes.default_url_options
-    routes.default_url_options = {host:}.compact
-    yield
-  ensure
-    routes.default_url_options = before
+    stripe.add_session(id, client_reference_id: row.id, **)
   end
 
   def assert_refused(reason, message = MESSAGE)
