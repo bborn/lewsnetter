@@ -127,7 +127,10 @@ class Signups::PagesController < Signups::BaseController
   # presses the button again at once would be too fast each time.
   def stamp
     return params[:stamp] if @stamp_holds
-    stamp_verifier.generate([@form.id, words_digest, Time.current.to_i], expires_in: STAMP_LASTS)
+    # Somebody who comes from pasted code has filled it in already, and only has
+    # something to put right.
+    made_at = @read ? TOO_FAST.ago : Time.current
+    stamp_verifier.generate([@form.id, words_digest, made_at.to_i], expires_in: STAMP_LASTS)
   end
 
   def stamp_problem

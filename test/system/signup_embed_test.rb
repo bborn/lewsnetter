@@ -78,7 +78,6 @@ class SignupEmbedSystemTest < ApplicationSystemTestCase
     within_window(tab) do
       assert_text "Choose at least one."
       check "Roses"
-      sleep 3.1
       click_on "Sign up"
       assert_text "Check your email"
     end

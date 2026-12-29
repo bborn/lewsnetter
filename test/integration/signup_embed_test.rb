@@ -55,6 +55,21 @@ class SignupEmbedTest < ActionDispatch::IntegrationTest
     assert_equal "Something else", last_signup.wording["headline"], "now they have read our page"
   end
 
+  test "somebody who puts a missed answer right at once isn't asked to press again" do
+    @form.update!(extra_fields: QUESTIONS.first(1))
+    freeze_time
+    send_embed
+    assert_response :unprocessable_content
+    stamp = css_select("[name=stamp]").first["value"]
+    post path, params: {stamp: stamp, notes_2: "", email: "new@list.example", fields: {city: "Duluth"}}
+    assert_redirected_to "#{path}/sent"
+
+    # Without a good note the page is as new as any other.
+    post path, params: {embed: "made-up", notes_2: "", email: "two@list.example"}
+    post path, params: {stamp: css_select("[name=stamp]").first["value"], notes_2: "", email: "two@list.example", fields: {city: "Duluth"}}
+    assert_response :unprocessable_content
+  end
+
   test "a made-up note, or another form's, is no note" do
     other = signup_form(name: "Other")
     [nil, "x", embed.reverse, fields(embed("card", other)).at_css("[name=embed]")["value"]].each do |note|
