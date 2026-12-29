@@ -19,6 +19,8 @@
   schedulable = @campaign.draft? && @campaign.scheduled_for&.future?
   # On a phone it takes two lines, with the date and time together.
   schedule_text = tag.span(safe_join(["Schedule for ", tag.span(scheduled_label, class: "whitespace-nowrap")])) if schedulable
+  # Said once, in the "Not scheduled yet" note.
+  edited_since = schedulable && @campaign.unscheduled_reason.in?([Campaign::EDITED_AFTER_SCHEDULING, Campaign::EDITED_WHILE_WAITING])
   date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
@@ -209,7 +211,7 @@
         </aside>
       <% end %>
 
-      <% if @campaign.draft? && @campaign.unscheduled_reason.present? %>
+      <% if @campaign.draft? && @campaign.unscheduled_reason.present? && !edited_since %>
         <aside class="campaign-show-callout campaign-show-callout--warn">
           <strong>Not sent.</strong>
           <%= @campaign.unscheduled_reason %>
@@ -250,7 +252,8 @@
           </aside>
         <% elsif schedulable %>
           <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
-            <strong>Not scheduled yet.</strong>
+            <strong>Not scheduled <%= edited_since ? "any more" : "yet" %>.</strong>
+            <%= "It was edited after it was scheduled." if edited_since %>
             Nothing goes out until you press Schedule. It would go to <%= recipient_count %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.
           </aside>
         <% elsif recipient_count > 0 %>

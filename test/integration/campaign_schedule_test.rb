@@ -183,7 +183,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     c = campaign(status: "scheduled", scheduled_for: @at)
     get edit_account_campaign_url(c)
     assert_select "#campaign_scheduled_for[value='2027-01-05T09:00']"
-    assert_select "#campaign_scheduled_for ~ p", /A later date moves it\. Clearing the date makes it a draft again\..*Times are in Eastern Time \(US & Canada\), your time zone\./m
+    assert_select "#campaign_scheduled_for ~ p", /A later date moves it\. Clearing the date or changing anything else makes it a draft again\..*Times are in Eastern Time \(US & Canada\), your time zone\./m
     save c, scheduled_for: "2027-01-06T10:00"
     assert_equal ["scheduled", Time.utc(2027, 1, 6, 15)], c.reload.values_at(:status, :scheduled_for)
   end
@@ -276,6 +276,40 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
       press_schedule c
       assert_equal ["scheduled", @at], c.reload.values_at(:status, :scheduled_for), "#{name} by #{way}"
     end
+  end
+
+  test "text and date changed in one save: a draft with the new date, and one note about it" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    get edit_account_campaign_url(c)
+    assert_select "#campaign_scheduled_for ~ p", /Clearing the date or changing anything else makes it a draft again\./
+    save c, subject: "New subject", scheduled_for: "2027-01-06T09:00"
+    assert_match(/This campaign is a draft again/, flash[:notice])
+    assert_equal ["draft", @at + 1.day, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
+    page_of c
+    assert_equal "Schedule for Jan 6, 9:00 AM", buttons.first
+    assert_select ".campaign-show-callout", {text: /schedule/i, count: 1}
+    assert_select "[data-note=not-scheduled]", /Not scheduled any more\.\s+It was edited after it was scheduled\./
+    travel_to @at + 2.days
+    scheduler
+    assert_equal ["draft", []], [c.reload.status, @calls]
+  end
+
+  test "text changed together with a date that has passed is refused, and nothing changes" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    save c, subject: "New subject", scheduled_for: "2026-12-01T09:00"
+    assert_response :unprocessable_entity
+    assert_select "p", /Scheduled for has already passed/
+    assert_equal ["scheduled", @at], c.reload.values_at(:status, :scheduled_for)
+    assert_not_equal "New subject", c.subject
+  end
+
+  test "text changed and the date cleared in one save is a draft without a date" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    save c, subject: "New subject", scheduled_for: ""
+    assert_equal ["draft", nil, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
+    page_of c
+    assert_equal "Send to 3 subscribers →", buttons.first
+    assert_select ".campaign-show-callout", /It was edited after it was scheduled/
   end
 
   test "an edit after its time has come offers no old date" do
