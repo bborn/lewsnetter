@@ -586,4 +586,24 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     post cancel_resume_account_campaign_url(c)
     assert c.reload.resume_at
   end
+
+  test "a stuck email compiler stops the send once instead of failing each person" do
+    ses
+    c = campaign
+    render = CampaignRenderer.instance_method(:call)
+    renders = 0
+    CampaignRenderer.define_method(:call) do
+      # The first one is the check before the send starts.
+      ((renders += 1) == 1) ? render.bind_call(self) : raise(EmailBlocks::Worker::Unavailable, "took too long")
+    end
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [2, 0, "failed", true], [renders, c.deliveries.count, c.reload.status, c.resume_at.present?]
+    assert_equal CampaignSendCheck::COMPILER_DOWN, c.stats["blocked_reason"]
+
+    CampaignRenderer.define_method(:call, render)
+    travel(6.minutes) { ScheduledCampaignDispatchJob.perform_now }
+    assert_equal ["sent", %w[a b c]], [c.reload.status, @calls.map { it[0] }]
+  ensure
+    CampaignRenderer.define_method(:call, render)
+  end
 end

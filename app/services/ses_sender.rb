@@ -208,6 +208,15 @@ class SesSender
             ).call.tap do |result|
               problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end
+          rescue EmailBlocks::Worker::Unavailable => e
+            # The compiler is down or stuck, and would be for the next person
+            # too, 10 seconds each while every other send waits for it.
+            Rails.logger.error("[SesSender] campaign=#{campaign.id}: #{e.message}")
+            refusal = CampaignSendCheck::COMPILER_DOWN
+            retry_later = true
+            refused = subscribers.drop(index)
+            discard_delivery(delivery)
+            break
           rescue => e
             Rails.logger.warn(
               "[SesSender] render failed for subscriber=#{subscriber.id} " \
