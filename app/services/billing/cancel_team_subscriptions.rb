@@ -134,7 +134,7 @@ class Billing::CancelTeamSubscriptions
   # reports it (see Billing::ChecksUnknownSubscriptions).
   def checkout_sessions(row)
     (row.checkout_session_ids - @closed_session_ids).filter_map do |id|
-      next if other_mode?(id)
+      next if test_session_with_live_key?(id)
       session = unless_missing(id) { ::Stripe::Checkout::Session.retrieve(id) }
       next session unless session.nil? || session.status == "expired"
       # Right away, so a long list gets shorter even if we run out of time.
@@ -147,12 +147,11 @@ class Billing::CancelTeamSubscriptions
     nil
   end
 
-  # A test checkout when our key is live, or the reverse. Our key can't open or
-  # close it, so Stripe would only answer with an error.
-  def other_mode?(session_id)
-    session_mode = session_id[/\Acs_(test|live)_/, 1]
-    key_mode = ::Stripe.api_key.to_s[/\A[rs]k_(test|live)_/, 1]
-    session_mode && key_mode && session_mode != key_mode
+  # A live key can't open or close a test checkout, and nobody can be charged
+  # through one. A live checkout with a test key is never skipped: somebody may
+  # pay it, so Stripe's error has to stop us.
+  def test_session_with_live_key?(session_id)
+    session_id.start_with?("cs_test_") && ::Stripe.api_key.to_s.match?(/\A[rs]k_live_/)
   end
 
   # Includes subscriptions we have no row for.
@@ -164,12 +163,18 @@ class Billing::CancelTeamSubscriptions
   end
 
   def close(session, row)
-    in_time { ::Stripe::Checkout::Session.expire(session.id) }
+    expire(session.id)
     @closed_session_ids << session.id
     forget(session.id, row)
+  end
+
+  # Only open sessions can be closed. If this one no longer is, someone paid it
+  # just now, or another request closed it (a double click).
+  def expire(session_id)
+    in_time { ::Stripe::Checkout::Session.expire(session_id) }
   rescue ::Stripe::InvalidRequestError => error
-    # Only open sessions can be closed, so this one was just paid.
-    raise StillCharging, "couldn't close checkout #{session.id}: #{error.message}"
+    session = unless_missing(session_id) { ::Stripe::Checkout::Session.retrieve(session_id) }
+    raise StillCharging, "couldn't close checkout #{session_id}: #{error.message}" unless session&.status == "expired"
   end
 
   # Someone may have paid without us hearing. Save the id before cancelling.

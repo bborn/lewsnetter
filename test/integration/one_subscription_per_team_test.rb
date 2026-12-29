@@ -14,7 +14,7 @@ class OneSubscriptionPerTeamTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
-  teardown { Stripe::Instrumentation.unsubscribe(:request_begin, :while_opening) }
+  teardown { Stripe::Instrumentation.unsubscribe(:request_begin, :before_request) }
 
   test "choosing a plan in two tabs leaves one checkout that can be paid" do
     FakeStripe.run do |stripe|
@@ -186,19 +186,55 @@ class OneSubscriptionPerTeamTest < ActionDispatch::IntegrationTest
     end
   end
 
-  [%w[sk_live test], %w[sk_test live], %w[rk_live test], %w[rk_test live]].each do |key, session_mode|
-    test "a #{session_mode} checkout is skipped and kept when our key is #{key}" do
+  %w[sk rk].each do |key|
+    test "a test checkout is skipped and kept when our key is #{key}_live" do
       row = subscription_with_price
-      row.remember_checkout_session("cs_#{session_mode}_1")
+      row.remember_checkout_session("cs_test_1")
       FakeStripe.run do |stripe|
-        Stripe.api_key = "#{key}_fake"
-        stripe.fail_with(404, type: "invalid_request_error", code: "resource_missing",
-          message: "No such checkout.session; a similar object exists in #{session_mode} mode", only: /cs_#{session_mode}_1/)
+        Stripe.api_key = "#{key}_live_fake"
+        other_mode(stripe, "test")
         post checkout_account_billing_stripe_subscription_path(row)
         assert_redirected_to "https://checkout.example.test/cs_1"
-        assert_equal ["cs_#{session_mode}_1", "cs_1"], row.reload.checkout_session_ids
+        assert_equal ["cs_test_1", "cs_1"], row.reload.checkout_session_ids
         assert @team.destroy
       end
+    end
+
+    test "a live checkout stops everything when our key is #{key}_test" do
+      row = subscription_with_price
+      row.remember_checkout_session("cs_live_1")
+      FakeStripe.run do |stripe|
+        Stripe.api_key = "#{key}_test_fake"
+        other_mode(stripe, "live")
+        post checkout_account_billing_stripe_subscription_path(row)
+        assert_equal NOT_OPENED, flash[:alert]
+        refute @team.destroy
+        assert Team.exists?(@team.id)
+      end
+    end
+  end
+
+  test "a checkout that another request closed just before us doesn't count as paid" do
+    row = subscription_with_price
+    row.remember_checkout_session("cs_old")
+    FakeStripe.run do |stripe|
+      stripe.add_session("cs_old", client_reference_id: row.id)
+      before_request("/cs_old/expire") { stripe.sessions["cs_old"][:status] = "expired" }
+      post checkout_account_billing_stripe_subscription_path(row)
+      assert_redirected_to "https://checkout.example.test/cs_2"
+      assert_equal ["cs_2"], row.reload.checkout_session_ids
+    end
+  end
+
+  test "a checkout paid just before we close it does" do
+    row = subscription_with_price
+    row.remember_checkout_session("cs_old")
+    FakeStripe.run do |stripe|
+      stripe.add_session("cs_old", client_reference_id: row.id)
+      before_request("/cs_old/expire") { stripe.sessions["cs_old"][:status] = "complete" }
+      post checkout_account_billing_stripe_subscription_path(row)
+      assert_equal SUBSCRIBED, flash[:alert]
+      assert_empty open_sessions(stripe)
     end
   end
 
@@ -234,11 +270,19 @@ class OneSubscriptionPerTeamTest < ActionDispatch::IntegrationTest
 
   def open_sessions(stripe) = stripe.sessions.values.select { |session| session[:status] == "open" }.pluck(:id)
 
+  # Stripe has it, but not for our key.
+  def other_mode(stripe, mode)
+    stripe.fail_with(404, type: "invalid_request_error", code: "resource_missing",
+      message: "No such checkout.session; a similar object exists in #{mode} mode", only: /cs_#{mode}_1/)
+  end
+
   # Runs the block once, just before a checkout is created.
-  def while_opening(&block)
-    Stripe::Instrumentation.subscribe(:request_begin, :while_opening) do |event|
-      if event.method == :post && event.path.end_with?("/checkout/sessions")
-        Stripe::Instrumentation.unsubscribe(:request_begin, :while_opening)
+  def while_opening(&) = before_request("/checkout/sessions", &)
+
+  def before_request(path_end, &block)
+    Stripe::Instrumentation.subscribe(:request_begin, :before_request) do |event|
+      if event.method == :post && event.path.end_with?(path_end)
+        Stripe::Instrumentation.unsubscribe(:request_begin, :before_request)
         block.call
       end
     end
