@@ -38,6 +38,13 @@ class AcceptedPictureTest < ActiveSupport::TestCase
     assert_equal [TAGGED, "{{ photo }}"], waiting(picture_email(TAGGED, "{{ photo }}"))
   end
 
+  test "a yes to an address that goes on after a line break isn't kept" do
+    ["#{OUTSIDE}\nhttps://elsewhere.example/a.jpg", "#{OUTSIDE}\n", "{{ photo }}\r\nmore", "http://cdn.example/a.jpg"].each do |address|
+      refute AcceptedPicture.accept(picture_email, address, user: @user).persisted?, address.inspect
+    end
+    assert_equal 0, AcceptedPicture.count
+  end
+
   test "the team's uploads and its logo never wait, unless anything in the address was changed" do
     image = upload
     BrandKit.create!(team: @team, logo_url: "https://cdn.example/logo.png")

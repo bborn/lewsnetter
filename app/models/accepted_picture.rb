@@ -12,7 +12,8 @@
 class AcceptedPicture < ApplicationRecord
   MERGE_TAG = /\{[{%]/
   # What the block rules take for a picture (imageOk in email_blocks/document.js).
-  ADDRESS = /\A(https:\/\/[^\s"<>]|\{[{%])/i
+  # On one line, so what a person is shown is all of it.
+  ADDRESS = /\A(https:\/\/[^\s"<>]|\{[{%])[^[:cntrl:]]*\z/i
   UPLOAD = %r{\Ahttps://[^/?#]+/e/([^/?#]+)\z}
 
   belongs_to :team
