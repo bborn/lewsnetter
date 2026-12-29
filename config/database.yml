@@ -12,7 +12,8 @@ default: &default
   # The web server's threads, plus Action Cable's 16 and a few of its own. That
   # also covers a job worker, which needs its threads (config/queue.yml) and two
   # more. Connections are only opened when something uses them.
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 20 %>
+  # With SOLID_QUEUE_IN_PUMA=async all job threads use them too, so 20 more.
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 20 + ((ENV["SOLID_QUEUE_IN_PUMA"] == "async") ? 20 : 0) %>
   timeout: 5000
 
 development:
