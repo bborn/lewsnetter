@@ -1230,7 +1230,9 @@ html.dark a:hover,
     display: block;
   }
   .dark .campaign-edit-section__body > div > div > label,
-  [data-theme="dark"] .campaign-edit-section__body > div > div > label {
+  .dark .campaign-edit-section__body > div > label.block,
+  [data-theme="dark"] .campaign-edit-section__body > div > div > label,
+  [data-theme="dark"] .campaign-edit-section__body > div > label.block {
     color: rgb(228 228 231) !important; /* zinc-200 */
   }
   /* Add spacing between stacked fields from the ejected partial. */
@@ -1242,15 +1244,19 @@ html.dark a:hover,
     text-transform: none !important;
     letter-spacing: 0 !important;
     font-size: 10px !important;
-    color: rgb(161 161 170) !important; /* zinc-400 */
+    color: rgb(113 113 122) !important; /* zinc-500 */
     font-family: 'Geist Mono', ui-monospace, monospace !important;
     font-weight: 400 !important;
   }
   /* Quiet the required asterisk — was bright red, smaller + zinc-500 reads as
      a hint, not a warning. */
   .campaign-edit-section__body label > span[aria-hidden="true"] {
-    color: rgb(161 161 170) !important; /* zinc-400 */
+    color: rgb(113 113 122) !important; /* zinc-500 */
     font-weight: 400 !important;
+  }
+  .dark .campaign-edit-section__body label > span.text-xs.font-normal,
+  .dark .campaign-edit-section__body label > span[aria-hidden="true"] {
+    color: rgb(161 161 170) !important; /* zinc-400 */
   }
   /* Help-text under the field — tighter sizing + zinc-500 to match our hint
      pattern. The ejected partial wraps it in <p class="mt-1.5 text-xs ..."> */
@@ -1312,6 +1318,11 @@ html.dark a:hover,
     padding: 8px 12px;
     border-radius: 6px;
     transition: border-color 100ms ease-out, box-shadow 100ms ease-out;
+  }
+  /* The browser draws the calendar icon, in black unless told it's dark. */
+  .dark .campaign-edit-input[type="datetime-local"],
+  [data-theme="dark"] .campaign-edit-input[type="datetime-local"] {
+    color-scheme: dark;
   }
   .campaign-edit-select {
     padding-right: 32px;
