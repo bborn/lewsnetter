@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_083000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -298,8 +298,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.integer "team_id"
     t.string "customer_domain"
     t.datetime "created_at", null: false
-    t.index ["host"], name: "index_link_hosts_on_customer_host", unique: true, where: "customer_domain IS NOT NULL"
+    t.boolean "duplicate", default: false, null: false
     t.index ["host"], name: "index_link_hosts_on_host"
+    t.index ["host"], name: "index_link_hosts_on_owned_host", unique: true, where: "NOT duplicate"
     t.index ["team_id", "customer_domain"], name: "index_link_hosts_on_team_id_and_customer_domain", unique: true, where: "customer_domain IS NOT NULL"
     t.index ["team_id", "host"], name: "index_link_hosts_on_team_id_and_host", unique: true
   end

@@ -2,9 +2,15 @@
 # name under CUSTOMER_DOMAIN. Rows are only added, never changed or removed, so
 # links in sent emails keep opening and a name never goes to another team.
 # AllowedHosts asks this list who may use a host.
+#
+# A host belongs to one team, the first that has it here. A `duplicate` is from
+# before that rule: its team's old links keep opening, but the host is another's.
 class LinkHost < ApplicationRecord
   # Nil once the team is deleted.
   belongs_to :team, optional: true
+
+  normalizes :host, with: ->(host) { AllowedHosts.plain(host) }
+  validates :host, presence: true
 
   # Names that look like they are the install's own.
   RESERVED = %w[mail bounce www app api abuse postmaster dmarc billing support admin security help status].freeze
@@ -16,8 +22,22 @@ class LinkHost < ApplicationRecord
   LATIN = "aeopcyxijshdkmtbhaopviktuex"
 
   class << self
+    # Puts a team's own host in the list. False when it is another team's. Two
+    # teams can save one at the same moment: the unique index lets one through.
     def remember(team_id, host)
-      create_or_find_by!(team_id: team_id, host: host.downcase)
+      return true if exists?(team_id: team_id, host: host)
+      return false if taken?(team_id, host)
+
+      transaction(requires_new: true) { create!(team_id: team_id, host: host) }
+      true
+    rescue ActiveRecord::RecordNotUnique
+      exists?(team_id: team_id, host: host)
+    end
+
+    # In the list, and not as this team's. A deleted team's host stays taken.
+    def taken?(team_id, host)
+      teams = where(host: host).pluck(:team_id)
+      !teams.empty? && teams.compact.exclude?(team_id)
     end
 
     # The team's name under the domain, made the first time it is needed. It

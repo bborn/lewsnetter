@@ -133,9 +133,17 @@ module AllowedHosts
       ENV["CUSTOMER_DOMAIN_RESERVED"].to_s.split(",").map { |name| name.strip.downcase }.reject(&:empty?)
     end
 
+    # The one form a link host is saved, checked and listed in. Empty when there
+    # are only dots and spaces.
+    def plain(host)
+      host = host.to_s.strip.downcase
+      last = host.rindex(/[^.\s]/)
+      last ? host[..last] : ""
+    end
+
     # Why a team can't have this as its own link host, nil when it can.
     def taken_by_install(host)
-      host = host.to_s.downcase.chomp(".")
+      host = plain(host)
       if on? && authorities.key?(host)
         "one of the app's own hosts"
       elsif customer_domain && under?(host, customer_domain)
@@ -222,10 +230,14 @@ module AllowedHosts
       return false unless host.match?(/\A[a-z0-9.-]+\z/)
       return true if authorities.key?(host)
 
-      # A host saved by the release before this one, while a deploy runs, isn't
-      # in the list, but it is still the team's link host.
-      teams = LinkHost.where(host: host).pluck(:team_id) |
-        Team::SesConfiguration.where("LOWER(unsubscribe_host) = ?", host).pluck(:team_id)
+      host = plain(host)
+      return false if host.empty?
+
+      # A host saved by an older release while a deploy runs isn't in the list,
+      # but it is still the team's link host. In the list it has its teams, and
+      # a setting alone adds no other.
+      teams = LinkHost.where(host: host).pluck(:team_id).presence ||
+        Team::SesConfiguration.where("RTRIM(LOWER(unsubscribe_host), '.') = ?", host).pluck(:team_id)
       request.set_header(LINK_HOST_TEAMS, teams)
       !teams.empty?
     end

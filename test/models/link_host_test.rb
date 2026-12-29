@@ -66,10 +66,31 @@ class LinkHostTest < ActiveSupport::TestCase
     assert_equal "acme.example.net", LinkHost.customer_host(first, DOMAIN)
   end
 
-  test "remembering a host twice keeps one row, and teams can share one" do
+  test "remembering a host twice keeps one row, and it is one team's" do
     one, two = create(:team), create(:team)
-    [one, one, two].each { |team| LinkHost.remember(team.id, "Email.brand.example") }
-    assert_equal [one.id, two.id], LinkHost.where(host: "email.brand.example").order(:id).pluck(:team_id)
+    assert_equal [true, true, false], [[one, "Email.brand.example"], [one, " email.brand.example. "], [two, "EMAIL.brand.example.."]].map { |team, host| LinkHost.remember(team.id, host) }
+    assert_equal [[one.id, "email.brand.example"]], LinkHost.pluck(:team_id, :host)
+  end
+
+  test "a team remembering one host twice at the same moment gets one row" do
+    team = create(:team)
+    other_job_first { LinkHost.create!(team: team, host: "email.brand.example") }
+    assert LinkHost.remember(team.id, "email.brand.example")
+    assert_equal 1, LinkHost.count
+  end
+
+  test "dots and spaces aren't a host" do
+    ["", " ", ".", " .. ", "\t. .\n"].each do |nothing|
+      assert_equal "", AllowedHosts.plain(nothing)
+      assert_raises(ActiveRecord::RecordInvalid) { LinkHost.remember(create(:team).id, nothing) }
+    end
+    assert_equal "a.example", AllowedHosts.plain("\n A.Example. . ")
+  end
+
+  test "a name that only a duplicate has isn't given out" do
+    LinkHost.create!(team: create(:team), host: "acme.example.net", duplicate: true)
+    assert_equal "acme-2.example.net", LinkHost.customer_host(create(:team, name: "Acme"), DOMAIN)
+    assert_raises(ActiveRecord::RecordNotUnique) { LinkHost.create!(team: create(:team), host: "acme-2.example.net", customer_domain: "example.org") }
   end
 
   private
