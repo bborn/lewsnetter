@@ -71,7 +71,8 @@ class ButtonColorTest < ApplicationSystemTestCase
       visit account_team_path(@team)
       use_scheme(scheme)
       ["Audience", "subscribed · not bounced", "Subject"].each do |text|
-        look = look(find("div, th", text: /\A#{text}\z/i))
+        # Only in the page: a wide window also has "Audience" in its menu.
+        look = look(find("main div, main th", text: /\A#{text}\z/i))
         look["behind"].each { |back| assert_operator contrast(look["label"], back), :>=, 4.5, text }
       end
       visit new_account_team_campaign_path(@team)
