@@ -33,6 +33,14 @@ class SignupRecordsTest < ActionDispatch::IntegrationTest
     assert_select "[data-signup]", false
   end
 
+  test "somebody who confirmed and then said they didn't ask for it is shown as that" do
+    stopped = join("stopped@list.example")
+    Signups::Refusal.new(stopped).call
+    sign_in @user
+    get account_subscriber_url(stopped.reload.subscriber)
+    assert_includes css_select("[data-signup]").text, Signup::BLOCK_REASONS.fetch(Signups::Refusal::REASON)
+  end
+
   test "somebody added without the confirmation email is shown as that" do
     @form.update_columns(confirmation_required: false)
     sign_up "new@list.example"

@@ -31,6 +31,12 @@
             <dt class="<%= dt %>">Confirmed by email</dt>
             <dd class="<%= dd %>"><%= signup.confirmed_at ? time.(signup.confirmed_at) : "No. The form's confirmation email was off." %></dd>
           </div>
+          <% if signup.block_reason.present? %>
+            <div>
+              <dt class="<%= dt %>">Afterwards</dt>
+              <dd class="<%= dd %>"><%= Signup::BLOCK_REASONS[signup.block_reason] %></dd>
+            </div>
+          <% end %>
           <% if can?(:manage, subscriber) && signup.ip.present? %>
             <div>
               <dt class="<%= dt %>">IP address</dt>
