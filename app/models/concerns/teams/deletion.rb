@@ -40,6 +40,9 @@ module Teams::Deletion
     deletion_requested_at.present? && deletion_error.nil? && deletion_requested_at > TIME_LIMIT.ago
   end
 
+  # A team that's on its way out doesn't count as another team.
+  def only_team_of?(user) = (user.teams.to_a - [self]).all?(&:deleting?)
+
   # Nil after a day, so someone who changed their mind isn't told forever.
   def deletion_failure
     return if deletion_requested_at.nil? || deleting? || deletion_requested_at < 1.day.ago

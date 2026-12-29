@@ -32,6 +32,29 @@ class DeletingAnAccountWithAPayingTeamTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with others in the team, they can also make one of them an admin, and that works" do
+    robot = create(:membership, team: @team, user: create(:user), user_email: "robot@example.com", platform_agent: true)
+    invited = @team.memberships.create!(user_email: "invited@example.com")
+    @team.invitations.create!(email: "invited@example.com", from_membership: @user.memberships.first, membership: invited)
+    with_subscription do |stripe|
+      delete "/users"
+      assert_match(/Delete that team first/, flash[:alert], "a robot or an open invitation can't take over")
+
+      mate = create(:membership, team: @team, user: create(:onboarded_user), user_email: "mate@example.com", role_ids: ["editor"])
+      delete "/users"
+      assert_equal "You're the only admin of #{@team.name}, which has a subscription. Make someone else an admin, " \
+        "or delete that team, which ends the subscription. Then you can delete your account.", flash[:alert]
+      assert_nothing_deleted
+
+      mate.update!(role_ids: ["admin"])
+      delete "/users"
+      assert_not User.exists?(@user.id)
+      assert Team.exists?(@team.id)
+      assert_only_read stripe
+      assert Membership.exists?(robot.id)
+    end
+  end
+
   test "JSON gets the reason, not a page" do
     with_subscription do
       ["/users.json", "/users"].each do |path|
@@ -58,13 +81,9 @@ class DeletingAnAccountWithAPayingTeamTest < ActionDispatch::IntegrationTest
   test "following the advice works for someone with only one team" do
     with_subscription do |stripe|
       delete "/users"
-      assert_match(/Create another team, delete #{@team.name},/, flash[:alert])
+      assert_match(/Delete that team first/, flash[:alert])
 
-      delete account_team_path(@team)
-      assert Team.exists?(@team.id)
-
-      post account_teams_path, params: {team: {name: "Second"}}
-      delete account_team_path(@team)
+      delete account_team_path(@team, only_team: true)
       assert_not Team.exists?(@team.id)
       assert_equal ["sub_1"], stripe.cancelled
 

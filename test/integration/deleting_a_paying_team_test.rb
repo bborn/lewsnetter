@@ -151,7 +151,7 @@ class DeletingAPayingTeamTest < ActionDispatch::IntegrationTest
   test "a team that's being deleted doesn't count as another team" do
     delete account_team_url(@team)
     assert_no_difference("Team.count") { delete account_team_url(@other_team) }
-    assert_equal I18n.t("account.teams.notifications.cannot_delete_last_team"), flash[:alert]
+    assert_equal I18n.t("account.teams.deletion.only_team"), flash[:alert]
   end
 
   test "a team without billing is deleted at once" do
