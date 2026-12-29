@@ -24,7 +24,7 @@
 #     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
 #     subscriber.custom_attributes. {{subscriber.name}} and so on work too
 #     (see SubscriberFields).
-#   - Compile MJML → HTML via mjml-rails.
+#   - Compile MJML → HTML with MjmlCompiler.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
 #   - Add the hidden preheader and build a plain-text alternative.
 #   - Add the team's saved postal address at the end of a marketing email that
@@ -149,9 +149,10 @@ class CampaignRenderer
     @render_html ||= if @campaign.body_blocks?
       neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
     else
-      raw_html = Mjml::Parser.new(nil, resolved_mjml).render
-      # mjml-rails swallows compile errors outside development and returns "".
+      raw_html = MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
+      # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
+      # Last, because inlining writes the HTML out again.
       neutralize_unsafe_hrefs(inline_styles(raw_html))
     end
   end
@@ -161,7 +162,7 @@ class CampaignRenderer
 
   def inline_styles(html)
     raise TooDeep, TOO_DEEP if cut_short?(html)
-    Premailer.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
+    EmailInliner.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
   end
 
   # Premailer's parser stops reading at 256 levels and drops the rest without
