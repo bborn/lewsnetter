@@ -23,8 +23,9 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
 
   def subscribe(status) = create_stripe_subscription(@team, status:, stripe_subscription_id: "sub_1").generic_subscription
 
-  # What the hourly job sends now.
-  def mails
+  # What the hourly job sends now, when Stripe says the same as we do.
+  def mails(stripe: "past_due")
+    stub_stripe(stripe_subscription("sub_1", status: stripe))
     ActionMailer::Base.deliveries.clear
     perform_enqueued_jobs { CardDeclinedJob.perform_now }
     ActionMailer::Base.deliveries
@@ -122,6 +123,31 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     subscription.update!(status: "active")
     subscription.update!(status: "overdue")
     assert_empty mails
+  end
+
+  test "the hourly job notices a payment whose event got lost" do
+    subscription = subscribe("overdue")
+    travel 15.days
+    assert_not @team.sending_paid_for?
+    assert_empty mails(stripe: "active")
+    assert_equal "active", subscription.reload.status
+    assert @team.sending_paid_for?
+  end
+
+  test "an admin who verifies later still gets the email, and one team's trouble doesn't hold up another" do
+    broken = create_stripe_subscription(create(:onboarded_user).current_team, status: "overdue", stripe_subscription_id: "sub_unknown")
+    @user.update_columns(email_verified_at: nil)
+    subscribe("overdue")
+    assert_empty mails
+    @user.verify_email!
+    assert_equal [@user.email], mails.flat_map(&:to)
+    assert_equal 0, broken.generic_subscription.reload.overdue_notices
+  end
+
+  test "an old date doesn't stop a team that has paid" do
+    subscribe("active").update_columns(overdue_since: 1.month.ago)
+    assert @team.sending_paid_for?
+    assert_nil @team.sending_stops_at
   end
 
   test "every page says that the card was declined, or that sending has stopped" do

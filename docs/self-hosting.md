@@ -442,10 +442,10 @@ To turn it on:
 
 Things to know when running it:
 
-- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.*` job writes the status from its own event, which may be out of date by now.
+- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.created` or `updated` job asks Stripe for the current state first.
 - A subscription event can arrive before its checkout has been linked, and that job fails. The checkout event copies the current state from Stripe, so you can leave it.
 - **`UnknownPrice` errors** mean Stripe is billing a price the app doesn't know. Check that the price is in `products.yml` and that its `STRIPE_PRODUCT_..._PRICE_ID` variable is set.
-- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe when it is overdue, set to cancel or canceled, but it can't go back to active.
+- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe, but a new one can't start.
 - Each subscription record follows one Stripe subscription. Once it has one, it can't be checked out again.
 
 ## Common gotchas

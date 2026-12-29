@@ -6,7 +6,16 @@ class CardDeclinedJob < ApplicationJob
   def perform
     return unless billing_enabled?
 
-    Billing::Subscription.where(status: "overdue").find_each { |subscription| tell_admins(subscription) }
+    Billing::Subscription.where(status: "overdue").find_each do |subscription|
+      # It may be paid, and the event got lost. Saving also starts its time if
+      # nothing has yet.
+      subscription.provider_subscription.try(:refresh_status)
+      subscription.reload.save!
+      tell_admins(subscription)
+    rescue => error
+      # The next hour tries again.
+      Sentry.capture_exception(error)
+    end
   end
 
   private
@@ -18,7 +27,10 @@ class CardDeclinedJob < ApplicationJob
     notice = (stops_at <= Billing::GivesDeclinedCardTime::REMIND_BEFORE.from_now) ? 2 : 1
     return if subscription.overdue_notices >= notice
 
-    team.billing_admins.filter_map(&:user).uniq.each do |user|
+    admins = team.billing_admins.filter_map(&:user).uniq.select(&:email_verified?)
+    return if admins.empty?
+
+    admins.each do |user|
       CardDeclinedMailer.notice(team, user, stops_at).deliver_later
     end
     # Only for this declined card: it may have been paid meanwhile.

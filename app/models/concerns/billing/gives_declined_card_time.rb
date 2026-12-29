@@ -23,5 +23,5 @@ module Billing::GivesDeclinedCardTime
   def pays_for_sending? = active? && !sending_stops_at&.past?
 
   # Nil unless the card was declined.
-  def sending_stops_at = overdue_since && overdue_since + GRACE
+  def sending_stops_at = (overdue_since + GRACE if status == "overdue" && overdue_since)
 end
