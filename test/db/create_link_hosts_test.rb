@@ -1,6 +1,6 @@
 require "test_helper"
 require "support/host_settings"
-require Rails.root.join("db/migrate/20261229060000_create_link_hosts").to_s
+require Rails.root.join("db/migrate/20261229080000_create_link_hosts").to_s
 
 # Runs the migration over again, on the hosts teams have now.
 class CreateLinkHostsTest < ActiveSupport::TestCase
