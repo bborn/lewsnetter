@@ -10,7 +10,7 @@ en:
         - MCP server access
     pro:
       name: Pro
-      description: $10/month per team. Same product, no caps.
+      description: One flat price per team. Same product, no caps.
       features:
         - Unlimited campaigns + subscribers
         - Live sync from your Rails app via the lewsnetter-rails gem

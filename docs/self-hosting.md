@@ -1,6 +1,6 @@
 # Self-hosting Lewsnetter
 
-The hosted version at app.lewsnetter.dev costs $10/month per team and just works. Self-hosting costs at least that in time + ops — you're trading dollars for control.
+The hosted version at app.lewsnetter.dev costs $9/month per team and just works. Self-hosting costs at least that in time + ops — you're trading dollars for control.
 
 **Choose self-host if:**
 - You want full code control (security audit, custom features, integrate with internal systems)
@@ -10,7 +10,7 @@ The hosted version at app.lewsnetter.dev costs $10/month per team and just works
 
 **Use the hosted version if:**
 - You just want it to work
-- $10/month is less than your time
+- $9/month is less than your time
 
 OK, you're self-hosting. Here's the walkthrough.
 

@@ -104,9 +104,9 @@ class Campaign < ApplicationRecord
     return raw unless raw.include?("{%")
 
     protected_outputs = raw.gsub(/\{\{.*?\}\}/m) { |tag| "{% raw %}#{tag}{% endraw %}" }
-    rendered = Liquid::Template.parse(protected_outputs, error_mode: :lax).render({}).squish
+    rendered = LimitedLiquid.render(Liquid::Template.parse(protected_outputs, error_mode: :lax)).squish
     (rendered.blank? || rendered.include?("Liquid error")) ? raw : rendered
-  rescue Liquid::Error
+  rescue Liquid::Error, LimitedLiquid::TooMuchWork
     raw
   end
 
