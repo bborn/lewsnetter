@@ -1,3 +1,4 @@
+<%= render "account/campaigns/forget_unsaved" %>
 <%
   recipient_count = @campaign.recipient_count
   segment_name = @campaign.segment&.name
@@ -37,6 +38,9 @@
   <% page.title content_tag(:span, "Campaign overview: #{@campaign.display_subject.presence || 'untitled draft'}", class: "sr-only") %>
   <% page.body do %>
     <%= cable_ready_updates_for @campaign do %>
+      <%# Not when someone presses Send: a campaign that is waiting to start can
+          still go back to draft, and its unsaved text with it. %>
+      <%= render "account/campaigns/forget_unsaved", key: unsaved_campaign_key(@campaign, @campaign.team) unless keep_unsaved_campaign?(@campaign) %>
 
       <%# ============================================================
           Editorial hero — the send moment

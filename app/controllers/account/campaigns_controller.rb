@@ -34,10 +34,11 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/teams/:team_id/campaigns.json
   def create
     @campaign.date_picked_by_person = true
+    unsaved = unsaved_key
 
     respond_to do |format|
       if @campaign.save
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { render :show, status: :created, location: [:account, @campaign] }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -65,7 +66,7 @@ class Account::CampaignsController < Account::ApplicationController
         else
           I18n.t("campaigns.notifications.updated")
         end
-        format.html { redirect_to [:account, @campaign], notice: notice }
+        format.html { redirect_to [:account, @campaign], notice: notice, flash: {forget_unsaved_campaign: unsaved_key} }
         format.json { render :show, status: :ok, location: [:account, @campaign] }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -77,9 +78,11 @@ class Account::CampaignsController < Account::ApplicationController
   # DELETE /account/campaigns/:id
   # DELETE /account/campaigns/:id.json
   def destroy
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.destroy
-        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
+        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { head :no_content }
       else
         format.html { redirect_to [:account, @campaign], alert: @campaign.errors.full_messages.to_sentence }
@@ -352,6 +355,9 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   private
+
+  # Which text the browser kept for this campaign's form.
+  def unsaved_key = helpers.unsaved_campaign_key(@campaign, @team)
 
   # Why a one-off send to the current user didn't go out. SesSender tags
   # render errors with a `render_failed:` prefix for internal logging; that

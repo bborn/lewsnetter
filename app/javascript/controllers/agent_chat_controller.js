@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { createConsumer } from "@rails/actioncable"
+import { inOrder } from "../chat_events.js"
 import { escapeHtml } from "../html_escape"
 
 // Wires the agent chat panel (right-side floating + dedicated show page).
@@ -19,7 +20,7 @@ export default class extends Controller {
     this.subscription = this.consumer.subscriptions.create(
       { channel: "ChatChannel", chat_id: this.chatIdValue },
       {
-        received: (event) => this.handleEvent(event),
+        received: inOrder((event) => this.handleEvent(event)),
         connected: () => console.debug("[agent-chat] connected"),
         rejected: () => console.warn("[agent-chat] subscription rejected — auth?")
       }
@@ -110,6 +111,7 @@ export default class extends Controller {
         break
       case "error":
         this.appendHtml(event.html || `<div class="text-rose-700 text-sm">error</div>`)
+        if (event.content && this.hasInputTarget && !this.inputTarget.value) this.inputTarget.value = event.content
         break
       default:
         // Unknown event — render as a small debug line so we don't silently
@@ -130,11 +132,9 @@ export default class extends Controller {
   // (because the persisted assistant message gets its id assigned after the
   // streaming completes), so we track by a single reference, not by id.
   openStreamingBubble() {
-    if (this.suppressStreaming) return
     if (this.streamingBubble) return
     const wrapper = document.createElement("div")
     wrapper.className = "flex justify-start"
-    wrapper.dataset.streaming = "true"
     wrapper.innerHTML = `<div data-stream-content class="bg-white border border-zinc-200 text-zinc-900 rounded-lg px-4 py-2 max-w-[85%] text-sm whitespace-pre-wrap"></div>`
     this.messagesTarget.appendChild(wrapper)
     this.streamingBubble = wrapper
@@ -142,7 +142,6 @@ export default class extends Controller {
   }
 
   appendChunk(_messageId, delta) {
-    if (this.suppressStreaming) return
     if (!this.streamingBubble) this.openStreamingBubble()
     if (!this.streamingBubble) return
     this.streamingContent = (this.streamingContent || "") + (delta || "")
@@ -151,23 +150,10 @@ export default class extends Controller {
   }
 
   finalizeBubble(_messageId, html) {
-    // Cable broadcast ordering isn't strictly FIFO — by the time message_end
-    // arrives the streaming bubble may not exist yet (chunks pending) or may
-    // already exist. Strategy: append the final markdown-rendered HTML, then
-    // sweep any orphan streaming bubble. Net result is one bubble showing
-    // the formatted final reply.
-    if (html) this.appendHtml(html)
-    // Drop any streaming-bubble references AND any DOM nodes still flagged
-    // as streaming (handles the case where chunks arrive after message_end).
+    this.streamingBubble?.remove()
     this.streamingBubble = null
     this.streamingContent = ""
-    this.suppressStreaming = true
-    this.messagesTarget.querySelectorAll('[data-streaming="true"]').forEach(n => n.remove())
-    // Clear the suppression after a short window — long enough to cover
-    // any stragglers from the just-finished turn but short enough that the
-    // next user turn isn't blocked.
-    if (this.suppressTimer) clearTimeout(this.suppressTimer)
-    this.suppressTimer = setTimeout(() => { this.suppressStreaming = false }, 1500)
+    if (html) this.appendHtml(html)
   }
 
   // A turn that pauses on several calls sends every card still pending, so

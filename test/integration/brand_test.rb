@@ -246,6 +246,8 @@ class BrandTest < ActionDispatch::IntegrationTest
     subscriber = create(:subscriber, team: @team)
     get "/unsubscribe/#{subscriber.to_signed_global_id(for: "unsubscribe", expires_in: nil)}"
     assert_branded "unsubscribe"
+    post request.path
+    assert_branded "unsubscribed"
 
     get "/api/v1/openapi.yaml"
     assert_response :success

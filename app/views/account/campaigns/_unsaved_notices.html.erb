@@ -1,0 +1,20 @@
+<%# Shown by the unsaved-campaign controller. Right above Subject, because the page
+    opens there and a phone doesn't show the top of the form. %>
+<div role="status">
+  <aside class="campaign-show-callout campaign-show-callout--warn" data-unsaved-campaign-target="olderNotice" hidden>
+    <p>
+      <strong>This campaign was saved somewhere else while you were editing.</strong>
+      The form shows the saved version. What you typed before that is kept in this tab.
+    </p>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button type="button" class="button-secondary button-smaller" data-action="unsaved-campaign#useOlder">Use my text</button>
+      <button type="button" class="button-secondary button-smaller" data-action="unsaved-campaign#discardOlder">Discard my text</button>
+    </div>
+  </aside>
+  <aside class="campaign-show-callout campaign-show-callout--accent" data-unsaved-campaign-target="draftNotice" hidden>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <p><strong>We kept your unsaved changes.</strong> They are in the form, but not saved yet.</p>
+      <button type="button" class="button-secondary button-smaller" data-action="unsaved-campaign#discard">Discard</button>
+    </div>
+  </aside>
+</div>

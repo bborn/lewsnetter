@@ -111,8 +111,9 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     patch account_campaign_url(c), params: {campaign: {subject: "Half", scheduled_for: PersonTime.new(user: @user, team: @team).input_value(c.reload.scheduled_for)}}
     assert_equal ["draft", nil, Campaign::EDITED_WHILE_WAITING], c.reload.values_at(:status, :scheduled_for, :unscheduled_reason)
 
-    moved.reload.update!(subject: "Tomorrow", scheduled_for: 1.day.from_now)
-    assert_equal "scheduled", moved.reload.status
+    tomorrow = 1.day.from_now.change(usec: 0)
+    moved.reload.update!(scheduled_for: tomorrow)
+    assert_equal "scheduled", moved.reload.status, "only the time changed"
 
     first = resent.reload.scheduled_for
     travel 5.minutes
@@ -133,6 +134,8 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     busy.each { it.update_columns(status: "sent") }
     scheduler
     assert_equal ["draft", "scheduled"], [c.reload.status, moved.reload.status]
+    moved.update!(subject: "Tomorrow")
+    assert_equal ["draft", tomorrow, Campaign::EDITED_AFTER_SCHEDULING], moved.reload.values_at(:status, :scheduled_for, :unscheduled_reason)
   end
 
   test "a scheduled campaign can go back to draft, until it has started" do

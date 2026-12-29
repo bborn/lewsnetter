@@ -24,6 +24,19 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "editing a scheduled campaign in the app returns it to draft and says why" do
+    @campaign.update_columns(status: "scheduled", scheduled_for: 1.day.from_now)
+
+    patch account_campaign_url(@campaign), params: {campaign: {subject: "A new subject"}}
+
+    assert_redirected_to account_campaign_url(@campaign)
+    @campaign.reload
+    assert_equal "A new subject", @campaign.subject
+    assert_equal "draft", @campaign.status
+    follow_redirect!
+    assert_match "scheduled again", response.body
+  end
+
   test "a sent campaign's page offers the AI analysis without running it" do
     @campaign.update_columns(status: "sent", sent_at: 1.hour.ago)
 
