@@ -16,7 +16,7 @@ module Mcp
           @user = create(:onboarded_user)
           @team = @user.current_team
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
-          @campaign = @team.campaigns.create!(subject: "Resume Me", status: "draft", body_markdown: "Hello", all_subscribers_confirmed: true)
+          @campaign = @team.campaigns.create!(subject: "Resume Me", status: "draft", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}", all_subscribers_confirmed: true)
           a = @team.subscribers.create!(email: "a@example.com", external_id: "r-a", subscribed: true)
           @team.subscribers.create!(email: "b@example.com", external_id: "r-b", subscribed: true)
           @campaign.update!(status: "sending")

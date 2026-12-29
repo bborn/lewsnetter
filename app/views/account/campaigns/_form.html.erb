@@ -22,7 +22,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
     <span>Editing</span>
     <% if campaign.persisted? %>
       <span class="campaign-edit-header__id">· <%= campaign.to_param %></span>
-      <%= status_pill(campaign.status) %>
+      <%= campaign_status_pill(campaign) %>
     <% else %>
       <span class="campaign-edit-header__id">· New campaign</span>
     <% end %>
@@ -82,7 +82,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                     data-busy-label="Asking Claude…"
                     class="campaign-edit-drafter__spinner">Asking Claude…</span>
               <button type="submit"
-                      class="button"
+                      class="button-secondary"
                       data-ai-drafter-target="submitButton">Draft with AI →</button>
             </div>
           </div>
@@ -109,7 +109,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             Save the campaign once to unlock AI drafting.
           </p>
           <div class="campaign-edit-drafter__actions">
-            <button type="button" class="button" disabled>Draft with AI →</button>
+            <button type="button" class="button-secondary" disabled>Draft with AI →</button>
           </div>
         </div>
       </div>
@@ -121,7 +121,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 
 <%# multipart: true so file uploads in the Assets section below encode
     correctly — same rationale as the email_templates form. %>
-<%= form_with model: campaign, url: (campaign.persisted? ? [:account, campaign] : [:account, @team, :campaigns]), html: { multipart: true }, class: 'form' do |form| %>
+<%= form_with model: campaign, url: (campaign.persisted? ? [:account, campaign] : [:account, @team, :campaigns]), html: { multipart: true }, class: 'form', data: unsaved_campaign_data(campaign, @team) do |form| %>
   <%= render "shared/limits/form", form: form, cancel_path: cancel_path do %>
     <%= render 'account/shared/forms/errors', form: form %>
 
@@ -138,7 +138,15 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           <p class="campaign-edit-section__description">Subject line, preheader, and the markdown body the template will wrap.</p>
         </header>
         <div class="campaign-edit-section__body">
-          <%= render 'shared/fields/text_field', method: :subject, options: {autofocus: true} %>
+          <% if keep_unsaved_campaign?(campaign) %>
+            <%= render "account/campaigns/unsaved_notices" %>
+          <% else %>
+            <%= render "account/campaigns/forget_unsaved", key: unsaved_campaign_key(campaign, @team) %>
+          <% end %>
+
+          <%# autofocus puts the field in the middle of the window, which scrolls
+              the title and the AI drafter away. %>
+          <%= render 'shared/fields/text_field', method: :subject, options: {data: {controller: "focus-in-view"}} %>
           <%= render 'shared/fields/text_field', method: :preheader %>
 
           <%# Primary authoring path: markdown body. EasyMDE wraps the textarea
@@ -183,14 +191,16 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                 </div>
               </div>
             </div>
-            <%= form.text_area :body_markdown,
-                  id: "campaign_body_markdown",
-                  class: "block w-full",
-                  rows: 18,
-                  data: {
-                    controller: "markdown-editor",
-                    "markdown-editor-target": "textarea"
-                  } %>
+            <div class="markdown-box">
+              <%= form.text_area :body_markdown,
+                    id: "campaign_body_markdown",
+                    class: "block w-full",
+                    rows: 18,
+                    data: {
+                      controller: "markdown-editor",
+                      "markdown-editor-target": "textarea"
+                    } %>
+            </div>
           </div>
 
           <%# Legacy raw MJML body — hidden behind a disclosure for the small
@@ -241,9 +251,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             </div>
           </header>
           <div class="campaign-edit-preview__frame">
+            <%# No src: the campaign-preview controller fills it, and says why. %>
             <iframe id="campaign_preview_frame"
                     data-campaign-preview-target="iframe"
-                    src="<%= preview_frame_account_campaign_path(campaign) %>"
                     class="campaign-edit-preview__iframe"
                     sandbox="allow-same-origin"
                     title="Campaign preview"></iframe>
@@ -348,7 +358,8 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   value: scheduled_value,
                   class: "campaign-edit-input" %>
             <p class="campaign-edit-field-hint">
-              Leave blank to send immediately when you hit Send. Times are in
+              <%= "Saving a date doesn't schedule the campaign yet." unless campaign.scheduled? %>
+              Send always sends right away. Times are in
               <span class="campaign-edit-field-hint__mono"><%= Time.zone.name %></span>.
             </p>
           </div>

@@ -18,12 +18,16 @@ import AiDrafterController from "./ai_drafter_controller"
 import CampaignPreviewController from "./campaign_preview_controller"
 import SubscriberSearchController from "./subscriber_search_controller"
 import VariablePickerController from "./variable_picker_controller"
+import FocusInViewController from "./focus_in_view_controller"
 import CodeEditorController from "./code_editor_controller"
 import ClipboardController from "./clipboard_controller"
 import AgentChatController from "./agent_chat_controller"
 import SegmentsBuilderController from "./segments_builder_controller"
 import SesVerifyPollController from "./ses_verify_poll_controller"
 import SearchPaletteController from "./search_palette_controller"
+import UnsavedCampaignController from "./unsaved_campaign_controller"
+import ForgetUnsavedCampaignController from "./forget_unsaved_campaign_controller"
+import ReloadController from "./reload_controller"
 
 const application = Application.start()
 
@@ -54,12 +58,16 @@ application.register('ai-drafter', AiDrafterController)
 application.register('campaign-preview', CampaignPreviewController)
 application.register('subscriber-search', SubscriberSearchController)
 application.register('variable-picker', VariablePickerController)
+application.register('focus-in-view', FocusInViewController)
 application.register('code-editor', CodeEditorController)
 application.register('clipboard', ClipboardController)
 application.register('agent-chat', AgentChatController)
 application.register('segments-builder', SegmentsBuilderController)
 application.register('ses-verify-poll', SesVerifyPollController)
 application.register('search-palette', SearchPaletteController)
+application.register('unsaved-campaign', UnsavedCampaignController)
+application.register('forget-unsaved-campaign', ForgetUnsavedCampaignController)
+application.register('reload', ReloadController)
 
 CableReady.initialize({ consumer })
 

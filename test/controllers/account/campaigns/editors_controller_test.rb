@@ -146,6 +146,19 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal ["you", true], [body["by"], body["editable"]]
   end
 
+  test "looking at the email as someone fills in the tags that start with subscriber, like the sent email" do
+    person = @team.subscribers.create!(email: "alice@example.com", name: "Alice Smith", external_id: "a-1", subscribed: true, custom_attributes: {"town" => "Duluth"})
+    names = %w[name first_name last_name email external_id attributes.town].map { |name| "subscriber.#{name}" }
+    @campaign.update!(body_blocks: blocks(names.map { |name| "{{ #{name} }}" }.join(", ")))
+    sent = CampaignRenderer.new(campaign: @campaign, subscriber: person).call.html
+
+    get editor_account_campaign_url(@campaign)
+    values = page_data["people"].first["values"]
+    assert_equal ["Alice Smith", "Alice", "Smith", "alice@example.com", "a-1", "Duluth"], values.values_at(*names)
+    assert_includes sent, values.values_at(*names).join(", ")
+    assert_empty page_data["people"].last["values"].values_at(*(names - ["subscriber.email"])).compact
+  end
+
   test "blocks the rules refuse aren't saved, and it says why" do
     save(body_blocks: blocks("Hi {% if first_name %}"))
     assert_response :unprocessable_entity

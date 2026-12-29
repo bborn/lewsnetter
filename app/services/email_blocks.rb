@@ -2,7 +2,7 @@
 
 # Emails made of blocks (Campaign#body_blocks). The rules and the compiler are
 # JavaScript in app/javascript/email_blocks, because the editor runs them in
-# the browser. EmailBlocks::Worker runs the same files for Rails.
+# the browser. EmailBlocks::Compiler runs the same files for Rails.
 #
 # An email is compiled once, with its Liquid tags left in, and CampaignRenderer
 # fills in each recipient's details. Compiling per recipient would start the
@@ -12,7 +12,7 @@ module EmailBlocks
   class Error < StandardError
     attr_reader :problems
 
-    def initialize(problems)
+    def initialize(problems = self.class.name)
       @problems = Array(problems)
       super(@problems.first(3).join("; "))
     end
@@ -59,7 +59,7 @@ module EmailBlocks
 
     # Messages saying what is wrong with a brand kit's or an email's look.
     def look_errors(look)
-      Worker.instance.call(action: "look", look: look).fetch("errors").map { |e| "#{e["path"]} #{e["message"]}" }
+      Compiler.call({action: "look", look: look}, source: look).fetch("errors").map { |e| "#{e["path"]} #{e["message"]}" }
     end
 
     # What a new email starts with.
@@ -90,17 +90,19 @@ module EmailBlocks
     private
 
     # An email that is refused is remembered too, so asking again is free. A
-    # compiler that is down says nothing about the email.
+    # compiler that is down says nothing about the email, and one that was slow
+    # may not be next time.
     def compile_or_problems(request)
       compile_now(request)
-    rescue Worker::Unavailable
+    rescue Worker::Unavailable, Worker::TooSlow
       raise
     rescue Error => e
       e
     end
 
     def compile_now(request)
-      reply = Worker.instance.call(action: "compile", **request)
+      reply = Compiler.call({action: "compile", **request}, source: request)
+      raise Error, "together they are too large to send" if reply["megabytes"]
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
       raise Error, problems if problems.any?
 

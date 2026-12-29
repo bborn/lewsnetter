@@ -15,6 +15,8 @@ class Avo::Resources::Team < Avo::BaseResource
     field :name, as: :text
     field :slug, as: :text
     field :being_destroyed, as: :boolean, hide_on: :forms
+    field :deletion_requested_at, as: :date_time, only_on: :show
+    field :deletion_error, as: :text, only_on: :show
     field :time_zone, as: :select, options: -> {
       ActiveSupport::TimeZone.all.map { |tz| ["(GMT#{tz.formatted_offset}) #{tz.name}", tz.name] }.to_h
     }

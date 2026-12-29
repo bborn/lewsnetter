@@ -46,7 +46,7 @@
           <dl class="space-y-3">
             <% if @segment.natural_language_source.present? %>
               <div>
-                <dt class="text-sm font-medium text-gray-500">Description</dt>
+                <dt class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Description</dt>
                 <dd class="mt-1 text-sm"><%= @segment.natural_language_source %></dd>
               </div>
             <% end %>
@@ -76,7 +76,7 @@
             <pre class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-4 overflow-x-auto whitespace-pre-wrap break-words"><code class="font-mono text-[12px] text-zinc-700 dark:text-zinc-300"><%= predicate %></code></pre>
           <% else %>
             <div class="text-center px-6 py-10">
-              <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No predicate</div>
+              <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No predicate</div>
               <p class="text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-5">
                 No predicate set yet. Write SQL against the subscribers table,
                 or ask the agent who this segment should target (for example,
@@ -162,7 +162,7 @@
                         [:account, campaign],
                         class: "text-blue-600 hover:underline" %>
                   <% if campaign.respond_to?(:status) %>
-                    <span class="ml-2 text-xs text-gray-500"><%= campaign.status %></span>
+                    <span class="ml-2 text-xs text-zinc-500 dark:text-zinc-400"><%= campaign.status %></span>
                   <% end %>
                 </li>
               <% end %>
@@ -175,7 +175,7 @@
       <%= render "account/shared/history", record: @segment %>
 
       <%# Footer metadata %>
-      <p class="text-xs text-gray-500 mt-3">
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-3">
         Created <%= l(@segment.created_at, format: :long) if @segment.created_at %>
         <% if @segment.updated_at && @segment.updated_at != @segment.created_at %>
           · updated <%= l(@segment.updated_at, format: :long) %>

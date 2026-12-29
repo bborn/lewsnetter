@@ -38,6 +38,6 @@ class WellKnownController < ActionController::Base
   private
 
   def app_origin
-    @app_origin ||= "#{request.protocol}#{request.host_with_port}"
+    @app_origin ||= AllowedHosts.origin || "#{request.protocol}#{request.host_with_port}"
   end
 end

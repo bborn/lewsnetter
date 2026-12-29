@@ -67,10 +67,22 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
   test "a checkout is finished even when its subscription events came first" do
     subscription, session = first_checkout
 
-    assert_job_raises(NoMethodError) { deliver_subscription(session.subscription, status: "active") }
+    assert_job_raises(Billing::ChecksUnknownSubscriptions::UnknownSubscription) do
+      deliver_subscription(session.subscription, status: "active")
+    end
     complete_checkout(session)
 
     assert_first_checkout_done subscription, session
+  end
+
+  test "a subscription that ended before its checkout was linked still shows as canceled" do
+    subscription, session = first_checkout(status: "canceled")
+
+    deliver("customer.subscription.deleted", id: session.subscription, object: "subscription", status: "canceled")
+    assert_status "initiated", subscription
+
+    complete_checkout(session)
+    assert_status "canceled", subscription
   end
 
   test "a checkout that needs no payment follows Stripe's status" do
