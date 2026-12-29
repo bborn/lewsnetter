@@ -36,6 +36,7 @@ class SignupForm < ApplicationRecord
   # Starts when somebody confirms.
   belongs_to :sequence, optional: true
   has_many :signups, dependent: :delete_all
+  has_many :days, class_name: "SignupFormDay", dependent: :delete_all
 
   scope :published, -> { where(status: "published") }
 

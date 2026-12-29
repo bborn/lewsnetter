@@ -116,7 +116,8 @@ class SignupEmbedTest < ActionDispatch::IntegrationTest
     Signups::Embed::STYLES.each do |style|
       html = embed(style)
       tree = fields(html)
-      assert_empty tree.css("script, style, link, iframe, img, [id], [class]"), style
+      assert_empty tree.css("script, style, link, iframe, [id], [class]"), style
+      assert_equal ["#{@form.url}/seen.gif"], tree.css("[src], [srcset], [background]").map { it["src"] }
       assert_empty tree.css("*").flat_map(&:keys).grep(/\Aon/)
       assert_no_match(/[{}]|\n\s*\n|<!--/, html)
       assert_equal 1, tree.children.reject { it.text.blank? }.size

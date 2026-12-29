@@ -50,6 +50,7 @@ told what to fix.
 | `GET /f/:slug` | The form |
 | `POST /f/:slug` | Saves the sign-up, starts `SignupJob`, goes to `/sent` |
 | `GET /f/:slug/logo` | The brand kit's logo |
+| `GET /f/:slug/seen.gif` | The picture that counts views in pasted code |
 | `GET /f/:slug/sent` | "Check your email" |
 | `GET /f/:slug/welcome` | "You're in", or on to the owner's own page |
 | `GET /confirm/:token` | Asks "add this address?" |
@@ -78,7 +79,8 @@ the form's address and opens our page in a new tab, where the visitor reads
 "Check your email" or what is missing.
 
 Site builders change what people paste, so the code has no script, no `<style>`,
-no ids, no `{ }` and loads nothing. Required questions are required without
+no ids and no `{ }`. All it loads is a picture of one pixel that counts views.
+The form works without it, so whoever doesn't want it can delete that line. Required questions are required without
 scripts. A browser can't check "choose at least one" by itself, so our page
 asks for that.
 
@@ -137,6 +139,20 @@ replaces what the team knows.
 
 The first name can be required too. The server checks all of this. A page or a
 pasted form that doesn't send a question at all leaves the attribute alone.
+
+## Numbers
+
+The list and `signup_forms_stats` show the last 30 days (`Signups::Numbers`):
+views, sign-ups, confirmed, and how many of the ones before that is.
+
+- **Views** are page loads, on the form's page and wherever its code is. They're
+  kept as one number per form and day (`signup_form_days`), with no cookie and
+  nothing about who looked. Known robots and pages a browser loads ahead aren't
+  counted, and one visitor counts at most 20 times a day per form. Code that was
+  pasted without the picture counts no views.
+- **Sign-ups** count each address once per form, and leave out blocked ones.
+  Without a rate, there were fewer views than sign-ups.
+- Not longer than 30 days, because sign-ups nobody confirms are deleted then.
 
 ## Limits
 

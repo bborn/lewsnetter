@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_233500) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -772,6 +772,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_233000) do
     t.index ["account_key"], name: "index_ses_paces_on_account_key", unique: true
   end
 
+  create_table "signup_form_days", force: :cascade do |t|
+    t.integer "signup_form_id", null: false
+    t.date "day", null: false
+    t.integer "views", default: 0, null: false
+    t.index ["signup_form_id", "day"], name: "index_signup_form_days_on_signup_form_id_and_day", unique: true
+  end
+
   create_table "signup_forms", force: :cascade do |t|
     t.integer "team_id", null: false
     t.string "name", null: false
@@ -1162,6 +1169,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_233000) do
   add_foreign_key "sequences", "segments", column: "trigger_segment_id", on_delete: :nullify
   add_foreign_key "sequences", "sender_addresses", on_delete: :nullify
   add_foreign_key "sequences", "teams"
+  add_foreign_key "signup_form_days", "signup_forms", on_delete: :cascade
   add_foreign_key "signup_forms", "sender_addresses", on_delete: :nullify
   add_foreign_key "signup_forms", "sequences", on_delete: :nullify
   add_foreign_key "signup_forms", "teams"
