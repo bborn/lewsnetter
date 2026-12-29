@@ -116,6 +116,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     first = resent.reload.scheduled_for
     travel 5.minutes
     SendCampaignJob.perform_now(resent.id)
+    assert resent.send_now!
     assert_equal first, resent.reload.scheduled_for, "pressing Send again keeps its place"
 
     resent.update!(scheduled_for: 1.minute.ago)
