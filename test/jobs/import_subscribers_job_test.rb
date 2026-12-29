@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ImportSubscribersJobTest < ActiveJob::TestCase
+  def queue_adapter_for_test = ActiveJob::QueueAdapters::TestAdapter.new
+
   setup do
     @team = create(:team)
     @import = Subscribers::Import.new(team: @team)
@@ -52,23 +54,42 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     whole = import_csv(["email,name,status", *rows].join("\n"), team: create(:team))
     ImportSubscribersJob.perform_now(whole.id)
 
-    # The app is stopping from the third row on, and the worker goes in the
-    # fifth, between the person and the count.
-    seen = 0
+    # Each run is told to stop: the first while it reads the file, the second
+    # after its third row, the third after one more, the fourth not at all.
+    asked = 0
+    stop_at = [2, 6, 4, nil]
+    started_at = nil
+    queue_adapter.stopping = -> { (asked += 1) == stop_at.first }
     job = ImportSubscribersJob.new(import.id)
-    original = job.method(:upsert_row)
-    job.define_singleton_method(:upsert_row) { |*arguments| original.call(*arguments).tap { raise SystemExit if (seen += 1) == 5 } }
-    queue_adapter.stopping = -> { seen >= 3 }
-    assert_raises(SystemExit) { job.perform_now }
-    assert_equal ["processing", 4], import.reload.slice(:status, :processed).values
-    started_at = import.started_at
-
-    queue_adapter.stopping = nil
-    travel 1.minute
-    ImportSubscribersJob.deserialize(job.serialize).perform_now
+    [0, 3, 4].each do |done|
+      asked = 0
+      assert_enqueued_with(job: ImportSubscribersJob, args: [import.id], at: 5.seconds.from_now) { freeze_time { job.perform_now } }
+      assert_equal ["processing", done], import.reload.slice(:status, :processed).values
+      started_at ||= import.started_at
+      stop_at.shift
+      job = ImportSubscribersJob.deserialize(queue_adapter.enqueued_jobs.sole)
+      queue_adapter.enqueued_jobs.clear
+      travel 1.minute
+    end
+    job.perform_now
     counts = %w[status processed total_rows created_count updated_count error_count not_subscribed_count errors_log unknown_statuses]
     assert_equal whole.reload.slice(counts), import.reload.slice(counts)
     assert_equal [5, 1, started_at], [import.created_count, import.error_count, import.started_at]
+  end
+
+  test "a worker that goes between a person and the count leaves neither" do
+    import = import_csv("email\none@example.com\ntwo@example.com\n")
+    job = ImportSubscribersJob.new(import.id)
+    original = job.method(:upsert_row)
+    job.define_singleton_method(:upsert_row) { |*arguments| original.call(*arguments).tap { raise SystemExit } }
+    assert_raises(SystemExit) { job.perform_now }
+    assert_equal [0, 0], [import.team.subscribers.where(email: "one@example.com").count, import.reload.processed]
+  end
+
+  test "an import that starts while the app says it is stopping runs to the end" do
+    queue_adapter.stopping = true
+    assert_no_enqueued_jobs { ImportSubscribersJob.perform_now(@import.id) }
+    assert_equal ["completed", 10], @import.reload.slice(:status, :processed).values
   end
 
   test "a row that fails halfway leaves nothing behind" do
