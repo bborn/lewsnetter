@@ -52,11 +52,12 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     whole = import_csv(["email,name,status", *rows].join("\n"), team: create(:team))
     ImportSubscribersJob.perform_now(whole.id)
 
-    # The app is stopping from the third row on, and the worker goes in the fifth.
+    # The app is stopping from the third row on, and the worker goes in the
+    # fifth, between the person and the count.
     seen = 0
     job = ImportSubscribersJob.new(import.id)
     original = job.method(:upsert_row)
-    job.define_singleton_method(:upsert_row) { |*arguments| ((seen += 1) == 5) ? raise(SystemExit) : original.call(*arguments) }
+    job.define_singleton_method(:upsert_row) { |*arguments| original.call(*arguments).tap { raise SystemExit if (seen += 1) == 5 } }
     queue_adapter.stopping = -> { seen >= 3 }
     assert_raises(SystemExit) { job.perform_now }
     assert_equal ["processing", 4], import.reload.slice(:status, :processed).values
@@ -68,6 +69,16 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     counts = %w[status processed total_rows created_count updated_count error_count not_subscribed_count errors_log unknown_statuses]
     assert_equal whole.reload.slice(counts), import.reload.slice(counts)
     assert_equal [5, 1, started_at], [import.created_count, import.error_count, import.started_at]
+  end
+
+  test "a row that fails halfway leaves nothing behind" do
+    import = import_csv("email,status\nleft@example.com,bounced\nstays@example.com,subscribed\n")
+    job = ImportSubscribersJob.new(import.id)
+    job.define_singleton_method(:take_off_the_list) { |*| raise "broken" }
+    job.perform_now
+
+    assert_equal [1, 1], import.reload.slice(:created_count, :error_count).values
+    assert_equal ["stays@example.com"], import.team.subscribers.where(email: %w[left@example.com stays@example.com]).map(&:email)
   end
 
   test "an import whose worker was killed says so, and a running or finished one is left alone" do
@@ -83,7 +94,7 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
 
     2.times { InterruptedImportsJob.perform_now }
     assert_equal %w[failed completed processing], [killed, finished, running].map { it.reload.status }
-    assert_includes killed.notes, "after 4200 rows. Import the same file again"
+    assert_includes killed.notes, "after at least 4200 rows. Import the same file again"
     assert killed.finished_at
   end
 

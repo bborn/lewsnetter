@@ -37,7 +37,7 @@ class Subscribers::Import < ApplicationRecord
   # brought the worker down.
   def interrupted!
     update_columns(status: "failed", finished_at: Time.current,
-      notes: "The app stopped in the middle of this import, after #{processed} #{"row".pluralize(processed)}. " \
+      notes: "The app stopped in the middle of this import, after at least #{processed} #{"row".pluralize(processed)}. " \
         "Import the same file again to finish it. Nobody is added twice.")
   end
   # 🚅 add methods above.

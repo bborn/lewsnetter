@@ -67,33 +67,36 @@ class ImportSubscribersJob < ApplicationJob
           processed += 1
           next if processed <= already_done
 
-          result = upsert_row(import.team, row, format)
-          not_subscribed += 1 if result[:not_subscribed]
-          result[:unknown].to_a.each do |value|
-            value = value.truncate(60)
-            unknown_statuses[value] += 1 if unknown_statuses.key?(value) || unknown_statuses.size < MAX_UNKNOWN_STATUSES
-          end
-
-          case result[:outcome]
-          when :created then created += 1
-          when :updated then updated += 1
-          when :error
-            errors += 1
-            if errors_log.size < MAX_ERRORS_LOGGED
-              errors_log << {row: processed, email: result[:email], errors: result[:errors]}
+          # A row and the count that includes it are saved together, or neither is.
+          import.transaction do
+            result = upsert_row(import.team, row, format)
+            not_subscribed += 1 if result[:not_subscribed]
+            result[:unknown].to_a.each do |value|
+              value = value.truncate(60)
+              unknown_statuses[value] += 1 if unknown_statuses.key?(value) || unknown_statuses.size < MAX_UNKNOWN_STATUSES
             end
-          end
 
-          if (processed % PROGRESS_INTERVAL).zero? || queue_adapter.stopping?
-            import.update_columns(
-              processed: processed,
-              created_count: created,
-              updated_count: updated,
-              error_count: errors,
-              not_subscribed_count: not_subscribed,
-              errors_log: errors_log,
-              unknown_statuses: unknown_statuses
-            )
+            case result[:outcome]
+            when :created then created += 1
+            when :updated then updated += 1
+            when :error
+              errors += 1
+              if errors_log.size < MAX_ERRORS_LOGGED
+                errors_log << {row: processed, email: result[:email], errors: result[:errors]}
+              end
+            end
+
+            if (processed % PROGRESS_INTERVAL).zero? || queue_adapter.stopping?
+              import.update_columns(
+                processed: processed,
+                created_count: created,
+                updated_count: updated,
+                error_count: errors,
+                not_subscribed_count: not_subscribed,
+                errors_log: errors_log,
+                unknown_statuses: unknown_statuses
+              )
+            end
           end
         end
       end
@@ -106,6 +109,7 @@ class ImportSubscribersJob < ApplicationJob
 
     import.update_columns(
       status: "completed",
+      notes: nil,
       processed: processed,
       total_rows: processed,
       created_count: created,
@@ -182,7 +186,7 @@ class ImportSubscribersJob < ApplicationJob
     # Existing custom_attributes are preserved and merged.
     subscriber.custom_attributes = (subscriber.custom_attributes || {}).merge(format.custom_attributes(row))
 
-    saved = subscriber.transaction do
+    saved = subscriber.transaction(requires_new: true) do
       if format.ours? && !was_new && same_status?(team, subscriber, verdict)
         subscriber.save
       elsif verdict.status.in?(%i[unsubscribed bounced complained])
