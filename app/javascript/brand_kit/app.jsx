@@ -70,7 +70,7 @@ export function BrandKit({page, mjml}) {
     </header>
     <aside className="left" aria-label="Settings"><div className="panel">
       {state.problem && <p className="problem" role="alert">{state.problem}</p>}
-      <p className="note">Every email you make starts with this look. {page.scheduled > 0 ? `Saving also changes ${page.scheduled === 1 ? "the email" : `the ${page.scheduled} emails`} you have scheduled.` : "Sent emails don’t change."}</p>
+      <p className="note">Every email you make starts with this look. {page.scheduled > 0 ? `Saving also changes ${page.scheduled === 1 ? "the email" : `the ${page.scheduled} emails`} you have scheduled.` : "Sent emails don’t change."} An email with a look of its own keeps it.</p>
       <Website urls={page.urls} headers={headers} onFound={found} />
       <h2>Name and logo</h2>
       <Name value={draft.name} teamName={page.teamName} onType={(name) => put({name})} />

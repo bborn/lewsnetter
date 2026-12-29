@@ -331,14 +331,14 @@ class EmailEditorTest < ApplicationSystemTestCase
     open_editor
     click_on "Look"
     page.execute_script("document.getElementById('email-editor').editor.setColor('primary', '#1d4ed8', 'Primary')")
-    click_on "Use for every email"
-    assert_text "Every email you haven’t sent has this look now"
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now. Emails with a look of their own keep it."
 
     look = @team.reload.brand_kit.look
     assert_equal ["#1d4ed8", 0], [look.dig("colors", "primary"), look.dig("button", "radius")]
     assert_equal "#1d4ed8", js("E.look.colors.primary")
     assert_empty saved.body_blocks["theme"]
-    assert_no_button "Use for every email"
+    assert_no_button "Make this your brand"
   end
 
   test "whole logo block shows only the settings that count" do
