@@ -58,7 +58,7 @@ class BrandFromWebsite
     end
 
     def inline_styles
-      @doc.css("body[style], h1[style], a[style], button[style]").first(300).map do |node|
+      @doc.xpath("//*[@style and (self::body or self::h1 or self::a or self::button)]").first(300).map do |node|
         kind = (node.name == "button" || node["class"].to_s.match?(BUTTON)) ? "button" : node.name
         [kind, node["style"]]
       end
@@ -118,7 +118,7 @@ class BrandFromWebsite
     end
 
     def names_on_page
-      @names_on_page ||= @doc.css("[class], [id]").first(20_000).flat_map { |node| [node["id"], *node["class"].to_s.split] }.to_set
+      @names_on_page ||= @doc.xpath("//*[@class or @id]").first(20_000).flat_map { |node| [node["id"], *node["class"].to_s.split] }.to_set
     end
 
     # Black and gray count only on a button, where they are a choice.

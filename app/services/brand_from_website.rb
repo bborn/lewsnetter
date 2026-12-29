@@ -8,12 +8,19 @@
 # open here: the browser gets it as a data: address and redraws it. Nothing in
 # this file may take longer than the page is long, so there are no regular
 # expressions that look ahead for something that may never come.
+#
+# That goes for searching the page too, and more so: the XML library holds up
+# all of Ruby while it searches, so no time limit can stop it. Each search is one
+# condition on one element. "header img" would search again from every header
+# inside a header, and "a, b" compares everything both sides found.
 class BrandFromWebsite
   PAGE_BYTES = 3_000_000
   CSS_BYTES = 1_000_000
   STYLE_SHEETS = 5
   LOGOS = 4
   LOGO_BYTES = 300_000
+  # Pictures to look at. A logo is near the top.
+  MAX_PICTURES = 2000
   PICTURES = {"image/png" => "image/png", "image/jpeg" => "image/jpeg", "image/webp" => "image/webp", "image/svg+xml" => "image/svg+xml"}.freeze
   SECONDS_TO_THINK = 10
 
@@ -58,7 +65,7 @@ class BrandFromWebsite
 
   def absolute(address)
     Addressable::URI.join(@url, address.to_s.strip).to_s
-  rescue Addressable::URI::InvalidURIError, ArgumentError, TypeError
+  rescue Addressable::URI::InvalidURIError, ArgumentError, EncodingError, TypeError
     raise PublicFetch::Unreachable
   end
 
@@ -72,7 +79,7 @@ class BrandFromWebsite
       .map { |value| value.is_a?(String) ? value.first(300).squish : "" }.find { |value| value.present? && value.length <= 100 }
   end
 
-  def meta(key) = @doc.at_css(%(meta[property="#{key}"], meta[name="#{key}"]))&.[]("content")
+  def meta(key) = @doc.at_xpath("//meta[@property='#{key}' or @name='#{key}']")&.[]("content")
 
   ORGANIZATIONS = /Organization|Business|Store|Corporation|Restaurant|Brand/
 
@@ -101,7 +108,8 @@ class BrandFromWebsite
   end
 
   def logo_elements
-    top = @doc.css("header img, header svg, nav img, nav svg, [class*=logo] img, [class*=logo] svg, [id*=logo] img, [id*=logo] svg, img[class*=logo], img[src*=logo], img[alt*=logo], svg[class*=logo]").first(60)
+    top = @doc.xpath("//*[local-name()='img' or local-name()='svg']").first(MAX_PICTURES)
+      .select { |node| logo_like?(node) || node.ancestors.any? { |parent| %w[header nav].include?(parent.name) } }.first(60)
     top.sort_by.with_index { |node, i| [logo_like?(node) ? 0 : 1, i] }.first(6)
       .select { |node| logo_like?(node) || node.name == "img" }
       .filter_map { |node| (node.name == "svg") ? node : source(node) }

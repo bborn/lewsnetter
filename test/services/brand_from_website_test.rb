@@ -89,7 +89,10 @@ class BrandFromWebsiteTest < ActiveSupport::TestCase
       site(page("<h1>x</h1>", css: css))
       assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2, css.first(20)
     end
-    ["<div>" * n, "<a class=logo>" * 5000, "<p #{(1..5000).map { |i| "a#{i}=1" }.join(" ")}>", "<title>#{" | " * n}</title>"].each do |html|
+    ["<div>" * n, "<a class=logo>" * 5000, "<p #{(1..5000).map { |i| "a#{i}=1" }.join(" ")}>", "<title>#{" | " * n}</title>",
+      # The XML library can't be stopped while it searches, so these would hold up every job.
+      "<header>" * 380 + "<img>" * 22_000, "<nav class=logo>" * 380 + "<svg></svg>" * 100_000, "<p class=a id=b>" + "<b class=a id=b></b>" * 100_000,
+      "<meta property=og:site_name name=application-name>" * 50_000, "<a style=c></a><h1 style=c></h1>" * 60_000].each do |html|
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       site(html)
       assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2, html.first(20)
