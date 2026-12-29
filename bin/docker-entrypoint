@@ -58,6 +58,20 @@ restore_if_missing() {
   fi
 }
 
+# Two installs that share a bucket and a folder would load each other's data on
+# first boot and then overwrite each other's backups. A second install sets
+# LITESTREAM_REPLICA_PREFIX to its own folder. "copy", "copy/" and "/copy/" all
+# mean "copy/"; litestream.yml puts the result in front of each replica path.
+if [ -n "$LITESTREAM_REPLICA_PREFIX" ]; then
+  if ! [[ "$LITESTREAM_REPLICA_PREFIX" =~ ^/*[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/*$ ]]; then
+    echo "litestream: LITESTREAM_REPLICA_PREFIX can only have letters, digits, - and _, with / between folders. Refusing to start." >&2
+    exit 1
+  fi
+  LITESTREAM_REPLICA_PREFIX="${LITESTREAM_REPLICA_PREFIX#"${LITESTREAM_REPLICA_PREFIX%%[!/]*}"}"
+  LITESTREAM_REPLICA_PREFIX="${LITESTREAM_REPLICA_PREFIX%"${LITESTREAM_REPLICA_PREFIX##*[!/]}"}/"
+  export LITESTREAM_REPLICA_PREFIX
+fi
+
 if [ -n "$LITESTREAM_REPLICA_BUCKET" ]; then
   if is_web_server "$@"; then
     # Only the web role restores. The worker shares the same volume, and two
