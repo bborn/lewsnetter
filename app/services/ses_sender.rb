@@ -355,6 +355,8 @@ class SesSender
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.
           send_args[:configuration_set_name] = configuration_set_name if configuration_set_name.present?
+          # A test send has no row.
+          send_args[:email_tags] = [{name: Delivery::SES_TAG, value: delivery.id.to_s}] if delivery
           # A sequence step has a queue of others behind it.
           patient = subscriber.persisted? && !campaign.sequence?
           response = send_email(client, send_args, delivery: delivery, pace: pace, subscriber: subscriber,
@@ -579,19 +581,18 @@ class SesSender
       back_to_preparing(delivery)
     end
 
-    # Stamp the row as sent + tag with the SES (or stub) message id. Uses
-    # update_columns to skip validations/callbacks — we already validated on
-    # create and don't want to re-fire any per-save side effects.
+    # Stamp the row as sent + tag with the SES (or stub) message id. Skips
+    # validations/callbacks — we already validated on create and don't want to
+    # re-fire any per-save side effects.
     def finalize_sent_delivery(delivery, ses_message_id:)
       return if delivery.nil?
       with_database_retries do
-        delivery.update_columns(
+        delivery.save_answer!(
           ses_message_id: ses_message_id,
           sent_at: Time.current,
           status: "sent",
           failure_kind: nil,
-          error_message: nil,
-          updated_at: Time.current
+          error_message: nil
         )
       end
     rescue => e
@@ -625,11 +626,10 @@ class SesSender
     def mark_delivery_failed(delivery, error_message, kind)
       return if delivery.nil?
       with_database_retries do
-        delivery.update_columns(
+        delivery.save_answer!(
           status: "failed",
           failure_kind: kind,
-          error_message: error_message,
-          updated_at: Time.current
+          error_message: error_message
         )
       end
     rescue => e

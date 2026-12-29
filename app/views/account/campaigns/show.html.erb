@@ -8,10 +8,12 @@
   if @campaign.sent?
     stats = @campaign.delivery_stats
     sent_count = @campaign.stats["sent"] if @campaign.stats.is_a?(Hash)
-    # A resume can leave the job count behind. Deleting a subscriber can
-    # remove a delivery, so the rows alone only give us a lower bound.
+    # A resume can leave the job count behind, and so does an email SES only
+    # confirms later. Deleting a subscriber can remove a delivery. So neither
+    # number is ever too high, and the higher one is right.
+    sent_count = [sent_count, stats[:sent]].max if sent_count.is_a?(Integer)
     sent_label = "Sent"
-    sent_label += " to #{pluralize(sent_count, "recipient")}" if sent_count.is_a?(Integer) && sent_count >= stats[:sent]
+    sent_label += " to #{pluralize(sent_count, "recipient")}" if sent_count.is_a?(Integer)
     sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
   end
   # Once its time has come, the page says "Starting" or "Waiting its turn".
