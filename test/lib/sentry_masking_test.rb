@@ -51,6 +51,44 @@ class SentryMaskingUnitTest < ActiveSupport::TestCase
     assert_equal [], SentryMasking.mask(event).spans
   end
 
+  test "form fields, queries of our addresses and values in SQL are left out" do
+    typed = "typed 'text''s"
+    sql = "SELECT * FROM subscribers WHERE team_id = 5 AND email IN ('typed@a.example', 'it''s typed')"
+    @event.breadcrumbs.record(Sentry::Breadcrumb.new(category: "process_action.action_controller", data: {action: "create", params: {name: typed}, path: "/x?q=typed"}))
+    @event.breadcrumbs.record(Sentry::Breadcrumb.new(category: "sql.active_record", data: {sql: sql}))
+    @event.contexts["action_cable"] = {params: {id: 1}, data: {"content" => typed}}
+    @event.request.headers = {"Referer" => "https://a.example/x?q=typed", "Accept" => "*/*"}
+    sent = SentryMasking.mask(@event).to_json_compatible
+    refute_includes sent.to_json, "typed"
+    assert_equal({"Referer" => "https://a.example/x", "Accept" => "*/*"}, sent["request"]["headers"])
+    crumbs = sent["breadcrumbs"]["values"].last(2).map { it["data"] }
+    assert_equal({"action" => "create", "path" => "/x"}, crumbs[0])
+    assert_equal "SELECT * FROM subscribers WHERE team_id = 5 AND email IN (?, ?)", crumbs[1]["sql"]
+
+    transaction = Sentry::TransactionEvent.allocate
+    transaction.spans = [{op: "db.sql.active_record", description: sql, data: {}}, {op: "view.process_action.action_controller", description: "A#b", data: {params: {name: typed}, path: "/x?q=typed", method: "GET"}}]
+    spans = SentryMasking.mask(transaction).spans
+    refute_includes spans.to_json, "typed"
+    assert_equal({path: "/x", method: "GET"}, spans[1][:data])
+  end
+
+  test "a failed job's arguments keep numbers and records, and no text" do
+    gid = "gid://acme/Team::SesConfiguration/7"
+    deep = 20.times.inject("typed") { |inner, _| [inner] }
+    @event.extra = {
+      active_job: "ActionMailer::MailDeliveryJob",
+      arguments: ["typed", :typed, 5, 1.5, true, false, nil, gid, {:args => ["typed", {team: gid, note: "typed"}], "typed@acme.example" => 3},
+        "#{gid}?note=typed", "typed #{gid}", "#{gid}\ntyped", "gid://acme/Team/typed", Struct.new(:to_s).new("typed"), deep]
+    }
+    extra = SentryMasking.mask(@event).to_json_compatible["extra"]
+
+    refute_includes extra.to_json, "typed"
+    assert_equal "ActionMailer::MailDeliveryJob", extra["active_job"]
+    masked = "[FILTERED]"
+    assert_equal [masked, masked, 5, 1.5, true, false, nil, gid, {"args" => [masked, {"team" => gid, "note" => masked}], masked => 3}, *[masked] * 5],
+      extra["arguments"][0..-2]
+  end
+
   test "odd values never get through raw" do
     unreadable = Object.new.tap { |object| def object.to_s = raise("no") }
     loops = []

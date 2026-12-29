@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Masks signed addresses in what Sentry is about to be sent, like
-# config/initializers/filter_parameter_logging.rb does for the log. Called from
-# before_send and before_send_transaction in config/initializers/sentry.rb.
+# config/initializers/filter_parameter_logging.rb does for the log, and leaves
+# out form fields, queries of our own addresses, values in SQL and the text in a
+# failed job's arguments. Called from before_send and before_send_transaction in config/initializers/sentry.rb.
 #
 # A part that can't be masked is left out. The rest of the event still goes.
 module SentryMasking
@@ -11,6 +12,8 @@ module SentryMasking
   # percent-encoded inside another address.
   STORAGE_PARAMETER = /(X-Amz-(?:Signature|Credential)(?:=|%3D))(?:(?!%26)[^&\s"'#<>])+/i
   STORAGE_NAME = /\AX-Amz-(Signature|Credential)\z/i
+  SQL_VALUE = /'(?:[^']|'')*'/
+  RECORD = %r{\Agid://[\w-]+/[\w:]+/\d+\z}
   MAX_DEPTH = 12
 
   EVENT_PARTS = %i[message transaction transaction_info contexts tags extra user fingerprint dynamic_sampling_context].freeze
@@ -19,12 +22,16 @@ module SentryMasking
   class << self
     def mask(event)
       whole(event, :contexts) { |contexts| event.contexts = filter_request(contexts) }
+      whole(event, :extra) { |extra| event.extra = extra.to_h { |name, value| [name, (name.to_s == "arguments") ? without_text(value) : value] } }
       parts(event, *EVENT_PARTS)
-      whole(event, :request) { |request| parts(request, *REQUEST_PARTS) }
+      whole(event, :request) do |request|
+        whole(request, :headers) { |headers| request.headers = headers.to_h { |name, value| [name, (name == "Referer") ? without_query(value) : value] } }
+        parts(request, *REQUEST_PARTS)
+      end
       whole(event, :breadcrumbs) { |buffer| event.breadcrumbs = breadcrumbs(buffer) }
       whole(event, :exception) { |exception| exception.values.each { |one| parts(one, :value) } } if event.respond_to?(:exception)
       # Sentry counts the spans, so there has to be a list.
-      whole(event, :spans, instead: []) { |spans| event.spans = clean(spans) } if event.respond_to?(:spans)
+      whole(event, :spans, instead: []) { |spans| event.spans = clean(spans.map { without_fields(it) }) } if event.respond_to?(:spans)
       event
     end
 
@@ -45,14 +52,46 @@ module SentryMasking
 
     private
 
-    # BulletTrain adds the request with its form fields. They are filtered like
-    # in the log, and the address goes without its query, as everywhere else.
+    # The second layer for ApplicationController#set_sentry_context. What a
+    # browser sends to a channel is left out: the transaction names the action.
     def filter_request(contexts)
-      contexts.to_h do |name, context|
+      contexts.reject { |name, _| name.to_s == "action_cable" }.to_h do |name, context|
         next [name, context] unless name.to_s == "request"
 
         filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
-        [name, filter.filter(context).to_h { |key, value| [key, (key.to_s == "url") ? value.to_s.split("?").first : value] }]
+        [name, filter.filter(context).to_h { |key, value| [key, (key.to_s == "url") ? without_query(value) : value] }]
+      end
+    end
+
+    def without_query(address) = address.to_s.split("?").first
+
+    # The arguments of a failed job: numbers and records say which one it was.
+    def without_text(value, depth = 0)
+      return MASK if depth > MAX_DEPTH
+
+      case value
+      when nil, true, false, Numeric then value
+      when Hash then value.to_h { |key, item| [key.is_a?(Symbol) ? key : MASK, without_text(item, depth + 1)] }
+      when Array then value.map { |item| without_text(item, depth + 1) }
+      when RECORD then value
+      else MASK
+      end
+    end
+
+    # Rails notes the parameters and the SQL of a request as it goes.
+    def without_fields(span)
+      description = span[:description]
+      description = description.gsub(SQL_VALUE, "?") if span[:op].to_s.start_with?("db")
+      span.merge(description: description, data: fields_out(span[:data] || {}))
+    end
+
+    def fields_out(data)
+      data.reject { |name, _| name.to_s == "params" }.to_h do |name, value|
+        case name.to_s
+        when "path", "location" then [name, without_query(value)]
+        when "sql" then [name, value.to_s.gsub(SQL_VALUE, "?")]
+        else [name, value]
+        end
       end
     end
 
@@ -77,7 +116,10 @@ module SentryMasking
     def breadcrumbs(buffer)
       buffer.dup.tap do |copy|
         copy.buffer = buffer.members.map do |crumb|
-          crumb.dup.tap { |masked| parts(masked, :category, :message, :data) }
+          crumb.dup.tap do |masked|
+            whole(masked, :data) { |data| masked.data = fields_out(data) }
+            parts(masked, :category, :message, :data)
+          end
         end
       end
     end
