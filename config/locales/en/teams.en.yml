@@ -44,7 +44,21 @@ en:
       buttons:
         confirmations:
           destroy: "Are you sure you want to delete this team? This can't be undone. If it has a subscription, that ends right away, without a refund."
+          destroy_only_team: "This is your only team. Deleting it can't be undone: its subscribers, campaigns and everything else in it are gone. If it has a subscription, that ends right away, without a refund. Your account stays, so afterwards you can create or join another team, or delete your account too."
+      notifications:
+        destroyed: The team was deleted.
+      new:
+        no_team_header: Create or join a team
+        no_team: "Your account %{user_email} isn't in a team right now."
+        logout_header: Log out
+        log_out: Do this if you have another account that is in a team.
+        delete_account_header: Delete your account
+        delete_account: "Your name, email address and sign-in are deleted. This can't be undone."
+        delete_account_button: Delete my account
+        confirm_delete_account: "Delete the account %{email}? This can't be undone."
       deletion:
+        only_team: "This is your only team, so nothing was deleted yet. Press Delete Team again if you want to go on."
+        only_team_json: "This is your only team. To delete it anyway, send only_team=true. Your account stays, without a team."
         deleting: Deleting
         in_progress: "We're cancelling this team's subscription, then we'll delete the team. This can take a few minutes."
         not_deleted: Not deleted

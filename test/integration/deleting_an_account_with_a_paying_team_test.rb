@@ -58,13 +58,9 @@ class DeletingAnAccountWithAPayingTeamTest < ActionDispatch::IntegrationTest
   test "following the advice works for someone with only one team" do
     with_subscription do |stripe|
       delete "/users"
-      assert_match(/Create another team, delete #{@team.name},/, flash[:alert])
+      assert_match(/Delete that team first/, flash[:alert])
 
-      delete account_team_path(@team)
-      assert Team.exists?(@team.id)
-
-      post account_teams_path, params: {team: {name: "Second"}}
-      delete account_team_path(@team)
+      delete account_team_path(@team, only_team: true)
       assert_not Team.exists?(@team.id)
       assert_equal ["sub_1"], stripe.cancelled
 

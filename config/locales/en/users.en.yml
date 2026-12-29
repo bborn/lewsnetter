@@ -10,7 +10,6 @@ en:
           attributes:
             base:
               only_admin_of_paying_team: "You're the only admin of %{team}, which has a subscription. Delete that team first, which ends the subscription, and then your account."
-              only_admin_of_only_team: "You're the only admin of %{team}, which has a subscription. Create another team, delete %{team}, which ends the subscription, and then delete your account."
               billing_not_checked: "We couldn't check your team's subscription, so your account wasn't deleted. Please try again in a few minutes."
     attributes:
       user:
