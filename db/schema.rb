@@ -142,6 +142,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_070000) do
     t.datetime "resume_at"
     t.string "sending_job_id"
     t.string "sending_version"
+    t.boolean "spread_over_days", default: false, null: false
     t.index ["email_template_id"], name: "index_campaigns_on_email_template_id"
     t.index ["segment_id"], name: "index_campaigns_on_segment_id"
     t.index ["sender_address_id"], name: "index_campaigns_on_sender_address_id"
@@ -811,6 +812,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_070000) do
     t.text "physical_postal_address"
     t.string "sns_delivery_topic_arn"
     t.string "aws_account_id"
+    t.datetime "quota_checked_at"
     t.index ["sns_bounce_topic_arn"], name: "index_team_ses_configurations_on_sns_bounce_topic_arn", where: "sns_bounce_topic_arn IS NOT NULL"
     t.index ["sns_complaint_topic_arn"], name: "index_team_ses_configurations_on_sns_complaint_topic_arn", where: "sns_complaint_topic_arn IS NOT NULL"
     t.index ["sns_delivery_topic_arn"], name: "index_team_ses_configurations_on_sns_delivery_topic_arn", where: "sns_delivery_topic_arn IS NOT NULL"

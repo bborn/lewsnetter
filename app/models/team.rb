@@ -2,6 +2,7 @@ class Team < ApplicationRecord
   include Teams::Base
   include Webhooks::Outgoing::TeamSupport
   include Teams::Deletion
+  include Teams::Subscribed
 
   # 🚅 add concerns above.
 

@@ -1,5 +1,7 @@
 class Membership < ApplicationRecord
   include Memberships::Base
+  include Memberships::KeepsBillingAdmin
+  include Memberships::HandsOverInvitations
   # 🚅 add concerns above.
 
   # 🚅 add belongs_to associations above.

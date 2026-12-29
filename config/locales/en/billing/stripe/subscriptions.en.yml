@@ -6,3 +6,13 @@ en:
       up_to_date: "Your subscription is up to date."
       checkout_waiting: "Stripe is still confirming this checkout. Your subscription will update here in a few minutes."
       already_checked_out: "This subscription has already been through checkout. If you just paid, it will update here in a few minutes."
+      already_subscribed: "This team already has a subscription. If you just paid, it will update here in a few minutes."
+      checkout_not_opened: "We couldn't open the checkout. Please try again in a few minutes."
+  activerecord:
+    errors:
+      models:
+        billing/subscription:
+          attributes:
+            base:
+              already_paid: "This subscription has already been paid for, so it wasn't removed. It will update here in a few minutes."
+              checkout_not_closed: "We couldn't close this subscription's checkout, so nothing was removed. Please try again in a few minutes."
