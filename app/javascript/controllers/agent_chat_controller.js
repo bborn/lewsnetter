@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { createConsumer } from "@rails/actioncable"
+import { escapeHtml } from "../html_escape"
 
 // Wires the agent chat panel (right-side floating + dedicated show page).
 // Subscribes to ChatChannel for the given chat_id; submit perform sends a
@@ -210,9 +211,7 @@ export default class extends Controller {
   }
 
   escapeHtml(s) {
-    const div = document.createElement("div")
-    div.textContent = String(s)
-    return div.innerHTML
+    return escapeHtml(s)
   }
 
   scrollToBottom() {

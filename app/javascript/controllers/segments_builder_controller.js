@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import TomSelect from "tom-select"
+import { escapeHtml } from "../html_escape"
 
 // Visual segment builder — Intercom-style nested rule groups with AND/OR
 // combinators. The state is a recursive tree of {type, combinator, rules} for
@@ -253,7 +254,7 @@ export default class extends Controller {
           <div class="p-6 md:col-span-1 flex flex-col justify-center">
             <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono mb-1">MATCHING</div>
             <div class="text-6xl font-semibold text-zinc-900 tracking-tight tabular-nums leading-none mb-1">
-              ${data.count.toLocaleString()}
+              ${this.escape(Number(data.count).toLocaleString())}
             </div>
             <div class="text-xs text-zinc-500 font-mono">${data.count === 1 ? "subscriber" : "subscribers"}</div>
             <details class="mt-4 text-xs text-zinc-500">
@@ -341,9 +342,9 @@ export default class extends Controller {
       `<div class="flex items-center gap-2 py-1 pl-2">
          <button type="button"
                  data-action="click->segments-builder#toggleCombinator"
-                 data-segments-builder-path-param='${pathStr}'
+                 data-segments-builder-path-param="${this.escape(pathStr)}"
                  class="text-[10px] uppercase tracking-wider font-mono text-zinc-500 hover:text-orange-600 border border-zinc-200 rounded px-2 py-0.5">
-           ${group.combinator.toUpperCase()}
+           ${this.escape(String(group.combinator).toUpperCase())}
          </button>
        </div>`
     )
@@ -351,7 +352,7 @@ export default class extends Controller {
     const removeBtn = path.length > 0 ? `
       <button type="button"
               data-action="click->segments-builder#removeNode"
-              data-segments-builder-path-param='${pathStr}'
+              data-segments-builder-path-param="${this.escape(pathStr)}"
               class="text-zinc-400 hover:text-rose-600 text-sm px-2"
               title="Remove group">✕</button>` : ""
 
@@ -359,7 +360,7 @@ export default class extends Controller {
       <div class="border border-zinc-200 rounded-lg p-3 ${path.length > 0 ? "bg-zinc-50" : "bg-white"}">
         <div class="flex items-center justify-between mb-2">
           <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono">
-            ${path.length === 0 ? "When" : "Group"} · ${group.combinator.toUpperCase()}
+            ${path.length === 0 ? "When" : "Group"} · ${this.escape(String(group.combinator).toUpperCase())}
           </div>
           ${removeBtn}
         </div>
@@ -367,12 +368,12 @@ export default class extends Controller {
         <div class="flex items-center gap-2 mt-3 pt-2 border-t border-zinc-100">
           <button type="button"
                   data-action="click->segments-builder#addRule"
-                  data-segments-builder-path-param='${pathStr}'
+                  data-segments-builder-path-param="${this.escape(pathStr)}"
                   class="text-xs text-orange-600 hover:text-orange-700">+ Add rule</button>
           <span class="text-zinc-300">·</span>
           <button type="button"
                   data-action="click->segments-builder#addGroup"
-                  data-segments-builder-path-param='${pathStr}'
+                  data-segments-builder-path-param="${this.escape(pathStr)}"
                   class="text-xs text-zinc-500 hover:text-zinc-700">+ Add group</button>
         </div>
       </div>`
@@ -390,7 +391,7 @@ export default class extends Controller {
     }).join("")
 
     const opOptions = ops.map(o =>
-      `<option value="${o}" ${o === rule.operator ? "selected" : ""}>${this.humanizeOp(o)}</option>`
+      `<option value="${this.escape(o)}" ${o === rule.operator ? "selected" : ""}>${this.escape(this.humanizeOp(o))}</option>`
     ).join("")
 
     const needsValue = !["is_set", "is_not_set"].includes(rule.operator)
@@ -399,13 +400,13 @@ export default class extends Controller {
     return `
       <div class="flex items-center gap-2 flex-wrap py-1">
         <select data-action="change->segments-builder#changeField"
-                data-segments-builder-path-param='${pathStr}'
+                data-segments-builder-path-param="${this.escape(pathStr)}"
                 data-segments-builder-enhance="field"
                 class="segments-builder__field-select">
           ${fieldOptions}
         </select>
         <select data-action="change->segments-builder#changeOperator"
-                data-segments-builder-path-param='${pathStr}'
+                data-segments-builder-path-param="${this.escape(pathStr)}"
                 data-segments-builder-enhance="operator"
                 class="segments-builder__operator-select">
           ${opOptions}
@@ -413,7 +414,7 @@ export default class extends Controller {
         ${valueInput}
         <button type="button"
                 data-action="click->segments-builder#removeNode"
-                data-segments-builder-path-param='${pathStr}'
+                data-segments-builder-path-param="${this.escape(pathStr)}"
                 class="text-zinc-400 hover:text-rose-600 text-sm px-1"
                 title="Remove rule">✕</button>
       </div>`
@@ -421,7 +422,7 @@ export default class extends Controller {
 
   renderValueInput(rule, type, pathStr) {
     const common = `data-action="input->segments-builder#changeValue change->segments-builder#changeValue"
-                    data-segments-builder-path-param='${pathStr}'
+                    data-segments-builder-path-param="${this.escape(pathStr)}"
                     class="border border-zinc-200 rounded px-2 py-1 text-sm bg-white focus:border-orange-600 focus:ring-0 flex-1 min-w-[12rem]"`
     if (type === "boolean") {
       return `
@@ -459,12 +460,12 @@ export default class extends Controller {
         return `
           <input type="number" placeholder="min" value="${this.escape(lo)}"
                  data-action="input->segments-builder#changeBetween change->segments-builder#changeBetween"
-                 data-segments-builder-path-param='${pathStr}'
+                 data-segments-builder-path-param="${this.escape(pathStr)}"
                  data-segments-builder-bound-param="lo"
                  class="border border-zinc-200 rounded px-2 py-1 text-sm bg-white focus:border-orange-600 focus:ring-0 flex-1 min-w-[6rem]">
           <input type="number" placeholder="max" value="${this.escape(hi)}"
                  data-action="input->segments-builder#changeBetween change->segments-builder#changeBetween"
-                 data-segments-builder-path-param='${pathStr}'
+                 data-segments-builder-path-param="${this.escape(pathStr)}"
                  data-segments-builder-bound-param="hi"
                  class="border border-zinc-200 rounded px-2 py-1 text-sm bg-white focus:border-orange-600 focus:ring-0 flex-1 min-w-[6rem]">`
       }
@@ -508,9 +509,7 @@ export default class extends Controller {
   }
 
   escape(s) {
-    const div = document.createElement("div")
-    div.textContent = s == null ? "" : String(s)
-    return div.innerHTML
+    return escapeHtml(s)
   }
 
   // Stimulus auto-parses params that look like JSON. So `data-…-path-param='[0]'`
