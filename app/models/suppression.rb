@@ -11,8 +11,8 @@
 #   - Repeated soft bounces  (reason: "repeated_soft_bounce") — an address
 #     that soft-bounced (SES bounceType "Transient": mailbox full, mailbox
 #     disabled, receiving server deferring…) on SOFT_BOUNCE_THRESHOLD
-#     consecutive campaigns with no successful delivery, open, or click in
-#     between. A single soft bounce is never enough: those are often
+#     consecutive campaigns with no successful delivery, open, or click by a
+#     person in between. A single soft bounce is never enough: those are often
 #     temporary. Several in a row across separate campaigns means the
 #     mailbox is effectively dead, and continuing to mail it hurts sender
 #     reputation. See `.suppress_after_repeated_soft_bounces`.
@@ -96,9 +96,9 @@ class Suppression < ApplicationRecord
   # Called by the SNS webhook after a Transient bounce is recorded. Looks at
   # the subscriber's most recent SOFT_BOUNCE_THRESHOLD deliveries on this
   # team (one per campaign) and suppresses the address only when every one
-  # of them soft-bounced and none was opened or clicked. Any delivery in
-  # that run that wasn't a soft bounce (delivered cleanly, opened, clicked)
-  # breaks the streak, so this only fires on N bounces in a row.
+  # of them soft-bounced and none was opened, or clicked by a person. Any
+  # delivery in that run that wasn't a soft bounce (delivered cleanly, opened,
+  # clicked) breaks the streak, so this only fires on N bounces in a row.
   #
   # Deliveries that never went out (status "suppressed" / "failed" /
   # "skipped"), or haven't yet ("preparing" / "sending"), are left out; they don't say anything about the mailbox.
@@ -113,6 +113,7 @@ class Suppression < ApplicationRecord
       .where.not(status: %w[suppressed failed skipped preparing sending])
       .order(Arel.sql("COALESCE(deliveries.sent_at, deliveries.created_at) DESC"), id: :desc)
       .limit(threshold)
+      .preload(:click_events)
       .to_a
 
     return nil if recent.size < threshold
@@ -130,11 +131,13 @@ class Suppression < ApplicationRecord
   # A delivery counts toward the streak when SES reported a Transient bounce
   # and the recipient never opened or clicked it. `delivered_at` alone
   # doesn't break it: SES "Delivery" only means the receiving server
-  # accepted the message, and an asynchronous bounce can follow.
+  # accepted the message, and an asynchronous bounce can follow. Neither does
+  # a scanner's click: the scanner sits in front of the mailbox. An open by a
+  # machine does, because Apple Mail only fetches what reached the mailbox.
   def self.soft_bounce?(delivery)
     delivery.bounce_type == "Transient" &&
       delivery.opened_at.nil? &&
-      delivery.clicked_at.nil?
+      !delivery.clicked_by_person?
   end
 
   private
