@@ -15,6 +15,8 @@ class AgentPictureRule
   LOADS = %w[src srcset imagesrcset poster background data dynsrc lowsrc o:href xlink:href].freeze
   # A person follows any other href.
   HREF_LOADS = %w[link base image use].freeze
+  # The tags that choose between parts of an email.
+  CHOOSES = /\{%-?\s*(?:if|unless|elsif|else|endif|endunless|case|when|endcase)\b.*?%\}/m
   CSS_LOADS = /url\(\s*(?:"[^"]*|'[^']*|[^)]*)|@import[^;]*|image-set\([^;}]*/i
 
   class << self
@@ -48,11 +50,20 @@ class AgentPictureRule
       return {} if words.empty?
 
       # Once with everything filled in and once with only an email address,
-      # because an email can be different for people we know little about.
-      [words, nil].map { |known|
-        one, other = Person::PAIR.map { |ends| loaded(campaign, Person.new(ends, known)) }
+      # because an email can be different for people we know little about. Both
+      # again with every part in it, also those neither of the two would get.
+      [campaign, (with_every_part(campaign) if text.match?(CHOOSES))].compact.product([words, nil]).map { |email, known|
+        one, other = Person::PAIR.map { |ends| loaded(email, Person.new(ends, known)) }
         (one - other).index_with { |address| Person.written(address) }
       }.reduce(:merge)
+    end
+
+    # Not for blocks, where only what sets a value can change an address.
+    def with_every_part(campaign)
+      return if campaign.body_blocks?
+      whole = ->(text) { text&.gsub(CHOOSES, "") }
+      Campaign.new(body_markdown: whole[campaign.body_markdown], body_mjml: whole[campaign.body_mjml],
+        email_template: (EmailTemplate.new(mjml_body: whole[campaign.email_template.mjml_body]) if campaign.email_template))
     end
 
     # Empty when it doesn't make an email: then there is nothing to send.
@@ -92,16 +103,27 @@ class AgentPictureRule
   class Person
     PAIR = [%w[71 7], %w[482 2934]].freeze
 
-    # Has a value under any name, too, for {{ address.city }}.
+    # Has a value under any name or number, too, for {{ address.city }} and
+    # {{ items[0].photo }}.
     class Detail < String
       def key?(_name) = true
 
-      def [](*args) = (args.one? && args.first.is_a?(String)) ? Detail.new("#{self}#{args.first}#{self}") : super
+      def [](*args)
+        case args
+        in [String => name] then Detail.new("#{self}#{name.gsub(/\W/, "")}#{self}")
+        in [Integer => place] then Detail.new("#{self}#{place}")
+        else super
+        end
+      end
+
+      def first(*) = self
+
+      def last(*) = self
     end
 
     def self.written(address)
       start, finish = PAIR.first
-      address.gsub(/#{start}([a-z_][\w-]*?\??)#{finish}/i) { "{{ #{$1.downcase} }}" }
+      address.gsub(/#{start}([a-z_][\w-]*?\??)#{finish}/i) { "{{ #{$1.downcase} }}" }.gsub("{{ email }}@{{ domain }}.example", "{{ email }}")
     end
 
     def initialize(ends, known)
@@ -109,7 +131,7 @@ class AgentPictureRule
       @known = known
     end
 
-    def email = detail("email")
+    def email = Detail.new("#{detail("email")}@#{detail("domain")}.example")
 
     def name = ("#{detail("first_name")} #{detail("last_name")}" if @known)
 
