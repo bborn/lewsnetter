@@ -785,6 +785,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.datetime "finished_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "not_subscribed_count", default: 0, null: false
+    t.json "unknown_statuses", default: {}, null: false
     t.index ["team_id", "created_at"], name: "index_subscribers_imports_on_team_id_and_created_at"
     t.index ["team_id"], name: "index_subscribers_imports_on_team_id"
   end

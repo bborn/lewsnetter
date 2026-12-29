@@ -7,16 +7,23 @@ require "smarter_csv"
 # flushed to the import record every PROGRESS_INTERVAL rows so the UI can
 # show live counts.
 #
-# Recognized headers (case-insensitive): external_id, email, name,
-# subscribed. Any other header is folded into the subscriber's
-# custom_attributes JSON column.
+# Subscribers::ImportFormat knows the columns and statuses, of our own files
+# and of other tools' exports. Any other column is folded into the
+# subscriber's custom_attributes JSON column.
+#
+# An import never brings back someone who left. When any row of the team with
+# that address is unsubscribed, or the address is suppressed, "subscribed" in
+# the file changes nothing. The other way round, someone the file says has left
+# is unsubscribed on every row with that address. A status that doesn't tell
+# (pending, unknown, empty) only counts for new people: they come in as not
+# subscribed.
 class ImportSubscribersJob < ApplicationJob
   queue_as :default
 
   PROGRESS_INTERVAL = 100
   CHUNK_SIZE = 500
-  KNOWN_FIELDS = %i[external_id email name subscribed].freeze
   MAX_ERRORS_LOGGED = 100
+  MAX_UNKNOWN_STATUSES = 20
 
   # SmarterCSV reads each row into a hash with downcased, symbolized keys
   # (mirroring the old `header_converters: :downcase`). We keep its 1.x
@@ -52,19 +59,31 @@ class ImportSubscribersJob < ApplicationJob
 
     import.update_columns(status: "processing", started_at: Time.current,
       processed: 0, created_count: 0, updated_count: 0, error_count: 0,
-      errors_log: [])
+      not_subscribed_count: 0, errors_log: [], unknown_statuses: {})
 
     created = 0
     updated = 0
     errors = 0
     processed = 0
+    not_subscribed = 0
     errors_log = []
+    unknown_statuses = Hash.new(0)
+    problem = nil
 
     import.csv.open do |tempfile|
+      format = read_format(tempfile.path, import.csv.filename.to_s)
+      problem = problem_with(format)
+      next if problem
+
       SmarterCSV.process(tempfile.path, CSV_OPTIONS) do |chunk|
         chunk.each do |row|
           processed += 1
-          result = upsert_row(import.team, row)
+          result = upsert_row(import.team, row, format)
+          not_subscribed += 1 if result[:not_subscribed]
+          result[:unknown].to_a.each do |value|
+            value = value.truncate(60)
+            unknown_statuses[value] += 1 if unknown_statuses.key?(value) || unknown_statuses.size < MAX_UNKNOWN_STATUSES
+          end
 
           case result[:outcome]
           when :created then created += 1
@@ -82,11 +101,17 @@ class ImportSubscribersJob < ApplicationJob
               created_count: created,
               updated_count: updated,
               error_count: errors,
+              not_subscribed_count: not_subscribed,
               errors_log: errors_log
             )
           end
         end
       end
+    end
+
+    if problem
+      import.update_columns(status: "failed", notes: problem, finished_at: Time.current)
+      return
     end
 
     import.update_columns(
@@ -96,7 +121,9 @@ class ImportSubscribersJob < ApplicationJob
       created_count: created,
       updated_count: updated,
       error_count: errors,
+      not_subscribed_count: not_subscribed,
       errors_log: errors_log,
+      unknown_statuses: unknown_statuses,
       finished_at: Time.current
     )
   rescue => e
@@ -112,13 +139,37 @@ class ImportSubscribersJob < ApplicationJob
 
   private
 
+  # Reads the whole file once, before anyone is changed.
+  def read_format(path, filename)
+    reader = SmarterCSV::Reader.new(path, CSV_OPTIONS)
+    format = nil
+    reader.process do |chunk|
+      format ||= Subscribers::ImportFormat.new(reader.headers, filename: filename)
+      chunk.each { |row| format.survey(row) }
+    end
+    format || Subscribers::ImportFormat.new(reader.headers, filename: filename)
+  end
+
+  # Why this file can't be imported at all, or nil.
+  def problem_with(format)
+    unless format.identifies_people?
+      return "Nothing was imported: there is no email column. The file has #{format.columns.first(30).join(", ")}."
+    end
+
+    column, examples = format.misleading_column
+    return unless column
+
+    "Nothing was imported: the column \"#{column}\" has no status we know (#{examples.map { it.truncate(60) }.join(", ")}). " \
+      "If it isn't about email, give the column another name and import the file again."
+  end
+
   # Find-or-initialize the Subscriber, assign mapped attributes, save.
   # `row` is a SmarterCSV hash with downcased, symbolized keys; blank values
   # are absent from the hash. Returns
   # {outcome: :created|:updated|:error, email:, errors:}.
-  def upsert_row(team, row)
-    external_id = row[:external_id].presence
-    email = row[:email]&.strip.presence
+  def upsert_row(team, row, format)
+    external_id = format.external_id(row)
+    email = format.email(row)
 
     subscriber =
       if external_id
@@ -130,26 +181,34 @@ class ImportSubscribersJob < ApplicationJob
       end
 
     was_new = subscriber.new_record?
+    verdict = format.verdict(row)
 
     # Always update email if provided (e.g. the row is keyed by external_id
     # but the email has changed in the source system).
     subscriber.email = email if email
-    subscriber.name = row[:name] if row.key?(:name)
-    subscriber.external_id = external_id if external_id && subscriber.external_id.blank?
+    name = format.name(row)
+    subscriber.name = name if name
+    subscriber.tags |= format.tags(row)
 
-    if row.key?(:subscribed)
-      subscriber.subscribed = parse_boolean(row[:subscribed])
-    end
-
-    # Anything that isn't a known top-level field gets folded into
-    # custom_attributes. Existing custom_attributes are preserved and merged.
+    # Existing custom_attributes are preserved and merged.
     # Keys are stringified since custom_attributes is a JSON column.
-    imported = row.except(*KNOWN_FIELDS).compact.stringify_keys
+    imported = format.custom_attributes(row).compact.stringify_keys
     subscriber.custom_attributes = (subscriber.custom_attributes || {})
       .merge(Subscribers::AttributeNormalizer.call(imported))
 
-    if subscriber.save
-      {outcome: was_new ? :created : :updated, email: subscriber.email, errors: []}
+    saved = subscriber.transaction do
+      if verdict.status.in?(%i[unsubscribed bounced complained])
+        mark_gone(subscriber, verdict)
+        subscriber.save && take_off_the_list(team, subscriber, verdict)
+      else
+        subscribe(team, subscriber, verdict)
+        subscriber.save
+      end
+    end
+
+    if saved
+      {outcome: was_new ? :created : :updated, email: subscriber.email, errors: [],
+       not_subscribed: !subscriber[:subscribed], unknown: verdict.unknown}
     else
       {outcome: :error, email: subscriber.email, errors: subscriber.errors.full_messages}
     end
@@ -157,8 +216,39 @@ class ImportSubscribersJob < ApplicationJob
     {outcome: :error, email: email, errors: ["#{e.class}: #{e.message}"]}
   end
 
-  def parse_boolean(value)
-    return true if value.nil? # default to subscribed
-    %w[true 1 yes y t].include?(value.to_s.strip.downcase)
+  # Only for someone new, or an address nobody has left.
+  def subscribe(team, subscriber, verdict)
+    subscriber.subscribed = false if verdict.status == :doubtful && subscriber.new_record?
+    return if subscriber.persisted? && !subscriber.subscribed_in_database
+
+    # An address that was here already keeps what it has.
+    known = subscriber.persisted? && subscriber.email.casecmp?(subscriber.email_in_database)
+    return if known || !left?(team, subscriber.email)
+
+    subscriber.subscribed = false
+    subscriber.unsubscribed_at ||= team.subscribers.with_email(subscriber.email).unsubscribed.minimum(:unsubscribed_at)
+  end
+
+  def left?(team, email)
+    team.subscribers.with_email(email).unsubscribed.exists? || Suppression.for_team_emails(team, [email]).any?
+  end
+
+  def mark_gone(subscriber, verdict)
+    column = {unsubscribed: :unsubscribed_at, bounced: :bounced_at, complained: :complained_at}.fetch(verdict.status)
+    # Someone who had unsubscribed without a date did so before this file.
+    new_to_it = subscriber.new_record? || subscriber[:subscribed] || verdict.status != :unsubscribed
+    subscriber[column] ||= verdict.at || (Time.current if new_to_it)
+    subscriber.subscribed = false
+  end
+
+  # The rest of what the team holds for that address. Always true.
+  def take_off_the_list(team, subscriber, verdict)
+    team.subscribers.with_email(subscriber.email).where.not(id: subscriber.id).each do |twin|
+      mark_gone(twin, verdict)
+      twin.save!
+    end
+    reason = {bounced: "hard_bounce", complained: "complaint"}[verdict.status]
+    Suppression.suppress(team: team, email: subscriber.email, reason: reason, source: "import") if reason
+    true
   end
 end
