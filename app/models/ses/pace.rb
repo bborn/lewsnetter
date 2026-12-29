@@ -7,9 +7,10 @@
 # RECOVERY. Something else may be sending through the same account.
 #
 # When Amazon turns the whole account away, or stops answering, hold! keeps
-# sequences back until held_until. Then one email goes first (hold_ends_at),
-# and the rest follow once Amazon has taken it (answered!). Campaigns don't
-# look at the hold: they stop and carry on by themselves, see SendCampaignJob.
+# sequences back until held_until. Then one email goes first (unless_held), and
+# the rest follow once Amazon has said something about it that isn't about the
+# whole account (answered!). Campaigns don't look at the hold: they stop and
+# carry on by themselves, see SendCampaignJob.
 class Ses::Pace < ApplicationRecord
   self.table_name = "ses_paces"
 
@@ -44,10 +45,11 @@ class Ses::Pace < ApplicationRecord
     # so when Amazon doesn't say, the send goes ahead with what we knew.
     def refresh(team)
       return if Rails.application.config.try(:ses_client) == :stub
-      record(team, Ses::ClientFor.call(team).get_account)
+      record(team, Ses::ClientFor.call(team, quick: true).get_account)
     rescue Ses::ClientFor::NotConfigured
       nil
-    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, ActiveRecord::ActiveRecordError => e
+    # ArgumentError: a region that doesn't exist.
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, ArgumentError, ActiveRecord::Encryption::Errors::Base => e
       Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't read the account's limits: #{e.class}: #{e.message}")
       nil
     end
@@ -61,18 +63,29 @@ class Ses::Pace < ApplicationRecord
         quota_max_send_24h: quota&.max_24_hour_send&.to_i,
         quota_sent_last_24h: quota&.sent_last_24_hours&.to_i
       }.compact
-      config.update_columns(known) if known.any?
+      # Someone may have saved other keys while Amazon was answering.
+      same_keys = config.class.transaction do
+        next false unless config.class.lock.find(config.id).keys_digest == config.keys_digest
+        config.update_columns(known) if known.any?
+        true
+      end
+      return unless same_keys
+
       rate = quota&.max_send_rate.to_f
       self.for(team).tap do |pace|
         pace.update_columns({max_per_second: (rate if rate.positive?), checked_at: Time.current}.compact)
       end
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.warn("[Ses::Pace] team=#{team.id}: couldn't save the account's limits: #{e.class}: #{e.message}")
+      nil
     end
   end
 
   def per_second(now = Time.now.to_f)
     full = (max_per_second || UNKNOWN_MAX) * SHARE
     return full unless slowed_to
-    [full, slowed_to + full * (now - slowed_at) / RECOVERY].min
+    # Not below zero: the clock may have been set back since.
+    [full, slowed_to + full * [now - slowed_at, 0].max / RECOVERY].min
   end
 
   # Books the next free slot and returns how many seconds away it is.
@@ -109,16 +122,25 @@ class Ses::Pace < ApplicationRecord
 
   def held?(now = Time.current) = held_until.present? && held_until > now
 
-  # Nil when a sequence step may go now. When a hold has just run out, only
-  # the first to ask may.
-  def hold_ends_at(now = Time.current)
-    return if held_until.nil?
-    return held_until if held?(now)
-    first = self.class.where(id: id, held_until: held_until).update_all(held_until: now + FIRST_TRY)
-    now + FIRST_TRY if first.zero?
+  # Runs the block, which sends one email, and returns its result. Nil, without
+  # running it, while the account is on hold. When a hold has just run out,
+  # only the first to ask gets through, and the others wait for its answer.
+  def unless_held(now = Time.current)
+    reload
+    return yield if held_until.nil?
+    return if held?(now)
+
+    turn = now + FIRST_TRY
+    return if self.class.where(id: id, held_until: held_until).update_all(held_until: turn).zero?
+    begin
+      yield
+    ensure
+      # Still ours, so Amazon never got the email. The next one may try.
+      SesSender.note(self) { self.class.where(id: id, held_until: turn).update_all(held_until: now) }
+    end
   end
 
-  # Amazon took an email.
+  # Amazon took an email, or turned down just that one.
   def answered!
     return if held_until.nil? && unanswered_in_a_row.zero?
     update_columns(held_until: nil, hold_reason: nil, unanswered_in_a_row: 0)

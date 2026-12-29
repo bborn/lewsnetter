@@ -224,7 +224,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "sequence: turned away waits a minute without using an attempt, refused uses one and keeps the earlier action waiting" do
+  test "sequence: turned away stays due without using an attempt, refused uses one and keeps the earlier action waiting" do
     sequence = sequence_with("One", "Two", action_trigger: "click", action_exit: true)
     ses
     enrollment = sequence.enroll!(@a)
@@ -233,7 +233,8 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     ses { TOO_FAST }
     travel 2.minutes do
       SequenceStepSendJob.perform_now(enrollment.id, 1)
-      assert_equal [1, 0, 1.minute.from_now], [enrollment.reload.current_step, enrollment.attempts, enrollment.next_send_at]
+      assert_equal [1, 0, Time.current], [enrollment.reload.current_step, enrollment.attempts, enrollment.next_send_at]
+      assert Ses::Pace.for(@team).held?, "SequenceDispatchJob skips it for a minute"
       assert_equal 1, @a.deliveries.count
     end
 

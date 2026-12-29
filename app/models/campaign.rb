@@ -157,6 +157,38 @@ class Campaign < ApplicationRecord
   # Its worker died and the queue didn't start the job again.
   def abandoned? = sending? && resumable?
 
+  # Campaigns share the sending worker in config/queue.yml with sequences, and
+  # can take hours, so some of its threads are left for those. More campaigns
+  # through one AWS account wouldn't go any faster, because they share its pace.
+  AT_ONCE = 6
+  AT_ONCE_PER_ACCOUNT = 2
+
+  # Campaigns going out right now, across all teams.
+  def self.being_sent = uncached { where(status: "sending").includes(team: :ses_configuration).reject(&:abandoned?) }
+
+  # Is there a place for this one? SQLite has one writer at a time, so asked
+  # in a transaction the answer holds until that ends.
+  def room_to_send?
+    others = self.class.being_sent.reject { it.id == id }
+    account = ses_account_key
+    others.size < AT_ONCE && (account.nil? || others.count { it.ses_account_key == account } < AT_ONCE_PER_ACCOUNT)
+  end
+
+  # The AWS account it goes through. Nil without one, or when the team's keys
+  # can't be read.
+  def ses_account_key
+    config = team.ses_configuration
+    config.pace_key if config&.configured?
+  rescue ActiveRecord::Encryption::Errors::Base
+    nil
+  end
+
+  # Due, and only kept back by other campaigns.
+  def waiting_for_room?
+    due = (scheduled? && scheduled_for.present? && scheduled_for <= Time.current) || resume_due?
+    due && !room_to_send?
+  end
+
   # A stopped send that carries on by itself: see SendCampaignJob.
   def resume_due? = failed? && resume_at.present? && resume_at <= Time.current
 

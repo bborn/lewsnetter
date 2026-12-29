@@ -338,8 +338,12 @@ class SesSender
             "campaign=#{campaign.id}: #{e.class}: #{e.message}"
           )
           error = Ses::SendError.new(e, from: campaign.sender_address&.email)
-          note(pace) { pace.hold!(error.reason, (error.kind == :wait) ? HOLD : LONG_HOLD) } if error.holds_account?
-          note(pace) { pace.unanswered!(NOT_ANSWERING) } if error.kind == :unknown
+          note(pace) do
+            if error.holds_account? then pace.hold!(error.reason, (error.kind == :wait) ? HOLD : LONG_HOLD)
+            elsif error.kind == :unknown then pace.unanswered!(NOT_ANSWERING)
+            elsif error.service_error? then pace.answered!
+            end
+          end
           if error.account_wide?
             refusal = error.reason
             retry_later = error.kind == :wait
@@ -404,6 +408,15 @@ class SesSender
       end
     end
 
+    # The pace only keeps us from asking Amazon too often. Amazon still says no
+    # when we do, so a busy database mustn't stop the send here.
+    def note(present)
+      yield if present
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.warn("[SesSender] couldn't update the pace: #{e.class}: #{e.message}")
+      nil
+    end
+
     private
 
     # SES has just said it didn't take the email, so the row goes back to
@@ -427,15 +440,6 @@ class SesSender
 
     def wait_for_slot(pace, subscriber)
       note(pace) { pace.wait_for_slot(longest: subscriber.persisted? ? nil : LONGEST_TEST_WAIT) }
-    end
-
-    # The pace only keeps us from asking Amazon too often. Amazon still says no
-    # when we do, so a busy database mustn't stop the send here.
-    def note(present)
-      yield if present
-    rescue ActiveRecord::ActiveRecordError => e
-      Rails.logger.warn("[SesSender] couldn't update the pace: #{e.class}: #{e.message}")
-      nil
     end
 
     def back_to_preparing(delivery)

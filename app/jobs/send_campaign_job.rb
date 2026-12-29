@@ -41,6 +41,10 @@
 # because a restarted job keeps its id): a run that lost it leaves the campaign
 # alone and stops after its batch.
 #
+# Only so many campaigns go out at once (Campaign#room_to_send?). One that a
+# person starts when there's no room becomes scheduled, or due to resume, and
+# the scheduler starts it when another has finished.
+#
 # The team's marketing send gap (MarketingSendGap): anyone whose last
 # marketing email was too recent is skipped, not delayed. They get a
 # Delivery with status "skipped", which keeps a resume from mailing them
@@ -59,12 +63,6 @@ class SendCampaignJob < ApplicationJob
 
   queue_as :campaigns
 
-  # Campaigns and sequences share the workers of the second queue in
-  # config/queue.yml. A campaign can run for hours, so this leaves some of
-  # them for sequences. The duration is for a slot nobody gave back.
-  AT_ONCE = 6
-  limits_concurrency to: AT_ONCE, key: "campaigns", duration: 6.hours
-
   def perform(campaign_id, resume: false, from_scheduler: false)
     campaign = Campaign.find(campaign_id)
     return carry_on(campaign) if cut_off?(campaign)
@@ -73,7 +71,7 @@ class SendCampaignJob < ApplicationJob
       if (problem = CampaignSendCheck.new(campaign).problem)
         return refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
       end
-      Ses::Pace.refresh(campaign.team)
+      Ses::Pace.refresh(campaign.team) if campaign.room_to_send?
     end
 
     unless claim_campaign(campaign, resume: resume, from_scheduler: from_scheduler)
@@ -95,7 +93,8 @@ class SendCampaignJob < ApplicationJob
   def cut_off?(campaign) = campaign.sending? && campaign.sending_job_id.to_s.start_with?("#{job_id}:")
 
   def carry_on(campaign)
-    return retry_job(wait: QUIET_FOR) unless quiet?(campaign)
+    # A job from before campaigns had their own queue would stay on the old one.
+    return retry_job(wait: QUIET_FOR, queue: :campaigns) unless quiet?(campaign)
 
     send_claimed_campaign(campaign) if claim_campaign(campaign, resume: true, from_scheduler: true)
   end
@@ -279,6 +278,11 @@ class SendCampaignJob < ApplicationJob
   def claim_campaign(campaign, resume:, from_scheduler:)
     campaign.with_lock do
       next false unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
+      # One that was cut off halfway never gave up its place.
+      unless cut_off?(campaign) || campaign.room_to_send?
+        wait_for_room(campaign, resume: resume) unless from_scheduler
+        next false
+      end
 
       by_itself = campaign.sending? && from_scheduler
       tries = (by_itself && !cut_off?(campaign)) ? tries_without_progress(campaign) : {}
@@ -299,6 +303,12 @@ class SendCampaignJob < ApplicationJob
       end
       true
     end
+  end
+
+  # ScheduledCampaignDispatchJob asks again every minute until there is room.
+  def wait_for_room(campaign, resume:)
+    return campaign.update_columns(status: "failed", resume_at: Time.current, updated_at: Time.current) if resume
+    campaign.update!(status: "scheduled", scheduled_for: Time.current)
   end
 
   def claimable?(campaign, resume:, from_scheduler:)

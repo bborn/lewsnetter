@@ -19,8 +19,8 @@ class QueueConfigTest < ActiveSupport::TestCase
   test "sending has its own worker, and campaigns can't take all of it" do
     sending = WORKERS.find { Array(it["queues"]).include?("sequences") }
     assert_equal %w[campaigns sequences], sending["queues"]
-    assert_operator SendCampaignJob::AT_ONCE, :<, sending["threads"]
-    assert_equal SendCampaignJob::AT_ONCE, SendCampaignJob.concurrency_limit
+    assert_operator Campaign::AT_ONCE, :<, sending["threads"]
+    assert_nil SendCampaignJob.concurrency_limit, "a counter in the queue can be left wrong by a crash"
     assert_not_includes Array(WORKERS.first["queues"]), "sequences"
   end
 

@@ -28,7 +28,9 @@
 # Pace: SequenceDispatchJob hands out what the AWS account can send. If a
 # campaign takes the slots first, the step goes back to the next tick, so it
 # doesn't keep a worker waiting. While the account is on hold (Ses::Pace: SES
-# turned it away, or doesn't answer), every step waits for the hold to end.
+# turned it away, or doesn't answer), its steps stay due and wait for the
+# dispatcher to hand them out again. When the hold runs out one of them goes
+# first, so that turn is taken last, by a step that nothing else keeps back.
 class SequenceStepSendJob < ApplicationJob
   queue_as :sequences
 
@@ -62,6 +64,7 @@ class SequenceStepSendJob < ApplicationJob
     step = sequence.steps[step_index]
     pace = Ses::Pace.for(sequence.team)
     return wait_for_gap!(enrollment_id, claimed_until, now) if step && pace&.crowded?
+    return wait_for_hold!(enrollment_id, claimed_until, step, pace, now) if step && pace&.held?(now)
 
     # An earlier try got as far as SES and then something failed: the worker
     # died, or the database was busy. Its claim has run out, so clear up its
@@ -73,13 +76,6 @@ class SequenceStepSendJob < ApplicationJob
         tag_after_interruption(subscriber, step)
         return move_on(enrollment_id, step, claimed_until: claimed_until, at: now, sent_at: sent.created_at)
       end
-    end
-
-    # Everyone mailed while SES is down counts as "may have it" and never gets
-    # this step, so hold the rest until it answers again.
-    if step && (hold_ends_at = pace&.hold_ends_at(now))
-      step.update_columns(sending_blocked_reason: pace.hold_reason)
-      return wait_for_gap!(enrollment_id, claimed_until, hold_ends_at)
     end
 
     # Outside the team's send window (weekend, night): hold the step until
@@ -128,21 +124,23 @@ class SequenceStepSendJob < ApplicationJob
       end
     end
 
+    send = -> { SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber]) }
     result = begin
-      SesSender.send_bulk(campaign: step.campaign, subscribers: [subscriber])
+      pace ? pace.unless_held(now, &send) : send.call
     rescue
       gap.release(claim, [subscriber.id]) if claim
       raise
     end
 
-    if Array(result.refused).any?
+    # Nil: the account is on hold, and this step wasn't the one to go first.
+    if result.nil? || Array(result.refused).any?
       gap.release(claim, [subscriber.id]) if claim
-      step.update_columns(sending_blocked_reason: result.refusal)
       # Not if a step was removed meanwhile: that moves the numbering.
       SequenceEnrollment.where(id: enrollment_id, next_send_at: claimed_until, current_step: step_index)
         .update_all(pending_action)
-      pace&.reload
-      return wait_for_gap!(enrollment_id, claimed_until, pace&.held? ? pace.held_until : now + RETRY_DELAY)
+      return wait_for_hold!(enrollment_id, claimed_until, step, pace, now) if result.nil? || pace&.reload&.held?
+      step.update_columns(sending_blocked_reason: result.refusal)
+      return wait_for_gap!(enrollment_id, claimed_until, now + RETRY_DELAY)
     end
     step.update_columns(sending_blocked_reason: nil) if step.sending_blocked_reason && result.message_ids.any?
 
@@ -201,6 +199,12 @@ class SequenceStepSendJob < ApplicationJob
   def wait_for_gap!(enrollment_id, claimed_until, until_time)
     SequenceEnrollment.where(id: enrollment_id, state: "active", next_send_at: claimed_until)
       .update_all(next_send_at: until_time, updated_at: Time.current)
+  end
+
+  # Stays due. SequenceDispatchJob hands it out again when the hold is over.
+  def wait_for_hold!(enrollment_id, claimed_until, step, pace, now)
+    step.update_columns(sending_blocked_reason: pace.hold_reason) if pace.hold_reason
+    wait_for_gap!(enrollment_id, claimed_until, now)
   end
 
   # The previous step's action goes back to waiting along with the step.

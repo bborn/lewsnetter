@@ -40,6 +40,9 @@ module Ses
 
     def too_fast? = kind == :wait && service_error?
 
+    # Amazon answered, whatever it said.
+    def service_error? = @error.is_a?(Aws::Errors::ServiceError)
+
     # What to tell the person whose send stopped.
     def reason
       return "Amazon SES couldn't be reached." if kind == :wait && !service_error?
@@ -77,8 +80,6 @@ module Ses
       named = @error.message.downcase[/region [^:]+:(.*)/m, 1].to_s.scan(/[^\s,;<>"]+@[^\s,;<>"]+/).map { it.chomp(".") }
       named.empty? || @from.nil? || named.include?(@from.downcase)
     end
-
-    def service_error? = @error.is_a?(Aws::Errors::ServiceError)
 
     # The library only fills in `code` for errors it has no class for.
     def code = @error.code.presence || @error.class.name.demodulize
