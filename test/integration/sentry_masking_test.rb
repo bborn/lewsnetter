@@ -23,7 +23,9 @@ class SentryMaskingTest < ActiveSupport::TestCase
     Sentry.configuration.traces_sample_rate = 1.0
     Sentry.configuration.background_worker_threads = 0
     sent = []
-    Sentry.get_current_client.transport.define_singleton_method(:send_event) { |event| sent << event.to_json_compatible }
+    transport = Sentry.get_current_client.transport
+    transport.define_singleton_method(:send_event) { |event| sent << event.to_json_compatible }
+    transport.define_singleton_method(:send_envelope) { |*| }
 
     # A request that fails after calling the storage service.
     ApplicationController.before_action do
@@ -32,7 +34,7 @@ class SentryMaskingTest < ActiveSupport::TestCase
         span.set_data("url", storage)
         span.set_data("http.query", URI(storage).query)
       end
-      raise "failed on #{request.path.start_with?("/users") ? request.path : request.fullpath}"
+      raise "failed on #{request.params["next"] ? request.fullpath : request.path}"
     end
     ActiveStorage::DiskController.before_action { raise "failed on #{request.fullpath}" }
 
@@ -49,25 +51,40 @@ class SentryMaskingTest < ActiveSupport::TestCase
       puts "SENT #{{name: name, events: sent}.to_json}"
     end
 
-    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/sign_in", method: "POST", params: {user: {email: "ann@acme.example", password: "pass-ef56"}, page: "2"}))
-    puts "FORM #{sent.to_json}"
-    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/password/edit?reset_password_token=reset-ef56&page=2"))
-    puts "FORM #{sent.to_json}"
+    # What people type. Every value has "typed" in it.
+    {
+      "users/sign_in" => {method: "POST", params: {user: {email: "typed@acme.example", password: "typed-password"}}},
+      "users/password/edit?reset_password_token=typed-token" => {},
+      "users/password" => {method: "PUT", params: {user: {reset_password_token: "typed-token", password: "typed-password"}}},
+      "users/password?locale=en" => {method: "POST", params: {user: {first_name: "typed name"}, campaign: {subject: "typed subject", body_markdown: "typed text"}}},
+      "privacy?q=typed" => {}
+    }.each do |path, options|
+      ask.call(Rack::MockRequest.env_for("https://post.acme.example/#{path}", options.merge("HTTP_REFERER" => "https://post.acme.example/search?q=typed")))
+      puts "FORM #{path.split("?").first} #{sent.to_json}"
+    end
   RUBY
 
-  test "errors and sampled requests carry no signed address" do
+  test "errors and sampled requests carry no signed address and nothing people type" do
     out, status = Open3.capture2e({"SENTRY_DSN" => "https://key@sentry.example/1", "RAILS_ENV" => "test"},
       "bin/rails", "runner", SCRIPT, chdir: Rails.root.to_s)
     assert status.success?, out
     sent = out.scan(/^SENT (.*)$/).flatten.map { JSON.parse(it) }
     assert_equal 7, sent.size, out
 
-    forms = out.scan(/^FORM (.*)$/).flatten
-    assert_equal 2, forms.size, out
-    forms.each do |events|
-      refute_match(/ef56|ann@/, events)
-      JSON.parse(events).each { assert_equal "2", it.dig("contexts", "request", "params", "page") }
+    forms = out.scan(/^FORM (\S+) (.*)$/)
+    assert_equal 5, forms.size, out
+    forms.each do |path, json|
+      refute_includes json, "typed"
+      events = JSON.parse(json)
+      assert_equal %w[event transaction], events.map { it["type"] }.sort, path
+      events.each do |event|
+        request = event.dig("contexts", "request")
+        assert_equal %w[action controller url], request.keys.sort
+        assert_equal "https://post.acme.example/search", event.dig("request", "headers", "Referer")
+      end
     end
+    assert_equal({"url" => "https://post.acme.example/users/sign_in", "controller" => "sessions", "action" => "create"},
+      JSON.parse(forms.first.last).first.dig("contexts", "request"))
 
     sent.each do |request|
       name, events = request.values_at("name", "events")
