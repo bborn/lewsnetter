@@ -1,3 +1,5 @@
+require "smarter_csv"
+
 # What the columns of an uploaded CSV mean, and what each row says about
 # whether we may email that person. Understands our own files and the exports
 # of Mailchimp, Kit, Flodesk and Substack.
@@ -28,10 +30,37 @@ class Subscribers::ImportFormat
   # When a row says two things, the last of these wins.
   WEAKEST_FIRST = %i[subscribed doubtful unsubscribed bounced complained].freeze
 
+  # SmarterCSV reads each row into a hash with downcased, symbolized keys
+  # (mirroring the old `header_converters: :downcase`). We keep its 1.x
+  # defaults — blank values are dropped from the row hash — but disable
+  # numeric coercion so every value stays a String, matching the stdlib CSV
+  # behavior the importer was written against (e.g. a numeric external_id or
+  # custom attribute isn't silently turned into an Integer). chunk_size lets
+  # us stream large files in batches rather than buffering the whole file.
+  #
+  # `acceleration: false` selects the pure-Ruby parser. The C extension is
+  # built with `-march=native` in its extconf.rb; when bundler-cache reuses a
+  # native build across GitHub Actions runners with different CPUs, the cached
+  # `.so` SIGILLs on first call. The Ruby path is still faster than the
+  # stdlib `CSV.foreach` the importer used to use, and import throughput is
+  # bounded by the DB upsert per row anyway — not the parser.
+  CSV_OPTIONS = {convert_values_to_numeric: false, acceleration: false}.freeze
+
   # `status` is one of WEAKEST_FIRST, or nil when the file says nothing.
   # `at` is when it happened, if the file says so. `unknown` has the values
   # nobody recognised, and "" for an empty one.
   Verdict = Data.define(:status, :at, :unknown)
+
+  # The format of the file at `path`.
+  def self.of(path, filename: "")
+    ours = Subscribers::DownloadFormat.of(path)
+    return ours if ours
+
+    reader = SmarterCSV::Reader.new(path, {**CSV_OPTIONS, chunk_size: 100})
+    # Also sets the headers when there are no rows.
+    reader.process { break }
+    new(reader.headers, filename: filename)
+  end
 
   def initialize(columns, filename: "")
     @columns = columns.map(&:to_sym)
@@ -40,6 +69,12 @@ class Subscribers::ImportFormat
   end
 
   attr_reader :columns
+
+  # Yields the rows in arrays of up to `size`.
+  def each_chunk(path, size, &) = SmarterCSV.process(path, {**CSV_OPTIONS, chunk_size: size}, &)
+
+  # Is it the file that Subscribers::Download writes?
+  def ours? = false
 
   # Call with every row before the first verdict: one row alone doesn't tell
   # what a status column is about.
@@ -77,14 +112,19 @@ class Subscribers::ImportFormat
   # Mailchimp writes them as "One","Two, too" inside the cell, others as One, Two.
   def tags(row)
     row[tags_column].to_s.scan(/\s*"((?:[^"]|"")*)"\s*(?=,|\z)|([^,]+)/)
-      .map { |quoted, bare| (quoted ? quoted.gsub('""', '"') : bare).strip }.compact_blank.uniq
+      .map { |quoted, bare| quoted ? quoted.gsub('""', '"') : bare.strip }.compact_blank.uniq
   end
 
   # Everything else. The parts of a name stay in here too, for merge tags.
+  # Keys are stringified since custom_attributes is a JSON column.
   def custom_attributes(row)
-    row.except(email_column, external_id_column, column("name"), tags_column, email_disabled_column,
+    others = row.except(email_column, external_id_column, column("name"), tags_column, email_disabled_column,
       unsubscribed_column, cleaned_column, *status_columns)
+    Subscribers::AttributeNormalizer.call(others.compact.stringify_keys)
   end
+
+  # Since when the other tool has known this person, or nil.
+  def created_at(row) = past_time(row[column("createdat")])
 
   def verdict(row)
     unknown = []
