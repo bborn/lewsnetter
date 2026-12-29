@@ -59,6 +59,14 @@ test("text keeps formatting tags only, even when it is broken on purpose", () =>
   assert.equal(clean("2 < 3 & <em>ok</em>"), "2 &lt; 3 & <em>ok</em>")
 })
 
+test("subscriber.* tags are checked like the plain ones: a missing fallback is worth a look, a fallback is fine", () => {
+  const gaps = (text) => check({...block("text", {text}), meta: {subject: "Hi"}}, kit).filter((c) => /no fallback/.test(c.title)).map((c) => c.level)
+  for (const name of ["first_name", "subscriber.first_name", "subscriber.attributes.plan"]) {
+    assert.deepEqual(gaps(`<p>Hi {{ ${name} }}</p>`), ["fix"], name)
+    assert.deepEqual(gaps(`<p>Hi {{ ${name} | default: "there" }}</p>`), [], name)
+  }
+})
+
 test("edits are all or nothing, and undo is exact", () => {
   const h = new History(shop()), was = JSON.stringify(h.doc), id = h.doc.blocks[2].id
   assert.throws(() => apply(h.doc, [{op: "update", id, props: {text: "New"}}, {op: "update", id, style: {size: 900}}]), InvalidEdit)

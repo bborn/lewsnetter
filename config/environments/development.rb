@@ -118,7 +118,8 @@ Rails.application.configure do
   config.action_mailbox.ingress = :mailgun
 
   # Rails defaults to :local in development. Set any of these ENV vars to use non-local options.
-  if (ENV["AWS_ACCESS_KEY_ID"] || ENV["BUCKETEER_AWS_ACCESS_KEY_ID"]).present?
+  # :amazon also needs the upload settings (see lib/service_settings.rb).
+  if (ENV["AWS_ACCESS_KEY_ID"] || ENV["BUCKETEER_AWS_ACCESS_KEY_ID"]).present? && ServiceSettings.uploads
     config.active_storage.service = :amazon
   elsif ENV["CLOUDINARY_URL"].present?
     config.active_storage.service = :cloudinary
