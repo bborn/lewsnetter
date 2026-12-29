@@ -165,11 +165,12 @@ class CampaignRenderer
 
   # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". The
   # value is decoded and stripped of whitespace/control characters first,
-  # because browsers ignore those inside a scheme ("java&#9;script:").
+  # because browsers ignore those inside a scheme ("java&#9;script:"). An HTML
+  # parser does the decoding, so every entity a browser knows is read here too.
   def neutralize_unsafe_hrefs(html)
     html.gsub(HREF_ATTRIBUTE) do
       prefix, quote, value = $1, $2, $3
-      decoded = CGI.unescapeHTML(value).gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")
+      decoded = Nokogiri::HTML5.fragment("<a href=#{quote}#{value}#{quote}>").at_css("a")["href"].gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")
       scheme = decoded[/\A([a-z][a-z0-9+.-]*):/i, 1]
       if scheme && !SAFE_HREF_SCHEMES.include?(scheme.downcase)
         "#{prefix}#{quote}##{quote}"
@@ -424,10 +425,20 @@ class CampaignRenderer
     vars = string_keyed_variables.merge(overrides)
     fill_unknown_vars_with_literals!(vars, template)
     add_escaping_filters!(template.root) if escape
-    template.render(vars, filters: [MissingAttributeFilters, OutputEscaping], registers: {lewsnetter_escape: escape})
+    LimitedLiquid.render(template, vars, filters: [MissingAttributeFilters, OutputEscaping],
+      registers: {lewsnetter_escape: escape}, exception_renderer: ->(error) { escape_message(error.to_s, escape) })
   rescue Liquid::SyntaxError => e
     Rails.logger.warn("[CampaignRenderer] Liquid parse failed: #{e.message} — leaving source unchanged")
     string
+  end
+
+  # Liquid prints its error messages in the email, so they are output too.
+  def escape_message(message, escape)
+    case escape
+    when nil then message
+    when :markdown then CGI.escapeHTML(message).gsub(OutputEscaping::MARKDOWN_SPECIALS) { |c| "\\#{c}" }
+    else CGI.escapeHTML(message)
+    end
   end
 
   # Rewrite legacy `{{var|fallback}}` → `{{ var | default: "fallback" }}`.
@@ -568,12 +579,15 @@ class CampaignRenderer
   # references that have NO default filter. Those are the ones we want to
   # round-trip as `{{name}}` literals so the author notices the broken
   # template. Variables with a `default:` filter are intentionally left
-  # alone — Liquid's default filter handles missing/empty values.
+  # alone — Liquid's default filter handles missing/empty values. Only plain
+  # names are kept as literals.
+  PLAIN_NAME = /\A[\w-]+\??\z/
+
   def referenced_names(node, names = Set.new)
     if node.is_a?(Liquid::Variable)
       has_default = Array(node.filters).any? { |f| Array(f).first.to_s == "default" }
       first = node.name
-      if !has_default && first.respond_to?(:name)
+      if !has_default && first.respond_to?(:name) && PLAIN_NAME.match?(first.name.to_s)
         names << first.name
       end
     elsif node.respond_to?(:nodelist) && node.nodelist

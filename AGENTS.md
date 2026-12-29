@@ -120,6 +120,11 @@ llm:
 anthropic:
   api_key: sk-ant-...   # legacy fallback (Llm::Configuration reads either)
 
+active_record_encryption:   # from `bin/rails db:encryption:init`; required in production
+  primary_key: ...
+  deterministic_key: ...
+  key_derivation_salt: ...
+
 system_mail:
   access_key_id: AKIA...
   secret_access_key: ...
@@ -135,6 +140,8 @@ cloudflare:
 ```
 
 Per-team SES creds are stored in `Team::SesConfiguration` (Rails 7 `encrypts`), not in `credentials.yml.enc`.
+
+Active Record encryption keys (`Team::SesConfiguration`'s AWS keys, `Subscriber#email`, `Suppression#email`) come from `active_record_encryption.{primary_key,deterministic_key,key_derivation_salt}` in credentials, or the `AR_ENCRYPTION_PRIMARY_KEY` / `AR_ENCRYPTION_DETERMINISTIC_KEY` / `AR_ENCRYPTION_KEY_DERIVATION_SALT` env vars. Generate them with `bin/rails db:encryption:init`. Development and test fall back to the public keys in `lib/active_record_encryption_keys.rb`. Any other environment refuses to boot on those unless the database already holds data under them (then it boots, logs an error each boot and reports to Sentry) or `ALLOW_PUBLIC_ENCRYPTION_KEYS=1` is set on an empty database. The check is skipped for the Docker asset build (`SECRET_KEY_BASE_DUMMY`) and generators. Once real keys are set, `app:boot_backfills` re-encrypts leftover public-key data on web boot (`encryption:rotate_from_public_keys`). The procedure is in `docs/self-hosting.md` under "Rotating off the public encryption keys". Never load `ActiveRecord::Encryption` from an initializer before the keys are assigned: Rails reads the encryption config the moment that module loads.
 
 ## Common operations
 

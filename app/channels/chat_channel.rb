@@ -286,10 +286,10 @@ class ChatChannel < ApplicationCable::Channel
 
   def system_prompt(ctx)
     <<~PROMPT
-      You are an in-app assistant for Lewsnetter, an AI-native email marketing tool.
+      You are an in-app assistant for #{Brand.name}, an AI-native email marketing tool.
       You're helping #{ctx.user.email} on team "#{ctx.team.name}".
 
-      You have tools that mirror the full Lewsnetter API: list/get/create/update
+      You have tools that mirror the full #{Brand.name} API: list/get/create/update
       subscribers, segments, email templates, campaigns, sender addresses;
       send tests; etc. Plus two LLM tools that wrap the existing
       AI services (draft a campaign, analyze a sent campaign).

@@ -24,12 +24,20 @@
     only for legacy browsers / clients that ignore SVG icons (Safari < 17,
     Outlook desktop, etc.). theme-color matches the brand orange so mobile
     Safari and Android Chrome tint the address bar to brand. %>
-<link rel="icon" type="image/svg+xml" href="/icon.svg" />
-<link rel="icon" type="image/png" sizes="32x32" href="<%= image_path('logo/favicon.png') %>" />
-<link rel="icon" type="image/png" sizes="192x192" href="/icon.png" />
-<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-<link rel="shortcut icon" href="/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<% if Brand.icon %>
+  <link rel="icon" href="<%= Brand.icon %>" />
+  <link rel="apple-touch-icon" href="<%= Brand.icon %>" />
+<% elsif Brand.custom_name? %>
+  <%# No icon rather than ours: browsers would fetch /favicon.ico. %>
+  <link rel="icon" href="data:," />
+<% else %>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="<%= image_path('logo/favicon.png') %>" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<% end %>
 <meta name="theme-color" content="#EA580C" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#FB923C" media="(prefers-color-scheme: dark)" />
 

@@ -33,7 +33,24 @@ class LitestreamConfigTest < Minitest::Test
     end
   end
 
+  # Installs already running have their backups at these paths. If they moved,
+  # a rebuilt server would find no backup and start empty.
+  def test_replica_paths_stay_put_without_a_prefix
+    assert_equal %w[cable primary queue], replica_paths("").sort
+  end
+
+  def test_a_prefix_moves_every_replica_into_its_own_folder
+    assert_equal %w[copy/cable copy/primary copy/queue], replica_paths("copy/").sort
+  end
+
   private
+
+  # Litestream fills in ${VARS} before it reads the file.
+  def replica_paths(prefix)
+    paths = []
+    each_replica { |_, replica| paths << replica.fetch("path").gsub("${LITESTREAM_REPLICA_PREFIX}", prefix) }
+    paths
+  end
 
   def each_replica
     CONFIG.fetch("dbs").each do |db|

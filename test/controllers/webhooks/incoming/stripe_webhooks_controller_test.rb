@@ -1,6 +1,10 @@
 require "test_helper"
+require "support/billing_test_helper"
 
 class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  include BillingTestHelper
+
   SECRET = "whsec_test_secret"
 
   setup do
@@ -34,7 +38,228 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     assert_response :created
   end
 
+  test "webhooks require a configured signing secret" do
+    [nil, ""].each do |secret|
+      ENV["STRIPE_WEBHOOKS_ENDPOINT_SECRET"] = secret
+      assert_no_difference -> { Webhooks::Incoming::StripeWebhook.count } do
+        post_webhook(@payload, signature_for(@payload, SECRET))
+      end
+      assert_response :bad_request
+    end
+  end
+
+  test "webhooks take a subscription from checkout to canceled" do
+    subscription, session = first_checkout
+
+    complete_checkout(session)
+    assert_first_checkout_done subscription, session
+
+    deliver_subscription(session.subscription, status: "past_due")
+    assert_status "overdue", subscription
+
+    deliver_subscription(session.subscription, status: "active", cancel_at_period_end: true)
+    assert_status "canceling", subscription
+
+    deliver("customer.subscription.deleted", id: session.subscription, object: "subscription", status: "canceled")
+    assert_status "canceled", subscription
+  end
+
+  test "a checkout is finished even when its subscription events came first" do
+    subscription, session = first_checkout
+
+    assert_job_raises(NoMethodError) { deliver_subscription(session.subscription, status: "active") }
+    complete_checkout(session)
+
+    assert_first_checkout_done subscription, session
+  end
+
+  test "a checkout that needs no payment follows Stripe's status" do
+    subscription, session = first_checkout(payment_status: "no_payment_required", status: "trialing")
+
+    complete_checkout(session)
+
+    assert_status "trialing", subscription
+  end
+
+  test "an unpaid checkout is linked and waits for its subscription events" do
+    subscription, session = first_checkout(payment_status: "unpaid")
+
+    complete_checkout(session)
+    assert_status "initiated", subscription
+
+    deliver_subscription(session.subscription, status: "active")
+    assert_status "active", subscription
+  end
+
+  test "a canceled subscription stays canceled when events arrive late" do
+    subscription = create_stripe_subscription(create(:team), status: "active", stripe_subscription_id: "sub_1")
+
+    [{status: "canceled", cancel_at_period_end: true}, {status: "active"}, {status: "active", cancel_at_period_end: true}].each do |attributes|
+      deliver_subscription("sub_1", **attributes)
+      assert_status "canceled", subscription
+    end
+  end
+
+  test "a first checkout works when the webhooks arrive before the customer returns" do
+    subscription, session = first_checkout
+
+    complete_checkout(session)
+    deliver_subscription(session.subscription, status: "active")
+    assert_equal :unchanged, Billing::Stripe::Subscription.find(subscription.id).refresh_from_checkout_session(session)
+
+    assert_first_checkout_done subscription, session
+  end
+
+  test "a first checkout works when the customer returns before the webhooks arrive" do
+    subscription, session = first_checkout
+
+    assert_equal :updated, subscription.refresh_from_checkout_session(session)
+    deliver("customer.subscription.created", **subscription_object(session.subscription, status: "incomplete"))
+    deliver_subscription(session.subscription, status: "active")
+    complete_checkout(session)
+
+    assert_first_checkout_done subscription, session
+  end
+
+  test "a subscription at a retired price keeps following Stripe" do
+    subscription = create_stripe_subscription(create(:team), stripe_subscription_id: "sub_1")
+
+    {"active" => "active", "past_due" => "overdue", "trialing" => "trialing", "canceled" => "canceled"}.each do |stripe_status, expected|
+      deliver_subscription("sub_1", status: stripe_status, price: "price_retired")
+      assert_status expected, subscription
+    end
+    assert_equal ["pro_monthly_2026"], subscription.generic_subscription.included_prices.pluck(:price_id)
+  end
+
+  test "only catalog prices start a subscription" do
+    subscription = create_stripe_subscription(create(:team), stripe_subscription_id: "sub_1")
+
+    %w[active trialing past_due unpaid incomplete paused].product([true, false]).each do |status, cancel_at_period_end|
+      assert_unknown_price { deliver_subscription("sub_1", status: status, cancel_at_period_end: cancel_at_period_end, price: "price_other") }
+      assert_status "initiated", subscription
+    end
+    assert_unknown_price { deliver_subscription("sub_1", status: "active", items: {data: []}) }
+    assert_status "initiated", subscription
+    assert_empty subscription.generic_subscription.included_prices
+  end
+
+  test "a checkout is only linked when its price is in the catalog" do
+    %w[paid unpaid].each do |payment_status|
+      subscription, session = first_checkout(payment_status: payment_status, price: "price_other")
+      subscription.update_column(:updated_at, 1.hour.ago)
+
+      assert_changes(-> { subscription.reload.updated_at.to_i }) do
+        assert_unknown_price { complete_checkout(session) }
+      end
+      assert_nil subscription.reload.stripe_subscription_id
+      assert_nil subscription.team.stripe_customer_id
+      assert_status "initiated", subscription
+
+      next_session = checkout_session_for(subscription, id: "cs_next", subscription: "sub_next_#{subscription.id}")
+      stub_stripe(stripe_subscription(next_session.subscription))
+      complete_checkout(next_session)
+      assert_first_checkout_done subscription, next_session
+    end
+  end
+
+  test "a checkout stays linked when Stripe can't be reached" do
+    subscription, session = first_checkout
+    replace_singleton_method(Stripe::Subscription, :retrieve) { |_id| raise Stripe::APIConnectionError, "timed out" }
+
+    assert_job_raises(Stripe::APIConnectionError) { complete_checkout(session) }
+    assert_equal session.subscription, subscription.reload.stripe_subscription_id
+    assert_status "initiated", subscription
+
+    deliver_subscription(session.subscription, status: "active")
+    assert_status "active", subscription
+  end
+
+  test "a running subscription still winds down at a price outside the catalog" do
+    {
+      {status: "past_due"} => "overdue",
+      {status: "active", cancel_at_period_end: true} => "canceling",
+      {status: "canceled"} => "canceled",
+      {status: "active"} => "active",
+      {status: "paused"} => nil
+    }.each do |attributes, expected|
+      subscription = create_stripe_subscription(create(:team), status: "active", stripe_subscription_id: "sub_#{SecureRandom.hex(4)}")
+      deliver_subscription(subscription.stripe_subscription_id, price: "price_other", **attributes)
+      assert_status expected, subscription
+    end
+  end
+
+  test "a completed checkout is linked to the subscription it was opened for" do
+    subscription = create_stripe_subscription(create(:team, stripe_customer_id: "cus_team"))
+    stub_stripe(stripe_subscription("sub_1"), stripe_subscription("sub_2"))
+    session = ->(**attributes) { checkout_session_for(subscription, customer: "cus_team", subscription: "sub_1", **attributes) }
+
+    [
+      {customer: "cus_other"},
+      {mode: "payment"},
+      {payment_link: "plink_1"},
+      {subscription: nil},
+      {client_reference_id: "#{subscription.id}-other"},
+      {client_reference_id: nil}
+    ].each do |attributes|
+      complete_checkout(session.call(**attributes))
+      assert_nil subscription.reload.stripe_subscription_id, attributes.inspect
+    end
+
+    complete_checkout(session.call)
+    assert_equal "sub_1", subscription.reload.stripe_subscription_id
+
+    complete_checkout(session.call(subscription: "sub_2"))
+    assert_equal "sub_1", subscription.reload.stripe_subscription_id
+  end
+
   private
+
+  def first_checkout(payment_status: "paid", **stripe_attributes)
+    subscription = create_stripe_subscription(create(:team))
+    subscription.generic_subscription.included_prices.create!(price_id: "pro_monthly_2027", quantity: 1)
+    session = checkout_session_for(subscription, payment_status: payment_status)
+    stub_stripe(session, stripe_subscription(session.subscription, **stripe_attributes))
+    [subscription, session]
+  end
+
+  def assert_first_checkout_done(subscription, session)
+    assert_status "active", subscription
+    assert_equal session.subscription, subscription.reload.stripe_subscription_id
+    assert_equal session.customer, subscription.team.stripe_customer_id
+    assert_equal ["pro_monthly_2027"], subscription.generic_subscription.included_prices.pluck(:price_id)
+  end
+
+  def assert_status(expected, subscription)
+    status = subscription.generic_subscription.reload.status
+    expected.nil? ? assert_nil(status) : assert_equal(expected, status)
+  end
+
+  def assert_unknown_price(&block)
+    assert_job_raises(Billing::ProcessesStripeWebhook::UnknownPrice, &block)
+  end
+
+  # perform_enqueued_jobs wraps what the job raised.
+  def assert_job_raises(error_class, &block)
+    assert_kind_of error_class, assert_raises(Minitest::UnexpectedError, &block).error
+  end
+
+  def complete_checkout(session)
+    deliver("checkout.session.completed", **session.to_hash)
+  end
+
+  def deliver_subscription(id, **attributes)
+    deliver("customer.subscription.updated", **subscription_object(id, **attributes))
+  end
+
+  def subscription_object(id, items: nil, **attributes)
+    stripe_subscription(id, **attributes).to_hash.merge({items: items}.compact)
+  end
+
+  def deliver(type, **object)
+    payload = {id: "evt_#{SecureRandom.hex(4)}", object: "event", type: type, data: {object: object}}.to_json
+    perform_enqueued_jobs { post_webhook(payload, signature_for(payload, SECRET)) }
+    assert_response :created
+  end
 
   def signature_for(payload, secret)
     timestamp = Time.now

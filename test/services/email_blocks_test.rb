@@ -164,6 +164,13 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_equal "sent", @campaign.reload.status
   end
 
+  test "a subject has a limit, and an old longer one is cut for the compiler" do
+    refute @campaign.tap { |c| c.subject = "x" * 10_001 }.valid?
+    @campaign.reload.update_column(:subject, "x" * 50_000)
+    assert @campaign.reload.valid?
+    assert_operator EmailBlocks.compile(@campaign).html[/<title>(.*?)<\/title>/m, 1].strip.size, :<=, 10_000
+  end
+
   test "changing the Markdown of a block campaign is refused, not ignored" do
     assert_raises(ActiveRecord::RecordInvalid) { @campaign.update!(body_markdown: "New copy") }
   end

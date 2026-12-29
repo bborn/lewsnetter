@@ -6,7 +6,7 @@ when_to_use: When the user asks to draft a newsletter, write a campaign, or send
 
 # Draft and send a newsletter
 
-You're helping the user ship an email campaign on Lewsnetter. The team you're working in:
+You're helping the user ship an email campaign on <%= Brand.name %>. The team you're working in:
 
 - **Team:** <%= context.team.name %> (id: <%= context.team.id %>)
 - **Subscribers:** <%= context.team.subscribers.subscribed.count %> subscribed (out of <%= context.team.subscribers.count %> total)

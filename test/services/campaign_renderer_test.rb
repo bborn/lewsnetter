@@ -1116,4 +1116,25 @@ class CampaignRendererTest < ActiveSupport::TestCase
     result = render_mjml_body("{% assign l = tags | split: ',' %}{% for t in l %}[{{t}}]{% endfor %}")
     assert_includes result.html, "[a&amp;b][&lt;i&gt;c&lt;/i&gt;]"
   end
+
+  def render_mjml(text)
+    @campaign.update!(body_mjml: "<mjml><mj-body><mj-section><mj-column><mj-text>#{text}</mj-text></mj-column></mj-section></mj-body></mjml>")
+    CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+  end
+
+  test "unknown plain names still print as written" do
+    assert_includes render_mjml("{{ nope }} and {{ not-this }}"), "{{nope}} and {{not-this}}"
+  end
+
+  test "ordinary links are left exactly as written" do
+    %w[https://example.com/a?b=1&amp;c=2 mailto:hi@example.com tel:+15550100 #top /relative].each do |address|
+      assert_includes render_mjml(%(<a href="#{address}">go</a>)), %(href="#{address}")
+    end
+  end
+
+  test "loops of a normal size render, and one that is too long is reported before the send" do
+    assert_includes render_mjml("{% for i in (1..3) %}{{ i }},{% endfor %}"), "1,2,3,"
+    assert_raises(LimitedLiquid::TooMuchWork) { render_mjml("{% for i in (1..200000) %}{{ i }}{% endfor %}") }
+    assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
+  end
 end

@@ -14,7 +14,7 @@ class Avo::ToolsController < Avo::ApplicationController
   # the controller (rather than a service object) because it's a tiny,
   # admin-only read with no reuse outside this view.
   def home
-    @page_title = "Lewsnetter operator dashboard"
+    @page_title = "#{Brand.name} operator dashboard"
     add_breadcrumb "Home"
 
     # Signups over time. Use straightforward Time.current - N.days windows
