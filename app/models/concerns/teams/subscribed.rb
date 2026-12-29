@@ -1,4 +1,5 @@
-# Who looks after a team's subscription, and whether it can start another one.
+# Who looks after a team's subscription, whether it can start another one, and
+# whether it pays for sending.
 module Teams::Subscribed
   extend ActiveSupport::Concern
 
@@ -15,7 +16,22 @@ module Teams::Subscribed
   # Past its checkout, so there's nothing left to pay for on another one.
   def checked_out? = subscription_statuses.any? { |status| %w[initiated canceled].exclude?(status) }
 
+  # Sending needs a subscription where billing is on. Asked before every batch
+  # of a campaign, every sequence email and every test (CampaignSendCheck).
+  def sending_paid_for?
+    !billing_enabled? || paying_subscriptions.any? || billing_exempt?
+  end
+
+  # When sending stops because of a declined card. Nil when it doesn't.
+  def sending_stops_at
+    paying = billing_enabled? ? paying_subscriptions : []
+    times = paying.map(&:sending_stops_at)
+    times.max if times.any? && times.all? && !billing_exempt?
+  end
+
   private
+
+  def paying_subscriptions = Billing::Subscription.where(team_id: id).select(&:pays_for_sending?)
 
   def subscription_statuses = Billing::Subscription.where(team_id: id).pluck(:status)
 end

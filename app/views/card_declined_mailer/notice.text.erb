@@ -1,0 +1,16 @@
+<% stops_at = l(@stops_at, format: "%A, %B %-d at %-I:%M %p %Z") -%>
+<% if @soon -%>
+Sending stops on <%= l(@stops_at, format: "%A, %B %-d") %>
+
+The card for the <%= @team.name %> subscription still doesn't work. Until <%= stops_at %>, your campaigns and sequences go out as normal. After that, nothing goes out until the subscription is paid.
+<% else -%>
+Your card was declined
+
+We couldn't charge the card for the <%= @team.name %> subscription. Your campaigns and sequences keep going out as normal until <%= stops_at %>. After that, nothing goes out until the subscription is paid.
+<% end -%>
+
+Nothing gets deleted: your subscribers and emails stay where they are.
+
+Update your card: <%= @url %>
+
+You get this email because you're an admin of <%= @team.name %>.
