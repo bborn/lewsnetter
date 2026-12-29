@@ -5,8 +5,8 @@
 const QUIET = 800, LONGEST = 5000, RETRY = [2000, 5000, 10000, 30000]
 
 export class Autosave {
-  constructor({url, token, revision, content, onStatus, fetch: send = (...a) => fetch(...a), reloadToken}) {
-    Object.assign(this, {url, token, revision, content, onStatus, send, reloadToken})
+  constructor({url, token, revision, content, onStatus, onReply, fetch: send = (...a) => fetch(...a), reloadToken}) {
+    Object.assign(this, {url, token, revision, content, onStatus, onReply, send, reloadToken})
     this.status = "saved"; this.dirty = false; this.busy = null; this.since = 0; this.failures = 0
   }
 
@@ -45,6 +45,7 @@ export class Autosave {
         body: JSON.stringify({revision: this.revision, ...this.content()})
       })
       body = await reply.json().catch(() => null)
+      if (body) this.onReply?.(body)
     } catch { return this.again("offline") }
 
     if (reply.ok && body?.revision) {

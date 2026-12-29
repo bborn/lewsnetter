@@ -24,12 +24,12 @@ function Shell() {
 
 function Top() {
   const editor = useEditor(), {state, history, page, stops} = editor, {small, phone, dark} = state
-  const when = page.scheduledFor && new Date(page.scheduledFor).toLocaleString([], {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})
+  const when = page.scheduledFor && moment(page.scheduledFor)
   return <header className="top">
     <div className="top-l">
       <a className="link" href={editor.urls.campaigns} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); editor.leave(editor.urls.campaigns) }}>{small ? "Back" : "Campaigns"}</a>
       <h1 className={small ? "unseen" : "subject"}>{reads(editor.doc.meta.subject, editor.state.person.values) || "No subject yet"}</h1>
-      {!small && <span className="pill" title={when ? "Changes here go out with it" : undefined}>{when ? `Goes out ${when}` : page.status}</span>}
+      {!small && <span className="pill" title={when ? "Changing it takes it off the schedule" : undefined}>{when ? `Goes out ${when}` : page.status}</span>}
       <SaveState />
     </div>
     {!small && <div className="top-c"><Seg label="Screen" options={[[false, "Computer"], [true, "Phone"]]} value={phone} onPick={(v) => editor.view({phone: v})} /><Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={dark} onPick={(v) => editor.view({dark: v})} /></div>}
@@ -57,6 +57,14 @@ function SaveProblem() {
   const [, id, message] = save.errors[0].match(/^\w+ (\w+)(?: [\w.]+)?: ([\s\S]*)/) || [], block = id && find(editor.doc, id)?.block
   return <Banner>Not saved. {block ? <>{BLOCKS[block.type].label}: {message}. <button type="button" onClick={() => { editor.select(id); editor.reveal(id) }}>Show me</button></> : save.errors[0]}</Banner>
 }
+// Changing a scheduled email makes it a draft again, so whoever schedules it has
+// seen what goes out.
+function OffSchedule() {
+  const editor = useEditor(), {offSchedule} = editor.state
+  if (!offSchedule) return null
+  return <p className="banner note" role="status">This email was going out {moment(offSchedule)}. You changed it, so it’s a draft again and won’t go out by itself. <button type="button" onClick={() => editor.leave(editor.urls.audience)}>Schedule it again</button> when you’re done.</p>
+}
+const moment = (time) => new Date(time).toLocaleString([], {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})
 const Banner = ({children}) => <p className="banner" role="alert">{children}</p>
 
 /* ---------- Stage ---------- */
@@ -64,7 +72,7 @@ const Banner = ({children}) => <p className="banner" role="alert">{children}</p>
 function Stage() {
   const editor = useEditor(), {canvas} = editor, frame = useCallback((el) => { canvas.attach(el) }, [canvas])
   return <main className="stage" aria-label="Email" onScroll={() => editor.moved()} onMouseDown={(e) => { if (!e.target.closest(".paper, .banner")) editor.select(null) }}>
-    <SaveProblem />
+    <SaveProblem /><OffSchedule />
     <div className="paper"><MetaRow /><Envelope /><div className="canvas"><iframe ref={frame} className="email" title="The email you are writing" /><Overlay /></div></div>
   </main>
 }
