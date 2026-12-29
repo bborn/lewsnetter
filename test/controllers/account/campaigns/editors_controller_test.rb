@@ -55,6 +55,13 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal before, campaign.reload.attributes
   end
 
+  test "the page carries the saved brand kit, and the way to change it only for who may" do
+    @team.create_brand_kit!(name: "Northlight", look: {"colors" => {"primary" => "#7c2d12"}})
+    get editor_account_campaign_url(@campaign)
+    assert_equal ["Northlight", {"primary" => "#7c2d12"}, 0], [page_data.dig("brand", "name"), page_data.dig("brand", "colors"), page_data.dig("kit", "lock_version")]
+    assert_equal account_team_brand_path(@team), page_data.dig("urls", "brand")
+  end
+
   test "another team's email can't be opened or saved" do
     other = FactoryBot.create(:onboarded_user).current_team
     other.update!(email_builder_enabled: true)

@@ -56,8 +56,9 @@ function Look() {
   const font = (key, label) => <div className="field"><span><label htmlFor={id + key}>{label}</label></span>
     <select id={id + key} value={look.fonts[key]} onChange={(e) => editor.setTheme({fonts: {[key]: e.target.value}}, `Changed the ${label.toLowerCase()}`)}>{Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}</select></div>
   return <>
-    <p className="note">Colors and type for this email. A block you changed yourself keeps its own.</p>
-    {Object.keys(doc.theme || {}).length > 0 && <button type="button" className="btn tiny pad" onClick={() => editor.resetTheme()}>Go back to the plain look</button>}
+    <p className="note">Colors and type for this email only. {editor.urls.brand && <><a href={editor.urls.brand} target="_blank" rel="noreferrer">Your brand</a> sets them for every email.</>}</p>
+    {Object.keys(doc.theme || {}).length > 0 && <div className="look-actions"><button type="button" className="btn tiny" onClick={() => editor.resetTheme()}>Go back to your brand</button>
+      {editor.urls.brand && <button type="button" className="btn tiny" disabled={editor.state.savingBrand} onClick={() => editor.saveToBrand()}>Use for every email</button>}</div>}
     <h2>Colors</h2>
     <div className="colors">{COLOR_ROLES.map(([role, label]) => <label className="color-row" key={role}>
       <input type="color" value={look.colors[role]} onChange={(e) => editor.setColor(role, e.target.value, label)} />
@@ -78,8 +79,9 @@ function Design() {
     {issues.length > 0 && <><h2>To look at</h2><Issues issues={issues} /></>}
   </>
   const {block, parent} = hit, def = BLOCKS[block.type], fields = fieldsOf(block.type), props = {block, key: block.id}
-  const content = Object.entries(fields.props).filter(([, f]) => f.type !== "richtext")
-  const shown = ([k, f]) => (!phone || f.mobile || k === "stack") && !(k === "ratio" && block.columns.length > 2)
+  const applies = (f) => !f.when || f.when(block, editor.look)
+  const content = Object.entries(fields.props).filter(([, f]) => f.type !== "richtext" && applies(f))
+  const shown = ([k, f]) => applies(f) && (!phone || f.mobile || k === "stack") && !(k === "ratio" && block.columns.length > 2)
   const style = Object.entries(def.style).filter(shown), space = Object.entries(fields.style).filter(([k]) => /^pad(Top|Bottom)$/.test(k))
   const control = (group, everywhere) => ([k, f]) => <Control {...props} key={block.id + k} group={group} name={k} field={f} everywhere={everywhere?.(k)} />
   const holdsFooter = [block, ...(block.columns || []).flat()].some((b) => b.type === "footer")

@@ -1,4 +1,6 @@
 class Account::EmailTemplatesController < Account::ApplicationController
+  include EmailImageUploads
+
   account_load_and_authorize_resource :email_template, through: :team, through_association: :email_templates,
     member_actions: [:preview_frame, :replace_sample, :destroy_asset, :upload_asset]
 
@@ -162,49 +164,7 @@ class Account::EmailTemplatesController < Account::ApplicationController
   # JSON { url, name, filename, size, content_type, asset_id } — the editor
   # only consumes `url`. Mirrors Account::CampaignsController#upload_asset.
   def upload_asset
-    file = params[:file]
-    if file.blank?
-      render json: {error: "No file provided"}, status: :unprocessable_entity
-      return
-    end
-
-    unless file.content_type.to_s.start_with?("image/")
-      render json: {error: "Only image files are allowed."}, status: :unprocessable_entity
-      return
-    end
-
-    if file.size > EmailTemplate::ASSET_MAX_BYTES
-      max_mb = (EmailTemplate::ASSET_MAX_BYTES / 1.megabyte.to_f).round
-      render json: {error: "Image is too large. Max #{max_mb}MB."}, status: :unprocessable_entity
-      return
-    end
-
-    email_image = @email_template.team.email_images.new(
-      content_type: file.content_type,
-      byte_size: file.size,
-      original_filename: file.original_filename
-    )
-    email_image.file.attach(file)
-
-    unless email_image.save
-      render json: {error: email_image.errors.full_messages.to_sentence.presence || "Upload failed"},
-        status: :unprocessable_entity
-      return
-    end
-
-    blob = email_image.file.blob
-
-    render json: {
-      url: email_image.public_url,
-      name: blob.filename.to_s,
-      filename: blob.filename.to_s,
-      size: blob.byte_size,
-      content_type: blob.content_type,
-      asset_id: email_image.id
-    }
-  rescue => e
-    Rails.logger.error("EmailTemplate#upload_asset failed: #{e.class}: #{e.message}")
-    render json: {error: "Upload failed"}, status: :unprocessable_entity
+    render_uploaded_image(@email_template.team, max_bytes: EmailTemplate::ASSET_MAX_BYTES)
   end
 
   # DELETE /account/email_templates/:id/assets/:asset_id
