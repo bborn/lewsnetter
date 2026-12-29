@@ -30,6 +30,7 @@ class Team < ApplicationRecord
   # forever. Destroying a team must NOT purge its email images. See
   # app/models/email_image.rb for the full rationale.
   has_many :email_images
+  has_many :brand_readings, dependent: :delete_all
   # 🚅 add has_many associations above.
 
   # 🚅 add oauth providers above.

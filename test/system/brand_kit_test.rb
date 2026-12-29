@@ -1,7 +1,10 @@
 require "application_system_test_case"
+require "support/swaps_methods"
 
 # The brand kit page in a real browser.
 class BrandKitSystemTest < ApplicationSystemTestCase
+  include SwapsMethods
+
   setup do
     @user = FactoryBot.create(:onboarded_user)
     @team = @user.current_team
@@ -141,5 +144,36 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     wait_until { shot("body", "backgroundColor") == "rgb(15, 15, 17)" }
     fill_in "Name", with: "Northlight"
     save
+  end
+
+  test "a website fills in the page, and nothing is saved until Save" do
+    found = {"name" => "Northlight Pottery", "colors" => {"primary" => "#1d4ed8", "accent" => "#ea580c", "ink" => "#1c1917"}, "fonts" => {"heading" => "Georgia"}, "site_fonts" => {"heading" => "Playfair Display"},
+             "radius" => 8, "logos" => ["data:image/png;base64,bm8=", "data:image/svg+xml;base64,#{Base64.strict_encode64(WORDMARK)}"]}
+    swapping(ReadBrandJob, :perform_later, ->(reading) { reading.update!(status: "done", result: found) }) do
+      open_brand
+      fill_in "Start from your website", with: "northlight.example"
+      click_on "Read it"
+      assert_text "Your site uses Playfair Display."
+    end
+    assert_field "Name", with: "Northlight Pottery"
+    assert_field "Primary, as a hex value", with: "#1d4ed8"
+    # The first picture can't be opened, so the second is the logo.
+    assert_button "Make a white one"
+    wait_until { shot("h1", "fontFamily").include?("Georgia") }
+    assert_nil @team.reload.brand_kit
+
+    kit = save
+    assert_equal ["Northlight Pottery", "dark", 8, {"heading" => "Georgia", "body" => "Georgia"}], [kit.name, kit.logo_tone, kit.look.dig("button", "radius"), kit.look["fonts"]]
+    assert_equal %w[accent ink primary], kit.look["darkFill"].keys.sort
+  end
+
+  test "a website that can't be read says so, and the page stays as it was" do
+    swapping(ReadBrandJob, :perform_later, ->(reading) { reading.update!(status: "failed") }) do
+      open_brand
+      fill_in "Start from your website", with: "northlight.example"
+      click_on "Read it"
+      assert_text "We couldn’t read that website."
+      assert_button "Save", disabled: true
+    end
   end
 end

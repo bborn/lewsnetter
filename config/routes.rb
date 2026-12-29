@@ -293,6 +293,7 @@ Rails.application.routes.draw do
         # teams.email_builder_enabled.
         resource :brand, only: [:show, :update], controller: "brand_kits" do
           post :picture
+          resources :readings, only: [:create, :show], controller: "brand_readings", shallow: false
         end
 
         # Singleton "Email Sending" page — there's at most one

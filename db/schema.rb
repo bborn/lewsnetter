@@ -133,6 +133,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.index ["team_id"], name: "index_brand_kits_on_team_id", unique: true
   end
 
+  create_table "brand_readings", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.string "website", null: false
+    t.string "status", default: "waiting", null: false
+    t.json "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_brand_readings_on_team_id"
+  end
+
   create_table "campaigns", force: :cascade do |t|
     t.integer "team_id", null: false
     t.integer "email_template_id"
@@ -1003,6 +1013,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   add_foreign_key "billing_subscriptions", "teams"
   add_foreign_key "billing_subscriptions_included_prices", "billing_subscriptions", column: "subscription_id"
   add_foreign_key "brand_kits", "teams"
+  add_foreign_key "brand_readings", "teams"
   add_foreign_key "campaigns", "email_templates"
   add_foreign_key "campaigns", "segments"
   add_foreign_key "campaigns", "sender_addresses"
