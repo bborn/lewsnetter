@@ -101,7 +101,7 @@ class Suppression < ApplicationRecord
   # breaks the streak, so this only fires on N bounces in a row.
   #
   # Deliveries that never went out (status "suppressed" / "failed" /
-  # "skipped") are left out; they don't say anything about the mailbox.
+  # "skipped"), or haven't yet ("preparing" / "sending"), are left out; they don't say anything about the mailbox.
   #
   # Returns the Suppression row when one was created (or already existed),
   # nil otherwise.
@@ -110,7 +110,7 @@ class Suppression < ApplicationRecord
 
     recent = Delivery.joins(:campaign)
       .where(campaigns: {team_id: team.id}, subscriber_id: subscriber.id)
-      .where.not(status: %w[suppressed failed skipped])
+      .where.not(status: %w[suppressed failed skipped preparing sending])
       .order(Arel.sql("COALESCE(deliveries.sent_at, deliveries.created_at) DESC"), id: :desc)
       .limit(threshold)
       .to_a

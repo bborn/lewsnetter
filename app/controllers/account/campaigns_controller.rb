@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -173,6 +173,17 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it.", flash: {forget_unsaved_campaign: unsaved_key}
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
+    end
+  end
+
+  # POST /account/campaigns/:id/cancel_resume
+  #
+  # Keeps a stopped send from carrying on by itself at resume_at.
+  def cancel_resume
+    if @campaign.cancel_resume!
+      redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
+    else
+      redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
     end
   end
 

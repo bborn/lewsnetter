@@ -69,7 +69,7 @@ module Mcp
         test "reports suppression without attempting an SES request" do
           original_client_for = Ses::ClientFor.method(:call)
           client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
-          Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+          Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
           @campaign.update!(plain_text_only: true)
           Suppression.suppress(team: @team, email: @user.email, reason: "manual")
 

@@ -29,7 +29,7 @@
                     <%= event.properties.to_json.truncate(120) %>
                   </code>
                 <% else %>
-                  <span class="text-base-400">—</span>
+                  <span class="text-base-500 dark:text-base-400">—</span>
                 <% end %>
               </td>
               <td class="text-right">
@@ -41,7 +41,7 @@
       </table>
     <% else %>
       <div class="text-center px-6 py-10">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">No events yet</div>
+        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No events yet</div>
         <p class="text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
           Behavioral events (opens, clicks, custom signals) appear here.
           Segments target campaigns based on this activity.

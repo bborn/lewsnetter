@@ -327,23 +327,15 @@ class CampaignRendererTest < ActiveSupport::TestCase
   end
 
   test "raises when MJML compiles to an empty document" do
-    # mjml-rails returns "" on a compile error outside development. Tracking
+    # MjmlCompiler returns "" on a compile error outside development. Tracking
     # injection would wrap that in a non-empty <html>, and SesSender would
     # send a blank email with no unsubscribe link.
-    Mjml::Parser.class_eval do
-      alias_method :__orig_render_for_test__, :render
-      define_method(:render) { "" }
-    end
+    @campaign.update!(body_mjml: "<mjml><mj-body><mj-nope /></mj-body></mjml>")
 
     error = assert_raises(RuntimeError) do
       CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call
     end
     assert_match "empty HTML", error.message
-  ensure
-    Mjml::Parser.class_eval do
-      alias_method :render, :__orig_render_for_test__
-      remove_method :__orig_render_for_test__
-    end
   end
 
   test "markdown body strips unsafe HTML (no raw script tags)" do
@@ -1210,6 +1202,13 @@ class CampaignRendererTest < ActiveSupport::TestCase
     # Held back before the send, because nobody could get it.
     assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
     assert_includes render_text("{% for i in (1..3) %}{{ i }},{% endfor %}").html, "1,2,3,"
+  end
+
+  test "links are checked after the styles are inlined, not before" do
+    campaign = @team.campaigns.new(subject: "Hi", sender_address: @sender, body_mjml: @template.mjml_body)
+    renderer = CampaignRenderer.new(campaign: campaign, subscriber: campaign.placeholder_preview_subscriber)
+    renderer.define_singleton_method(:inline_styles) { |html| super(html).sub("</body>", '<a href="javascript:alert(1)">x</a></body>') }
+    assert_includes renderer.call.html, '<a href="#">x</a></body>'
   end
 
   # Block emails skip Premailer, so their HTML goes out as it was put together.

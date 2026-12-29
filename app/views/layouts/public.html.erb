@@ -12,7 +12,7 @@
         page; pages can override per-content_for if they want. %>
     <% og_title = content_for?(:og_title) ? yield(:og_title) : (content_for?(:title) ? yield(:title) : t("application.name")) %>
     <% og_description = content_for?(:og_description) ? yield(:og_description) : (content_for?(:description) ? yield(:description) : t("application.description")) %>
-    <% og_image = content_for?(:og_image) ? yield(:og_image) : "#{request.base_url}/og-default.png" %>
+    <% og_image = content_for?(:og_image) ? yield(:og_image) : "#{AllowedHosts.origin || request.base_url}/og-default.png" %>
 
     <meta property="og:type"        content="website">
     <meta property="og:title"       content="<%= og_title %>">
