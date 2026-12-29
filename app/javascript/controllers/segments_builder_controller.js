@@ -237,7 +237,7 @@ export default class extends Controller {
               <div class="text-sm text-zinc-900 truncate">${this.escape(s.email)}</div>
               ${s.name ? `<div class="text-xs text-zinc-500 truncate">${this.escape(s.name)}</div>` : ""}
             </div>
-            <div class="text-[10px] uppercase tracking-wider font-mono shrink-0 ${s.subscribed ? "text-emerald-600" : "text-zinc-400"}">
+            <div class="text-[10px] uppercase tracking-wider font-mono shrink-0 ${s.subscribed ? "text-emerald-600" : "text-zinc-500"}">
               ${s.subscribed ? "SUBSCRIBED" : "UNSUBSCRIBED"}
             </div>
           </div>
@@ -266,7 +266,7 @@ export default class extends Controller {
             ${data.count > 0 ? `
               <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono mb-2">SAMPLE</div>
               <ul class="divide-y divide-zinc-100">${sample}</ul>` : `
-              <div class="text-sm text-zinc-400 italic h-full flex items-center justify-center">No subscribers match this filter.</div>`}
+              <div class="text-sm text-zinc-500 italic h-full flex items-center justify-center">No subscribers match this filter.</div>`}
           </div>
         </div>
       </div>`
@@ -278,7 +278,7 @@ export default class extends Controller {
   formatValue(v) {
     if (v === true)  return `<span class="text-emerald-600">✓ true</span>`
     if (v === false) return `<span class="text-zinc-500">✗ false</span>`
-    if (v === null || v === undefined || v === "") return `<span class="text-zinc-300">—</span>`
+    if (v === null || v === undefined || v === "") return `<span class="text-zinc-500">—</span>`
     return this.escape(String(v))
   }
 
@@ -353,7 +353,7 @@ export default class extends Controller {
       <button type="button"
               data-action="click->segments-builder#removeNode"
               data-segments-builder-path-param="${this.escape(pathStr)}"
-              class="text-zinc-400 hover:text-rose-600 text-sm px-2"
+              class="text-zinc-500 hover:text-rose-600 text-sm px-2"
               title="Remove group">✕</button>` : ""
 
     return `
@@ -415,7 +415,7 @@ export default class extends Controller {
         <button type="button"
                 data-action="click->segments-builder#removeNode"
                 data-segments-builder-path-param="${this.escape(pathStr)}"
-                class="text-zinc-400 hover:text-rose-600 text-sm px-1"
+                class="text-zinc-500 hover:text-rose-600 text-sm px-1"
                 title="Remove rule">✕</button>
       </div>`
   }
