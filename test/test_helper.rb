@@ -17,6 +17,9 @@ ENV["BILLING_EXEMPT_EMAILS"] ||= "@example.com"
 require_relative "../config/environment"
 require "rails/test_help"
 
+# Ses::ClientFor.account_id_for asks AWS whose keys these are.
+Aws.config[:sts] = {stub_responses: true}
+
 # Set the default language we test in to English.
 I18n.default_locale = :en
 
@@ -103,6 +106,9 @@ ActiveSupport::TestCase.class_eval do
 
   # Add more helper methods to be used by all tests here...
 end
+
+# Also blocks calls to the real Stripe, in every test.
+require_relative "support/fake_stripe"
 
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods

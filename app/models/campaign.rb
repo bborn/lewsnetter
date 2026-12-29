@@ -84,8 +84,10 @@ class Campaign < ApplicationRecord
   # carries a template. Enforced as a callback (not just in the form) so the
   # MCP/API path can't persist the contradictory state either.
   before_validation :clear_template_when_plain_text
+  before_validation :return_edited_schedule_to_draft, on: :update
   before_save :clear_unscheduled_reason
   before_update :cancel_automatic_resume
+  before_update :stop_waiting_when_edited
   before_destroy :keep_while_step_exists, prepend: true
   # 🚅 add callbacks above.
 
@@ -156,6 +158,63 @@ class Campaign < ApplicationRecord
 
   # Its worker died and the queue didn't start the job again.
   def abandoned? = sending? && resumable?
+
+  # Campaigns share the sending worker in config/queue.yml with sequences, and
+  # can take hours, so some of its threads are left for those. More campaigns
+  # through one AWS account wouldn't go any faster, because they share its pace.
+  AT_ONCE = 6
+  AT_ONCE_PER_ACCOUNT = 2
+
+  # Campaigns going out right now, across all teams.
+  def self.being_sent = uncached { where(status: "sending").includes(team: :ses_configuration).reject(&:abandoned?) }
+
+  # Is there a place for this one? SQLite has one writer at a time, so asked
+  # in a transaction the answer holds until that ends.
+  def room_to_send?
+    others = self.class.being_sent.reject { it.id == id }
+    account = ses_account_key
+    others.size < AT_ONCE && (account.nil? || others.count { it.ses_account_key == account } < AT_ONCE_PER_ACCOUNT)
+  end
+
+  # The AWS account it goes through. Nil without one, or when the team's keys
+  # can't be read.
+  def ses_account_key
+    config = team.ses_configuration
+    config.pace_key if config&.configured?
+  rescue ActiveRecord::Encryption::Errors::Base
+    nil
+  end
+
+  # Due, and only kept back by other campaigns.
+  def waiting_for_room? = (send_due? || resume_due?) && !room_to_send?
+
+  def send_due? = scheduled? && scheduled_for.present? && scheduled_for <= Time.current
+
+  # Someone pressed Send. The campaign says so right away, so that putting it
+  # back to draft before a worker gets to it still stops it. Pressing Send
+  # twice doesn't put it at the back of the line. False when it can't be sent.
+  def send_now!
+    # What the person was looking at. Under the lock the campaign is read
+    # again, and a segment removed meanwhile must not mean "send to everyone".
+    everyone = segment_id.nil?
+    started = with_lock do
+      next false unless sendable?
+      update!(status: "scheduled", scheduled_for: send_due? ? scheduled_for : Time.current, all_subscribers_confirmed: everyone)
+      true
+    end
+    SendCampaignJob.perform_later(id, from_scheduler: true) if started
+    started
+  end
+
+  # The person would rather not send it yet. False when it has already started.
+  def unschedule!(reason = nil)
+    with_lock do
+      next false unless scheduled?
+      # Not validated: a campaign whose template is gone can't be valid.
+      assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: reason)
+      save!(validate: false)
+    end
+  end
 
   # A stopped send that carries on by itself: see SendCampaignJob.
   def resume_due? = failed? && resume_at.present? && resume_at <= Time.current
@@ -507,13 +566,33 @@ class Campaign < ApplicationRecord
   SENDING_ATTRIBUTES = (SENT_CONTENT_ATTRIBUTES + %w[segment_id sender_address_id]).freeze
 
   def sent_content_is_permanent
-    return unless status_in_database.in?(%w[sending sent])
+    return unless SENDING_ATTRIBUTES.any? { |attr| will_save_change_to_attribute?(attr) }
 
-    fixed = (status_in_database == "sending") ? SENDING_ATTRIBUTES : SENT_CONTENT_ATTRIBUTES
+    # Read again: it may have started since the page was opened.
+    status_now = self.class.uncached { self.class.where(id: id).pick(:status) }
+    fixed = {"sending" => SENDING_ATTRIBUTES, "sent" => SENT_CONTENT_ATTRIBUTES}.fetch(status_now, [])
     changed = fixed.select { |attr| will_save_change_to_attribute?(attr) }
     return if changed.empty?
 
-    errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_in_database}; create a new campaign instead")
+    errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_now}; create a new campaign instead")
+  end
+
+  EDITED_AFTER_SCHEDULING = "It was edited after it was scheduled, so it needs to be scheduled again."
+
+  # A schedule approves the email as it was when it was scheduled. Changing
+  # what it says, who gets it or who it is from sends it back to draft, so
+  # the new version is approved by whoever schedules it again. A time that is
+  # still ahead stays, so that's one step. Changing only the time keeps it
+  # scheduled. The row is read again because it may have started, or even
+  # finished, since this one was loaded.
+  def return_edited_schedule_to_draft
+    return unless status_in_database == "scheduled" && status == "scheduled"
+    return unless SENDING_ATTRIBUTES.any? { |attr| will_save_change_to_attribute?(attr) }
+    return unless self.class.uncached { self.class.scheduled.exists?(id) }
+
+    self.status = "draft"
+    self.scheduled_for = nil unless scheduled_for&.future?
+    self.unscheduled_reason = scheduled_for_in_database&.past? ? EDITED_WHILE_WAITING : EDITED_AFTER_SCHEDULING
   end
 
   # Someone is working on a stopped campaign, so it waits for them to press
@@ -521,6 +600,18 @@ class Campaign < ApplicationRecord
   def cancel_automatic_resume
     return if resume_at.nil? || (changed - %w[status stats resume_at sending_job_id sent_at updated_at]).empty?
     self.resume_at = nil
+  end
+
+  EDITED_WHILE_WAITING = "You edited this while it was waiting to go out, so it's a draft again. Press Send when it's ready."
+
+  # A scheduled campaign whose time has come waits for its turn, and could
+  # start halfway through someone's edits. Moving it to a later time is fine.
+  # The row is read again because it may have started since this one was loaded.
+  def stop_waiting_when_edited
+    return unless status_in_database == "scheduled" && send_due? && scheduled_for_in_database&.past?
+    return if (changed - %w[status scheduled_for all_subscribers_confirmed updated_at]).empty?
+    return unless self.class.uncached { self.class.scheduled.exists?(id) }
+    assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: EDITED_WHILE_WAITING)
   end
 
   # The dispatcher's "why this didn't send" note only describes the draft it

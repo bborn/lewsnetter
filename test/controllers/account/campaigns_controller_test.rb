@@ -24,6 +24,19 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "editing a scheduled campaign in the app returns it to draft and says why" do
+    @campaign.update_columns(status: "scheduled", scheduled_for: 1.day.from_now)
+
+    patch account_campaign_url(@campaign), params: {campaign: {subject: "A new subject"}}
+
+    assert_redirected_to account_campaign_url(@campaign)
+    @campaign.reload
+    assert_equal "A new subject", @campaign.subject
+    assert_equal "draft", @campaign.status
+    follow_redirect!
+    assert_match "scheduled again", response.body
+  end
+
   test "a sent campaign's page offers the AI analysis without running it" do
     @campaign.update_columns(status: "sent", sent_at: 1.hour.ago)
 
@@ -427,6 +440,33 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
     # And only one "(optional)" suffix per label — no double-marker bug.
     refute_match(/Segment\s*\(optional\).*\(optional\)/m, response.body)
+  end
+
+  test "the form says that a date alone doesn't schedule the campaign" do
+    get edit_account_campaign_url(@campaign)
+    hint = css_select("#campaign_scheduled_for + p").text.squish
+    assert_equal "Saving a date doesn't schedule the campaign yet. Send always sends right away. Times are in UTC.", hint
+
+    # The agent can schedule one. Then the date in the form does count.
+    @campaign.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    get edit_account_campaign_url(@campaign)
+    assert_equal "Send always sends right away. Times are in UTC.", css_select("#campaign_scheduled_for + p").text.squish
+  end
+
+  test "Send's confirmation says that a draft's future date is ignored" do
+    @team.subscribers.create!(email: "reader@example.com", external_id: "reader", subscribed: true)
+    confirmation = -> {
+      get account_campaign_url(@campaign)
+      css_select("form[action='#{send_now_account_campaign_path(@campaign)}'] button").first["data-turbo-confirm"]
+    }
+    plain = "About to send to 1 subscriber. Cannot be undone. Continue?"
+    assert_equal plain, confirmation.call
+
+    @campaign.update!(scheduled_for: 1.day.from_now)
+    assert_equal "About to send to 1 subscriber. The date you set is ignored. Cannot be undone. Continue?", confirmation.call
+
+    @campaign.update!(scheduled_for: 1.day.ago)
+    assert_equal plain, confirmation.call
   end
 
   # Regression for B6 (deep QA 2026-05-13): the "Scheduled For" label rendered

@@ -12,6 +12,20 @@ module Mcp
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
         end
 
+        test "rejects a batch of more than 500 records" do
+          records = Array.new(501) { |i| {"email" => "bulk#{i}@ex.com"} }
+          assert_raises(Mcp::Tool::ArgumentError) do
+            BulkUpsert.new.invoke(arguments: {"records" => records}, context: @ctx)
+          end
+          assert_equal 0, @team.subscribers.count
+        end
+
+        test "accepts a batch of exactly 500 records" do
+          records = Array.new(500) { |i| {"email" => "bulk#{i}@ex.com"} }
+          result = BulkUpsert.new.invoke(arguments: {"records" => records}, context: @ctx)
+          assert_equal 500, result[:created]
+        end
+
         test "creates new subscribers and reports created count" do
           result = BulkUpsert.new.invoke(
             arguments: {

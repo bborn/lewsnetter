@@ -16,6 +16,10 @@ module Mcp
           ActiveRecord::RecordInvalid); create a new campaign instead. Set plain_text_only: true to send a pure plain-text
           email (body_markdown sent verbatim, no HTML part, template, or tracking).
           Validation errors raise ActiveRecord::RecordInvalid.
+          Editing the content, template, segment or sender of a scheduled campaign sets it back
+          to draft, so the new version has to be scheduled again with campaigns_schedule; the
+          result shows the new status. scheduled_for stays if it is still ahead, but a draft never goes out
+          by itself. Changing only scheduled_for keeps a campaign scheduled.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(

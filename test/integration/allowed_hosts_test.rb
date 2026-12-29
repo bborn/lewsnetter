@@ -183,12 +183,13 @@ class AllowedHostsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "#{BASE}/webhooks/ses/sns"
   end
 
-  test "a team's own host unsubscribes, with GET and with one-click POST" do
+  test "a team's own host asks on GET, and unsubscribes on POST" do
     ask :get, @unsubscribe, TEAM_HOST
     assert_response :success
-    refute @subscriber.reload.subscribed
+    # Relative, so that the button stays on that host.
+    assert_select "form[action='#{@unsubscribe}'] button", "Unsubscribe"
+    assert @subscriber.reload.subscribed
 
-    @subscriber.update_columns(subscribed: true)
     ask :post, @unsubscribe, "#{TEAM_HOST.upcase}:443"
     assert_response :success
     refute @subscriber.reload.subscribed

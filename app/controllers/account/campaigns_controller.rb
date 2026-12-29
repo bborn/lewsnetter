@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :cancel_resume, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -33,9 +33,11 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/teams/:team_id/campaigns
   # POST /account/teams/:team_id/campaigns.json
   def create
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.save
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { render :show, status: :created, location: [:account, @campaign] }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -49,7 +51,7 @@ class Account::CampaignsController < Account::ApplicationController
   def update
     respond_to do |format|
       if @campaign.update(campaign_params)
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated"), flash: {forget_unsaved_campaign: unsaved_key} }
         format.json { render :show, status: :ok, location: [:account, @campaign] }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -61,9 +63,11 @@ class Account::CampaignsController < Account::ApplicationController
   # DELETE /account/campaigns/:id
   # DELETE /account/campaigns/:id.json
   def destroy
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.destroy
-        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
+        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { head :no_content }
       else
         format.html { redirect_to [:account, @campaign], alert: @campaign.errors.full_messages.to_sentence }
@@ -146,14 +150,15 @@ class Account::CampaignsController < Account::ApplicationController
   # that's already in flight, completed, or failed. The job itself sets
   # `sent_at` + `status = 'sent'` on success.
   def send_now
-    if @campaign.sendable?
-      return if refuse_unsendable!
-      confirm_audience!
-      SendCampaignJob.perform_later(@campaign.id)
+    return if @campaign.sendable? && refuse_unsendable!
+
+    if @campaign.send_now!
       redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to [:account, @campaign], alert: "Not sent. #{e.record.errors.full_messages.to_sentence}"
   end
 
   # POST /account/campaigns/:id/resume_send
@@ -180,6 +185,17 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
     else
       redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+    end
+  end
+
+  # POST /account/campaigns/:id/unschedule
+  #
+  # Back to draft, for a campaign that hasn't started yet.
+  def unschedule
+    if @campaign.unschedule!
+      redirect_to [:account, @campaign], notice: "This campaign is a draft again. It won't go out until you send or schedule it."
+    else
+      redirect_to [:account, @campaign], alert: "This campaign isn't waiting to go out, so there was nothing to cancel."
     end
   end
 
@@ -307,6 +323,9 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   private
+
+  # Which text the browser kept for this campaign's form.
+  def unsaved_key = helpers.unsaved_campaign_key(@campaign, @team)
 
   # Why a one-off send to the current user didn't go out. SesSender tags
   # render errors with a `render_failed:` prefix for internal logging; that

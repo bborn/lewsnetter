@@ -1,3 +1,4 @@
+<%= render "account/campaigns/forget_unsaved" %>
 <%
   recipient_count = @campaign.recipient_count
   segment_name = @campaign.segment&.name
@@ -13,7 +14,8 @@
     sent_label += " to #{pluralize(sent_count, "recipient")}" if sent_count.is_a?(Integer) && sent_count >= stats[:sent]
     sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
   end
-  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p")
+  # Once its time has come, the page says "Starting" or "Waiting its turn".
+  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p") unless @campaign.send_due?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
   sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
@@ -21,6 +23,7 @@
   count_for_label = recipient_count || 0
   send_label = recipient_count.nil? ? "Send" : "Send to #{recipient_count} subscriber#{"s" unless recipient_count == 1}"
   resumable = @campaign.resumable?
+  waiting_for_room = @campaign.waiting_for_room?
   remaining_count = resumable ? @campaign.remaining_recipient_count : nil
   resume_label = remaining_count.nil? ? "Resume send" : "Resume send to #{remaining_count} remaining"
 %>
@@ -31,6 +34,9 @@
   <% page.title content_tag(:span, "Campaign overview: #{@campaign.display_subject.presence || 'untitled draft'}", class: "sr-only") %>
   <% page.body do %>
     <%= cable_ready_updates_for @campaign do %>
+      <%# Not when someone presses Send: a campaign that is waiting to start can
+          still go back to draft, and its unsaved text with it. %>
+      <%= render "account/campaigns/forget_unsaved", key: unsaved_campaign_key(@campaign, @campaign.team) unless keep_unsaved_campaign?(@campaign) %>
 
       <%# ============================================================
           Editorial hero — the send moment
@@ -39,7 +45,7 @@
         <div class="campaign-show-hero__eyebrow">
           <span>Campaign</span>
           <span class="campaign-show-hero__id">· <%= @campaign.to_param %></span>
-          <%= status_pill(@campaign.status) %>
+          <%= campaign_status_pill(@campaign) %>
         </div>
 
         <h2 id="campaign-subject" class="campaign-show-hero__title">
@@ -58,7 +64,7 @@
 
         <% unless @campaign.sent? %>
           <div class="campaign-show-hero__actions">
-            <% if @campaign.sendable? && can?(:update, @campaign) %>
+            <% if @campaign.sendable? && !@campaign.send_due? && can?(:update, @campaign) %>
               <% if send_disabled %>
                 <button type="button"
                         class="btn-editorial btn-editorial--primary"
@@ -68,12 +74,13 @@
                 </button>
               <% else %>
                 <% confirm_count = recipient_count || "all subscribed team" %>
+                <% ignored_date = " The date you set is ignored." if @campaign.draft? && @campaign.scheduled_for&.future? %>
                 <%= button_to "#{send_label} →".html_safe,
                       send_now_account_campaign_path(@campaign),
                       method: :post,
                       class: "btn-editorial btn-editorial--primary",
                       form: { class: "inline" },
-                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}.#{ignored_date} Cannot be undone. Continue?" } %>
               <% end %>
             <% end %>
 
@@ -84,6 +91,14 @@
                     class: "btn-editorial btn-editorial--primary",
                     form: { class: "inline" },
                     data: { turbo_confirm: "Send to the #{remaining_count || "remaining"} subscriber#{"s" unless remaining_count == 1} who haven't received this campaign? Anyone already sent to is skipped." } %>
+            <% end %>
+
+            <% if @campaign.scheduled? && can?(:update, @campaign) %>
+              <%= button_to "Back to draft",
+                    unschedule_account_campaign_path(@campaign),
+                    method: :post,
+                    class: "btn-editorial btn-editorial--secondary",
+                    form: { class: "inline" } %>
             <% end %>
 
             <% if @campaign.failed? && @campaign.resume_at && can?(:update, @campaign) %>
@@ -150,8 +165,22 @@
           <% end %>
           Resuming only mails the <%= remaining_count || "remaining" %> who didn't, so nobody gets this campaign twice.
           <% if @campaign.failed? && @campaign.resume_at %>
-            <span data-note="automatic-resume">It carries on by itself <%= @campaign.resume_at.future? ? "in about #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute" %>. If you edit it, its template, sender or segment first, it waits for you to press Resume.</span>
+            <span data-note="automatic-resume">It carries on by itself <%= waiting_for_room ? "when one of the campaigns going out now has finished" : (@campaign.resume_at.future? ? "in about #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute") %>. If you edit it, its template, sender or segment first, it waits for you to press Resume.</span>
           <% end %>
+        </aside>
+      <% end %>
+
+      <% if @campaign.send_due? && !waiting_for_room %>
+        <aside class="campaign-show-callout campaign-show-callout--accent" data-note="starting">
+          <strong>Starting.</strong>
+          This campaign goes out within a minute or so.
+        </aside>
+      <% end %>
+
+      <% if @campaign.scheduled? && waiting_for_room %>
+        <aside class="campaign-show-callout campaign-show-callout--accent" data-note="waiting-for-room">
+          <strong>Waiting its turn.</strong>
+          Other campaigns are going out now. This one starts by itself when one of them has finished. If you edit it first, it goes back to draft. It uses its template, sender and segment as they are when it starts.
         </aside>
       <% end %>
 

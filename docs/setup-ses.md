@@ -176,6 +176,11 @@ Not from a single team — Lewsnetter's UI assumes one verified domain per team.
 **The wizard says my domain is "pending" but I added the CNAMEs hours ago.**
 Run `dig <token1>._domainkey.yourbrand.com CNAME` and confirm it returns the SES target. If it doesn't, check your DNS provider for typos (the underscore before `_domainkey` is mandatory). If it does, click **Re-check with SES** in the wizard — `Ses::DomainIdentityChecker` will pull fresh status from AWS.
 
+**How fast does it send?**
+Amazon limits how many emails an account may send per second, and per 24 hours. Lewsnetter reads both limits when a campaign starts (and once an hour for sequences) and sends at 80% of the per-second one. Teams that use the same AWS account and region share it, and so do their campaigns, sequences and test sends. If something else sends through the account too and Amazon says it's too fast, Lewsnetter halves its speed and climbs back over ten minutes.
+
+At most two campaigns go out through one AWS account at a time, and six in all. More wouldn't be faster, because they'd share the same speed. The next one starts by itself when another has finished. Sequences hand out at most 1,500 emails a minute for the whole site. Setting `JOB_CONCURRENCY` higher starts more worker processes, which use more memory, but doesn't raise any of these numbers.
+
 **My SES account is suspended. Now what?**
 AWS suspends accounts with high bounce rates (>5%) or complaint rates (>0.1%). The fix is the same in any system: pause sending, clean your list (remove unengaged addresses), respond to the AWS reviewer's email explaining what happened and what you'll do differently, and request reinstatement. Lewsnetter cannot help with reinstatement — this is between you and AWS.
 
