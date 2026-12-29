@@ -38,6 +38,18 @@
         </div>
       </div>
 
+      <% EmailTemplateCheck.new(@email_template).quick_warnings.each do |warning| %>
+        <aside class="campaign-show-callout campaign-show-callout--warn">
+          <strong>Check this template.</strong>
+          <%= warning %>
+          <% if warning == EmailTemplateCheck::OLD_SAMPLE && can?(:replace_sample, @email_template) %>
+            <%= button_to "Replace it with a blank layout", replace_sample_account_email_template_path(@email_template),
+                  method: :post, class: "button-secondary", form: { class: "mt-3" },
+                  data: { turbo_confirm: "Replace the sample text with a blank layout? It keeps your campaign's text and an unsubscribe link." } %>
+          <% end %>
+        </aside>
+      <% end %>
+
       <%# ============================================================
           Rendered preview — frame it like an artifact.
           ============================================================ %>
