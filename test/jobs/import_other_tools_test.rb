@@ -140,12 +140,38 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
 
   test "a status column about something else stops the import before anyone is changed" do
     @team.subscribers.create!(email: "ann@example.com", name: "Ann")
-    ["State", "Status"].each do |column|
-      result = import("email,name,#{column}\nann@example.com,Changed,California\nben@example.com,Ben,Texas\n")
-      assert_equal ["failed", 0], result.values_at(:status, :processed)
-      assert_match(/Nothing was imported: the column "#{column.downcase}" has no status we know \(California, Texas\)/, result.notes)
-      assert_equal [{"ann" => true}, "Ann"], [list, person("ann").name]
+    {"Status" => %w[TX Texas], "State" => %w[TX NV Quebec AA Bavaria]}.each do |column, values|
+      rows = values.map.with_index { |value, i| "#{%w[ann ben cat dan eve][i]}@example.com,Changed,#{value}\n" }
+      [rows, rows.reverse].each do |order|
+        result = import("email,name,#{column}\n#{order.join}")
+        assert_equal ["failed", 0], result.values_at(:status, :processed)
+        examples = result.notes[/\ANothing was imported: the column "#{column.downcase}" has no status we know \((.*?)\)/, 1].split(", ")
+        assert_equal((column == "State") ? ["Bavaria"] : %w[TX Texas], examples.sort)
+        assert_equal [{"ann" => true}, "Ann"], [list, person("ann").name]
+      end
     end
+  end
+
+  test "State with nothing but states and provinces is an address" do
+    [%w[TX NV], %w[tx on], ["California", "new york"], ["Québec", "QUEBEC", "Que\u0301bec"], ["D.C.", "Washington, D.C.", "District of Columbia"],
+      %w[AA AE AP PR], ["Newfoundland and Labrador", "Yukon"], ["TX", "", "Puerto Rico"], ["", "BC"]].each do |values|
+      @team.subscribers.destroy_all
+      result = import(["email,State", *values.map.with_index { |value, i| %(p#{i}@example.com,"#{value}") }].join("\n") + "\n")
+      assert_equal ["completed", 0, {}], result.values_at(:status, :not_subscribed_count, :unknown_statuses), values.inspect
+      values.each_with_index { |value, i| assert_equal [value.presence], person("p#{i}").custom_attributes.values_at("state") }
+    end
+  end
+
+  test "states next to real statuses are statuses we don't know" do
+    result = import("email,State\nann@example.com,active\nben@example.com,TX\ncat@example.com,cancelled\n")
+    assert_equal({"ann" => true, "ben" => false, "cat" => false}, list)
+    assert_equal({"TX" => 1}, result.unknown_statuses)
+    assert_nil person("cat").unsubscribed_at, "it can be about a plan"
+  end
+
+  test "State as an address doesn't stop the name of the file from counting" do
+    import("email,State\nann@example.com,TX\n", "unsubscribed.csv")
+    assert_equal({"ann" => false}, list)
   end
 
   test "State is an address when it's empty, or when something else says who is subscribed" do
@@ -274,11 +300,60 @@ class ImportOtherToolsTest < ActiveSupport::TestCase
 
   test "a date in the file that can't be right becomes now" do
     freeze_time do
-      ["soon", "2999-01-01", ""].each_with_index do |date, i|
-        import("email,UNSUB_TIME\np#{i}@example.com,#{date}\n")
-        assert_equal Time.current, person("p#{i}").unsubscribed_at
+      ["soon", "2999-01-01"].each_with_index do |date, i|
+        import("email,UNSUB_TIME,CLEAN_TIME\np#{i}@example.com,#{date},\nq#{i}@example.com,,#{date}\n")
+        assert_equal [Time.current, nil], [person("p#{i}").unsubscribed_at, person("p#{i}").bounced_at]
+        assert_equal [Time.current, nil], [person("q#{i}").bounced_at, person("q#{i}").unsubscribed_at]
       end
     end
+  end
+
+  # ann has no date, ben unsubscribed, cat bounced, dan did both.
+  COMBINED = ["ann@example.com,,,1,a1", "ben@example.com,2024-03-04 05:06:07,,2,a2", "cat@example.com,,2024-05-06 07:08:09,3,a3", "dan@example.com,2024-03-04,2024-05-06,4,a4"].freeze
+
+  test "Mailchimp's files put together into one: each row counts by its own dates" do
+    ["email,UNSUB_TIME,CLEAN_TIME,LEID,EUID", "email,UNSUB_TIME,CLEAN_TIME,one,two"].each do |headings|
+      [COMBINED, COMBINED.reverse].each do |rows|
+        ["people.csv", "subscribed and unsubscribed.csv", "unsubscribed and cleaned export.csv"].each do |filename|
+          @team.subscribers.destroy_all
+          @team.suppressions.destroy_all
+          @team.subscribers.create!(email: "ann@example.com")
+          result = import([headings, *rows].join("\n") + "\n", filename)
+          assert_equal({"ann" => true, "ben" => false, "cat" => false, "dan" => false}, list, [headings, filename].inspect)
+          assert_equal 3, result.not_subscribed_count
+          assert_equal [Time.utc(2024, 3, 4, 5, 6, 7), nil], [person("ben").unsubscribed_at, person("ben").bounced_at]
+          assert_equal [Time.utc(2024, 5, 6, 7, 8, 9), Time.utc(2024, 5, 6)], [person("cat"), person("dan")].map(&:bounced_at)
+          assert_equal %w[cat@example.com dan@example.com], suppressed.map(&:first)
+        end
+      end
+    end
+    import("email,subscribed\n" + %w[ann ben cat dan].map { "#{it}@example.com,true\n" }.join)
+    assert_equal({"ann" => true, "ben" => false, "cat" => false, "dan" => false}, list, "nobody comes back")
+  end
+
+  test "the two date columns are read together" do
+    import("email,UNSUB_TIME,CLEAN_TIME,LEID,EUID\nann@example.com,,,1,a1\nben@example.com,2024-03-04,,2,a2\n")
+    assert_equal({"ann" => true, "ben" => false}, list)
+    import("email,UNSUB_TIME,CLEAN_TIME,LEID,EUID\ncat@example.com,,,1,a1\ndan@example.com,,2024-03-04,2,a2\n")
+    assert_equal({"ann" => true, "ben" => false, "cat" => true, "dan" => false}, list)
+    assert_equal [["dan@example.com", "hard_bounce", "import"]], suppressed
+  end
+
+  test "date columns without any date only count in a real Mailchimp file" do
+    import("email,UNSUB_TIME,CLEAN_TIME\nann@example.com,,\n")
+    import("email,UNSUB_TIME,LEID,EUID\nben@example.com,,1,a1\n")
+    import("email,CLEAN_TIME,LEID,EUID\ncat@example.com,,1,a1\n")
+    assert_equal({"ann" => true, "ben" => false, "cat" => false}, list)
+    assert_equal [true, true], [person("ben").unsubscribed_at?, person("cat").bounced_at?]
+    import("email,UNSUB_TIME\ndan@example.com,\n", "unsubscribed.csv")
+    assert_equal false, person("dan")[:subscribed], "the name of the file still counts"
+  end
+
+  test "Mailchimp's own name for who unsubscribed counts for a row without a date" do
+    import("email,UNSUB_TIME,LEID,EUID\nann@example.com,,1,a1\nben@example.com,2024-03-04,2,a2\n", "unsubscribed_members_export_0a1b2c.csv")
+    assert_equal({"ann" => false, "ben" => false}, list)
+    import("email,status,UNSUB_TIME\ncat@example.com,active,\ndan@example.com,active,2024-03-04\n", "unsubscribed_members_export_0a1b2c.csv")
+    assert_equal [true, false], [person("cat")[:subscribed], person("dan")[:subscribed]], "a status column beats the name, and a date beats active"
   end
 
   test "a send skips someone who bounced in the other tool" do
