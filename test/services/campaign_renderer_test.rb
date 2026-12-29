@@ -1184,12 +1184,14 @@ class CampaignRendererTest < ActiveSupport::TestCase
 
   test "an email whose tags do too much work fails instead of holding up the send" do
     @subscriber.update_columns(custom_attributes: {"seats" => 3_000_000})
-    ["{% for i in (1..seats) %}{% endfor %}", "{% for i in (1..1000) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}"].each do |tags|
+    for_anyone = "{% for i in (1..1000) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}"
+    ["{% for i in (1..seats) %}{% endfor %}", for_anyone].each do |tags|
       started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
       assert_raises(LimitedLiquid::TooMuchWork) { render_text(tags) }
       assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 3
-      assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
     end
+    # Held back before the send, because nobody could get it.
+    assert_includes CampaignSendCheck.new(@campaign).problems.join, "do too much work"
     assert_includes render_text("{% for i in (1..3) %}{{ i }},{% endfor %}").html, "1,2,3,"
   end
 
