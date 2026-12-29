@@ -17,8 +17,10 @@ module Mcp
           @user = create(:onboarded_user)
           @team = @user.current_team
           @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
-          @campaign = @team.campaigns.create!(subject: "Send Me", status: "draft", body_markdown: "Hello")
+          @campaign = @team.campaigns.create!(subject: "Send Me", status: "draft", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}")
         end
+
+        setup { @campaign.update!(sender_address: create(:sender_address, team: @team)) }
 
         test "enqueues SendCampaignJob for a sendable campaign" do
           assert_enqueued_with(job: SendCampaignJob) do

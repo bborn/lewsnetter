@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -172,6 +172,17 @@ class Account::CampaignsController < Account::ApplicationController
     end
   end
 
+  # POST /account/campaigns/:id/cancel_resume
+  #
+  # Keeps a stopped send from carrying on by itself at resume_at.
+  def cancel_resume
+    if @campaign.cancel_resume!
+      redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
+    else
+      redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+    end
+  end
+
   # GET  /account/campaigns/:id/preview_frame
   # POST /account/campaigns/:id/preview_frame
   #
@@ -325,7 +336,7 @@ class Account::CampaignsController < Account::ApplicationController
 
   # A test send isn't blocked, but it says what would block the real one.
   def with_content_problems(notice)
-    problems = CampaignSendCheck.new(@campaign).content_problems
+    problems = CampaignSendCheck.new(@campaign).email_problems
     return notice if problems.empty?
 
     "#{notice} Fix this before you send it to subscribers: #{problems.join(" ")}"

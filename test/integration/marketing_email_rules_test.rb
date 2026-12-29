@@ -42,6 +42,41 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     in_production { assert_equal [CampaignSendCheck::NO_SES], problems(campaign(BARE % (LINK + ADDRESS))) }
   end
 
+  test "a campaign with no sender is refused everywhere, with how to set one" do
+    c = campaign(BARE % (LINK + ADDRESS), sender_address: nil)
+    args = {"id" => c.id, "all_subscribers" => true}
+    assert_equal [CampaignSendCheck::NO_SENDER], problems(c)
+
+    post send_now_account_campaign_url(c)
+    assert_includes flash[:alert], CampaignSendCheck::NO_SENDER
+
+    result = Mcp::Tools::Campaigns::SendNow.new.invoke(arguments: args, context: @ctx)
+    refute result[:enqueued]
+    assert_includes result[:error], "no sender address"
+    assert_includes result[:error], "sender_address_id"
+
+    error = assert_raises(Mcp::Tool::ArgumentError) do
+      Mcp::Tools::Campaigns::Schedule.new.invoke(arguments: args.merge("scheduled_for" => 1.day.from_now.iso8601), context: @ctx)
+    end
+    assert_includes error.message, "campaigns_update"
+    assert_equal "draft", c.reload.status
+
+    test = Mcp::Tools::Campaigns::SendTest.new.invoke(arguments: {"id" => c.id}, context: @ctx)
+    assert_includes test[:blocking_real_send].sole, "sender_addresses_list"
+
+    # The author reads this one in the app, so it has no tool names.
+    c.update_columns(status: "failed")
+    result = Mcp::Tools::Campaigns::ResumeSend.new.invoke(arguments: args, context: @ctx)
+    assert_includes result[:error], "sender_address_id"
+    assert_equal CampaignSendCheck::NO_SENDER, c.reload.stats["blocked_reason"]
+    post resume_send_account_campaign_url(c)
+    assert_includes flash[:alert], CampaignSendCheck::NO_SENDER
+
+    c.update_columns(status: "scheduled", scheduled_for: 1.minute.ago)
+    ScheduledCampaignDispatchJob.perform_now
+    assert_equal ["draft", CampaignSendCheck::NO_SENDER, 0], [c.reload.status, c.unscheduled_reason, Delivery.count]
+  end
+
   test "an address typed into the template is enough when none is saved" do
     assert_nil @team.ses_configuration&.physical_postal_address
     assert_empty problems(campaign(BARE % (LINK + ADDRESS)))
@@ -66,7 +101,7 @@ class MarketingEmailRulesTest < ActionDispatch::IntegrationTest
     assert rendered.text.end_with?(line)
     assert_empty problems(html_campaign)
 
-    plain = @team.campaigns.create!(subject: "Plain", plain_text_only: true, body_markdown: "Hi\n\n{{unsubscribe_url}}")
+    plain = @team.campaigns.create!(subject: "Plain", plain_text_only: true, sender_address: @sender, body_markdown: "Hi\n\n{{unsubscribe_url}}")
     assert CampaignRenderer.new(campaign: plain, subscriber: @a).call.text.end_with?("\n\n#{line}")
     assert_empty problems(plain)
 

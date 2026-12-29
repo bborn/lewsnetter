@@ -77,7 +77,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                     data-busy-label="Asking Claude…"
                     class="campaign-edit-drafter__spinner">Asking Claude…</span>
               <button type="submit"
-                      class="button"
+                      class="button-secondary"
                       data-ai-drafter-target="submitButton">Draft with AI →</button>
             </div>
           </div>
@@ -88,7 +88,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
         <div class="mt-3 pt-3 border-t border-orange-100">
           <%= open_in_agent_link(
             "Draft a campaign for the team. The campaign in progress is id #{campaign.id} with subject \"#{campaign.subject}\". Help me refine the body, pick a segment if none is set, and prepare to send.",
-            label: "→ OPEN IN AGENT INSTEAD"
+            label: "→ Open in agent instead"
           ) %>
         </div>
       </div>
@@ -104,7 +104,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             Save the campaign once to unlock AI drafting.
           </p>
           <div class="campaign-edit-drafter__actions">
-            <button type="button" class="button" disabled>Draft with AI →</button>
+            <button type="button" class="button-secondary" disabled>Draft with AI →</button>
           </div>
         </div>
       </div>
@@ -130,7 +130,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           <p class="campaign-edit-section__description">Subject line, preheader, and the markdown body the template will wrap.</p>
         </header>
         <div class="campaign-edit-section__body">
-          <%= render 'shared/fields/text_field', method: :subject, options: {autofocus: true} %>
+          <%# autofocus puts the field in the middle of the window, which scrolls
+              the title and the AI drafter away. %>
+          <%= render 'shared/fields/text_field', method: :subject, options: campaign.persisted? ? {data: {controller: "focus-in-view"}} : {autofocus: true} %>
           <%= render 'shared/fields/text_field', method: :preheader %>
 
           <%# Primary authoring path: markdown body. EasyMDE wraps the textarea
@@ -175,14 +177,16 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                 </div>
               </div>
             </div>
-            <%= form.text_area :body_markdown,
-                  id: "campaign_body_markdown",
-                  class: "block w-full",
-                  rows: 18,
-                  data: {
-                    controller: "markdown-editor",
-                    "markdown-editor-target": "textarea"
-                  } %>
+            <div class="markdown-box">
+              <%= form.text_area :body_markdown,
+                    id: "campaign_body_markdown",
+                    class: "block w-full",
+                    rows: 18,
+                    data: {
+                      controller: "markdown-editor",
+                      "markdown-editor-target": "textarea"
+                    } %>
+            </div>
           </div>
 
           <%# Legacy raw MJML body — hidden behind a disclosure for the small

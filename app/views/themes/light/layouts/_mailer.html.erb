@@ -1,5 +1,6 @@
 <%# Ejected from bullet_train-themes-light 1.45.1 so the masthead shows this
-    install's logo or name (see lib/brand.rb). Nothing else is changed. %>
+    install's logo or name, and the buttons and links its colours instead of the
+    framework's blue (see lib/brand.rb). Nothing else is changed. %>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="<%= I18n.locale %>">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -35,7 +36,7 @@
       }
 
       a {
-        color: #047BF8;
+        color: <%= Brand.email_link_color %>;
       }
 
       a img {
@@ -232,19 +233,18 @@
       /* Buttons ------------------------------ */
 
       .button {
-        background-color: #047BF8;
-        border-top: 10px solid #047BF8;
-        border-right: 18px solid #047BF8;
-        border-bottom: 10px solid #047BF8;
-        border-left: 18px solid #047BF8;
+        background-color: <%= Brand.email_button_color %>;
+        border-top: 10px solid <%= Brand.email_button_color %>;
+        border-right: 18px solid <%= Brand.email_button_color %>;
+        border-bottom: 10px solid <%= Brand.email_button_color %>;
+        border-left: 18px solid <%= Brand.email_button_color %>;
         display: inline-block;
-        color: #FFF;
+        color: <%= Brand.email_button_label_color %>;
         text-decoration: none;
         border-radius: 3px;
         -webkit-text-size-adjust: none;
         line-height: 22px;
         font-size: 16px;
-        color: #FFF;
       }
 
       .button--link {
@@ -254,7 +254,7 @@
         border-bottom: 10px solid transparent;
         border-left: 18px solid transparent;
         display: inline-block;
-        color: #047BF8;
+        color: <%= Brand.email_link_color %>;
         text-decoration: underline;
         border-radius: 3px;
         /*box-shadow: 0 2px 3px rgba(0, 0, 0, 0.16);*/
@@ -280,6 +280,7 @@
 
       h1 {
         margin-top: 0;
+        margin-bottom: 8px;
         color: #3E4B5B;
         font-size: 19px;
         font-weight: bold;
@@ -288,6 +289,7 @@
 
       h2 {
         margin-top: 0;
+        margin-bottom: 8px;
         color: #3E4B5B;
         font-size: 16px;
         font-weight: bold;
@@ -296,6 +298,7 @@
 
       h3 {
         margin-top: 0;
+        margin-bottom: 8px;
         color: #3E4B5B;
         font-size: 14px;
         font-weight: bold;

@@ -21,7 +21,7 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Active Storage service is wired below (search "r2_configured?"). It uses
+  # Active Storage service is wired below (search "ServiceSettings.uploads"). It uses
   # Cloudflare R2 when R2 is configured, else the local /rails/storage volume.
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
@@ -102,20 +102,24 @@ Rails.application.configure do
   # part of the Postgres → SQLite swap so background jobs run on the same
   # SQLite-backed queue database.
 
-  # Active Storage: Cloudflare R2 is OPTIONAL. Use the R2 `:amazon` service
-  # (config/storage.yml, credentials in cloudflare.r2_uploads) when R2 is
-  # configured; otherwise fall back to `:local` Disk pointed at the persistent
-  # /rails/storage volume. This lets an OSS self-hoster deploy with zero
-  # Cloudflare/R2 setup — uploads just live on the same volume as the SQLite
-  # databases and survive redeploys.
+  # Stop here, with a message naming the setting, if email or uploads are only
+  # half set up. See lib/service_settings.rb.
+  ServiceSettings.validate!
+
+  # Active Storage: Cloudflare R2 is OPTIONAL. Uploads go to the R2 `:amazon`
+  # service (config/storage.yml) when there are keys for it, from UPLOADS_
+  # settings or credentials. Otherwise they go to `:local` Disk on the
+  # persistent /rails/storage volume, next to the SQLite databases, and survive
+  # redeploys.
   #
-  # "R2 configured" = R2 upload credentials present, OR the Litestream backup
-  # env is set (an operator who turned on R2 for backups almost certainly
-  # wants it for uploads too). Power users set either and keep full R2.
-  r2_configured =
-    Rails.application.credentials.dig(:cloudflare, :r2_uploads, :access_key_id).present? ||
-    ENV["LITESTREAM_REPLICA_BUCKET"].present?
-  config.active_storage.service = r2_configured ? :amazon : :local
+  # Turning on Litestream backups doesn't move uploads. Its keys may only reach
+  # the backup bucket, and without upload settings there is no bucket to use.
+  config.active_storage.service = ServiceSettings.uploads ? :amazon : :local
+  if ServiceSettings.uploads.nil? && ENV["LITESTREAM_REPLICA_BUCKET"].present?
+    config.after_initialize do
+      Rails.logger.warn("[uploads] Backups cover the databases only. Uploaded files are on the local disk; set the UPLOADS_ settings to keep them in R2.")
+    end
+  end
 
   config.action_mailer.perform_deliveries = true
   config.action_mailer.raise_delivery_errors = true
@@ -133,19 +137,14 @@ Rails.application.configure do
   # end of this file. 🚫 ✌️
 
   # System mail (password reset, invitations, Devise notifications) routed
-  # through AWS SES v2 using credentials in Rails.application.credentials.
-  # Single-tenant alpha: reuses Team #1's verified SES identity. When
-  # opening to other tenants, swap this branch out for a dedicated
+  # through AWS SES v2, with the account from SYSTEM_MAIL_ settings or from
+  # credentials. Single-tenant alpha: reuses Team #1's verified SES identity.
+  # When opening to other tenants, swap this branch out for a dedicated
   # transactional provider (Postmark) — letting tenants'
   # SES configs gate their own account-flow emails is operationally fragile.
-  system_mail = Rails.application.credentials.system_mail
-  if system_mail.present? && system_mail[:access_key_id].present?
+  if (system_mail = ServiceSettings.system_mail)
     config.action_mailer.delivery_method = :ses_v2
-    config.action_mailer.ses_v2_settings = {
-      region: system_mail[:region] || "us-east-1",
-      access_key_id: system_mail[:access_key_id],
-      secret_access_key: system_mail[:secret_access_key]
-    }
+    config.action_mailer.ses_v2_settings = system_mail
 
   elsif ENV["POSTMARK_API_TOKEN"].present?
     config.action_mailer.delivery_method = :postmark

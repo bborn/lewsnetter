@@ -5,6 +5,7 @@ module Mcp
     module Campaigns
       class Create < Mcp::Tool::Base
         include Mcp::Tools::Serializers
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_create"
 
@@ -15,7 +16,9 @@ module Mcp
           at least one body source is required. Set plain_text_only: true to send a
           pure plain-text email: body_markdown is sent verbatim as the text body with
           no HTML part, template, or tracking. Raises ActiveRecord::RecordInvalid on
-          validation failure.
+          validation failure. A campaign needs a sender_address_id (see sender_addresses_list)
+          before it can be sent or scheduled.
+          warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
           type: "object",
@@ -48,7 +51,7 @@ module Mcp
             end
           end
           campaign = context.team.campaigns.create!(attrs)
-          {campaign: serialize_campaign(campaign)}
+          {campaign: serialize_campaign(campaign), warnings: template_warnings(campaign)}
         end
       end
     end

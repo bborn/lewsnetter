@@ -188,6 +188,7 @@ class UnsubscribeControllerTest < ActionDispatch::IntegrationTest
     campaign = create(
       :campaign,
       team: @team,
+      sender_address: create(:sender_address, team: @team),
       status: "draft",
       all_subscribers_confirmed: true,
       body_markdown: "Hi#{EMAIL_FOOTER}",

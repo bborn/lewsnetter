@@ -106,6 +106,8 @@ Edit:
 EDITOR=vim bin/rails credentials:edit
 ```
 
+The app also runs without this file: every value has an environment setting, listed in [`docs/self-hosting.md`](docs/self-hosting.md#running-without-the-credentials-file). `lib/service_settings.rb` reads the ones for system email and uploads.
+
 Expected shape:
 
 ```yaml
@@ -136,6 +138,7 @@ cloudflare:
     secret_access_key: ...
     bucket: ...
     endpoint: https://<acct>.r2.cloudflarestorage.com
+    email_media_bucket: ...   # optional, lewsnetter-email-media if left out
 ```
 
 Per-team SES creds are stored in `Team::SesConfiguration` (Rails 7 `encrypts`), not in `credentials.yml.enc`.

@@ -38,14 +38,14 @@
       </div>
       <div class="px-6 py-5 md:border-r border-zinc-200 dark:border-zinc-800 border-t md:border-t-0">
         <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Last sent</div>
-        <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight truncate">
+        <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
           <% if last_sent %>
-            <%= last_sent.sent_at.strftime("%b %-d, %-l:%M %p") %>
+            <%= last_sent.sent_at.strftime("%b %-d,") %> <span class="whitespace-nowrap"><%= last_sent.sent_at.strftime("%-l:%M %p") %></span>
           <% else %>
             <span class="text-zinc-400 dark:text-zinc-500">No sends yet</span>
           <% end %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 truncate">
+        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 <%= "truncate" if last_sent %>">
           <% if last_sent %>
             <%= truncate(last_sent.display_subject.presence || "—", length: 40) %>
           <% else %>
@@ -55,14 +55,14 @@
       </div>
       <div class="px-6 py-5 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
         <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-2">Next scheduled</div>
-        <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight truncate">
+        <div class="font-sans text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">
           <% if next_scheduled %>
-            <%= next_scheduled.scheduled_for.strftime("%b %-d, %-l:%M %p") %>
+            <%= next_scheduled.scheduled_for.strftime("%b %-d,") %> <span class="whitespace-nowrap"><%= next_scheduled.scheduled_for.strftime("%-l:%M %p") %></span>
           <% else %>
             <span class="text-zinc-400 dark:text-zinc-500">Nothing scheduled</span>
           <% end %>
         </div>
-        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 truncate">
+        <div class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mt-2 <%= "truncate" if next_scheduled %>">
           <% if next_scheduled %>
             <%= truncate(next_scheduled.display_subject.presence || "—", length: 40) %>
           <% else %>
@@ -79,26 +79,28 @@
         <%= link_to "View all", [:account, team, :campaigns], class: "font-mono text-[11px] uppercase tracking-widest text-zinc-500 hover:text-primary-600 dark:text-zinc-400 dark:hover:text-primary-400" %>
       </div>
       <% if recent_campaigns.any? %>
-        <table class="w-full text-sm">
+        <%# On a phone the padding goes to the subject, and the date is on the
+            campaign's page. %>
+        <table class="w-full text-sm max-[480px]:[&_:is(th,td)]:px-1 max-[480px]:[&_:is(th,td):first-child]:pl-6 max-[480px]:[&_:is(th,td):nth-child(3)]:pr-3">
           <thead>
             <tr class="font-mono text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
               <th class="text-left font-medium px-6 py-3">Subject</th>
               <th class="text-left font-medium px-6 py-3">Status</th>
               <th class="text-left font-medium px-6 py-3 tabular-nums">Recipients</th>
-              <th class="text-left font-medium px-6 py-3">Date</th>
+              <th class="text-left font-medium px-6 py-3 max-[480px]:hidden">Date</th>
             </tr>
           </thead>
           <tbody>
             <% recent_campaigns.each do |c| %>
               <tr class="border-t border-zinc-200 dark:border-zinc-800">
                 <td class="px-6 py-4">
-                  <%= link_to (c.display_subject.presence || "(untitled)"), [:account, c], class: "text-zinc-900 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400 font-medium" %>
+                  <%= link_to (c.display_subject.presence || "(untitled)"), [:account, c], class: "record-link text-zinc-900 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400 font-medium" %>
                 </td>
                 <td class="px-6 py-4"><%= status_pill(c.status) %></td>
                 <td class="px-6 py-4 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
                   <%= c.recipient_count ? number_with_delimiter(c.recipient_count) : "—" %>
                 </td>
-                <td class="px-6 py-4 font-mono text-[13px] text-zinc-500 dark:text-zinc-400">
+                <td class="max-[480px]:hidden px-6 py-4 font-mono text-[13px] text-zinc-500 dark:text-zinc-400">
                   <% if c.sent_at %>
                     Sent <%= c.sent_at.strftime("%b %-d") %>
                   <% elsif c.scheduled_for %>

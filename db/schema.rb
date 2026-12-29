@@ -139,6 +139,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_020000) do
     t.boolean "all_subscribers_confirmed", default: false, null: false
     t.text "unscheduled_reason"
     t.json "body_blocks"
+    t.datetime "resume_at"
+    t.string "sending_job_id"
     t.index ["email_template_id"], name: "index_campaigns_on_email_template_id"
     t.index ["segment_id"], name: "index_campaigns_on_segment_id"
     t.index ["sender_address_id"], name: "index_campaigns_on_sender_address_id"
@@ -215,6 +217,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_020000) do
     t.text "last_clicked_url"
     t.string "bounce_type"
     t.integer "sequence_step_id"
+    t.string "failure_kind"
     t.index ["campaign_id", "status"], name: "index_deliveries_on_campaign_id_and_status"
     t.index ["campaign_id", "subscriber_id"], name: "index_deliveries_one_per_broadcast_subscriber", unique: true, where: "sequence_step_id IS NULL"
     t.index ["campaign_id"], name: "index_deliveries_on_campaign_id"

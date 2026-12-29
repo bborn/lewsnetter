@@ -325,8 +325,9 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
   test "send now records the confirmed audience the job re-checks" do
     segment = @team.segments.create!(name: "Some", definition: {"predicate" => "external_id = 'x'"})
-    segmented = @team.campaigns.create!(subject: "Seg", body_markdown: "Hi", status: "draft", segment: segment, all_subscribers_confirmed: true)
+    segmented = @team.campaigns.create!(subject: "Seg", plain_text_only: true, body_markdown: "Hi#{EMAIL_FOOTER}", status: "draft", segment: segment, all_subscribers_confirmed: true)
     @campaign.update_columns(all_subscribers_confirmed: false)
+    segmented.update!(sender_address: @sender)
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
     begin
@@ -643,7 +644,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     client.stub_responses(:send_email, message_id: "stub-preview-case")
     original = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
     begin
       {"LOWER@acme.example" => lower, "legacy@acme.example" => legacy, "Legacy@Acme.example" => legacy}.each do |typed, expected|
         post preview_as_account_campaign_url(@campaign), params: {preview_as: typed}
@@ -686,7 +687,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
     client.stub_responses(:send_email, message_id: "stub-preview-1")
     original = Ses::ClientFor.method(:call)
-    Ses::ClientFor.define_singleton_method(:call) { |_team| client }
+    Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
 
     begin
       assert_no_difference %w[Subscriber.count Delivery.count] do

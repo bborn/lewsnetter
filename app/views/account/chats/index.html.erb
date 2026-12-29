@@ -13,7 +13,7 @@
                 <div>
                   <%= link_to c.derived_title, [:account, c], class: "text-zinc-900 hover:text-orange-600 font-medium" %>
                   <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono mt-1">
-                    CHAT · #<%= c.id %> · <%= c.messages.size %> MESSAGES · <%= c.updated_at.strftime("%Y-%m-%d") %>
+                    Chat · #<%= c.id %> · <%= c.messages.size %> messages · <%= c.updated_at.strftime("%Y-%m-%d") %>
                   </div>
                 </div>
                 <%= button_to "Delete", [:account, c],
@@ -25,7 +25,7 @@
           </ul>
         <% else %>
           <div class="py-8 text-center text-zinc-500">
-            <div class="text-[10px] uppercase tracking-wider font-mono mb-2">NO CHATS YET</div>
+            <div class="text-[10px] uppercase tracking-wider font-mono mb-2">No chats yet</div>
             <p class="text-sm">Start a new chat to get help drafting campaigns, building segments, and more.</p>
           </div>
         <% end %>

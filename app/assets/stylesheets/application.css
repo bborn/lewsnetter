@@ -66,6 +66,67 @@ html.dark a:hover,
   color: var(--primary-400);
 }
 
+/* ============================================================
+   Brand variables
+   ============================================================
+   postcss-brand-tokens.js wraps every colour and font below, and every
+   Tailwind class, in a --brand-* variable. An install sets them in its
+   BRAND_STYLESHEET (docs/self-hosting.md lists them). None is set here, and
+   each rule in this block does nothing until one is. */
+
+/* The --brand-scope-* variables let one element pick its own text colour. */
+.menu-item {
+  --brand-scope-text: var(--brand-menu);
+  --brand-scope-muted: var(--brand-menu);
+}
+.menu-item:hover,
+.menu-item--active {
+  --brand-scope-text: var(--brand-menu-active);
+}
+.menu-item--active {
+  --brand-scope-fill: var(--brand-menu-active-wash);
+}
+th,
+.uppercase {
+  --brand-scope-muted: var(--brand-label);
+}
+/* The phone menu's close button is white, for the framework's orange panel. */
+#mobile-menu-backdrop {
+  --brand-scope-on-panel: var(--brand-text);
+}
+:where(.table th) {
+  color: var(--brand-label, inherit);
+}
+/* The step sees which hand-written rules are labels. For Tailwind's weight
+   classes it can't, so these are the ones on headings and labels, each with
+   its own weight as the fallback. Not written as .uppercase, because @apply
+   would copy them onto every button and badge. */
+:where(th, [class~="uppercase"])[class~="font-normal"] {
+  font-weight: var(--brand-label-weight, 400);
+}
+:where(th, [class~="uppercase"])[class~="font-medium"] {
+  font-weight: var(--brand-label-weight, 500);
+}
+:where(th, [class~="uppercase"])[class~="font-semibold"] {
+  font-weight: var(--brand-label-weight, 600);
+}
+:where([class~="uppercase"]:not(th, b, strong)) {
+  font-weight: var(--brand-label-weight, inherit);
+}
+/* The name of a record in a list, which is black, not orange, until an install
+   picks a link colour. */
+.record-link {
+  --brand-scope-text: var(--brand-link);
+}
+
+/* Links and buttons with no focus style of their own keep the browser's. */
+:root {
+  --brand-scope-outline: 2px solid var(--brand-focus);
+}
+:where(a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible) {
+  outline: var(--brand-scope-outline, revert);
+}
+
 /* EasyMDE floats preview / side-by-side / fullscreen / guide buttons to the
    right by default. In our toolbar that produces an awkward orphaned button
    off to the right when only one float-right button fits on the first row.
@@ -80,15 +141,159 @@ html.dark a:hover,
 
 /* EasyMDE's table toolbar button has class="fa fa-table no-disable", which
    collides with Tailwind's `.table { display: table }` utility — making the
-   <a> stretch like a <table> across the toolbar row. Force inline-block
-   layout so it sits next to the other icons. */
-.EasyMDEContainer .editor-toolbar a.table {
+   button stretch like a <table> across the toolbar row. Give it back
+   EasyMDE's own layout so it sits next to the other icons. */
+.EasyMDEContainer .editor-toolbar button.table {
   display: inline-block;
   width: auto;
   height: 30px;
   min-width: 30px;
   padding: 0 6px;
+  text-align: center;
   border-collapse: separate;
+}
+
+/* The Markdown box takes the card and text colours, where EasyMDE is black on
+   white in both schemes. They are set on our own wrapper and inherited, so the
+   box looks like the rest of the form. */
+.markdown-box {
+  color: rgb(24 24 27);  /* zinc-900 */
+  background-color: #fff;
+}
+.dark .markdown-box {
+  color: rgb(244 244 245);  /* zinc-100 */
+  background-color: rgb(24 24 27);  /* zinc-900 */
+  border-color: rgb(63 63 70);  /* zinc-700 */
+}
+.markdown-box .EasyMDEContainer,
+.markdown-box .EasyMDEContainer .CodeMirror,
+.markdown-box .editor-toolbar.fullscreen {
+  color: inherit;
+  background: inherit;
+}
+.dark .markdown-box .EasyMDEContainer,
+.dark .markdown-box .EasyMDEContainer .CodeMirror,
+.dark .markdown-box .editor-toolbar {
+  border-color: inherit;
+}
+.markdown-box .CodeMirror-cursor {
+  border-left-color: currentColor;
+}
+.dark .markdown-box .editor-toolbar button.active,
+.dark .markdown-box .editor-toolbar button:hover {
+  background: rgb(255 255 255 / 0.1);
+  border-color: transparent;
+}
+.dark .markdown-box .editor-toolbar i.separator {
+  border-left-color: rgb(255 255 255 / 0.2);
+  border-right-color: transparent;
+}
+/* White fades at the ends of the full screen toolbar. */
+.dark .markdown-box .editor-toolbar.fullscreen::before,
+.dark .markdown-box .editor-toolbar.fullscreen::after {
+  background: none;
+}
+.dark .markdown-box .CodeMirror .CodeMirror-selected,
+.dark .markdown-box .CodeMirror-line::selection,
+.dark .markdown-box .CodeMirror-line > span::selection,
+.dark .markdown-box .CodeMirror-line > span > span::selection {
+  background: rgb(255 255 255 / 0.15);
+}
+/* Markdown and HTML marks, at 4.5:1 or better on the box. */
+.markdown-box .cm-s-easymde .cm-link,
+.markdown-box .cm-s-easymde .cm-url,
+.markdown-box .cm-s-easymde .cm-quote {
+  color: #52525B;  /* zinc-600 */
+}
+.markdown-box .cm-s-easymde .cm-tag {
+  color: #047857;  /* emerald-700 */
+}
+.markdown-box .cm-s-easymde .cm-attribute {
+  color: #6D28D9;  /* violet-700 */
+}
+.dark .markdown-box .cm-s-easymde .cm-link,
+.dark .markdown-box .cm-s-easymde .cm-url,
+.dark .markdown-box .cm-s-easymde .cm-quote {
+  color: #A1A1AA;  /* zinc-400 */
+}
+.dark .markdown-box .cm-s-easymde .cm-tag {
+  color: #6EE7B7;  /* emerald-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-attribute {
+  color: #C4B5FD;  /* violet-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-string {
+  color: #93C5FD;  /* blue-300 */
+}
+.dark .markdown-box .cm-s-easymde .cm-comment {
+  background: rgb(255 255 255 / 0.08);
+}
+/* The toolbar's preview shows the email, so it is dark on white in dark mode
+   too. These are the prose class's own colours, repeated here so that nothing
+   that recolours the app reaches them. */
+.markdown-box .editor-preview {
+  --tw-prose-body: #374151;
+  --tw-prose-headings: #111827;
+  --tw-prose-links: #111827;
+  --tw-prose-bold: #111827;
+  --tw-prose-code: #111827;
+  --tw-prose-quotes: #111827;
+  --tw-prose-counters: #6B7280;
+  --tw-prose-captions: #6B7280;
+  --tw-prose-bullets: #D1D5DB;
+  --tw-prose-hr: #E5E7EB;
+  --tw-prose-quote-borders: #E5E7EB;
+  --tw-prose-th-borders: #D1D5DB;
+  --tw-prose-td-borders: #E5E7EB;
+}
+.markdown-box .editor-preview a {
+  color: var(--tw-prose-links);
+}
+
+/* Beside the menu button there is no room for a whole breadcrumb. Long names
+   end in an ellipsis, so the Search button always stays on the screen. */
+@media (max-width: 1023px) {
+  nav > .breadcrumb {
+    min-width: 0;
+    margin-right: 16px;
+  }
+  nav > .breadcrumb > li,
+  nav > .breadcrumb > li > div > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The pages above stay whole and the current page's name takes the cut. One
+     of them can be a campaign's own name, so a long one is cut as well. */
+  nav > .breadcrumb > li:not(:last-child) {
+    flex-shrink: 0;
+    max-width: 12rem;
+  }
+  nav > .search-palette-chip {
+    flex-shrink: 0;
+  }
+}
+/* On a phone only the page you are on shows. The pages above it are still
+   there for screen readers, and show while a keyboard is on them. */
+@media (max-width: 767px) {
+  nav > .breadcrumb > li:not(:last-child):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  nav > .breadcrumb > li:focus-within {
+    flex-shrink: 0;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child {
+    margin-left: 0 !important;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child svg {
+    display: none;
+  }
+  nav > .breadcrumb:not(:focus-within) > li:last-child svg + * {
+    margin-left: 0;
+  }
 }
 
 /* ✅ YOUR APPLICATION'S CSS */
@@ -417,6 +622,20 @@ html.dark a:hover,
     border-radius: 6px;
     min-width: 240px;
     line-height: 1.2;
+  }
+  @media (max-width: 480px) {
+    .campaign-show-hero__preview-as,
+    .campaign-show-hero__preview-as-form {
+      @apply flex w-full flex-col items-start;
+    }
+    .campaign-show-hero__preview-as-input-wrap,
+    .campaign-show-hero__preview-as-input {
+      @apply w-full;
+    }
+    /* On a line of its own it needs an edge to look like a button. */
+    .campaign-show-hero__preview-as-form .btn-editorial--ghost {
+      @apply border-zinc-300 dark:border-zinc-700;
+    }
   }
   .campaign-show-hero__preview-as-input::placeholder {
     @apply text-zinc-400 dark:text-zinc-500;
@@ -1230,7 +1449,9 @@ html.dark a:hover,
     display: block;
   }
   .dark .campaign-edit-section__body > div > div > label,
-  [data-theme="dark"] .campaign-edit-section__body > div > div > label {
+  .dark .campaign-edit-section__body > div > label.block,
+  [data-theme="dark"] .campaign-edit-section__body > div > div > label,
+  [data-theme="dark"] .campaign-edit-section__body > div > label.block {
     color: rgb(228 228 231) !important; /* zinc-200 */
   }
   /* Add spacing between stacked fields from the ejected partial. */
@@ -1242,15 +1463,19 @@ html.dark a:hover,
     text-transform: none !important;
     letter-spacing: 0 !important;
     font-size: 10px !important;
-    color: rgb(161 161 170) !important; /* zinc-400 */
+    color: rgb(113 113 122) !important; /* zinc-500 */
     font-family: 'Geist Mono', ui-monospace, monospace !important;
     font-weight: 400 !important;
   }
   /* Quiet the required asterisk — was bright red, smaller + zinc-500 reads as
      a hint, not a warning. */
   .campaign-edit-section__body label > span[aria-hidden="true"] {
-    color: rgb(161 161 170) !important; /* zinc-400 */
+    color: rgb(113 113 122) !important; /* zinc-500 */
     font-weight: 400 !important;
+  }
+  .dark .campaign-edit-section__body label > span.text-xs.font-normal,
+  .dark .campaign-edit-section__body label > span[aria-hidden="true"] {
+    color: rgb(161 161 170) !important; /* zinc-400 */
   }
   /* Help-text under the field — tighter sizing + zinc-500 to match our hint
      pattern. The ejected partial wraps it in <p class="mt-1.5 text-xs ..."> */
@@ -1313,6 +1538,11 @@ html.dark a:hover,
     border-radius: 6px;
     transition: border-color 100ms ease-out, box-shadow 100ms ease-out;
   }
+  /* The browser draws the calendar icon, in black unless told it's dark. */
+  .dark .campaign-edit-input[type="datetime-local"],
+  [data-theme="dark"] .campaign-edit-input[type="datetime-local"] {
+    color-scheme: dark;
+  }
   .campaign-edit-select {
     padding-right: 32px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2371717A' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
@@ -1374,6 +1604,16 @@ html.dark a:hover,
   .campaign-edit-disclosure__caution {
     @apply text-zinc-500 dark:text-zinc-400;
     font-weight: 400;
+  }
+  @media (max-width: 480px) {
+    /* The three columns are the arrow, "Advanced" and the title. The note goes
+       under them, in line with "Advanced". */
+    .campaign-edit-disclosure__summary {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      row-gap: 2px;
+    }
+    .campaign-edit-disclosure__caution { grid-column: 2 / -1; }
   }
   .campaign-edit-disclosure__body {
     @apply border-t border-zinc-200 dark:border-zinc-800;
@@ -1512,6 +1752,17 @@ html.dark a:hover,
   .dark .campaign-edit-actions,
   [data-theme="dark"] .campaign-edit-actions {
     background: linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.92) 28%, rgba(9,9,11,1) 100%);
+  }
+  /* The bar covers the bottom of the page. This makes the browser stop short of
+     it when it scrolls to a field. The bar is taller where its text and buttons
+     don't fit on one line. */
+  html:has(.campaign-edit-actions) {
+    scroll-padding-bottom: 120px;
+  }
+  @media (max-width: 1023px) {
+    html:has(.campaign-edit-actions) {
+      scroll-padding-bottom: 176px;
+    }
   }
   .campaign-edit-actions__inner {
     @apply flex items-center justify-between gap-4 flex-wrap;
