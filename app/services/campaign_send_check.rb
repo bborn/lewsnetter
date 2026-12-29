@@ -39,7 +39,8 @@ class CampaignSendCheck
   MAYBE_ONE_PERSON = [LimitedLiquid::TooMuchWork, CampaignRenderer::TooDeep, CampaignRenderer::TooLong,
     MjmlCompiler::TooLarge, EmailBlocks::Worker::TooSlow, NotRendered].freeze
   # How many more people to try when an email can't be built for the first one,
-  # and the seconds after which no new one is started.
+  # and the seconds after which no new one is started. The email is only held
+  # back when all of them were tried.
   MORE_PEOPLE = 3
   MORE_SECONDS = 10
   COMPILER_DOWN = "This email couldn't be prepared just now, so it wasn't sent. Try again in a few minutes."
@@ -216,7 +217,7 @@ class CampaignSendCheck
 
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     recipients.drop(1).all? do |person|
-      next true if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > MORE_SECONDS
+      next false if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > MORE_SECONDS
       problems_for(person)
       false
     rescue *MAYBE_ONE_PERSON
