@@ -162,7 +162,7 @@ LITESTREAM_REPLICA_SECRET_ACCESS_KEY=<r2-secret-key>
 
 You'll also need to point `config/deploy.yml`'s `env.clear.LITESTREAM_REPLICA_BUCKET` / `_ENDPOINT` / `_REGION` at your own bucket.
 
-This backs up the databases only. To keep uploaded files in R2 as well, set the five `UPLOADS_*` settings below, or add `cloudflare.r2_uploads.*` to your own encrypted credentials. Without either, uploads stay on the volume and you need to back them up yourself.
+This backs up the databases only. To keep uploaded files in R2 as well, set the five `UPLOADS_*` settings below, or add `cloudflare.r2_uploads` to your own encrypted credentials with `access_key_id`, `secret_access_key`, `bucket` and an `https://` `endpoint` (`email_media_bucket` is optional, `lewsnetter-email-media` if you leave it out). Without either, uploads stay on the volume and you need to back them up yourself.
 
 **Running more than one copy of the app?** Two copies that write to the same place in the same bucket overwrite each other's backups. Give each copy its own bucket, with a key that can only reach that bucket. If they have to share one, set `env.clear.LITESTREAM_REPLICA_PREFIX` to a different folder name for each copy (for example `staging`). Leave it unset on a copy that already has backups: after a change, the app looks for its backups in the new folder and the old ones stay where they were.
 
@@ -193,9 +193,11 @@ Every secret can come from an environment setting instead of `config/credentials
 
 Good to know:
 
-- **System email and uploads are each all or nothing.** Leave a whole group out and the app runs without it: uploads stay on the volume. Set part of a group and the app refuses to start and names what is missing. For system email the group is the key, the secret and `SUPPORT_EMAIL`. `SUPPORT_EMAIL` on its own is fine.
+- **System email and uploads are each all or nothing.** Leave a whole group out and the app runs without it: uploads stay on the volume. Set part of a group and the app refuses to start and names what is missing. The same goes for a half-filled group in the credentials file. For system email the group is the key, the secret and `SUPPORT_EMAIL`. `SUPPORT_EMAIL` on its own is fine.
 - **Settings win over the credentials file.** Once one setting in a group is there, nothing in that group comes from the file.
 - **Turn on uploads to R2 before people upload files, or copy the files first.** The app doesn't move them, and images in emails you already sent stop loading if their files aren't in the new bucket.
+- **Don't remove the `UPLOADS_*` settings later** unless you copy the files back first. Files already uploaded stay in the bucket, but the app can't reach them any more.
+- **If you had backups on and no upload keys before this version**, uploads that failed then may still be listed under the storage name `amazon`. Opening or deleting one now raises a `KeyError`; the files were never stored.
 
 For example, add this to `.kamal/secrets`:
 

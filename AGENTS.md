@@ -138,6 +138,7 @@ cloudflare:
     secret_access_key: ...
     bucket: ...
     endpoint: https://<acct>.r2.cloudflarestorage.com
+    email_media_bucket: ...   # optional, lewsnetter-email-media if left out
 ```
 
 Per-team SES creds are stored in `Team::SesConfiguration` (Rails 7 `encrypts`), not in `credentials.yml.enc`.

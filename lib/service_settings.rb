@@ -35,9 +35,8 @@ module ServiceSettings
     bucket: "UPLOADS_BUCKET",
     email_media_bucket: "UPLOADS_EMAIL_MEDIA_BUCKET"
   }.freeze
-  # Used only with keys from the credentials file, where they were always the
-  # defaults. With UPLOADS_ settings both buckets must be named.
-  DEFAULT_BUCKET = "lewsnetter-uploads"
+  # Used only with keys from the credentials file, when it doesn't name this
+  # bucket. The hosted app relies on it.
   DEFAULT_EMAIL_MEDIA_BUCKET = "lewsnetter-email-media"
 
   class << self
@@ -51,53 +50,45 @@ module ServiceSettings
         return {region: DEFAULT_SYSTEM_MAIL_REGION, **settings}
       end
 
-      saved = Rails.application.credentials.system_mail
-      return if saved.blank? || saved[:access_key_id].blank?
+      saved = from_credentials(:system_mail)
+      keys = %i[access_key_id secret_access_key]
+      refuse_partial_credentials!("System email", :system_mail, saved.slice(*keys), keys)
+      return if saved[:access_key_id].nil?
 
-      {
-        region: saved[:region] || DEFAULT_SYSTEM_MAIL_REGION,
-        access_key_id: saved[:access_key_id],
-        secret_access_key: saved[:secret_access_key]
-      }
+      {region: DEFAULT_SYSTEM_MAIL_REGION, **saved.slice(:region, *keys)}
     end
 
     # Nil when neither place has a key: uploads then stay on the local disk.
     def uploads
       if (settings = from_environment(UPLOADS))
         refuse_partial!("File uploads", missing_names(UPLOADS, settings))
-        unless http_url?(settings[:endpoint])
-          raise InvalidSetting, "UPLOADS_ENDPOINT must be a URL that starts with https://"
-        end
+        refuse_unless_https!("UPLOADS_ENDPOINT", settings[:endpoint])
         return settings
       end
 
-      saved = Rails.application.credentials.dig(:cloudflare, :r2_uploads)
-      return if saved.blank? || saved[:access_key_id].blank?
+      saved = from_credentials(:cloudflare, :r2_uploads).slice(*UPLOADS.keys)
+      return if saved.empty?
 
-      {
-        access_key_id: saved[:access_key_id],
-        secret_access_key: saved[:secret_access_key],
-        # The backups' account, never a built-in one: that would send a second
-        # install's files to the hosted app's account.
-        endpoint: saved[:endpoint].presence || setting("LITESTREAM_REPLICA_ENDPOINT"),
-        bucket: saved[:bucket] || DEFAULT_BUCKET,
-        email_media_bucket: DEFAULT_EMAIL_MEDIA_BUCKET
-      }
+      refuse_partial_credentials!("File uploads", "cloudflare.r2_uploads", saved, UPLOADS.keys - [:email_media_bucket])
+      refuse_unless_https!("cloudflare.r2_uploads.endpoint", saved[:endpoint])
+      {email_media_bucket: DEFAULT_EMAIL_MEDIA_BUCKET, **saved}
     end
 
     # Called when production boots.
     def validate!
       system_mail
-      return unless uploads && uploads[:endpoint].blank?
-
-      raise InvalidSetting, "File uploads have a key in the credentials file but no endpoint. " \
-        "Add cloudflare.r2_uploads.endpoint to the credentials file, or set LITESTREAM_REPLICA_ENDPOINT"
+      uploads
     end
 
     private
 
     def from_environment(names)
       names.transform_values { |name| setting(name) }.compact.presence
+    end
+
+    # The values saved in one part of the credentials file, without blank ones.
+    def from_credentials(*path)
+      Rails.application.credentials.dig(*path).to_h.symbolize_keys.compact_blank
     end
 
     def missing_names(names, settings)
@@ -110,16 +101,25 @@ module ServiceSettings
       raise InvalidSetting, "#{what} is only half set up. Missing: #{missing.join(", ")}"
     end
 
+    def refuse_partial_credentials!(what, path, saved, required)
+      return if saved.empty?
+
+      refuse_partial!("#{what} in the credentials file", (required - saved.keys).map { |key| "#{path}.#{key}" })
+    end
+
     # Kamal passes a secret left empty as "", which means not set.
     def setting(name)
       ENV[name].to_s.dup.force_encoding(Encoding::UTF_8).scrub("").strip.presence
     end
 
-    def http_url?(value)
+    def refuse_unless_https!(name, value)
       uri = URI.parse(value)
-      uri.is_a?(URI::HTTP) && uri.host.present?
+      return if uri.is_a?(URI::HTTPS) && uri.host.present?
+
+      raise InvalidSetting, "#{name} must be a URL that starts with https://"
     rescue URI::InvalidURIError
-      false
+      # Its message repeats the value, so don't keep it as the cause either.
+      raise InvalidSetting, "#{name} must be a URL that starts with https://", cause: nil
     end
   end
 end

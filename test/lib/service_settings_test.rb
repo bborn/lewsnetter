@@ -42,7 +42,7 @@ class ServiceSettingsTest < ActiveSupport::TestCase
   teardown do
     KEYS.each { |key| ENV[key] = @original[key] }
     Rails.application.credentials = @credentials
-    FileUtils.rm_rf(@credentials_dir) if @credentials_dir
+    @credentials_dirs&.each { |dir| FileUtils.rm_rf(dir) }
   end
 
   test "with nothing set there is no account for email or uploads" do
@@ -101,12 +101,14 @@ class ServiceSettingsTest < ActiveSupport::TestCase
     assert_nil ServiceSettings.uploads
   end
 
-  test "an endpoint that isn't a URL is refused without repeating it" do
-    ["s3cret.example", "s3cret not a url", "ftp://s3cret.example"].each do |endpoint|
+  test "an endpoint that isn't an https URL is refused without repeating it" do
+    ["s3cret.example", "s3cret not a url", "ftp://s3cret.example", "http://s3cret.example", "https://"].each do |endpoint|
+      KEYS.each { |key| ENV.delete(key) }
+      credentials(cloudflare: {r2_uploads: SAVED[:cloudflare][:r2_uploads].merge(endpoint: endpoint)})
+      assert_endpoint_refused "cloudflare.r2_uploads.endpoint", endpoint
+
       ENV.update(UPLOADS.merge("UPLOADS_ENDPOINT" => endpoint))
-      error = assert_raises(ServiceSettings::InvalidSetting) { ServiceSettings.validate! }
-      assert_match(/UPLOADS_ENDPOINT/, error.message)
-      refute_match(/s3cret/, error.message)
+      assert_endpoint_refused "UPLOADS_ENDPOINT", endpoint
     end
   end
 
@@ -117,33 +119,71 @@ class ServiceSettingsTest < ActiveSupport::TestCase
     assert_nil ServiceSettings.uploads
   end
 
-  test "upload keys in credentials with no endpoint use the backups' endpoint or stop the boot" do
-    credentials(cloudflare: {r2_uploads: {access_key_id: "s3cret-key", secret_access_key: "s3cret"}})
-    error = assert_raises(ServiceSettings::InvalidSetting) { ServiceSettings.validate! }
-    assert_match(/cloudflare\.r2_uploads\.endpoint/, error.message)
-    refute_match(/s3cret/, error.message)
+  test "half-filled credentials are refused and the missing part is named" do
+    {system_mail: %i[access_key_id secret_access_key], r2_uploads: %i[access_key_id secret_access_key endpoint bucket]}.each do |group, required|
+      path = (group == :r2_uploads) ? "cloudflare.r2_uploads" : "system_mail"
+      # The backups' endpoint must not stand in for the uploads' one.
+      ENV["LITESTREAM_REPLICA_ENDPOINT"] = "https://backups.acme.example"
+      required.each do |key|
+        [required - [key], [key]].each do |present|
+          saved = present.index_with { |name| (name == :endpoint) ? "https://s3cret.example" : "s3cret" }
+          saved = saved.merge((required - present).index_with { "" })
+          credentials((group == :r2_uploads) ? {cloudflare: {r2_uploads: saved}} : {system_mail: saved})
 
-    ENV["LITESTREAM_REPLICA_ENDPOINT"] = "https://backups.acme.example"
+          error = assert_raises(ServiceSettings::InvalidSetting, "#{path} with #{present}") { ServiceSettings.validate! }
+          missing = (required - present).map { |name| "#{path}.#{name}" }.join(", ")
+          assert_match(/credentials file is only half set up\. Missing: #{Regexp.escape(missing)}\z/, error.message)
+          refute_match(/s3cret/, error.message)
+        end
+      end
+    end
+  end
+
+  test "an email media bucket in credentials needs the rest of the group" do
+    credentials(cloudflare: {r2_uploads: {email_media_bucket: "s3cret"}})
+    error = assert_raises(ServiceSettings::InvalidSetting) { ServiceSettings.validate! }
+    assert_match(/Missing: cloudflare\.r2_uploads\.access_key_id/, error.message)
+  end
+
+  test "credentials can name the email media bucket" do
+    credentials(cloudflare: {r2_uploads: SAVED[:cloudflare][:r2_uploads].merge(email_media_bucket: "saved-email-media")})
+    assert_equal "saved-email-media", ServiceSettings.uploads[:email_media_bucket]
+  end
+
+  test "a From address alone in credentials sets up no email account" do
+    credentials(system_mail: {from: "help@acme.example"})
     ServiceSettings.validate!
-    assert_equal "https://backups.acme.example", ServiceSettings.uploads[:endpoint]
-    assert_equal "lewsnetter-uploads", ServiceSettings.uploads[:bucket]
+    assert_nil ServiceSettings.system_mail
   end
 
   # These start the real app in production mode, side by side to save time.
-  test "production boots without the credentials file" do
+  test "production boots from settings or a credentials file, and stops when half set up" do
     boots = {
       settings: MAIL.merge(UPLOADS),
       backups_only: {"LITESTREAM_REPLICA_BUCKET" => "acme-backups"},
       half_mail: MAIL.except("SYSTEM_MAIL_SECRET_ACCESS_KEY"),
       half_uploads: UPLOADS.except("UPLOADS_BUCKET"),
-      saved_without_endpoint: {"CREDENTIALS_DIR" => saved_credentials(r2_uploads: {access_key_id: "s3cret-key", secret_access_key: "s3cret"})}
+      saved: {"CREDENTIALS_DIR" => saved_credentials(
+        system_mail: {access_key_id: "s3cret-mail-key", secret_access_key: "s3cret-mail-secret"},
+        cloudflare: {r2_uploads: {access_key_id: "s3cret-key", secret_access_key: "s3cret",
+                                  bucket: "saved-bucket", endpoint: "https://saved.example"}}
+      )},
+      saved_without_endpoint: {"CREDENTIALS_DIR" => saved_credentials(
+        cloudflare: {r2_uploads: {access_key_id: "s3cret-key", secret_access_key: "s3cret", bucket: "saved-bucket"}}
+      )}
     }.transform_values { |env| Thread.new { boot_production(env) } }.transform_values(&:value)
 
     result = boots[:settings].fetch(:result)
     assert_equal ["amazon", "ses_v2", "eu-west-1"], result.values_at("service", "mail", "region")
-    assert_equal ["acme-uploads", "https://storage.acme.example", true], result["uploads"]
-    assert_equal ["acme-email-media", "https://storage.acme.example", true], result["email_media"]
+    assert_equal ["acme-uploads", "https://storage.acme.example", AWKWARD_SECRET, true], result["uploads"]
+    assert_equal ["acme-email-media", "https://storage.acme.example", AWKWARD_SECRET, true], result["email_media"]
     refute_match(/s3cret/, boots[:settings][:log])
+
+    result = boots[:saved].fetch(:result)
+    assert_equal ["amazon", "ses_v2", "us-east-1"], result.values_at("service", "mail", "region")
+    assert_equal ["saved-bucket", "https://saved.example", "s3cret", true], result["uploads"]
+    assert_equal ["lewsnetter-email-media", "https://saved.example", "s3cret", true], result["email_media"]
+    refute_match(/s3cret/, boots[:saved][:log])
 
     result = boots[:backups_only].fetch(:result)
     assert_equal "local", result["service"]
@@ -158,11 +198,17 @@ class ServiceSettingsTest < ActiveSupport::TestCase
     end
 
     refute boots[:saved_without_endpoint][:ok]
-    assert_match(/Add cloudflare\.r2_uploads\.endpoint/, boots[:saved_without_endpoint][:log])
+    assert_match(/Missing: cloudflare\.r2_uploads\.endpoint \(/, boots[:saved_without_endpoint][:log])
     refute_match(/s3cret/, boots[:saved_without_endpoint][:log])
   end
 
   private
+
+  def assert_endpoint_refused(name, endpoint)
+    error = assert_raises(ServiceSettings::InvalidSetting, "#{name} #{endpoint}") { ServiceSettings.validate! }
+    assert_equal "#{name} must be a URL that starts with https://", error.message
+    assert_nil error.cause
+  end
 
   def credentials(hash)
     Rails.application.credentials = ActiveSupport::InheritableOptions.new(hash)
@@ -177,13 +223,14 @@ class ServiceSettingsTest < ActiveSupport::TestCase
   end
 
   # A made-up credentials file and its key, in a folder of their own.
-  def saved_credentials(cloudflare)
-    @credentials_dir = Dir.mktmpdir
-    File.write("#{@credentials_dir}/master.key", ActiveSupport::EncryptedFile.generate_key)
-    ActiveSupport::EncryptedConfiguration.new(config_path: "#{@credentials_dir}/credentials.yml.enc",
-      key_path: "#{@credentials_dir}/master.key", env_key: "NOT_SET", raise_if_missing_key: true)
-      .write({cloudflare: cloudflare}.deep_stringify_keys.to_yaml)
-    @credentials_dir
+  def saved_credentials(values)
+    dir = Dir.mktmpdir
+    (@credentials_dirs ||= []) << dir
+    File.write("#{dir}/master.key", ActiveSupport::EncryptedFile.generate_key)
+    ActiveSupport::EncryptedConfiguration.new(config_path: "#{dir}/credentials.yml.enc",
+      key_path: "#{dir}/master.key", env_key: "NOT_SET", raise_if_missing_key: true)
+      .write(values.deep_stringify_keys.to_yaml)
+    dir
   end
 
   # Without CREDENTIALS_DIR this points at a credentials file that isn't there,
@@ -197,7 +244,7 @@ class ServiceSettingsTest < ActiveSupport::TestCase
       describe = lambda do |service|
         next "Disk" unless service.respond_to?(:bucket)
         config = service.client.client.config
-        [service.bucket.name, config.endpoint.to_s, config.secret_access_key == ENV["UPLOADS_SECRET_ACCESS_KEY"]]
+        [service.bucket.name, config.endpoint.to_s, config.secret_access_key, config.force_path_style]
       end
       config = Rails.application.config
       puts "RESULT " + {
