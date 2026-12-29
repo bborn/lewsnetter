@@ -276,7 +276,7 @@ class Ses::PaceTest < ActionDispatch::IntegrationTest
     teams = [other_team, other_team(encrypted_access_key_id: "THIRD")]
     teams.each { Ses::Pace.refresh(it) }
     assert_equal ["444455556666:us-east-1"], teams.map { Ses::Pace.for(it).account_key }.uniq
-    assert_nil Ses::Pace.for(teams.first).max_per_second
+    assert_equal [nil, nil], Ses::Pace.for(teams.first).values_at(:max_per_second, :checked_at), "the next team may be allowed to ask"
   end
 
   test "a team without Amazon SES still has its steps handed out" do
