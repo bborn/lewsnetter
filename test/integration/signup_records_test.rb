@@ -71,14 +71,18 @@ class SignupRecordsTest < ActionDispatch::IntegrationTest
     post download_account_signup_form_url(@form)
     assert_response :not_found
 
-    @user.memberships.find_by(team: @team).update!(role_ids: [])
-    sign_out other
-    sign_in @user
+    @team.memberships.create!(user: other, user_email: other.email, role_ids: [])
+    # An error page forgets who is signed in.
+    sign_in other
     post download_account_signup_form_url(@form)
     assert_not_equal 200, response.status
     assert_not_equal "text/csv", response.media_type
+    assert_no_match "sign_in", response.location.to_s
+    sign_in other
     get account_subscriber_url(last_signup.subscriber)
-    assert_not_includes response.body, last_signup.ip if response.status == 200
+    assert_response :ok
+    assert_select "[data-signup]", 1
+    assert_not_includes response.body, last_signup.ip
   end
 
   test "a form nobody is on the list from has nothing to download" do
