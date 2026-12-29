@@ -282,6 +282,6 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "campaigns without blocks don't touch the block compiler" do
     template = @team.email_templates.create!(name: "T", mjml_body: "<mjml><mj-body>{{body}}</mj-body></mjml>")
     campaign = @team.campaigns.create!(subject: "Old", email_template: template, sender_address: @sender, body_markdown: "Hello {{first_name}}")
-    assert_empty compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
+    assert_equal ["mjml"], compiler_calls { assert_includes render(campaign).html, "Hello Alice" }
   end
 end

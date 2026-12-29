@@ -23,7 +23,7 @@
 #   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
 #     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
 #     subscriber.custom_attributes.
-#   - Compile MJML → HTML via mjml-rails.
+#   - Compile MJML → HTML with MjmlCompiler.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
 #   - Add the hidden preheader and build a plain-text alternative.
 #   - Add the team's saved postal address at the end of a marketing email that
@@ -186,8 +186,8 @@ class CampaignRenderer
     @render_html ||= if @campaign.body_blocks?
       neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
     else
-      raw_html = Mjml::Parser.new(nil, resolved_mjml).render
-      # mjml-rails swallows compile errors outside development and returns "".
+      raw_html = MjmlCompiler.compile(resolved_mjml)
+      # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
       html = Premailer.new(
         raw_html,
