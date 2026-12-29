@@ -1,12 +1,16 @@
 require "test_helper"
+require "support/accepted_pictures"
 
 class EmailBlocksTest < ActiveSupport::TestCase
+  include AcceptedPictures
+
   setup do
     @team = create(:team, name: "Northlight & Sons")
     @team.create_ses_configuration!(physical_postal_address: "118 Quay Street\nDuluth, MN 55802") unless @team.ses_configuration
     @sender = @team.sender_addresses.create!(email: "from@example.com", name: "Sender", verified: true, ses_status: "verified")
     @blocks = JSON.parse(file_fixture("email_blocks/shop.json").read)
     @campaign = @team.campaigns.create!(subject: "Bowls for {{ first_name | default: \"you\" }}", preheader: "Back on the shelf", sender_address: @sender, body_blocks: @blocks)
+    accept_pictures(@campaign)
     @subscriber = subscriber("alice@example.com", "Alice Smith")
   end
 
@@ -331,6 +335,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
       text_block('<p>Write href="" to { { start }} over</p>') => 'Write href="" to { { start }} over'
     }.each do |block, expected|
       @campaign.update!(body_blocks: with_blocks(block))
+      accept_pictures(@campaign)
       assert_includes render.html, expected
       assert_empty CampaignSendCheck.new(@campaign).problems, expected
     end

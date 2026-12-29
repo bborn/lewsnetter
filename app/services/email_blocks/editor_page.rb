@@ -30,6 +30,7 @@ module EmailBlocks
           upload: @routes.upload_asset_account_campaign_path(@campaign),
           people: @routes.editor_people_account_campaign_path(@campaign),
           email: @routes.editor_email_account_campaign_path(@campaign),
+          picture: @routes.editor_picture_account_campaign_path(@campaign),
           chat: @routes.editor_chat_account_campaign_path(@campaign),
           test: @routes.test_send_account_campaign_path(@campaign),
           variables: @routes.account_team_variables_path(@team, format: :json),
@@ -57,9 +58,13 @@ module EmailBlocks
         revision: Autosave.revision(campaign),
         subject: campaign.subject.to_s,
         preheader: campaign.preheader.to_s,
-        body_blocks: campaign.body_blocks
+        body_blocks: campaign.body_blocks,
+        pictures: pictures(campaign)
       }
     end
+
+    # The pictures in it the editor may load. It keeps a gray box for the rest.
+    def self.pictures(campaign) = EmailBlocks.pictures(campaign.body_blocks) - EmailBlocks.waiting_pictures(campaign)
 
     # Whether and when it goes out. Editing a scheduled email makes it a draft
     # again (Campaign), so each save answers with this too.

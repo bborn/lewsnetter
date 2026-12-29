@@ -43,12 +43,22 @@ module EmailBlocks
     end
 
     def compile(campaign)
-      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX)}
+      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX), waiting: waiting_pictures(campaign)}
       key = Digest::SHA256.hexdigest(request.to_json)
       known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
       raise Error, known.problems if known.is_a?(Error)
       known
     end
+
+    # Addresses of pictures in the email, and those a person hasn't said yes to
+    # yet. The compiler puts a gray box where a waiting one goes.
+    def pictures(doc)
+      found = []
+      each_block(doc) { |block| found << block.dig("props", "src") if block["type"] == "image" && block["props"].is_a?(Hash) }
+      found.grep(String).compact_blank.uniq
+    end
+
+    def waiting_pictures(campaign) = AcceptedPicture.waiting(campaign, pictures(campaign.body_blocks))
 
     # The team's brand kit, with its name and saved address.
     def brand_for(team)
@@ -128,9 +138,9 @@ module EmailBlocks
     end
 
     def each_block(doc, &block)
-      Array(doc["blocks"]).each do |b|
+      Array(doc["blocks"]).grep(Hash).each do |b|
         block.call(b)
-        Array(b["columns"]).flatten(1).each(&block)
+        Array(b["columns"]).flatten(1).grep(Hash).each(&block)
       end
     end
   end

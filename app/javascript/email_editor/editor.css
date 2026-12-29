@@ -114,6 +114,7 @@ h1,h2,p,ol,ul{margin:0}
 .dragging,.dragging *{cursor:grabbing!important;user-select:none}
 
 .crumb{display:flex;gap:8px;align-items:baseline;margin-bottom:16px;font-size:15px}.crumb strong{font-weight:600}.crumb .link::after{content:"/";margin-left:8px;color:var(--strong);display:inline-block}
+.waiting{background:var(--tint);border:1px solid #fed7aa;border-radius:6px;padding:10px 11px;margin:10px 0;font-size:13px;color:#7c2d12;line-height:1.45}.check span{overflow-wrap:anywhere}.waiting p{margin:0 0 6px}.waiting code{display:block;font-size:12px;overflow-wrap:anywhere;direction:ltr;unicode-bidi:bidi-override;color:#18181b;margin-bottom:10px}
 .phone-note{background:var(--tint);border:1px solid #fed7aa;border-radius:6px;padding:9px 11px;font-size:13px;color:#7c2d12;margin-bottom:14px;line-height:1.45}
 .field{margin-bottom:14px}.field>span:first-child{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:500;margin-bottom:5px}
 .field input:is([type=text]),.field select,.link-row input,.tag-row input,.pop .row input,.find{width:100%;border:1px solid var(--strong);border-radius:6px;padding:6px 9px;background:#fff;min-width:0}

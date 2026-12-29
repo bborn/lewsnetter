@@ -10,7 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_141943) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_180000) do
+  create_table "accepted_pictures", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.integer "campaign_id"
+    t.integer "user_id"
+    t.text "address", null: false
+    t.string "digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id"], name: "index_accepted_pictures_on_campaign_id"
+    t.index ["team_id", "digest"], name: "index_accepted_pictures_on_team_id_and_digest"
+    t.index ["user_id"], name: "index_accepted_pictures_on_user_id"
+  end
+
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -1007,6 +1020,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_141943) do
     t.index ["team_id"], name: "index_webhooks_outgoing_events_on_team_id"
   end
 
+  add_foreign_key "accepted_pictures", "campaigns", on_delete: :cascade
+  add_foreign_key "accepted_pictures", "teams"
+  add_foreign_key "accepted_pictures", "users", on_delete: :nullify
   add_foreign_key "account_onboarding_invitation_lists", "teams"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"

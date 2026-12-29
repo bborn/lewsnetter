@@ -4,13 +4,16 @@
 // through it.
 import {BLOCKS} from "../email_blocks/registry.js"
 import {find} from "../email_blocks/document.js"
-import {toHtml, brandFor} from "../email_blocks/compile.js"
+import {toHtml, brandFor, WAITING} from "../email_blocks/compile.js"
 import {roleHex} from "../email_blocks/brand.js"
 import {mountText, toEditor} from "./richtext.js"
 
 const picture = (label) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640"><rect width="100%" height="100%" fill="#e4e4e7"/><text x="600" y="330" text-anchor="middle" font-family="Helvetica,Arial" font-size="38" fill="#52525b">${label}</text></svg>`)}`
 const EMPTY = picture("Choose a picture")
 export const asset = (src) => src || EMPTY
+// A picture nobody said yes to yet. Its address goes along in the fragment,
+// which is never sent anywhere, until `waitingBox` shows it as text.
+const HOLD = `${WAITING}#`
 
 // Styles only the editor adds to the email while you work on it.
 const EDIT_CSS = `html{overflow:hidden}body{margin:0;-webkit-font-smoothing:antialiased;cursor:default}
@@ -19,6 +22,8 @@ const EDIT_CSS = `html{overflow:hidden}body{margin:0;-webkit-font-smoothing:anti
 .tx{cursor:text}.ProseMirror{outline:none;white-space:pre-wrap;word-break:break-word;caret-color:#ea580c}.ProseMirror p{margin:0 0 1em}.ProseMirror p:last-child{margin-bottom:0}
 .ProseMirror a,.tx a{color:inherit}.ProseMirror a{text-decoration:underline;color:var(--link)}.ProseMirror ul,.ProseMirror ol{margin:0 0 1em;padding-left:1.3em}.ProseMirror li p{margin:0}
 [contenteditable]:focus{outline:none}.empty-col{outline:1.5px dashed #a1a1aa;outline-offset:-6px}
+.lw-wait{box-sizing:border-box;padding:16px;background:#e4e4e7;color:#27272a;text-align:left;font:13px/1.45 Helvetica,Arial,sans-serif;white-space:normal}.lw-wait b{display:block;margin-bottom:4px}
+.lw-wait span{display:block;font:12px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;direction:ltr;unicode-bidi:bidi-override}.lw-wait button{margin:10px 8px 0 0;padding:6px 12px;border:1px solid #a1a1aa;border-radius:6px;background:#fff;color:#18181b;font:600 13px/1.3 Helvetica,Arial,sans-serif;cursor:pointer}.lw-wait button:focus-visible{outline:2px solid #ea580c;outline-offset:2px}
 body.noimg img{visibility:hidden}body.noimg td:has(>img),body.noimg td:has(>a>img){background:repeating-linear-gradient(45deg,#8883 0 6px,#8881 6px 12px);position:relative}
 body.noimg td[data-alt]::after{content:attr(data-alt);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:14px/1.4 Helvetica,Arial;padding:8px;color:#555}
 .ghosted{opacity:.35}`
@@ -66,7 +71,7 @@ export class Canvas {
     this.syncText()
     const turn = ++this.turn, {editor} = this, {dark, person, noImages} = editor.state
     const wrapTag = (value, name) => value ? `<span class="lw-tag">${value}</span>` : `<span class="lw-tag gap">${name.replace(/_/g, " ")} missing</span>`
-    const {html} = await toHtml(this.mjml, editor.doc, editor.brand, {preview: true, dark, asset, person: person.values, wrapTag})
+    const {html} = await toHtml(this.mjml, editor.doc, editor.brand, {preview: true, dark, asset: (src) => !src || editor.shows(src) ? asset(src) : HOLD + encodeURIComponent(src), person: person.values, wrapTag})
     if (turn !== this.turn || !this.frame.isConnected) return
     const open = this.textFor === editor.state.selected && this.text?.state, caret = open && {from: open.selection.from, to: open.selection.to, focus: this.text.isFocused}
     this.stopText()
@@ -84,10 +89,23 @@ export class Canvas {
       if (keep) { old.delete(source); return keep }
       const fresh = fd.importNode(n, true); fresh.lwSource = source
       fresh.querySelectorAll("a").forEach((a) => { a.tabIndex = -1 })
+      fresh.querySelectorAll("img").forEach((i) => { if (i.src.startsWith(HOLD)) this.waitingBox(i) })
       fresh.querySelectorAll("img").forEach((i) => { i.closest("td").dataset.alt = i.alt || "No alt text"; i.addEventListener("load", () => { this.fit(); editor.moved() }) })
       return fresh
     }))
     this.fit(); this.startText(caret); editor.moved()
+  }
+
+  // The gray box in place of a picture that is waiting: its whole address, as
+  // text, and the two things a person can do.
+  waitingBox(img) {
+    const src = decodeURIComponent(img.src.slice(HOLD.length)), fd = this.doc, {editor} = this, id = this.blockAt(img)
+    const box = fd.createElement("div"), part = (tag, textContent) => { const el = Object.assign(fd.createElement(tag), {textContent}); box.append(el); return el }
+    box.className = "lw-wait"
+    part("b", "This picture is waiting for you"); part("span", src)
+    for (const [label, act] of [["Use it", () => editor.accept(src)], ["Remove", () => editor.removePicture(id)]])
+      Object.assign(part("button", label), {type: "button", onclick: (e) => { e.preventDefault(); act() }})
+    ;(img.closest("a") || img).replaceWith(box)
   }
 
   startText(caret = null) {

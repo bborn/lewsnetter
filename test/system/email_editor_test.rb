@@ -1,13 +1,17 @@
 require "application_system_test_case"
+require "support/accepted_pictures"
 
 # The block email editor in a real browser.
 class EmailEditorTest < ApplicationSystemTestCase
+  include AcceptedPictures
+
   setup do
     @user = FactoryBot.create(:onboarded_user)
     @team = @user.current_team
     @team.update!(email_builder_enabled: true)
     @team.subscribers.create!(email: "ada@example.com", name: "Ada Lovelace", external_id: "a1", subscribed: true, custom_attributes: {"plan" => "Pro"})
     @campaign = @team.campaigns.create!(subject: "The blue bowls are back", body_blocks: JSON.parse(file_fixture("email_blocks/shop.json").read))
+    accept_pictures(@campaign)
     login_as(@user, scope: :user)
     Capybara.enable_aria_label = true
   end
@@ -168,6 +172,79 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal image.public_url, saved.body_blocks["blocks"].find { |b| b["type"] == "image" }["props"]["src"]
     assert_equal ["https://example.com/shelf", "See the shelf"], @campaign.body_blocks["blocks"].find { |b| b["type"] == "button" }["props"].values_at("href", "text")
     assert_empty errors_in_page
+  end
+
+  # What an agent does over MCP, in another place than this page.
+  def agent_edits(*ops)
+    campaign = Campaign.find(@campaign.id)
+    context = Mcp::Tool::Context.new(user: @user, team: Team.find(@team.id))
+    Mcp::Tools::Emails::Edit.new.invoke(arguments: {"id" => campaign.id, "revision" => EmailBlocks::Autosave.revision(campaign), "ops" => ops.map(&:deep_stringify_keys)}, context: context)
+  end
+
+  def loaded = page.evaluate_script("performance.getEntriesByType('resource').map((r) => r.name)") + js("F.defaultView.performance.getEntriesByType('resource').map((r) => r.name)")
+
+  def waiting_boxes = js("[...F.querySelectorAll('.lw-wait span')].map((s) => s.textContent)")
+
+  def press_in_box(label, nth = 0) = js("([...F.querySelectorAll('.lw-wait')][arguments[0]].querySelectorAll('button')[arguments[1]].click(), 1)", nth, {"Use it" => 0, "Remove" => 1}[label])
+
+  test "a picture an agent put in shows its address and loads nothing until someone presses Use it" do
+    plain, tagged = "https://outside.example/a.jpg?who=ada%40example.com", "https://outside.example/{{ first_name }}.jpg"
+    agent_edits({op: "insert", index: 0, block: {id: "one", type: "image", props: {src: plain, alt: "One", href: "https://example.com"}}},
+      {op: "insert", index: 1, block: {id: "two", type: "image", props: {src: tagged, alt: "Two"}}})
+    open_editor
+    assert_equal [plain, tagged], waiting_boxes
+    assert_equal 2, js("E.stops").count { |stop| stop["title"] == "A picture is waiting for a person" }
+
+    # A person's own saves, a copy and undo and redo don't say yes for them.
+    click_block(block("heading"), "h1")
+    press(" today")
+    js("(E.select('two'), E.duplicate(), 1)")
+    saved
+    3.times { js("(E.step('undo'), 1)") }
+    3.times { js("(E.step('redo'), 1)") }
+    saved
+    assert_equal [plain, tagged, tagged], wait_until { waiting_boxes if waiting_boxes.size == 3 }
+    assert_equal [plain, tagged], EmailBlocks.waiting_pictures(@campaign)
+    assert_empty loaded.grep(/outside\.example/)
+
+    press_in_box("Use it")
+    wait_until { waiting_boxes == [tagged, tagged] }
+    wait_until { AcceptedPicture.exists?(team: @team, address: plain, user: @user, campaign: nil) }
+    wait_until { js("[...F.images].some((i) => i.src === arguments[0])", plain) }
+
+    2.times { |i| press_in_box("Remove") && wait_until { waiting_boxes.size == 1 - i } }
+    assert_empty EmailBlocks.waiting_pictures(saved)
+    refute_includes @campaign.body_blocks.to_s, tagged
+    visit current_path
+    wait_until { js("!!E.canvas.host") && js("[...F.images].some((i) => i.src === arguments[0])", plain) }
+    assert_empty waiting_boxes
+    assert_empty errors_in_page
+  end
+
+  test "a picture an agent adds while the editor is open waits too, and the settings have the same choice" do
+    open_editor
+    agent_edits({op: "insert", index: 0, block: {id: "one", type: "image", props: {src: "https://outside.example/a.jpg", alt: "One"}}})
+    # The next save finds the agent's version and works it in.
+    fill_in "Subject", with: "Changed"
+    wait_until { waiting_boxes == ["https://outside.example/a.jpg"] }
+    saved
+    assert_empty loaded.grep(/outside\.example/)
+    js("(E.select('one'), 1)")
+    within(".right .waiting") { click_on "Use it" }
+    wait_until { waiting_boxes.empty? }
+    assert_no_selector ".waiting"
+    wait_until { EmailBlocks.waiting_pictures(@campaign.reload).empty? }
+    assert_empty errors_in_page
+  end
+
+  test "an address someone puts in themselves is one they said yes to" do
+    open_editor
+    js("(E.select(arguments[0]), 1)", block("image"))
+    fill_in "Picture address", with: "https://mine.example/{{ first_name }}.jpg\n"
+    wait_until { js("[...F.images].some((i) => i.src === 'https://mine.example/Ada.jpg')") }
+    assert_empty waiting_boxes
+    assert_empty EmailBlocks.waiting_pictures(saved)
+    assert_equal @campaign, AcceptedPicture.find_by!(address: "https://mine.example/{{ first_name }}.jpg").campaign
   end
 
   test "changing a scheduled email says that it is a draft again" do

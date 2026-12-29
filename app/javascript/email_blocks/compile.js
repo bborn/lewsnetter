@@ -121,6 +121,9 @@ function spaced(mjml, top, bottom) {
   return set(set(mjml, last, lastTop, bottom), tags[0], top, 0)
 }
 
+// Where a picture nobody said yes to yet would go. Its address is not in the email.
+export const WAITING = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640"><rect width="100%" height="100%" fill="#e4e4e7"/></svg>')}`
+
 export const toHtml = async (mjml2html, doc, brand, opts = {}) => {
   // MJML's own list of fonts all come from Google, so it gets an empty one.
   const {html, errors} = await mjml2html(compile(doc, brand, opts), {fonts: {}, validationLevel: "soft", keepComments: true})

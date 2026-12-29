@@ -6,7 +6,8 @@ import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {clean, plain, TAG} from "./markup.js"
 
-export function check(doc, baseBrand, html = "") {
+// `waiting` are addresses of pictures a person has not said yes to yet.
+export function check(doc, baseBrand, html = "", {waiting = []} = {}) {
   const brand = brandFor(baseBrand, doc), out = []
   const add = (level, id, title, detail, more) => out.push({level, id, title, detail, ...more})
   let footer = false, bg = "paper"
@@ -17,7 +18,8 @@ export function check(doc, baseBrand, html = "") {
     if (b.type === "footer") footer = true
     if (b.type === "image") {
       if (!b.props.src) add("stop", b.id, "Image block is empty", "Pick an image or delete the block.")
-      else if (!b.props.alt?.trim()) add("fix", b.id, "Image has no alt text", "Say what is in the picture for people who cannot see it.")
+      else if (waiting.includes(b.props.src)) add("stop", b.id, "A picture is waiting for a person", `Look at the address, then choose Use it or Remove in the editor: ${b.props.src}`)
+      if (b.props.src && !b.props.alt?.trim()) add("fix", b.id, "Image has no alt text", "Say what is in the picture for people who cannot see it.")
     }
     if (b.type === "logo") {
       if (b.props.show === "name" || !brand.logo) { if (!brand.name?.trim()) add("fix", b.id, "Your logo block is empty", "Add your name or a logo to your brand.") }

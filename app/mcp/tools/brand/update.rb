@@ -23,7 +23,7 @@ module Mcp
           minProperties: 1,
           properties: {
             name: {type: ["string", "null"], description: "Shown where there is no logo."},
-            logo_url: {type: ["string", "null"], description: "Address of a picture, starting https://."},
+            logo_url: {type: ["string", "null"], description: "Address of a picture the team uploaded, or one a person already used in an email. A person adds any other logo on the Brand page."},
             logo_dark_url: {type: ["string", "null"], description: "A version for dark backgrounds."},
             logo_width: {type: ["integer", "null"], minimum: ::BrandKit::LOGO_WIDTHS.min, maximum: ::BrandKit::LOGO_WIDTHS.max},
             logo_tone: {type: ["string", "null"], enum: [*::BrandKit::TONES, nil], description: "Whether the logo itself is dark or light."},
@@ -39,6 +39,7 @@ module Mcp
           # Read again, so a kit saved a moment ago isn't put back.
           kit = ::BrandKit.find_by(team: context.team) || ::BrandKit.new(team_id: context.team.id)
           kit.assign_attributes(arguments.slice(*WORDS))
+          refuse_new_logos(kit)
           look = arguments.except(*WORDS)
           within_size("look", look)
           kit.look = by_the_rules { EmailBlocks::Agent.restyle(kit.look, look.deep_stringify_keys) } if look.any?
@@ -52,6 +53,14 @@ module Mcp
         end
 
         private
+
+        # The logo loads for everyone who opens an email, so a person picks it.
+        def refuse_new_logos(kit)
+          return unless kit.valid?
+          logos = [kit.logo_url, kit.logo_dark_url].compact - [kit.logo_url_was, kit.logo_dark_url_was]
+          new = AcceptedPicture.waiting(::Campaign.new(team: ::Team.find(kit.team_id)), logos)
+          refuse(["A person has to add this logo on the Brand page: #{new.first}"]) if new.any?
+        end
 
         # "logo url to https://example.com/logo.png", "colors (primary to #112233)".
         # Every value in full: this is what the person says yes to.

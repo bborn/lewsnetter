@@ -3,7 +3,7 @@
 class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
-  before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :update]
+  before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :accept_picture, :update]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -61,13 +61,22 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     end
   end
 
+  # POST /account/campaigns/:id/editor/picture (JSON)
+  #
+  # Someone pressed Use it on a picture that was waiting, or put one in the
+  # email themselves. The only way an address from outside is accepted.
+  def accept_picture
+    picture = AcceptedPicture.accept(@campaign, params[:address].to_s, user: current_user)
+    head(picture.persisted? ? :no_content : :unprocessable_entity)
+  end
+
   # PATCH /account/campaigns/:id/editor (JSON)
   def update
     result = EmailBlocks::Autosave.new(@campaign, whodunnit: user_for_paper_trail).save(content, revision: params[:revision].to_s)
 
     case result.state
     when :saved
-      render json: {revision: EmailBlocks::Autosave.revision(@campaign), **EmailBlocks::EditorPage.plan(@campaign)}
+      render json: {revision: EmailBlocks::Autosave.revision(@campaign), pictures: EmailBlocks::EditorPage.pictures(@campaign), **EmailBlocks::EditorPage.plan(@campaign)}
     when :conflict
       render json: {email: EmailBlocks::EditorPage.email(@campaign), **changed_since(params[:revision]), editable: @campaign.content_editable?, **EmailBlocks::EditorPage.plan(@campaign)}, status: :conflict
     else

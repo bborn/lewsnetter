@@ -31,6 +31,7 @@ export class Editor {
     this.brand = kitFrom(page.brand)
     this.history = new History(opened(page.email))
     this.listeners = new Set()
+    this.pictures = new Set(); this.accepting = Promise.resolve(); this.allow(page.email.pictures)
     const small = matchMedia(SMALL)
     this.state = {
       selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
@@ -41,7 +42,7 @@ export class Editor {
     this.autosave = new Autosave({
       url: page.urls.save, token: csrf(), revision: page.email.revision,
       content: () => saveable(this.doc), takeIn: (newer) => this.takeIn(newer),
-      onReply: (reply) => this.planned(reply),
+      onReply: (reply) => { this.allow(reply.pictures || reply.email?.pictures); this.planned(reply) },
       onStatus: (status, detail) => this.update({save: {status, ...detail}, conflict: status === "conflict" ? detail : null}),
       reloadToken: async () => { const reply = await fetch(location.href, {credentials: "same-origin"}); return reply.redirected ? null : csrf(new DOMParser().parseFromString(await reply.text(), "text/html")) }
     })
@@ -98,7 +99,7 @@ export class Editor {
   async measure() {
     const {doc} = this, {html} = await toHtml(this.mjml, doc, this.brand)
     if (tagsIn(doc).some((name) => !this.page.tags.includes(name))) this.details()
-    if (doc === this.doc) this.update({html, issues: check(doc, this.brand, html)})
+    if (doc === this.doc) this.update({html, issues: check(doc, this.brand, html, {waiting: this.waiting})})
   }
 
   // The page starts with only the details this email uses. The rest are fetched
@@ -153,7 +154,7 @@ export class Editor {
       this.autosave.dirty = true; this.autosave.say("conflict", {email, by})
     })
   }
-  saved() { return fetch(`${this.urls.email}?since=${this.autosave.revision}`, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
+  saved() { return fetch(`${this.urls.email}?since=${this.autosave.revision}`, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).then((reply) => { this.allow(reply?.email.pictures); return reply }).catch(() => null) }
   async refreshBrand() {
     const reply = await this.saved(); if (!reply) return
     this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
@@ -282,10 +283,31 @@ export class Editor {
       const reply = await fetch(this.urls.upload, {method: "POST", body, credentials: "same-origin", headers: {Accept: "application/json", "X-CSRF-Token": this.autosave.token}}).catch(() => null)
       const answer = await reply?.json().catch(() => null)
       if (!reply?.ok || !answer?.url) throw new Error(answer?.error || "That didn’t upload. Check your connection and try again.")
+      this.allow([answer.url])
       this.update({images: [{url: answer.url, name: answer.name}, ...this.state.images]})
       return answer.url
     } finally { this.update({uploading: this.state.uploading - 1}) }
   }
+
+  // Only pictures known to be fine are loaded. The server says which of those in
+  // the saved email are; the rest wait for someone here to say yes.
+  allow(addresses = []) { for (const address of addresses) this.pictures.add(address) }
+  shows(src) { return this.pictures.has(src) || src === this.brand.logo?.src || src === this.brand.logo?.dark }
+  get waiting() { return [...walk(this.doc.blocks)].map(({block}) => block.type === "image" && block.props.src).filter((src) => src && !this.shows(src)) }
+
+  // Someone here pressed Use it, or put this picture in themselves.
+  accept(address) {
+    const had = this.shows(address)
+    this.allow([address]); this.canvas.draw(); this.measure()
+    const asked = fetch(this.urls.picture, {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": this.autosave.token}, body: JSON.stringify({address})}).then((r) => r.ok, () => false)
+    this.accepting = Promise.all([this.accepting, asked])
+    return asked.then((ok) => {
+      if (ok || had) return
+      this.pictures.delete(address); this.canvas.draw(); this.measure()
+      this.say("That didn’t save, so the picture is still waiting. Check your connection and try again.")
+    })
+  }
+  removePicture(id) { this.select(id); this.remove() }
 
   // Pictures dragged from the computer onto the email.
   fileDrag(e) {
@@ -334,16 +356,17 @@ export class Editor {
   // The other version replaces this one as a normal change, so undo brings
   // this one back.
   takeTheirs() {
-    const {email} = this.state.conflict
+    const {email} = this.state.conflict; this.allow(email.pictures)
     this.canvas.stopText(); this.history.seal(); this.history.commit([{op: "replace", doc: opened(email)}], {label: "Loaded the newer version"})
     this.autosave.resolve(email.revision); this.changed()
   }
   keepMine() { this.autosave.resolve(this.state.conflict.email.revision) }
 
-  async leave(url) { await this.autosave.flush(); location.href = url }
+  async leave(url) { await Promise.all([this.autosave.flush(), this.accepting]); location.href = url }
 
   async sendTest() {
     if (!await this.autosave.flush()) throw new Error("The latest changes aren’t saved yet, so no test was sent.")
+    await this.accepting
     const reply = await fetch(this.urls.test, {method: "POST", credentials: "same-origin", headers: {Accept: "application/json", "X-CSRF-Token": this.autosave.token}}).catch(() => null)
     const answer = await reply?.json().catch(() => null)
     if (!reply?.ok) throw new Error(answer?.message || "The test didn’t go out. Try again in a minute.")

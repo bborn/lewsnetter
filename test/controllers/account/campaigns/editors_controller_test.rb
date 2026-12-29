@@ -44,13 +44,14 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
       people: -> { get editor_people_account_campaign_url(campaign) },
       email: -> { get editor_email_account_campaign_url(campaign) },
       chat: -> { get editor_chat_account_campaign_url(campaign) },
+      accept_picture: -> { post editor_picture_account_campaign_url(campaign), params: {address: "https://a.example/x.png"}, as: :json },
       start_chat: -> { post editor_chat_account_campaign_url(campaign) },
       save: -> { save(campaign, subject: "Taken over", preheader: "Taken over") },
       create: -> { post editor_account_team_campaigns_url(campaign.team) }
     }
     requests.each do |name, request|
       sign_in @user
-      assert_no_difference(["Campaign.count", "Chat.count", "PaperTrail::Version.count"], name) { request.call }
+      assert_no_difference(["Campaign.count", "Chat.count", "AcceptedPicture.count", "PaperTrail::Version.count"], name) { request.call }
       assert_equal answers.fetch(name), response.status, name
       assert_redirected_to account_teams_url if response.redirect?
       refute_includes response.body, campaign.subject, name
@@ -68,7 +69,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
   test "another team's email can't be opened or saved" do
     other = FactoryBot.create(:onboarded_user).current_team
     other.update!(email_builder_enabled: true)
-    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404}
+    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, accept_picture: 406, save: 406, create: 404}
   end
 
   test "someone who may only read campaigns can't open, save or create" do
@@ -77,7 +78,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     get account_campaign_url(@campaign)
     assert_response :ok
 
-    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302}
+    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, accept_picture: 406, save: 406, create: 302}
   end
 
   test "a new email opens in the editor without a subject" do
@@ -147,6 +148,39 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal "Second", body["email"]["subject"]
     assert_equal EmailBlocks::Autosave.revision(@campaign), body["email"]["revision"]
     assert_equal ["you", true], [body["by"], body["editable"]]
+  end
+
+  test "saves say which pictures the editor may load, and only a yes adds to them" do
+    picture = "https://images.example.com/bowls-blue.jpg"
+    get editor_account_campaign_url(@campaign)
+    assert_empty page_data["email"]["pictures"]
+
+    save(subject: "Changed")
+    assert_empty response.parsed_body["pictures"]
+
+    post editor_picture_account_campaign_url(@campaign), params: {address: picture}, as: :json
+    assert_response :no_content
+    save(subject: "Again")
+    assert_equal [picture], response.parsed_body["pictures"]
+    save(subject: "Late", revision: "old")
+    assert_equal [picture], response.parsed_body["email"]["pictures"]
+
+    ["", "javascript:alert(1)", "http://a.example/x.png"].each do |address|
+      post editor_picture_account_campaign_url(@campaign), params: {address: address}, as: :json
+      assert_response :unprocessable_entity
+    end
+    assert_equal 1, AcceptedPicture.count
+  end
+
+  test "a token for the tools can't say yes to a picture" do
+    sign_out @user
+    app = Platform::Application.create!(name: "Tools", team: @team, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", uid: SecureRandom.hex, secret: SecureRandom.hex)
+    token = Doorkeeper::AccessToken.create!(resource_owner_id: @user.id, application: app, scopes: "read write delete", token: SecureRandom.hex).token
+    assert_no_difference "AcceptedPicture.count" do
+      post editor_picture_account_campaign_url(@campaign), params: {address: "https://a.example/x.png"}, headers: {"Authorization" => "Bearer #{token}"}, as: :json
+      post editor_picture_account_campaign_url(@campaign, access_token: token), params: {address: "https://a.example/x.png"}, as: :json
+    end
+    assert_response :unauthorized
   end
 
   test "changing a scheduled email makes it a draft, and the editor hears of it" do

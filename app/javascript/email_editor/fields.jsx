@@ -48,8 +48,10 @@ function ColorField({field, value, onSet, reset}) {
     <div className="swatches" role="group" aria-labelledby={id}>{roles.map(([role, label]) => <button key={role} type="button" className={role === "none" ? "none" : undefined} style={paint(role)} title={label} aria-label={label} aria-pressed={value === role || (!value && role === "none")} onClick={() => onSet(role === "none" ? null : role)} />)}</div></div>
 }
 
-function ImageField({field, value, onSet}) {
-  const editor = useEditor(), {images} = editor.state, picker = useRef(null), id = useId()
+function ImageField({block, field, value, onSet: save}) {
+  // Whatever someone puts in here themselves is a picture they said yes to.
+  const editor = useEditor(), onSet = (v) => { if (save(v) === false) return false; if (v) editor.accept(v) }
+  const {images} = editor.state, waiting = value && !editor.shows(value), picker = useRef(null), id = useId()
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState(null), [over, setOver] = useState(false)
   const take = async (file) => {
     if (!file) return
@@ -62,6 +64,8 @@ function ImageField({field, value, onSet}) {
       <span>{busy ? "One moment" : "or drop a picture here"}</span>
       <input ref={picker} type="file" accept="image/*" hidden aria-label="Upload a picture" onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
     </div>
+    {waiting && <div className="waiting"><p>This picture is waiting for you. Nothing loads it, and the email can’t be sent, until you choose.</p><code>{value}</code>
+      <div className="row"><button type="button" className="btn tiny primary" onClick={() => editor.accept(value)}>Use it</button><button type="button" className="btn tiny" onClick={() => editor.removePicture(block.id)}>Remove</button></div></div>}
     {problem && <p className="problem" role="alert">{problem}</p>}
     <DraftInput inputMode="url" placeholder="or paste an address, https://" aria-label="Picture address" value={value || ""} onApply={(v) => onSet(v.trim())} />
     {images.length > 0 && <div className="photos" role="group" aria-label="Pictures you have used">{images.map(({url, name}) =>
@@ -93,7 +97,7 @@ export function Control({block, group, name, field, everywhere = false}) {
     case "number": return <NumberField field={field} value={value} onSet={set} reset={reset} />
     case "toggle": return <ToggleField label={label} value={value} onSet={set} reset={reset} />
     case "color": return <ColorField field={field} value={value} onSet={set} reset={reset} />
-    case "image": return <ImageField field={field} value={value} onSet={set} />
+    case "image": return <ImageField block={block} field={field} value={value} onSet={set} />
     case "links": return <LinksField field={field} value={value} onSet={set} />
     case "seg": return <div className="field"><span><span id={id}>{label}</span>{reset}</span><Seg wide labelledBy={id} value={value} onPick={(v) => set(v)}
       options={field.options.map(([v, text]) => [v, text, name === "align" && <Svg><path d={ALIGN[v]} /></Svg>])} /></div>
