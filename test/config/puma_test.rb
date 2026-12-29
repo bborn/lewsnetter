@@ -29,10 +29,12 @@ class PumaTest < ActiveSupport::TestCase
     end
   end
 
-  test "only async gets more database connections than there are web threads" do
-    assert_equal 5, pool("RAILS_MAX_THREADS" => nil, "SOLID_QUEUE_IN_PUMA" => nil)
-    assert_equal 7, pool("RAILS_MAX_THREADS" => "7", "SOLID_QUEUE_IN_PUMA" => "1")
-    assert_equal 22, pool("RAILS_MAX_THREADS" => "7", "SOLID_QUEUE_IN_PUMA" => "async")
+  test "only async gets more database connections" do
+    assert_equal 10, pool("RAILS_MAX_THREADS" => nil, "SOLID_QUEUE_IN_PUMA" => nil)
+    assert_equal 10, pool("RAILS_MAX_THREADS" => "7", "SOLID_QUEUE_IN_PUMA" => "1")
+    assert_equal 12, pool("RAILS_MAX_THREADS" => "12", "SOLID_QUEUE_IN_PUMA" => "1")
+    assert_equal 30, pool("RAILS_MAX_THREADS" => nil, "SOLID_QUEUE_IN_PUMA" => "async")
+    assert_equal 32, pool("RAILS_MAX_THREADS" => "7", "SOLID_QUEUE_IN_PUMA" => "async")
   end
 
   private

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_050000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -708,6 +708,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_040000) do
     t.index ["trigger_segment_id"], name: "index_sequences_on_trigger_segment_id"
   end
 
+  create_table "ses_paces", force: :cascade do |t|
+    t.string "account_key", null: false
+    t.float "max_per_second"
+    t.float "next_slot_at", default: 0.0, null: false
+    t.float "slowed_to"
+    t.float "slowed_at"
+    t.integer "unanswered_in_a_row", default: 0, null: false
+    t.datetime "held_until"
+    t.string "hold_reason"
+    t.datetime "checked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_key"], name: "index_ses_paces_on_account_key", unique: true
+  end
+
   create_table "subscribers", force: :cascade do |t|
     t.integer "team_id", null: false
     t.string "external_id"
@@ -787,6 +802,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_040000) do
     t.datetime "last_test_sent_at"
     t.text "physical_postal_address"
     t.string "sns_delivery_topic_arn"
+    t.string "aws_account_id"
     t.index ["sns_bounce_topic_arn"], name: "index_team_ses_configurations_on_sns_bounce_topic_arn", where: "sns_bounce_topic_arn IS NOT NULL"
     t.index ["sns_complaint_topic_arn"], name: "index_team_ses_configurations_on_sns_complaint_topic_arn", where: "sns_complaint_topic_arn IS NOT NULL"
     t.index ["sns_delivery_topic_arn"], name: "index_team_ses_configurations_on_sns_delivery_topic_arn", where: "sns_delivery_topic_arn IS NOT NULL"

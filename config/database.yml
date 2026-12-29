@@ -9,9 +9,10 @@
 
 default: &default
   adapter: sqlite3
-  # With SOLID_QUEUE_IN_PUMA=async the job threads share these connections with
-  # the web threads.
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i + ((ENV["SOLID_QUEUE_IN_PUMA"] == "async") ? 15 : 0) %>
+  # A job worker needs its threads (config/queue.yml) and two more. With
+  # SOLID_QUEUE_IN_PUMA=async both workers and the web threads share one process
+  # and these connections. They are only opened when something uses them.
+  pool: <%= [ENV.fetch("RAILS_MAX_THREADS", 5).to_i + ((ENV["SOLID_QUEUE_IN_PUMA"] == "async") ? 25 : 0), 10].max %>
   timeout: 5000
 
 development:

@@ -61,7 +61,8 @@ module Mcp
           {
             enqueued: true,
             campaign_id: campaign.id,
-            status_after: "sending",
+            status_after: campaign.room_to_send? ? "sending" : "failed",
+            waiting_for_other_campaigns: !campaign.room_to_send?,
             remaining_count: remaining
           }
         end

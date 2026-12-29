@@ -34,6 +34,15 @@ module Ses
     # Nobody after this email would get theirs either.
     def account_wide? = %i[wait stop].include?(kind)
 
+    # Amazon turned the AWS account itself away, whoever sends through it. A
+    # wrong key or an unverified sender is one team's own.
+    def holds_account? = kind == :wait || (kind == :stop && (daily_limit? || code.match?(/SendingPaused|AccountSuspended/i)))
+
+    def too_fast? = kind == :wait && service_error?
+
+    # Amazon answered, whatever it said.
+    def service_error? = @error.is_a?(Aws::Errors::ServiceError)
+
     # What to tell the person whose send stopped.
     def reason
       return "Amazon SES couldn't be reached." if kind == :wait && !service_error?
@@ -71,8 +80,6 @@ module Ses
       named = @error.message.downcase[/region [^:]+:(.*)/m, 1].to_s.scan(/[^\s,;<>"]+@[^\s,;<>"]+/).map { it.chomp(".") }
       named.empty? || @from.nil? || named.include?(@from.downcase)
     end
-
-    def service_error? = @error.is_a?(Aws::Errors::ServiceError)
 
     # The library only fills in `code` for errors it has no class for.
     def code = @error.code.presence || @error.class.name.demodulize

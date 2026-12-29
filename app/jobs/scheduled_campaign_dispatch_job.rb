@@ -29,20 +29,21 @@ class ScheduledCampaignDispatchJob < ApplicationJob
     "every subscribed contact, so it wasn't sent. Add a segment, or schedule it again for all subscribers."
 
   def perform(now: Time.current)
-    Campaign.due_for_sending(now).order(:scheduled_for).each do |campaign|
-      if campaign.audience_confirmed?
-        SendCampaignJob.perform_later(campaign.id, from_scheduler: true)
-      else
-        unschedule(campaign)
-      end
-    end
-
+    # Half-sent ones first: they'd wait behind every new campaign otherwise.
     Campaign.due_to_resume(now).order(:resume_at).each do |campaign|
       SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
     end
 
     Campaign.where(status: "sending").select(&:abandoned?).each do |campaign|
       SendCampaignJob.perform_later(campaign.id, resume: true, from_scheduler: true)
+    end
+
+    Campaign.due_for_sending(now).order(:scheduled_for).each do |campaign|
+      if campaign.audience_confirmed?
+        SendCampaignJob.perform_later(campaign.id, from_scheduler: true)
+      else
+        unschedule(campaign)
+      end
     end
 
     recently_sent = Campaign.sent.where(sent_at: (now - 1.day)..(now - LEFT_BEHIND_AFTER)).select(:id)
@@ -56,7 +57,7 @@ class ScheduledCampaignDispatchJob < ApplicationJob
     campaign.with_lock do
       next unless campaign.scheduled? && !campaign.audience_confirmed?
 
-      campaign.update!(status: "draft", scheduled_for: nil, unscheduled_reason: UNCONFIRMED_REASON)
+      campaign.unschedule!(UNCONFIRMED_REASON)
     end
     Rails.logger.warn("[ScheduledCampaignDispatchJob] Campaign #{campaign.id} had no segment and no all-subscribers confirmation; moved back to draft.")
   rescue ActiveRecord::RecordInvalid => e

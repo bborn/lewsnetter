@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :cancel_resume, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -180,6 +180,17 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
     else
       redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+    end
+  end
+
+  # POST /account/campaigns/:id/unschedule
+  #
+  # Back to draft, for a campaign that hasn't started yet.
+  def unschedule
+    if @campaign.unschedule!
+      redirect_to [:account, @campaign], notice: "This campaign is a draft again. It won't go out until you send or schedule it."
+    else
+      redirect_to [:account, @campaign], alert: "This campaign isn't waiting to go out, so there was nothing to cancel."
     end
   end
 

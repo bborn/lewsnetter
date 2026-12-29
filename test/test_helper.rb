@@ -17,6 +17,9 @@ ENV["BILLING_EXEMPT_EMAILS"] ||= "@example.com"
 require_relative "../config/environment"
 require "rails/test_help"
 
+# Ses::ClientFor.account_id_for asks AWS whose keys these are.
+Aws.config[:sts] = {stub_responses: true}
+
 # Set the default language we test in to English.
 I18n.default_locale = :en
 
