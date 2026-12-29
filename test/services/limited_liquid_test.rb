@@ -16,6 +16,26 @@ class LimitedLiquidTest < ActiveSupport::TestCase
     assert_raises(LimitedLiquid::TooMuchWork) { render("{% for i in (1..n) %}{{ i }}{% endfor %}", {"n" => 200_000}) }
   end
 
+  test "work that would hold up a worker stops quickly" do
+    text = {"s" => "x" * 100_000}
+    [
+      ["{% for i in (1..n) %}{% endfor %}", {"n" => 3_000_000}],
+      ["{% for i in (1..n) %}{% endfor %}", {"n" => "99999999999999"}],
+      ["{% for i in (1..99999999999999) limit: 3 %}{{ i }}{% endfor %}", {}],
+      ["{% tablerow i in (1..n) %}{% endtablerow %}", {"n" => 3_000_000}],
+      ["{% for i in (1..1000) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}", {}],
+      ["{% assign a = s | split: '' %}{% for i in a %}{% for j in a %}{% endfor %}{% endfor %}", {"s" => "x" * 90_000}],
+      ["{% assign a = 'xxxxxxxxxx' %}{% for i in (1..40) %}{% assign a = a | append: a %}{% endfor %}", {}],
+      ["{% assign n = 9 %}{% for i in (1..60) %}{% assign n = n | times: n %}{% endfor %}", {}],
+      ["{{ s | replace: 'x', s }}", text], ["{{ s | replace: '', s }}", text],
+      ["{{ s | split: '' | join: s }}", text], ["{{ (1..9999999) | join: '' }}", {}]
+    ].each do |source, variables|
+      started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+      assert_raises(LimitedLiquid::TooMuchWork, source) { render(source, variables) }
+      assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 3, source
+    end
+  end
+
   test "a subject that does too much work is shown as written" do
     subject = "{% for i in (1..9999999) %}{% endfor %}Hi"
     assert_equal subject, Campaign.new(subject: subject).display_subject
