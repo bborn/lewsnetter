@@ -1,0 +1,7 @@
+Verify your email address
+
+Please confirm that <%= @user.email %> is your address for your <%= t("application.name") %> account:
+
+<%= @verification_url %>
+
+The link works once and expires in <%= @expires_in_words %>. If you didn't create this account or change its email, you can ignore this message.

@@ -54,7 +54,7 @@ $EDITOR config/deploy.yml                    # your server IP, hosts and image n
 bundle exec kamal setup                      # first deploy: sets up Docker, kamal-proxy, your app
 ```
 
-About 20 minutes later, your app is live. Visit `https://your-domain.com`, create your account, and send your first campaign. Instance admin access comes from `DEVELOPER_EMAILS`, not from signing up first; see [`docs/self-hosting.md`](docs/self-hosting.md).
+About 20 minutes later, your app is live. Visit `https://your-domain.com`, create your account, and send your first campaign. Instance admin access comes from `DEVELOPER_EMAILS`, and only after you verify that address, either from the emailed link or with `bin/rails "users:verify_email[you@example.com]"` on the server; see [`docs/self-hosting.md`](docs/self-hosting.md#verify-your-operator-email).
 
 Production reference: `config/deploy.yml` is heavily commented (Litestream replication to R2, per-tenant SES, Cloudflare proxy), and `.github/workflows/deploy.yml` documents the secret matrix.
 
@@ -65,7 +65,7 @@ bin/setup     # installs deps + creates dev DB
 bin/dev       # boots Puma, Solid Queue, esbuild --watch, Tailwind --watch
 ```
 
-Visit http://localhost:3000. To reach `/admin/avo`, set `DEVELOPER_EMAILS` to your account email.
+Visit http://localhost:3000. To reach `/admin/avo`, set `DEVELOPER_EMAILS` to your account email and verify it (open the link in the email letter_opener shows you, or run `bin/rails "users:verify_email[you@example.com]"`).
 
 ## Connect an MCP client
 
