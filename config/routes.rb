@@ -33,6 +33,10 @@ Rails.application.routes.draw do
   # Public pricing + product facts, and the files crawlers look for.
   get "/pricing", to: "public/pages#pricing", as: :pricing
   get "/facts", to: "public/pages#facts", as: :facts
+  # Marketing content: these answer 404 unless MARKETING_BASE_URL is set.
+  get "/guides", to: "public/guides#index", as: :guides
+  get "/guides/send-newsletter-from-claude", to: "public/guides#send_from_claude", as: :send_from_claude_guide
+  get "/data/newsletter-sending-cost", to: "public/guides#sending_cost", as: :sending_cost
   get "/robots.txt", to: "public/discovery#robots", format: false
   get "/sitemap.xml", to: "public/discovery#sitemap", format: false
   get "/llms.txt", to: "public/discovery#llms", format: false

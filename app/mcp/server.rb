@@ -194,7 +194,7 @@ module Mcp
     end
 
     def build
-      server = FastMcp::Server.new(name: "lewsnetter", version: "0.1.0", logger: Rails.logger)
+      server = FastMcp::Server.new(name: Brand.mcp_server_name, version: "0.1.0", logger: Rails.logger)
       server.singleton_class.prepend(ErrorBoundary)
       Mcp::Tool::Loader.load_all.each do |tool_class|
         server.register_tool(wrap(tool_class))

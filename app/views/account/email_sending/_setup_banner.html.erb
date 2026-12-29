@@ -6,7 +6,7 @@
   return if ses&.last_test_sent_at.present?
 
   msg, cta = if ses.nil? || !ses.configured?
-    ["Set up email sending — Lewsnetter can't ship campaigns until you connect Amazon SES (~5 min).", "Get started"]
+    ["Set up email sending — #{Brand.name} can't ship campaigns until you connect Amazon SES (~5 min).", "Get started"]
   elsif !ses.verified?
     ["Your AWS credentials aren't verified yet. Finish setup to start sending.", "Continue setup"]
   elsif team.sender_addresses.where(verified: true).none?

@@ -80,6 +80,31 @@ cd lewsnetter
 
 Or fork on GitHub and clone your fork — you'll probably want to commit your own marketing copy / branding.
 
+### Encryption keys
+
+Subscriber and suppression emails and each team's AWS keys are encrypted in the database with Active Record encryption. The development keys in this repository are public, so production needs its own, and the app refuses to boot in production without them.
+
+Generate a set:
+
+```sh
+bin/rails db:encryption:init
+```
+
+Then store it one of two ways:
+
+- **Credentials (recommended).** `config/credentials.yml.enc` in the repository is encrypted with the upstream master key, so delete it first, then run `bin/rails credentials:edit`. That creates your own `config/master.key`, which Step 4 passes to the app. Paste the generated block in as is:
+
+  ```yaml
+  active_record_encryption:
+    primary_key: ...
+    deterministic_key: ...
+    key_derivation_salt: ...
+  ```
+
+- **Env vars.** Set `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY` and `AR_ENCRYPTION_KEY_DERIVATION_SALT` in `.kamal/secrets` and list all three under `env.secret` in `config/deploy.yml`.
+
+Keep a copy somewhere safe, such as a password manager. If you lose the keys, the encrypted columns can't be decrypted again, backups included.
+
 ## Step 4: Create `.kamal/secrets`
 
 The file format + every required variable is documented in [`config/deploy.yml`](../config/deploy.yml). There are two paths — pick one.
@@ -148,7 +173,7 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
 - `env.clear.LEWSNETTER_LEGAL_ENTITY` → your company's legal name, used in the terms, privacy policy and DPA (and `LEWSNETTER_LEGAL_ADDRESS` to show its address). Replace or remove the value in the shipped `deploy.yml`
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
-- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Apps that are already connected keep what they had
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 
@@ -196,6 +221,50 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 
 Add those, push to master, and CI redeploys on every commit.
 
+## Your own brand (optional)
+
+These settings put your name and logo on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `BRAND_NAME` | The name of the app | `LEWSNETTER_COMPANY` if set, else Lewsnetter |
+| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text |
+| `BRAND_LOGO_DARK` | Logo for dark mode | `BRAND_LOGO` |
+| `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once the app has another name |
+| `SUPPORT_EMAIL` | From address of system emails, and the address they tell people to write to | `system_mail.from` in your credentials |
+| `BRAND_SENDER_NAME` | Name beside that address | The name of the app; no name if that is still Lewsnetter |
+| `BRAND_MCP_NAME` | Name AI clients see | The name of the app in lowercase with dashes |
+| `BRAND_SESSION_COOKIE` | Name of the session cookie. Changing it signs everyone out once | `_lewsnetter_session` |
+| `BRAND_SOURCE_LINKS` | `false` hides links to the source code in the footer and on the Sync setup page | `true` |
+| `SOURCE_REPO_URL` | Where those links go | This repo |
+
+**If you already set `LEWSNETTER_COMPANY`**, it now names the whole app, not only the legal pages. With just that set:
+
+- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and signed-in pages get a row at the top with it
+- system emails are sent from that name, not only the bare address
+- emails show the name as text at the top
+- the browser tab shows no icon until you set `BRAND_ICON`
+- AI clients see the name over MCP
+
+Set `BRAND_NAME` to use a different name in the app. A `LEWSNETTER_COMPANY` over 60 characters, or with any of `< > { } " \`, still works on the legal pages, but the app keeps the name Lewsnetter.
+
+A logo or icon is either an `https://` URL or an image file (SVG, PNG, JPG, GIF, WebP or ICO) you mount into the container's `public/` folder. To mount files, put them on the server and add the folder to `volumes` in `config/deploy.yml`:
+
+```yaml
+volumes:
+  - "lewsnetter_storage:/rails/storage"
+  - "/srv/brand:/rails/public/brand:ro"
+env:
+  clear:
+    BRAND_NAME: "Acme Post"
+    BRAND_LOGO: "/brand/logo.png"
+    BRAND_ICON: "/brand/icon.png"
+```
+
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later.
+
+Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
+
 ## Common gotchas
 
 **SSL handshake failed (Cloudflare error 525).**
@@ -236,6 +305,24 @@ bundle exec kamal deploy
 ```
 
 Migrations run automatically as part of the deploy. Roll back with `kamal rollback` if something goes wrong; SQLite + Litestream means you can also restore to a point-in-time if you really need to.
+
+### Rotating off the public encryption keys
+
+Installs set up before the encryption key check may have run on the public development keys. If yours did, the app still boots, and on every boot it logs an error (sent to Sentry too, if you set `SENTRY_DSN`) that starts with `[encryption] This database was encrypted with the public development keys`. To move your data onto your own keys:
+
+1. Generate keys and store them as described in [Encryption keys](#encryption-keys). If you keep your credentials, add the `active_record_encryption:` block to them. Don't edit or reuse the old keys.
+2. Back up the database (`sqlite3 .backup`, or check that Litestream is current).
+3. Stop the app so nothing reads or writes emails while the rows change: `bundle exec kamal app stop`.
+4. Deploy: `bundle exec kamal deploy`. Before Puma starts, the web container re-encrypts every value written with the public keys and logs one line per column, for example `[encryption] Subscriber#email: 20005 rotated, 0 already current, 0 unreadable`. That takes a few seconds for 20,000 subscribers.
+5. Check the log (`bundle exec kamal app logs -r web | grep encryption`). The `[encryption] This database was encrypted ...` error should be gone.
+
+Lookups by email keep working after the rotation, because each email is re-encrypted the same way a new save would encrypt it.
+
+You can also run the rotation by hand with `bin/rails encryption:rotate_from_public_keys` (for example with `kamal app exec`). It's safe to run more than once, since values already on your keys are left alone. If it reports unreadable values, those were written with keys that are neither yours nor the public ones. The task leaves them as they are and exits with an error.
+
+If a large list makes the first boot slower than Kamal's `deploy_timeout`, the deploy fails and the batches that finished are kept. The next deploy picks up where the last one stopped.
+
+`ALLOW_PUBLIC_ENCRYPTION_KEYS=1` lets production boot on the public keys with an empty database. Use it only for CI or a throwaway instance.
 
 ## Hardening checklist (skip at your own risk)
 
