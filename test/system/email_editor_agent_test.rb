@@ -144,6 +144,19 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_empty errors_in_page
   end
 
+  test "a block the agent took out leaves what the next message is about" do
+    open_editor
+    js("(E.select(arguments[0]), E.addAbout(arguments[1]), 1)", @heading, @text)
+    assert_selector ".chat .tags li", count: 2
+    outside_agent("Took out the text", {"op" => "remove", "id" => @text})
+    wait_until { shown(@text).nil? }
+    assert_selector ".chat .tags li", count: 1
+    click_on "Remove heading from the message"
+    assert_no_selector ".chat .tags li"
+    assert_equal [nil, []], js("[E.state.selected, E.state.also]")
+    assert_empty errors_in_page
+  end
+
   test "the subject can be asked about, and undone work is told to the agent" do
     stub_replies tool_call(:emails_edit, label: "Wrote a new subject", revision: EmailBlocks::Autosave.revision(@campaign), ops: [{"op" => "meta", "patch" => {"subject" => "Bowls, again"}}]), "Changed it."
     open_editor
