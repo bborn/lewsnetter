@@ -24,6 +24,21 @@ module Ses
       )
     end
 
+    # The number of the AWS account the team's keys belong to. AWS answers this
+    # for any valid key, without a permission. Nil when it doesn't.
+    def self.account_id_for(team)
+      config = team.ses_configuration
+      account = Aws::STS::Client.new(
+        access_key_id: config.encrypted_access_key_id,
+        secret_access_key: config.encrypted_secret_access_key,
+        region: config.region
+      ).get_caller_identity.account
+      account if account.to_s.match?(/\A\d{12}\z/)
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError => e
+      Rails.logger.warn("[Ses::ClientFor] team=#{team.id}: couldn't read the AWS account number: #{e.class}: #{e.message}")
+      nil
+    end
+
     def self.sns_client_for(team)
       config = team.ses_configuration
       raise NotConfigured, "Team #{team.id} has no SES configured" unless config&.configured?

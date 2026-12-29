@@ -27,6 +27,8 @@ class Team::SesConfiguration < ApplicationRecord
   validates :physical_postal_address, length: {maximum: 500}, allow_blank: true
   # 🚅 add validations above.
 
+  # Other keys can belong to another AWS account.
+  before_save(if: :encrypted_access_key_id_changed?) { self.aws_account_id = nil unless aws_account_id_changed? }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -37,6 +39,13 @@ class Team::SesConfiguration < ApplicationRecord
 
   def configured?
     encrypted_access_key_id.present? && encrypted_secret_access_key.present?
+  end
+
+  # Which Ses::Pace this team sends at. Amazon's limits are per account and
+  # region. Until we know the account, teams with the same key share one.
+  def pace_key
+    owner = aws_account_id.presence || "key-#{Digest::SHA256.hexdigest(encrypted_access_key_id.to_s).first(32)}"
+    "#{owner}:#{region}"
   end
 
   def access_key_id_last_four

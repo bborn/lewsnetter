@@ -33,6 +33,9 @@
 # and the send stops there (or after UNKNOWN_LIMIT of them in a row), until
 # Amazon has approved the account.
 #
+# Pace: every email takes the next free slot of its AWS account (Ses::Pace), so
+# all senders together stay under the account's own limit.
+#
 # No Delivery row, no email. The row is what keeps the next run from mailing
 # someone twice, so when it can't be written the send stops for now too.
 #
@@ -58,6 +61,12 @@ class SesSender
   # the page, so it only gets the first two.
   RETRY_WAITS = [1, 2, 4, 8].freeze
   UNKNOWN_LIMIT = 3
+  # How long sequences on the same AWS account wait after Amazon turned it away:
+  # for now, or until someone does something about it.
+  HOLD = 1.minute
+  LONG_HOLD = 1.hour
+  # Someone is waiting for the page. SES accepts a short burst.
+  LONGEST_TEST_WAIT = 2
   NOT_ANSWERING = "Amazon SES stopped answering."
   SANDBOX = "This AWS account is still in the Amazon SES sandbox, so it can only email addresses you've verified. " \
     "Ask Amazon for production access in the SES console, then send the rest."
@@ -121,6 +130,7 @@ class SesSender
       end
 
       client, stub_mode = resolve_client(team)
+      pace = note(team) { Ses::Pace.for(team) } unless stub_mode
       from_address = campaign.sender_address&.formatted_from_address
       configuration_set_name = resolve_configuration_set_name(team)
 
@@ -259,6 +269,7 @@ class SesSender
           break
         end
 
+        wait_for_slot(pace, subscriber)
         begin
           if delivery && !with_database_retries { delivery.start_sending! }
             already_delivered << subscriber
@@ -310,9 +321,12 @@ class SesSender
           # complaint events to SNS. Without this argument, SES still sends,
           # but our webhook never sees the bounce.
           send_args[:configuration_set_name] = configuration_set_name if configuration_set_name.present?
-          response = send_email(client, send_args, delivery: delivery,
-            waits: subscriber.persisted? ? RETRY_WAITS : RETRY_WAITS.first(2))
+          # A sequence step has a queue of others behind it.
+          patient = subscriber.persisted? && !campaign.sequence?
+          response = send_email(client, send_args, delivery: delivery, pace: pace, subscriber: subscriber,
+            waits: patient ? RETRY_WAITS : RETRY_WAITS.first(2))
           message_ids << response.message_id
+          note(pace) { pace.answered! }
           unknown_in_a_row = 0
           unverified_in_a_row = 0
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
@@ -324,6 +338,8 @@ class SesSender
             "campaign=#{campaign.id}: #{e.class}: #{e.message}"
           )
           error = Ses::SendError.new(e, from: campaign.sender_address&.email)
+          note(pace) { pace.hold!(error.reason, (error.kind == :wait) ? HOLD : LONG_HOLD) } if error.holds_account?
+          note(pace) { pace.unanswered!(NOT_ANSWERING) } if error.kind == :unknown
           if error.account_wide?
             refusal = error.reason
             retry_later = error.kind == :wait
@@ -393,17 +409,33 @@ class SesSender
     # SES has just said it didn't take the email, so the row goes back to
     # "preparing" for the wait. A worker that dies there leaves a row that says
     # nothing was sent, and the person still gets the email later.
-    def send_email(client, send_args, waits:, delivery:)
+    def send_email(client, send_args, waits:, delivery:, pace:, subscriber:)
       waits = waits.dup
       begin
         client.send_email(**send_args)
       rescue => e
-        raise unless Ses::SendError.new(e).kind == :wait && waits.any?
+        error = Ses::SendError.new(e)
+        note(pace) { pace.slow_down! } if error.too_fast?
+        raise unless error.kind == :wait && waits.any?
         put_back = back_to_preparing(delivery)
         pause(waits.shift)
+        wait_for_slot(pace, subscriber)
         raise TakenOver if put_back && !start_sending_again(delivery, e)
         retry
       end
+    end
+
+    def wait_for_slot(pace, subscriber)
+      note(pace) { pace.wait_for_slot(longest: subscriber.persisted? ? nil : LONGEST_TEST_WAIT) }
+    end
+
+    # The pace only keeps us from asking Amazon too often. Amazon still says no
+    # when we do, so a busy database mustn't stop the send here.
+    def note(present)
+      yield if present
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.warn("[SesSender] couldn't update the pace: #{e.class}: #{e.message}")
+      nil
     end
 
     def back_to_preparing(delivery)

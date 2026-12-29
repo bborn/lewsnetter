@@ -56,15 +56,23 @@ class SendCampaignJob < ApplicationJob
   KEEPS_STOPPING = "This send kept stopping partway without mailing anyone, so it waits for you to press Resume."
   CHANGED = "Its template, sender or segment changed while it was sending, so it waits for you to press Resume."
 
-  queue_as :default
+  queue_as :campaigns
+
+  # Campaigns and sequences share the workers of the second queue in
+  # config/queue.yml. A campaign can run for hours, so this leaves some of
+  # them for sequences. The duration is for a slot nobody gave back.
+  AT_ONCE = 6
+  limits_concurrency to: AT_ONCE, key: "campaigns", duration: 6.hours
 
   def perform(campaign_id, resume: false, from_scheduler: false)
     campaign = Campaign.find(campaign_id)
     return carry_on(campaign) if cut_off?(campaign)
 
-    if claimable?(campaign, resume: resume, from_scheduler: from_scheduler) &&
-        (problem = CampaignSendCheck.new(campaign).problem)
-      return refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
+    if claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
+      if (problem = CampaignSendCheck.new(campaign).problem)
+        return refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
+      end
+      Ses::Pace.refresh(campaign.team)
     end
 
     unless claim_campaign(campaign, resume: resume, from_scheduler: from_scheduler)

@@ -34,6 +34,12 @@ module Ses
     # Nobody after this email would get theirs either.
     def account_wide? = %i[wait stop].include?(kind)
 
+    # Amazon turned the AWS account itself away, whoever sends through it. A
+    # wrong key or an unverified sender is one team's own.
+    def holds_account? = kind == :wait || (kind == :stop && (daily_limit? || code.match?(/SendingPaused|AccountSuspended/i)))
+
+    def too_fast? = kind == :wait && service_error?
+
     # What to tell the person whose send stopped.
     def reason
       return "Amazon SES couldn't be reached." if kind == :wait && !service_error?
