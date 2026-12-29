@@ -33,9 +33,11 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/teams/:team_id/campaigns
   # POST /account/teams/:team_id/campaigns.json
   def create
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.save
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { render :show, status: :created, location: [:account, @campaign] }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -49,7 +51,7 @@ class Account::CampaignsController < Account::ApplicationController
   def update
     respond_to do |format|
       if @campaign.update(campaign_params)
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated"), flash: {forget_unsaved_campaign: unsaved_key} }
         format.json { render :show, status: :ok, location: [:account, @campaign] }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -61,9 +63,11 @@ class Account::CampaignsController < Account::ApplicationController
   # DELETE /account/campaigns/:id
   # DELETE /account/campaigns/:id.json
   def destroy
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.destroy
-        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
+        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { head :no_content }
       else
         format.html { redirect_to [:account, @campaign], alert: @campaign.errors.full_messages.to_sentence }
@@ -149,7 +153,7 @@ class Account::CampaignsController < Account::ApplicationController
     return if @campaign.sendable? && refuse_unsendable!
 
     if @campaign.send_now!
-      redirect_to [:account, @campaign], notice: "Campaign queued for sending."
+      redirect_to [:account, @campaign], notice: "Campaign queued for sending.", flash: {forget_unsaved_campaign: unsaved_key}
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
@@ -167,7 +171,7 @@ class Account::CampaignsController < Account::ApplicationController
       return if refuse_unsendable!(resume: true)
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id, resume: true)
-      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
+      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it.", flash: {forget_unsaved_campaign: unsaved_key}
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
     end
@@ -319,6 +323,9 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   private
+
+  # Which text the browser kept for this campaign's form.
+  def unsaved_key = helpers.unsaved_campaign_key(@campaign, @team)
 
   # Why a one-off send to the current user didn't go out. SesSender tags
   # render errors with a `render_failed:` prefix for internal logging; that
