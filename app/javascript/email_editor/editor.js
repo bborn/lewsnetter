@@ -61,6 +61,7 @@ export class Editor {
   moved() { this.update({moved: this.state.moved + 1}) }
 
   get doc() { return this.history.doc }
+  get body() { return this.doc.blocks.filter((b) => b.type !== "footer") }
   get look() { return brandFor(this.brand, this.doc) }
   get hit() { return this.state.selected ? find(this.doc, this.state.selected) : null }
   get stops() { return this.state.issues.filter((i) => i.level === "stop") }
@@ -178,6 +179,8 @@ export class Editor {
       const foot = doc.blocks.findIndex((b) => ["social", "footer"].includes(b.type))
       to = {index: top ? doc.blocks.findIndex((b) => b.id === top) + 1 : foot < 0 ? doc.blocks.length : foot}
     }
+    // Nothing goes below the footer.
+    if (!to.parent) to = {...to, index: blocks[0].type === "footer" ? this.doc.blocks.length : Math.min(to.index, this.body.length)}
     this.canvas.stopText(); const was = this.state.selected
     this.update({selected: blocks[0].id, sheet: null, right: "design", pop: null})
     const ok = this.edit(blocks.map((block, n) => ({op: "insert", block, to: {...to, index: to.index + n}})), {label: label || `Added ${BLOCKS[blocks[0].type].label.toLowerCase()}`})
@@ -190,14 +193,15 @@ export class Editor {
     const {hit} = this; if (!hit) return
     const to = hit.index + by
     if (to < 0 || to >= hit.list.length) return this.say(by < 0 ? "Already first" : "Already last")
-    this.edit([{op: "move", id: hit.block.id, to: this.place(hit, by > 0 ? 2 : -1)}], {label: `Moved ${nameOf(hit.block)}`})
+    if (!this.edit([{op: "move", id: hit.block.id, to: this.place(hit, by > 0 ? 2 : -1)}], {label: `Moved ${nameOf(hit.block)}`})) return
     this.say(`Moved to ${to + 1} of ${hit.list.length}`); this.reveal(hit.block.id)
   }
   duplicate() {
     const {hit} = this; if (!hit) return
     const block = copy(hit.block)
     this.canvas.stopText(); this.update({selected: block.id})
-    this.edit([{op: "insert", block, to: this.place(hit, 1)}], {label: `Duplicated ${nameOf(block)}`}); this.reveal(block.id)
+    if (this.edit([{op: "insert", block, to: this.place(hit, 1)}], {label: `Duplicated ${nameOf(block)}`})) this.reveal(block.id)
+    else { this.update({selected: hit.block.id}); this.canvas.draw() }
   }
   remove() {
     const {hit} = this; if (!hit) return

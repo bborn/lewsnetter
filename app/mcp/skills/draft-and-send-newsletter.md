@@ -29,6 +29,12 @@ You're helping the user ship an email campaign on <%= Brand.name %>. The team yo
 7. **Send a test.** `campaigns_send_test` with `recipient_email` (defaults to the calling user; only team members' addresses are accepted). The test email lands in their inbox prefixed `[TEST]`. Confirm it looks right.
 8. **Send for real.** `campaigns_send_now`. This enqueues a job that delivers to the segment. Status moves to `sending` → `sent` when complete. If the reply says `waiting_for_other_campaigns: true`, too many campaigns are going out right now: this one is `scheduled` (a resume stays `failed` with a `resume_at`) and starts by itself when another has finished. Don't send it again or copy it. Editing it first puts it back to `draft`. If it refuses because the campaign has more recipients than the AWS account may send to today, tell the user the numbers and ask whether to spread it: `spread_over_days: true` sends as much a day as the account may. Between two parts the status is `failed` with `between_parts: true` and the time of the next part in `resume_at`. Nothing is wrong then, so don't resume or copy it.
 
+<% if context.team.email_builder_enabled? %>
+## Designed emails
+
+This team has the block email editor. For an email that should look good, use `emails_create` in place of steps 2, 3 and 5: no template is needed, and it follows the team's brand. Call `emails_block_guide` before you write blocks, change them with `emails_edit`, and read the result with `emails_preview`. Fix everything in `before_sending`, then give the user the `open_in_editor` link. Set the segment and sender with `campaigns_update`, and send a test as usual.
+<% end %>
+
 ## Common pitfalls
 
 - **Empty body** — both `body_markdown` and `body_mjml` blank → validation error. At least one must have content.

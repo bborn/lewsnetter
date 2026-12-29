@@ -18,7 +18,7 @@ export function Overlay() {
     {chosen && <div className="sel" style={box(chosen)} />}
     {chosen && !small && !dragging && <Grip rect={chosen} />}
     {chosen && !small && !dragging && <BlockBar style={barAt(canvas, chosen)} />}
-    {around && [[around.y, index], [around.y + around.h, index + 1]].map(([y, at]) =>
+    {around && [[around.y, index], [around.y + around.h, index + 1]].filter(([, at]) => at <= editor.body.length).map(([y, at]) =>
       <button key={at === index ? "above" : "below"} type="button" className="plus" style={{left: around.x + around.w / 2 - 11, top: y - 11}} title="Add a block here" aria-label={`Add a block ${at === index ? "above" : "below"}`} onClick={(e) => editor.openPop("add", e.currentTarget, {index: at})}><Svg><path d="M8 3v10M3 8h10" /></Svg></button>)}
     {dragging?.target && <div className="drop" style={{left: dragging.target.x, top: dragging.target.y - 1.5, width: dragging.target.w}} />}
   </div>

@@ -83,6 +83,24 @@ module Mcp
 
     # MCP hosts decide what to confirm from these hints, so a read must say
     # it only reads, and a delete or a send must say it can't be undone.
+    test "tools for block emails are listed and work only for teams with the editor" do
+      names = -> {
+        post_mcp(jsonrpc: "2.0", id: 2, method: "tools/list")
+        JSON.parse(response.body).dig("result", "tools").map { |t| t["name"] }
+      }
+      off = names.call
+      post_mcp(jsonrpc: "2.0", id: 3, method: "tools/call", params: {name: "brand_get", arguments: {}})
+      assert_includes response.body, "switched on for this team"
+
+      @team.update!(email_builder_enabled: true)
+      assert_equal %w[brand_get brand_update emails_block_guide emails_create emails_edit emails_preview emails_read], (names.call - off).sort
+      post_mcp(jsonrpc: "2.0", id: 4, method: "tools/call", params: {name: "emails_create", arguments: {
+        subject: "Hi", blocks: [{type: "columns", columns: [[{type: "heading", props: {text: "A", level: 2}}], [{type: "text", props: {text: "<p>B</p>"}}]]}]
+      }})
+      email = JSON.parse(JSON.parse(response.body).dig("result", "content", 0, "text"))["email"]
+      assert_equal %w[columns footer], email["blocks"].pluck("type")
+    end
+
     test "tools/list tells hosts which tools only read and which destroy or send" do
       post_mcp(jsonrpc: "2.0", id: 2, method: "tools/list")
       hints = JSON.parse(response.body).dig("result", "tools").to_h { |t| [t["name"], t["annotations"]] }

@@ -341,7 +341,7 @@ class ChatChannel < ApplicationCable::Channel
       Use tools when the user asks for an action. Don't fabricate data — if you
       don't have it, look it up via a tool first. Be terse; users prefer short
       replies. When you take a destructive action (delete), confirm intent first
-      if the user hasn't been explicit. Deletes, turning Sequences on or off and
+      if the user hasn't been explicit. Deletes, brand changes, turning Sequences on or off and
       activating a sequence wait for the user to press Approve in this chat;
       if they decline, don't try the call again unless they ask. You can't send
       or schedule campaigns: when one is ready, tell the user to use the Send

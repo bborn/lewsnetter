@@ -20,14 +20,18 @@ module EmailBlocks
       Digest::SHA256.hexdigest(campaign.attributes.slice(*CONTENT).sort.to_json).first(16)
     end
 
-    def initialize(campaign, whodunnit:)
+    # `drafts_only` is for agents: once a person has scheduled an email, what
+    # goes out is what they saw.
+    def initialize(campaign, whodunnit:, drafts_only: false)
       @campaign = campaign
+      @drafts_only = drafts_only
       @whodunnit = whodunnit.to_s
     end
 
     def save(content, revision:)
       content = content.stringify_keys.slice(*CONTENT)
       return Result.new(state: :conflict) unless current?(revision)
+      return not_a_draft if locked?
 
       # Checked first without the lock: compiling can take a second, and SQLite
       # has one writer. EmailBlocks remembers the answer for the save below.
@@ -42,6 +46,7 @@ module EmailBlocks
 
     def save_locked(content, revision)
       return Result.new(state: :conflict) unless current?(revision)
+      return not_a_draft if locked?
 
       before = @campaign.versions.last
       return refused unless @campaign.update(content)
@@ -52,6 +57,12 @@ module EmailBlocks
     end
 
     def current?(revision) = self.class.revision(@campaign) == revision
+
+    def locked? = @drafts_only && !@campaign.draft?
+
+    def not_a_draft
+      Result.new(state: :refused, messages: ["This email is #{@campaign.status}, and only a draft can be changed here#{". A person can take it off the schedule first" if @campaign.scheduled?}."])
+    end
 
     def refused
       Result.new(state: :refused, messages: @campaign.errors.map { |e| (e.attribute == :body_blocks) ? e.message : e.full_message })

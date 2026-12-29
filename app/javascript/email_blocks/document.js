@@ -96,10 +96,20 @@ export function validateTheme(theme, at = "theme") {
   })
 }
 
+// The footer holds the address and the unsubscribe link, where people look for
+// them. An email without one can be saved, but not sent (checks.js).
+function validateFooter(doc) {
+  const feet = [...walk(doc.blocks)].filter(({block}) => block.type === "footer"), bad = ({block}, message) => [{path: `footer ${block.id}`, message}]
+  const inside = feet.find(({parent}) => parent)
+  if (inside) return bad(inside, "The footer goes at the end of the email, outside any columns")
+  if (feet.length > 1) return bad(feet[1], `An email has one footer, and this email has it already`)
+  return feet.length && doc.blocks.at(-1) !== feet[0].block ? bad(feet[0], "The footer always comes last") : []
+}
+
 export function validate(doc) {
   const broken = shape(doc)
   if (broken.length) return broken
-  const errors = validateTheme(doc.theme), ids = new Set()
+  const errors = [...validateTheme(doc.theme), ...validateFooter(doc)], ids = new Set()
   for (const {block, parent} of walk(doc.blocks)) {
     const at = `${block.type || "block"} ${block.id}`
     if (!Object.hasOwn(BLOCKS, block.type)) { errors.push({path: at, message: `unknown block type ${JSON.stringify(block.type)}. Use one of ${Object.keys(BLOCKS).join(", ")}`}); continue }
@@ -227,6 +237,7 @@ function movedIds(a, z) {
 }
 // Where a block sat in `a`, said in terms of what is around it in `now`.
 function spot(a, now, hit) {
+  if (hit.block.type === "footer") return {}
   const before = hit.list.slice(0, hit.index).findLast((b) => { const n = find(now, b.id); return n && n.parent?.block.id === hit.parent?.block.id && n.parent?.column === hit.parent?.column })
   return before ? {after: before.id} : {parent: hit.parent?.block.id, column: hit.parent?.column, index: 0}
 }
@@ -270,7 +281,9 @@ export class History {
     for (let i = last; i > 0; i--) {
       if (this.entries[i].run !== run) continue
       const a = this.entries[i - 1].doc, z = this.entries[i].doc
-      const moved = movedIds(a, z), ids = new Set([...walk(a.blocks), ...walk(z.blocks)].map((h) => h.block.id))
+      const moved = movedIds(a, z), all = [...walk(a.blocks), ...walk(z.blocks)].map((h) => h.block)
+      // A footer that goes makes way for the other one first.
+      const ids = new Set([...all.filter((b) => b.type === "footer" && !find(a, b.id)), ...all].map((b) => b.id))
       for (const id of ids) {
         const was = find(a, id), then = find(z, id), cur = find(now, id), edited = shallow(was?.block) !== shallow(then?.block)
         if (!edited && !moved.has(id)) continue

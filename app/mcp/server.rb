@@ -170,6 +170,15 @@ module Mcp
         super
       end
 
+      # Lists only the tools this team has.
+      def send_result(result, id, **)
+        if result.key?(:tools)
+          hidden = Mcp::Tool::Loader.load_all.reject { it.available_to?(Thread.current[:mcp_context].team) }.map(&:tool_name)
+          result = result.merge(tools: result[:tools].reject { it[:name].in?(hidden) })
+        end
+        super
+      end
+
       # `arguments` must be an object; the gem calls symbolize_keys on it and
       # would otherwise raise and answer with a backtrace.
       def handle_tools_call(params, headers, id)
@@ -345,6 +354,7 @@ module Mcp
       case error
       when Mcp::Tool::ArgumentError then "Invalid arguments: #{error.message}"
       when CanCan::AccessDenied then Mcp::Tool::Base::NOT_ALLOWED
+      when Mcp::Tool::NotAvailable then "This isn't switched on for this team."
       when ActiveRecord::RecordInvalid then error.message
       when ActiveRecord::RecordNotFound then "#{error.model || "Record"} not found"
       else

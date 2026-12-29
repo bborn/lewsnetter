@@ -7,6 +7,7 @@ module Chats
     setup do
       @user = create(:onboarded_user)
       @team = @user.current_team
+      @team.update!(email_builder_enabled: true)
       @ctx = Mcp::Tool::Context.new(user: @user, team: @team)
     end
 
@@ -191,7 +192,7 @@ module Chats
 
     # The calls the user approves in the chat panel before they run.
     APPROVED_TOOLS = %w[
-      campaigns_delete email_templates_delete segments_delete subscribers_delete sequences_set_enabled
+      brand_update campaigns_delete email_templates_delete segments_delete subscribers_delete sequences_set_enabled
       team_update_settings
     ].freeze
 
