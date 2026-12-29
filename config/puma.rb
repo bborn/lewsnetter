@@ -47,7 +47,15 @@ environment ENV.fetch("RAILS_ENV") { "development" }
 # Workers do not work on JRuby or Windows (both of which do not support
 # processes).
 #
-workers ENV.fetch("WEB_CONCURRENCY", 4)
+# One process for web and background jobs, for a small server. See
+# docs/self-hosting.md. Jobs run as threads here, so a second Puma process would
+# only bring back the memory this saves.
+jobs_in_threads = ENV["SOLID_QUEUE_IN_PUMA"] == "async"
+if jobs_in_threads && !["", "0"].include?(ENV["WEB_CONCURRENCY"].to_s.strip)
+  abort "SOLID_QUEUE_IN_PUMA=async runs everything in one process, so WEB_CONCURRENCY must be 0 or left out."
+end
+
+workers jobs_in_threads ? 0 : ENV.fetch("WEB_CONCURRENCY", 4)
 
 # Use the `preload_app!` method when specifying a `workers` number.
 # This directive tells Puma to first boot the application and load code
@@ -61,6 +69,7 @@ plugin :tmp_restart
 
 # Run the Solid Queue supervisor inside of Puma for single-server deployments.
 plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
+solid_queue_mode :async if jobs_in_threads
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.

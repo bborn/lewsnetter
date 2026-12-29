@@ -1,0 +1,32 @@
+# The app with jobs inside Puma, for test/integration/one_process_test.rb. It
+# uses config/puma.rb and the real Solid Queue, on databases of its own.
+require_relative "../../config/application"
+Rails.application.config.solid_queue.connects_to = {database: {writing: :queue}}
+Rails.application.initialize!
+
+class OneProcessTestJob < ActiveJob::Base
+  self.queue_adapter = :solid_queue
+  NOTES = ENV.fetch("ONE_PROCESS_NOTES")
+
+  def self.note(line) = File.write(NOTES, "#{line}\n", mode: "a")
+
+  def perform(name, seconds)
+    note = ->(what) { self.class.note("#{what} #{name}") }
+    note.call("start")
+    (seconds * 10).to_i.times do
+      sleep 0.1
+      # Put back means another worker may take it while this thread still runs.
+      note.call("put-back") unless SolidQueue::ClaimedExecution.exists?(job_id: provider_job_id)
+    end
+    note.call("end")
+  end
+end
+
+run lambda { |env|
+  _, action, name, seconds = env["PATH_INFO"].split("/")
+  case action
+  when "enqueue" then OneProcessTestJob.perform_later(name, seconds.to_f)
+  when "kill" then Thread.list.select { |thread| thread.name.to_s.start_with?(name) }.each(&:kill)
+  end
+  [200, {"content-type" => "text/plain"}, ["ok"]]
+}

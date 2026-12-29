@@ -9,7 +9,9 @@
 
 default: &default
   adapter: sqlite3
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # With SOLID_QUEUE_IN_PUMA=async the job threads share these connections with
+  # the web threads.
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i + ((ENV["SOLID_QUEUE_IN_PUMA"] == "async") ? 15 : 0) %>
   timeout: 5000
 
 development:

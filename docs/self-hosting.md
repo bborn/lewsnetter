@@ -39,7 +39,7 @@ OK, you're self-hosting. Here's the walkthrough.
             └─────────────────────────┘
 ```
 
-Two container roles off one image: `web` and `worker`. SQLite on a Docker named volume.
+Two container roles off one image: `web` and `worker`. SQLite on a Docker named volume. A small server can run both in [one process](#small-servers-web-and-jobs-in-one-process-optional).
 
 **Cloudflare R2 is optional.** Out of the box (no R2 setup), SQLite databases and Active Storage uploads live entirely on the persistent `lewsnetter_storage` volume and survive redeploys — zero Cloudflare account required. If you opt in, Litestream streams the DB files to Cloudflare R2 (or any S3-compatible target) so you can recover from a total server loss. Opt in by setting `LITESTREAM_REPLICA_BUCKET` (+ credentials) — see the two paths in Step 4. Uploads are a separate switch: they move to R2 only when you give them their own keys (`UPLOADS_*`), and until then they stay on the volume, outside the Litestream backup.
 
@@ -251,6 +251,38 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional; the shipped config has `"43200"`, 30 days) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
+
+### Small servers: web and jobs in one process (optional)
+
+The two containers each load the whole app. On a server with little memory you can run the background jobs as threads inside the web process instead, in about half the memory.
+
+1. Stop the old worker first. Kamal leaves a container running once its role is gone from the file: `bundle exec kamal app stop --roles worker`
+2. In `config/deploy.yml`, delete the `worker` role, set a memory limit and a longer stop timeout, and change the settings:
+
+```yaml
+servers:
+  web:
+    hosts:
+      - 203.0.113.10
+    stop_timeout: 30
+    options:
+      memory: 1g
+      memory-swap: 1g
+env:
+  clear:
+    SOLID_QUEUE_IN_PUMA: "async"
+    WEB_CONCURRENCY: "0"   # the app refuses to start with more
+```
+
+3. Deploy.
+
+Good to know:
+
+- Run the jobs in one place only. Any other container that shares the storage volume must not run `bin/jobs` or have `SOLID_QUEUE_IN_PUMA` set.
+- During a deploy the old and the new container run side by side for a short while, so keep room for two of them. One needs about 400 MB at rest and up to 800 MB with a big campaign, an import and Litestream at once.
+- `stop_timeout` gives open requests and running jobs time to end. Docker's default is 10 seconds. A job that is cut off there is marked failed and doesn't run again. A job that is still running 5 seconds after the requests are done goes back in the queue and starts over in the new container.
+- Pages get slower while a job works hard, such as a CSV import. If the jobs stop for good, the app stops too, so that Docker restarts it.
+- Any other value of `SOLID_QUEUE_IN_PUMA` runs the jobs in a separate process inside the web container, which saves little memory.
 
 ## Step 6: Deploy
 
