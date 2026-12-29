@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :cancel_resume, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -150,14 +150,15 @@ class Account::CampaignsController < Account::ApplicationController
   # that's already in flight, completed, or failed. The job itself sets
   # `sent_at` + `status = 'sent'` on success.
   def send_now
-    if @campaign.sendable?
-      return if refuse_unsendable!
-      confirm_audience!
-      SendCampaignJob.perform_later(@campaign.id)
-      redirect_to [:account, @campaign], notice: "Campaign queued for sending.", flash: {forget_unsaved_campaign: unsaved_key}
+    return if @campaign.sendable? && refuse_unsendable!
+
+    if @campaign.send_now!
+      redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to [:account, @campaign], alert: "Not sent. #{e.record.errors.full_messages.to_sentence}"
   end
 
   # POST /account/campaigns/:id/resume_send
@@ -170,7 +171,7 @@ class Account::CampaignsController < Account::ApplicationController
       return if refuse_unsendable!(resume: true)
       confirm_audience!
       SendCampaignJob.perform_later(@campaign.id, resume: true)
-      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it.", flash: {forget_unsaved_campaign: unsaved_key}
+      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
     end
@@ -184,6 +185,17 @@ class Account::CampaignsController < Account::ApplicationController
       redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
     else
       redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+    end
+  end
+
+  # POST /account/campaigns/:id/unschedule
+  #
+  # Back to draft, for a campaign that hasn't started yet.
+  def unschedule
+    if @campaign.unschedule!
+      redirect_to [:account, @campaign], notice: "This campaign is a draft again. It won't go out until you send or schedule it."
+    else
+      redirect_to [:account, @campaign], alert: "This campaign isn't waiting to go out, so there was nothing to cancel."
     end
   end
 

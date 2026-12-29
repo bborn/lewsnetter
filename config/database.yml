@@ -9,7 +9,9 @@
 
 default: &default
   adapter: sqlite3
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # A job worker needs its threads (config/queue.yml) and two more. Connections
+  # are only opened when something uses them.
+  pool: <%= [ENV.fetch("RAILS_MAX_THREADS", 5).to_i, 10].max %>
   timeout: 5000
 
 development:
