@@ -144,7 +144,7 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     stub_replies RubyLLM::ServerError.new("down")
     perform :send_message, content: "Go"
     assert_includes events.map { |e| e["type"] }, "turn_end"
-    assert_match(/errored/, events.reverse.find { |e| e["type"] == "message_full" }["content"])
+    assert_match(/errored/, events.rfind { |e| e["type"] == "message_full" }["content"])
   end
 
   test "the chat closes with the editor, the role and the membership" do
