@@ -38,6 +38,7 @@ module Ses
       # if this update can't be persisted — the verifier's job is to surface
       # SES state, not own migrations.
       backfill_configuration_set_name
+      Ses::Pace.record(@team, account)
       Result.new(
         status: "verified",
         sandbox: account.production_access_enabled == false,

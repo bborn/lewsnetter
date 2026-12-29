@@ -44,7 +44,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
 
   test "overlapping ticks send a scheduled campaign exactly once" do
     due = campaign(@team, status: "scheduled", scheduled_for: 1.minute.ago)
-    due.update!(sender_address: create(:sender_address, team: @team))
+    due.update_columns(sender_address_id: create(:sender_address, team: @team).id)
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
 
@@ -109,7 +109,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
     Rails.application.config.ses_client = :stub
 
     ScheduledCampaignDispatchJob.perform_now
-    due.update!(segment: nil)
+    due.update_columns(segment_id: nil)
     assert_no_difference -> { Delivery.count } do
       perform_enqueued_jobs
     end

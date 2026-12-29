@@ -131,6 +131,7 @@ class MarketingSendGapCampaignTest < ActiveJob::TestCase
     @team.update!(marketing_send_gap_hours: 48)
     failing = Object.new
     failing.define_singleton_method(:send_email) { |**| raise refusal }
+    failing.define_singleton_method(:get_account) { raise refusal }
     Rails.application.config.ses_client = nil
     original_client_for = Ses::ClientFor.method(:call)
     Ses::ClientFor.define_singleton_method(:call) { |_team, **| failing }

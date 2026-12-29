@@ -19,7 +19,7 @@
   date_label, date_value =
     if campaign.sent? && campaign.sent_at
       ["Sent", campaign.sent_at]
-    elsif campaign.scheduled? && campaign.scheduled_for
+    elsif campaign.scheduled? && campaign.scheduled_for && !campaign.send_due?
       ["Scheduled", campaign.scheduled_for]
     else
       ["Created", campaign.created_at]
@@ -30,7 +30,7 @@
   <tr data-id="<%= campaign.id %>" class="group">
     <%= render "shared/tables/checkbox", object: campaign %>
     <td class="max-[480px]:!pl-6 max-[480px]:!pr-1"><%= render 'shared/attributes/text', attribute: :display_subject, url: [:account, campaign] %></td>
-    <td class="max-[480px]:!px-1"><%= status_pill(campaign.status) %></td>
+    <td class="max-[480px]:!px-1"><%= campaign_status_pill(campaign) %></td>
     <td class="max-[480px]:!pl-1 max-[480px]:!pr-3 font-mono tabular-nums text-sm text-zinc-700 dark:text-zinc-300"><%= count_display %></td>
     <td class="max-[480px]:hidden">
       <%# Only label the date when it's NOT the default Created (i.e. when it's
