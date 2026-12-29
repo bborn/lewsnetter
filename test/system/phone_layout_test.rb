@@ -106,6 +106,23 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_equal 1, starts.uniq.size, "a row starts away from the left edge"
   end
 
+  [390, 375].each do |width|
+    test "the Advanced row is one line with its note below at #{width}px" do
+      phone(width, 844)
+      visit edit_account_campaign_path(@campaign)
+      summary = find(".campaign-edit-disclosure__summary")
+      2.times do
+        name, title, note = advanced_row
+        [name, title, note].each { |text| assert_equal 1, text["lines"], "#{text["text"]} wraps" }
+        assert_operator title["left"], :>, name["right"]
+        assert_operator title["top"], :<, name["bottom"]
+        assert_operator note["top"], :>=, title["bottom"]
+        assert_operator note["right"], :<=, right_edge(summary)
+        summary.click
+      end
+    end
+  end
+
   test "the footer's links line up in columns on a phone" do
     logout
     phone(390, 844)
@@ -137,6 +154,19 @@ class PhoneLayoutTest < ApplicationSystemTestCase
         [...document.querySelectorAll(".editor-toolbar button")].filter((button) => button.offsetParent).map((button) => button.getBoundingClientRect()),
         ({top}) => Math.round(top)
       )).map((row) => Math.round(Math.min(...row.map(({left}) => left))))
+    JS
+  end
+
+  # "Advanced", "Show raw MJML" and the note: where the text is, and on how many lines.
+  def advanced_row
+    page.evaluate_script(<<~JS)
+      [...document.querySelector(".campaign-edit-disclosure__summary").childNodes].filter((node) => node.textContent.trim()).map((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const {left, right, top, bottom} = range.getBoundingClientRect()
+        const lines = new Set([...range.getClientRects()].filter(({width}) => width > 0).map(({top}) => Math.round(top))).size
+        return {text: node.textContent.trim(), left, right, top, bottom, lines}
+      })
     JS
   end
 

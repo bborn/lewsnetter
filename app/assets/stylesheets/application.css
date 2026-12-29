@@ -1599,6 +1599,16 @@ th,
     @apply text-zinc-500 dark:text-zinc-400;
     font-weight: 400;
   }
+  @media (max-width: 480px) {
+    /* The three columns are the arrow, "Advanced" and the title. The note goes
+       under them, in line with "Advanced". */
+    .campaign-edit-disclosure__summary {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      row-gap: 2px;
+    }
+    .campaign-edit-disclosure__caution { grid-column: 2 / -1; }
+  }
   .campaign-edit-disclosure__body {
     @apply border-t border-zinc-200 dark:border-zinc-800;
     padding: 14px;
