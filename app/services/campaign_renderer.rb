@@ -69,16 +69,58 @@ class CampaignRenderer
   HONEYPOT_STYLE = "display:none !important;mso-hide:all;visibility:hidden;" \
     "font-size:0;line-height:0;max-height:0;max-width:0;overflow:hidden;opacity:0".freeze
 
+  # The Liquid that is parsed for what the author typed. EmailBlocks checks the
+  # same thing.
+  def self.liquid_source(string)
+    rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
+  end
+
+  # Rewrite legacy `{{var|fallback}}` → `{{ var | default: "fallback" }}`.
+  #
+  # The pattern is intentionally strict: NO whitespace around the pipe and
+  # NO whitespace in the fallback word. This distinguishes Lewsnetter's
+  # original syntax (always written compact, e.g. `{{subdomain|app}}`) from
+  # standard Liquid (`{{ var | upcase }}` or `{{ var | default: "x" }}`),
+  # which we let Liquid parse natively.
+  def self.rewrite_legacy_fallback_syntax(string)
+    string.gsub(/\{\{\s*(\w+)\|([^}|:\s][^}|:]*?)\s*\}\}/) do
+      key, fallback = $1, $2.strip
+      escaped = fallback.gsub("\\", "\\\\").gsub('"', '\\"')
+      %({{ #{key} | default: "#{escaped}" }})
+    end
+  end
+
+  # Intercom's merge-tag dialect, as found in bodies ported from Intercom
+  # Series:
+  #   {{ first_name | fallback: "there" }} → {{ first_name | default: "there" }}
+  #   https://%7B%7B%20custom_data.subdomain%20%7D%7D.example.com
+  #     (Intercom stored some tags URL-encoded inside links) → decoded
+  # `custom_data.*` and `company.*` lookups resolve through #variables.
+  INTERCOM_FALLBACK = /\|\s*fallback\s*:/
+  ENCODED_TAG = /%7B%7B(.*?)%7D%7D/i
+
+  def self.rewrite_intercom_syntax(string)
+    string
+      .gsub(ENCODED_TAG) { "{{#{CGI.unescape($1)}}}" }
+      .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
+  end
+
+  private_class_method :rewrite_legacy_fallback_syntax, :rewrite_intercom_syntax
+
   # Optional `delivery:` arg enables open-pixel injection + click rewriting.
   # When nil (preview / test-render paths), the email is returned without
   # tracking markup so previews don't pollute stats and don't crash on the
   # in-memory placeholder subscriber. SesSender always passes a real Delivery
   # for production sends.
-  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil)
+  #
+  # `for_send:` raises TooLong for a block email that Gmail would cut short.
+  # Previews and test sends still show it to the author.
+  def initialize(campaign:, subscriber:, delivery: nil, preview_identity: nil, for_send: false)
     @campaign = campaign
     @subscriber = subscriber
     @delivery = delivery
     @preview_identity = preview_identity
+    @for_send = for_send
   end
 
   def call
@@ -91,7 +133,6 @@ class CampaignRenderer
       html = append_address_footer(html, address)
       text = "#{text}\n\n#{address}"
     end
-    preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
     Result.new(
@@ -124,6 +165,8 @@ class CampaignRenderer
     )
   end
 
+  def preheader = @preheader ||= substitute(@campaign.preheader.to_s, escape: nil)
+
   # The team's saved postal address on one line, nil when none is saved.
   def sender_postal_address
     @sender_postal_address ||= PostalAddress.one_line(@campaign.team&.ses_configuration&.physical_postal_address)
@@ -147,7 +190,10 @@ class CampaignRenderer
 
   def render_html
     @render_html ||= if @campaign.body_blocks?
-      neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
+      html = substitute(EmailBlocks.compile(@campaign).html)
+      # Before anything reads it, so a huge one costs little.
+      raise TooLong, TOO_LONG if @for_send && sent_size(html) > EmailBlocks::GMAIL_CUTS_AT
+      neutralize_unsafe_hrefs(html)
     else
       raw_html = MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
       # Bad MJML compiles to "" outside development.
@@ -155,6 +201,17 @@ class CampaignRenderer
       # Last, because inlining writes the HTML out again.
       neutralize_unsafe_hrefs(inline_styles(raw_html))
     end
+  end
+
+  TooLong = Class.new(StandardError)
+  TOO_LONG = "Gmail will cut this email short. With merge tags filled in and links tracked it is over 102 KB."
+
+  # About how big the email is once opens and clicks are tracked and the hidden
+  # preheader is in. A tracking link holds the address it leads to, and that
+  # takes a third more room.
+  def sent_size(html)
+    links = html.scan(/\shref="(https?:[^"]*)"/i).sum { |(url)| 100 + tracking_host.bytesize + url.bytesize / 3 }
+    html.bytesize + links + 600 + (preheader.present? ? 1_200 + ERB::Util.html_escape(preheader).bytesize : 0)
   end
 
   TooDeep = Class.new(StandardError)
@@ -188,7 +245,10 @@ class CampaignRenderer
   # attributes of tags count: the same letters in the words of an email, or
   # inside another attribute, are text and stay as they are.
   #
-  # These patterns don't read HTML the way a browser does in every case, so
+  # The patterns expect HTML that Premailer has written out: every value in
+  # quotes, every tag closed. Block emails skip Premailer.
+  #
+  # They don't read HTML the way a browser does in every case, so
   # the result is then read with a browser's rules. A link they missed is
   # changed there, and only then is the HTML written out again.
   def neutralize_unsafe_hrefs(html)
@@ -305,16 +365,13 @@ class CampaignRenderer
   end
 
   # Skip:
-  # - mailto: / tel: / sms: (no click to track)
-  # - fragment-only links (#section) — they don't leave the email
+  # - anything but a web address: mailto:, tel: and sms: have no click to
+  #   track, and a #section link doesn't leave the email
   # - absolute unsubscribe URLs (we don't want a tracking hop on the
   #   List-Unsubscribe link; that path needs to stay exactly what we put in
   #   the List-Unsubscribe header)
-  # - empty hrefs
   def trackable_link?(href)
-    return false if href.blank?
-    return false if href.start_with?("#")
-    return false if /\A(mailto|tel|sms):/i.match?(href)
+    return false unless /\A\s*https?:/i.match?(href)
     return false if href.include?("/unsubscribe/")
     true
   end
@@ -464,7 +521,7 @@ class CampaignRenderer
   def substitute(string, overrides = {}, escape: :html)
     return string if string.blank?
 
-    source = rewrite_legacy_fallback_syntax(rewrite_intercom_syntax(string))
+    source = self.class.liquid_source(string)
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
     add_subscriber_fields!(vars, source)
@@ -484,36 +541,6 @@ class CampaignRenderer
     when :markdown then CGI.escapeHTML(message).gsub(OutputEscaping::MARKDOWN_SPECIALS) { |c| "\\#{c}" }
     else CGI.escapeHTML(message)
     end
-  end
-
-  # Rewrite legacy `{{var|fallback}}` → `{{ var | default: "fallback" }}`.
-  #
-  # The pattern is intentionally strict: NO whitespace around the pipe and
-  # NO whitespace in the fallback word. This distinguishes Lewsnetter's
-  # original syntax (always written compact, e.g. `{{subdomain|app}}`) from
-  # standard Liquid (`{{ var | upcase }}` or `{{ var | default: "x" }}`),
-  # which we let Liquid parse natively.
-  def rewrite_legacy_fallback_syntax(string)
-    string.gsub(/\{\{\s*(\w+)\|([^}|:\s][^}|:]*?)\s*\}\}/) do
-      key, fallback = $1, $2.strip
-      escaped = fallback.gsub("\\", "\\\\").gsub('"', '\\"')
-      %({{ #{key} | default: "#{escaped}" }})
-    end
-  end
-
-  # Intercom's merge-tag dialect, as found in bodies ported from Intercom
-  # Series:
-  #   {{ first_name | fallback: "there" }} → {{ first_name | default: "there" }}
-  #   https://%7B%7B%20custom_data.subdomain%20%7D%7D.example.com
-  #     (Intercom stored some tags URL-encoded inside links) → decoded
-  # `custom_data.*` and `company.*` lookups resolve through #variables.
-  INTERCOM_FALLBACK = /\|\s*fallback\s*:/
-  ENCODED_TAG = /%7B%7B(.*?)%7D%7D/i
-
-  def rewrite_intercom_syntax(string)
-    string
-      .gsub(ENCODED_TAG) { "{{#{CGI.unescape($1)}}}" }
-      .gsub(/\{\{[^}]*\}\}/) { |tag| tag.gsub(INTERCOM_FALLBACK, "| default:") }
   end
 
   # Prints as its own `{{name}}` tag, but counts as missing in conditions,

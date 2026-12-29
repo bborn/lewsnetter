@@ -8,11 +8,23 @@
 # fills in each recipient's details. Compiling per recipient would start the
 # MJML compiler for every email.
 module EmailBlocks
-  Error = Class.new(StandardError)
+  # `problems` are messages for the person or agent who wrote the blocks.
+  class Error < StandardError
+    attr_reader :problems
+
+    def initialize(problems = self.class.name)
+      @problems = Array(problems)
+      super(@problems.first(3).join("; "))
+    end
+  end
 
   # What `compile` returns. `checks` are the editor's warnings, each
-  # {"level" => "stop" | "fix", "id", "title", "detail"}.
+  # {"level" => "stop" | "fix", "id", "title", "detail"}, plus "legal" => true on
+  # the unsubscribe link and address, which CampaignSendCheck judges itself.
   Compiled = Struct.new(:html, :checks, keyword_init: true)
+
+  # CLIP in compile.js.
+  GMAIL_CUTS_AT = 102 * 1024
 
   CACHE_SIZE = 20
   @cache = {}
@@ -22,21 +34,26 @@ module EmailBlocks
     # Messages saying what is wrong with a campaign's blocks. Empty when they
     # make an email.
     def errors(campaign)
-      doc = campaign.body_blocks
-      problems = Compiler.call({action: "validate", doc: doc}, source: doc).fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
-      problems.presence || liquid_errors(doc).presence || compile_errors(campaign)
+      compile(campaign)
+      []
+    rescue Worker::Unavailable
+      raise
+    rescue Error => e
+      e.problems
     end
 
     def compile(campaign)
       request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX)}
       key = Digest::SHA256.hexdigest(request.to_json)
-      @cache_lock.synchronize { @cache[key] } || remember(key, compile_now(request))
+      known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
+      raise Error, known.problems if known.is_a?(Error)
+      known
     end
 
     # The team's name and saved address on a plain look, until brand kits exist.
     def brand_for(team)
       {name: team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
-        .transform_values { |value| value.to_s.gsub(/\{(?=[{%])/, "{ ") } # never read as a merge tag
+        .transform_values { |value| MergeTags.defuse(value.to_s.first(500)) }
     end
 
     # The words of the email, for excerpts.
@@ -46,67 +63,49 @@ module EmailBlocks
       texts.compact.join(" ").gsub(/<[^>]+>/, " ").then { |text| CGI.unescapeHTML(text) }.squish
     end
 
-    # Tag text is HTML-escaped inside a document ("default: &quot;there&quot;").
-    # Liquid needs it as typed.
-    LIQUID_TAG = /\{\{.*?\}\}|\{%.*?%\}/m
-
-    def unescape_liquid(html)
-      html.gsub(LIQUID_TAG) { |tag| CGI.unescapeHTML(tag) }
+    def footer?(doc)
+      found = false
+      each_block(doc) { |block| found ||= block["type"] == "footer" }
+      found
     end
 
     private
+
+    # An email that is refused is remembered too, so asking again is free. A
+    # compiler that is down says nothing about the email, and one that was slow
+    # may not be next time.
+    def compile_or_problems(request)
+      compile_now(request)
+    rescue Worker::Unavailable, Worker::TooSlow
+      raise
+    rescue Error => e
+      e
+    end
 
     def compile_now(request)
       reply = Compiler.call({action: "compile", **request}, source: request)
       raise Error, "together they are too large to send" if reply["megabytes"]
       problems = reply.fetch("errors").map { |e| "#{e["path"]}: #{e["message"]}" }
-      raise Error, problems.first(3).join("; ") if problems.any?
+      raise Error, problems if problems.any?
 
-      html = unescape_liquid(reply.fetch("html")).freeze
-      # If Liquid can't read the whole email, CampaignRenderer would send it
-      # with its tags showing and no working unsubscribe link.
-      Liquid::Template.parse(html, error_mode: :lax)
-      Compiled.new(html: html, checks: reply.fetch("checks"))
-    rescue Liquid::SyntaxError => e
+      # Each piece on its own first, which also says which block to fix.
+      problems = reply.fetch("texts").filter_map do |piece|
+        MergeTags.check!(piece["text"])
+        nil
+      rescue MergeTags::Invalid => e
+        "#{piece["type"]} #{piece["id"]}: #{e.message}"
+      end
+      raise Error, problems.uniq if problems.any?
+
+      Compiled.new(html: MergeTags.check!(reply.fetch("html")).freeze, checks: reply.fetch("checks"))
+    rescue MergeTags::Invalid => e
       raise Error, "the merge tags don't add up: #{e.message}"
-    end
-
-    def compile_errors(campaign)
-      compile(campaign)
-      []
-    rescue Worker::Unavailable
-      raise
-    rescue Error => e
-      [e.message]
     end
 
     def remember(key, compiled)
       @cache_lock.synchronize do
         @cache.shift while @cache.size >= CACHE_SIZE
         @cache[key] = compiled
-      end
-    end
-
-    # Each block's tags have to stand on their own: a stray "{% if" would make
-    # Liquid give up on the whole email, unsubscribe link included.
-    def liquid_errors(doc)
-      found = []
-      each_block(doc) do |block|
-        strings_in(block["props"]).each do |text|
-          Liquid::Template.parse(unescape_liquid(text), error_mode: :lax)
-        rescue Liquid::SyntaxError => e
-          found << "#{block["type"]} #{block["id"]}: #{e.message}"
-        end
-      end
-      found
-    end
-
-    def strings_in(value)
-      case value
-      when String then [value]
-      when Array then value.flat_map { |v| strings_in(v) }
-      when Hash then value.values.flat_map { |v| strings_in(v) }
-      else []
       end
     end
 

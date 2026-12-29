@@ -1,7 +1,7 @@
 // The document and the only ways to change it. People and agents send the same
 // operations through `apply`, so both get the same validation and the same undo.
 import {BLOCKS, FRAME, fieldsOf, newId} from "./registry.js"
-import {clean, plain} from "./markup.js"
+import {clean, inlineMarkup, plain, withoutTags} from "./markup.js"
 import {FONTS} from "./brand.js"
 
 export const VERSION = 1
@@ -9,6 +9,8 @@ const MAX_BYTES = 500_000, MAX_BLOCKS = 300, MAX_TEXT = 50_000
 const ID = /^[a-z0-9][a-z0-9_]{1,23}$/i
 const HEX = /^#[0-9a-f]{6}$/i
 const ROLES = ["primary", "accent", "ink", "muted", "paper", "tint", "canvas", "line"]
+// An address starting https://, or a merge tag that holds one. Tags may hold spaces and quotes.
+const imageOk = (v) => typeof v === "string" && /^(https:\/\/[^\s"<>]|\{[{%])/i.test(v) && !/[\s"<>]/.test(withoutTags(v))
 const URL_OK = /^(https?:\/\/|mailto:|tel:|sms:|\{[{%])/i
 
 export class InvalidEdit extends Error {
@@ -36,12 +38,12 @@ function checkValue(field, value, path, errors) {
     case "toggle": if (typeof value !== "boolean") bad("must be true or false"); break
     case "color": if (!(hexFor(value) || ROLES.includes(value) || (value === "none" && field.allowNone))) bad(`must be a brand color (${ROLES.join(", ")}) or a hex value like #23408e, got ${JSON.stringify(value)}`); break
     case "url": if (typeof value !== "string" || (value !== "" && !URL_OK.test(value))) bad(`must start with https://, mailto: or tel:, got ${JSON.stringify(value)}`); break
-    case "image": if (value !== "" && !(typeof value === "string" && /^https:\/\/[^\s"<>]+$/i.test(value))) bad(`must be an address starting https://, got ${JSON.stringify(value)}`); break
+    case "image": if (value !== "" && !imageOk(value)) bad(`must be an address starting https://, or a merge tag that holds one, got ${JSON.stringify(value)}`); break
     case "links": if (!Array.isArray(value) || value.length > 12 || value.some((l) => !Array.isArray(l) || l.length !== 2 || typeof l[0] !== "string" || !(typeof l[1] === "string" && URL_OK.test(l[1])))) bad("must be a list of up to 12 [label, address], each address starting https://, mailto: or tel:"); break
     default:
       if (typeof value !== "string") bad("must be text")
       else if (value.length > MAX_TEXT) bad(`must be under ${MAX_TEXT / 1000} KB with its formatting`)
-      else if (field.max && plain(value).length > field.max) bad(`must be ${field.max} characters or fewer, got ${plain(value).length}`)
+      else if (field.max && plain(withoutTags(value)).length > field.max) bad(`must be ${field.max} characters or fewer, not counting merge tags, got ${plain(withoutTags(value)).length}`)
   }
 }
 
@@ -112,12 +114,34 @@ export function validate(doc) {
     }
     for (const [k, field] of Object.entries(fields.props)) if (field.required && !Object.hasOwn(block.props, k)) errors.push({path: `${at} props.${k}`, message: "is missing"})
     for (const [k, v] of Object.entries(block.mobile || {})) {
-      if (k === "hidden") { if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"}) }
+      if (k === "hidden") {
+        if (typeof v !== "boolean") errors.push({path: `${at} mobile.hidden`, message: "must be true or false"})
+        // The send check reads the text part, which can't see a phone-only rule.
+        else if (v && [block, ...(block.columns || []).flat()].some((b) => b?.type === "footer")) errors.push({path: `${at} mobile.hidden`, message: "can't hide the footer on phones. It holds the unsubscribe link"})
+      }
       else if (!Object.hasOwn(fields.style, k) || !fields.style[k].mobile) errors.push({path: `${at} mobile.${k}`, message: "cannot be changed for phones only"})
       else checkValue(fields.style[k], v, `${at} mobile.${k}`, errors)
     }
   }
   return errors
+}
+
+// Every piece of text and every address an author wrote, as it goes into the
+// email. Rails checks that the merge tags in each one stand on their own.
+export function pieces(doc) {
+  const out = []
+  for (const {block: {id, type, props}} of walk(doc.blocks)) {
+    const add = (text) => { if (text) out.push({id, type, text}) }
+    for (const [key, field] of Object.entries(BLOCKS[type].content)) {
+      const value = props[key]
+      if (field.type === "links") (value || []).flat().forEach(add)
+      else if (field.type === "richtext") {
+        const html = BLOCKS[type].text === "inline" ? inlineMarkup(value) : clean(value); add(html)
+        for (const [, href] of html.matchAll(/<a href="([^"]*)"/g)) add(href)
+      } else if (typeof value === "string") add(value)
+    }
+  }
+  return out
 }
 
 // "after" is resolved as each operation runs, because positions shift inside a batch.

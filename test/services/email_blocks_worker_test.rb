@@ -29,6 +29,15 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
     assert_raises(EmailBlocks::Worker::Unavailable) { fake("console.log('nonsense'); setInterval(() => {}, 1000)").call(action: "validate", doc: DOC) }
   end
 
+  test "Node quits when there's no work, and the next request starts another" do
+    w = worker(idle: 0.3)
+    3.times do
+      assert_empty w.call(action: "validate", doc: DOC)["errors"]
+      node = w.instance_variable_get(:@process)
+      assert node.join(5), "still running"
+    end
+  end
+
   test "threads take turns and each gets its own answer" do
     w = worker
     answers = 8.times.map { |i| Thread.new { w.call(action: "validate", doc: {"v" => i, "blocks" => []})["errors"].size } }.map(&:value)

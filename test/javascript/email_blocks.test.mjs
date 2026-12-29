@@ -4,12 +4,12 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import mjmlModule from "mjml"
-import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javascript/email_blocks/document.js"
+import {History, InvalidEdit, apply, find, pieces, validate, walk} from "../../app/javascript/email_blocks/document.js"
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
-import {clean, plain} from "../../app/javascript/email_blocks/markup.js"
-import {PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {clean, plain, withoutTags} from "../../app/javascript/email_blocks/markup.js"
+import {FONTS, PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
 const shop = () => JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url)))
@@ -116,11 +116,19 @@ test("whatever passes the rules compiles, with as little as they allow", async (
   assert.ok(wrong(block("text", {}, {size: null}))); assert.ok(wrong(block("social", {links: null})))
 })
 
+test("merge tags don't count toward a length, and image addresses may hold them", () => {
+  assert.equal(withoutTags('Hi {{ first_name | default: "you" }}{% if a %}, b{% endif %} {{ open'), "Hi , b {{ open")
+  assert.equal(wrong(block("button", {text: '{{ first_name | default: "Friend" }}, ' + "x".repeat(50), href: "https://a.example"})), "")
+  assert.match(wrong(block("button", {text: "x".repeat(61), href: "https://a.example"})), /60 characters or fewer, not counting merge tags, got 61/)
+  for (const src of ["https://a.example/{{ first_name }}.png", "{{ photo }}", '{{ photo | default: "https://a.example/x.png" }}']) assert.equal(wrong(block("image", {src})), "", src)
+  for (const src of ["https://a.example/a b.png", "{{ photo }} x", '{{ photo }}"x', "http://a.example/{{ x }}", "x{{ photo }}"]) assert.ok(wrong(block("image", {src})), src)
+})
+
 test("no text can make the rules slow", () => {
   const started = performance.now()
-  for (const bit of ["<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
+  for (const bit of ["{{ x }}", "{{%}", "<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
     const text = bit.repeat(49_000 / bit.length) + end
-    clean(text); plain(text); validate(block("text", {text}))
+    clean(text); plain(text); withoutTags(text); validate(block("text", {text}))
   }
   assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`)
   assert.match(wrong(block("text", {text: "x".repeat(50_001)})), /under 50 KB/)
@@ -131,8 +139,28 @@ test("text on every brand color is readable, light and dark", () => {
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
 })
 
+test("no font is fetched when an email is opened, and the preview says so too", async () => {
+  for (const font of Object.keys(FONTS)) for (const preview of [false, true]) {
+    const doc = {...shop(), theme: {fonts: {heading: font, body: font}}}
+    doc.blocks.push(make("text", {text: "<p>font-family: Ubuntu, Roboto, Lato, 'Open Sans'</p>"}))
+    const {html} = await render(doc, {preview})
+    assert.doesNotMatch(html, /googleapis|gstatic|@import|@font-face|rel="stylesheet"/i)
+  }
+  for (const font of ["Young Serif", "Roboto"]) assert.match(wrong({v: 1, blocks: [], theme: {fonts: {body: font}}}), /must be one of Georgia/)
+})
+
+test("the sample email is ready to send", async () => {
+  const {html} = await render(shop()); assert.deepEqual(check({...shop(), meta: {subject: "Hi"}}, kit, html).filter((c) => c.level === "stop"), [])
+})
+
 test("phone settings stay inside the phone rule, and problems are reported", () => {
   const doc = block("heading", {text: "Hi", level: 1}, {}, {size: 20}), out = compile({...doc, meta: {}}, kit)
   assert.match(out.split('@media (prefers-color-scheme:dark)')[0], /@media \(max-width:479px\)\{.*font-size:20px!important\}\}$/)
   const titles = check({...doc, meta: {subject: "Hi"}}, kit).map((i) => i.title); assert.ok(titles.includes("No unsubscribe link"))
+})
+
+test("the pieces Rails checks are the words as they go into the email", () => {
+  const texts = (type, text) => pieces(block(type, {text})).map((p) => p.text)
+  assert.deepEqual(texts("heading", "<p>One</p><ul><li><strong>two</strong></li></ul>"), ["One<strong>two</strong>"])
+  assert.deepEqual(texts("text", "<p>One</p><p>two</p>"), ["<p>One</p><p>two</p>"])
 })

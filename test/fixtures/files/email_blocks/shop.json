@@ -230,7 +230,7 @@
             "type": "button",
             "props": {
               "text": "Save a spot",
-              "href": ""
+              "href": "https://northlightpottery.example/classes"
             },
             "style": {
               "variant": "outline",

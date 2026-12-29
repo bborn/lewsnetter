@@ -2,7 +2,7 @@
 // function, so what you edit is what goes out.
 import {BLOCKS} from "./registry.js"
 import {esc, token, fillTags} from "./markup.js"
-import {isDark, fontStack, fontLinks, roleHex, textOn, linkOn} from "./brand.js"
+import {isDark, fontStack, roleHex, textOn, linkOn} from "./brand.js"
 import {walk, merge} from "./document.js"
 
 export const WIDTH = 600
@@ -102,7 +102,7 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
   }).join("") + `.body-bg,body{background-color:${brand.dark.canvas}!important}`
   const phoneCss = `.px>table>tbody>tr>td{padding-left:24px!important;padding-right:24px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
 
-  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.slice(0, 10000).replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}${preview ? "" : fontLinks(brand)}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
+  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.slice(0, 10000).replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
 }
 
 // Vertical space inside a column goes on the MJML element itself.
@@ -116,7 +116,8 @@ function spaced(mjml, top, bottom) {
 }
 
 export const toHtml = async (mjml2html, doc, brand, opts = {}) => {
-  const {html, errors} = await mjml2html(compile(doc, brand, opts), {validationLevel: "soft", keepComments: true})
+  // MJML's own list of fonts all come from Google, so it gets an empty one.
+  const {html, errors} = await mjml2html(compile(doc, brand, opts), {fonts: {}, validationLevel: "soft", keepComments: true})
   const out = html.replace(/^\s+/gm, "").replace(/\n{2,}/g, "\n")
   return {html: opts.person ? fillTags(out, opts.person, opts.wrapTag) : out, errors: errors || []}
 }

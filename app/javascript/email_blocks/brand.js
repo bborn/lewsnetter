@@ -16,17 +16,14 @@ export const PLAIN = {
 
 export const COLOR_ROLES = [["primary", "Primary"], ["accent", "Accent"], ["ink", "Text"], ["muted", "Quiet text"], ["paper", "Paper"], ["tint", "Tint"], ["canvas", "Behind the email"], ["line", "Lines"]]
 
+// Only fonts that are already on the reader's device. Loading one from Google
+// would tell Google each reader's IP address when they open the email.
 export const FONTS = {
-  "Young Serif": "Georgia, 'Times New Roman', serif",
-  "Figtree": "Helvetica, Arial, sans-serif",
   "Georgia": "'Times New Roman', serif",
   "Helvetica": "Arial, sans-serif",
   "Courier New": "Courier, monospace"
 }
-const WEB = {"Young Serif": "Young+Serif", "Figtree": "Figtree:wght@400;600;700"}
 export const fontStack = (name) => `${/\s/.test(name) ? `'${name}'` : name}, ${FONTS[name] || "Arial, sans-serif"}`
-export const fontLinks = (brand) => [...new Set(Object.values(brand.fonts))].filter((f) => WEB[f])
-  .map((f) => `<mj-font name="${f}" href="https://fonts.googleapis.com/css2?family=${WEB[f]}&amp;display=swap" />`).join("")
 
 const lum = (hex) => {
   const h = hex.length === 4 ? "#" + [...hex.slice(1)].map((x) => x + x).join("") : hex
