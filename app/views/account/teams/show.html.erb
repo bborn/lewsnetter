@@ -12,6 +12,8 @@
   <% p.content_for :title, t('.header', teams_possessive: possessive_string(@team.name)) %>
 
   <% p.content_for :body do %>
+    <%= render 'account/teams/deletion_status', team: team %>
+
     <%# Setup banner — only renders when SES setup isn't complete. Quietly
         disappears once a test send has gone out (last_test_sent_at). %>
     <%= render 'account/email_sending/setup_banner', team: team %>

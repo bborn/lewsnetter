@@ -131,6 +131,9 @@ env:
     # who hit the app subdomain back here. Self-hosters on a single host
     # leave it unset and the landing renders on that host, with no bounce.
     MARKETING_BASE_URL: "https://lewsnetter.dev"
+    # Any host other than these, MARKETING_BASE_URL and the teams' link hosts gets
+    # a 404. See docs/self-hosting.md.
+    ALLOWED_HOSTS: "app.lewsnetter.dev"
     # DNS CNAME target tenants point their branded unsubscribe/tracking
     # subdomain at (shown in the Email Sending setup UI). Must be a DNS-only
     # / grey-cloud host that resolves straight to the origin — see the proxy
