@@ -201,6 +201,22 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "show asks for a subscription only when billing is configured" do
+    original = ENV["BILLING_EXEMPT_EMAILS"]
+    ENV["BILLING_EXEMPT_EMAILS"] = "nobody@nowhere.invalid"
+    begin
+      [true, false].each do |enabled|
+        stub_billing_enabled(enabled)
+        get account_team_email_sending_path(@team)
+        assert_response :success
+        assert_equal enabled, response.body.include?("Subscription required"), "billing enabled: #{enabled}"
+        unstub_billing_enabled
+      end
+    ensure
+      ENV["BILLING_EXEMPT_EMAILS"] = original
+    end
+  end
+
   test "update of non-credential fields is allowed without subscription" do
     @team.create_ses_configuration!(
       region: "us-east-1",
@@ -304,12 +320,16 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
 
   # BulletTrain decides at boot whether billing is on (STRIPE_SECRET_KEY /
   # PADDLE_SECRET_KEY), so flipping ENV mid-test would leave Ability out of
-  # step. Stub the controller's view of it instead.
+  # step. Stub what the controller and its views see instead.
   def stub_billing_enabled(value)
-    Account::EmailSendingController.define_method(:billing_enabled?) { value }
+    [Account::EmailSendingController, ActionView::Base].each do |klass|
+      klass.define_method(:billing_enabled?) { value }
+    end
   end
 
   def unstub_billing_enabled
-    Account::EmailSendingController.remove_method(:billing_enabled?)
+    [Account::EmailSendingController, ActionView::Base].each do |klass|
+      klass.remove_method(:billing_enabled?) if klass.method_defined?(:billing_enabled?, false)
+    end
   end
 end

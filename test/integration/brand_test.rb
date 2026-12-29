@@ -98,11 +98,13 @@ class BrandTest < ActionDispatch::IntegrationTest
 
     original = ENV["BILLING_EXEMPT_EMAILS"]
     ENV["BILLING_EXEMPT_EMAILS"] = ""
+    ActionView::Base.define_method(:billing_enabled?) { true }
     get account_team_email_sending_path(@team)
     assert_branded "subscription notice", except: AWS_NAMES
     assert_includes response.body.squish, "The rest of Acme Post"
   ensure
     ENV["BILLING_EXEMPT_EMAILS"] = original if original
+    ActionView::Base.remove_method(:billing_enabled?) if ActionView::Base.method_defined?(:billing_enabled?, false)
   end
 
   test "API docs stay readable whatever punctuation the name has" do
