@@ -1,0 +1,289 @@
+require "test_helper"
+
+class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup do
+    @user = FactoryBot.create(:onboarded_user)
+    sign_in @user
+    @team = @user.current_team
+    @team.update!(email_builder_enabled: true)
+    @campaign = @team.campaigns.create!(subject: "Bowls", body_blocks: JSON.parse(file_fixture("email_blocks/shop.json").read))
+  end
+
+  def page_data = JSON.parse(css_select("#email-editor-data").first.text)
+
+  def save(campaign = @campaign, revision: EmailBlocks::Autosave.revision(campaign.reload), **changes)
+    content = {subject: campaign.subject, preheader: campaign.preheader, body_blocks: campaign.body_blocks}.merge(changes)
+    patch editor_account_campaign_url(campaign), params: {revision: revision, **content}, as: :json
+  end
+
+  def blocks(text)
+    @campaign.body_blocks.deep_dup.tap { |doc| doc["blocks"].find { |b| b["type"] == "heading" }["props"]["text"] = text }
+  end
+
+  test "everything 404s while the team's switch is off" do
+    @team.update!(email_builder_enabled: false)
+
+    get editor_account_campaign_url(@campaign)
+    assert_response :not_found
+    sign_in @user
+    save(subject: "Changed")
+    assert_response :not_found
+    sign_in @user
+    assert_no_difference("Campaign.count") { post editor_account_team_campaigns_url(@team) }
+    assert_response :not_found
+    assert_equal "Bowls", @campaign.reload.subject
+  end
+
+  # Every way in, by someone who may not. A refused request also signs them out.
+  def assert_shut_out(campaign, answers)
+    before = campaign.reload.attributes
+    requests = {
+      open: -> { get editor_account_campaign_url(campaign) },
+      people: -> { get editor_people_account_campaign_url(campaign) },
+      save: -> { save(campaign, subject: "Taken over", preheader: "Taken over") },
+      create: -> { post editor_account_team_campaigns_url(campaign.team) }
+    }
+    requests.each do |name, request|
+      sign_in @user
+      assert_no_difference(["Campaign.count", "PaperTrail::Version.count"], name) { request.call }
+      assert_equal answers.fetch(name), response.status, name
+      assert_redirected_to account_teams_url if response.redirect?
+      refute_includes response.body, campaign.subject, name
+    end
+    assert_equal before, campaign.reload.attributes
+  end
+
+  test "another team's email can't be opened or saved" do
+    other = FactoryBot.create(:onboarded_user).current_team
+    other.update!(email_builder_enabled: true)
+    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, save: 406, create: 404}
+  end
+
+  test "someone who may only read campaigns can't open, save or create" do
+    FactoryBot.create(:membership, team: @team, user: FactoryBot.create(:onboarded_user), role_ids: ["admin"])
+    @user.memberships.find_by(team: @team).update!(role_ids: [])
+    get account_campaign_url(@campaign)
+    assert_response :ok
+
+    assert_shut_out @campaign, {open: 302, people: 302, save: 406, create: 302}
+  end
+
+  test "a new email opens in the editor without a subject" do
+    assert_difference("@team.campaigns.count") { post editor_account_team_campaigns_url(@team) }
+    campaign = @team.campaigns.order(:id).last
+    assert_redirected_to editor_account_campaign_url(campaign)
+
+    follow_redirect!
+    assert_response :ok
+    assert_equal EmailBlocks.starter, page_data["email"]["body_blocks"]
+    assert_equal "", page_data["email"]["subject"]
+
+    assert_includes CampaignSendCheck.new(campaign).problem, "No subject"
+    refute campaign.update(status: "scheduled", scheduled_for: 1.day.from_now)
+    get account_team_campaigns_url(@team)
+    assert_select "a[href=?]", account_campaign_path(campaign), text: "(no subject yet)"
+  end
+
+  test "the page carries people to view the email as, without their unsubscribe links" do
+    @team.subscribers.create!(email: "ada@example.com", name: "Ada </script><script>alert(1)</script>", external_id: "a1", subscribed: true,
+      custom_attributes: {"plan" => "Pro", "address" => {"city" => "Duluth"}, "seats" => 0, "unsubscribe_url" => "https://old.example"})
+    @team.subscribers.create!(email: "gone@example.com", name: "Gone", external_id: "g1", subscribed: false)
+
+    get editor_account_campaign_url(@campaign)
+
+    refute_includes response.body, "<script>alert(1)"
+    people = page_data["people"]
+    assert_equal ["Ada </script><script>alert(1)</script>", "Someone with no details on file"], people.pluck("label")
+    refute_includes response.body, "Duluth"
+    assert_equal ["first_name"], people.flat_map { |person| person["values"].keys }.uniq
+    assert_equal ["first_name"], page_data["tags"]
+
+    get page_data["urls"]["people"]
+    assert_response :ok
+    people = response.parsed_body["people"]
+    ada = people.first["values"]
+    assert_equal ["Ada", "Pro", "Pro", "Duluth", "0"], ada.values_at("first_name", "plan", "custom_data.plan", "address.city", "seats")
+    refute people.to_s.include?("unsubscribe")
+  end
+
+  test "saving keeps the email exactly, empty columns and all" do
+    doc = blocks("New words")
+    doc["blocks"] << {"id" => "cols", "type" => "columns", "props" => {}, "style" => {}, "mobile" => {}, "columns" => [[], []]}
+
+    save(subject: "Fresh", preheader: "Look", body_blocks: doc)
+
+    assert_response :ok
+    @campaign.reload
+    assert_equal doc, @campaign.body_blocks
+    assert_equal ["Fresh", "Look"], [@campaign.subject, @campaign.preheader]
+    assert_equal EmailBlocks::Autosave.revision(@campaign), response.parsed_body["revision"]
+
+    save(revision: response.parsed_body["revision"], subject: "Fresher")
+    assert_response :ok
+  end
+
+  test "a save from an old version changes nothing and returns the newer email" do
+    old = EmailBlocks::Autosave.revision(@campaign)
+    save(subject: "Second")
+    assert_response :ok
+
+    save(revision: old, subject: "Third")
+
+    assert_response :conflict
+    assert_equal "Second", @campaign.reload.subject
+    body = response.parsed_body
+    assert_equal "Second", body["email"]["subject"]
+    assert_equal EmailBlocks::Autosave.revision(@campaign), body["email"]["revision"]
+    assert_equal ["you", true], [body["by"], body["editable"]]
+  end
+
+  test "changing a scheduled email makes it a draft, and the editor hears of it" do
+    @campaign.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    get editor_account_campaign_url(@campaign)
+    assert_equal ["scheduled", @campaign.scheduled_for.iso8601], page_data.values_at("status", "scheduledFor")
+
+    save(subject: "Changed")
+    assert_response :ok
+    assert_equal ["draft", nil], response.parsed_body.values_at("status", "scheduledFor")
+    assert_equal "draft", @campaign.reload.status
+
+    save(subject: "Late", revision: "old")
+    assert_response :conflict
+    assert_equal "draft", response.parsed_body["status"]
+  end
+
+  test "looking at the email as someone fills in the tags that start with subscriber, like the sent email" do
+    person = @team.subscribers.create!(email: "alice@example.com", name: "Alice Smith", external_id: "a-1", subscribed: true, custom_attributes: {"town" => "Duluth"})
+    names = %w[name first_name last_name email external_id attributes.town].map { |name| "subscriber.#{name}" }
+    @campaign.update!(body_blocks: blocks(names.map { |name| "{{ #{name} }}" }.join(", ")))
+    sent = CampaignRenderer.new(campaign: @campaign, subscriber: person).call.html
+
+    get editor_account_campaign_url(@campaign)
+    values = page_data["people"].first["values"]
+    assert_equal ["Alice Smith", "Alice", "Smith", "alice@example.com", "a-1", "Duluth"], values.values_at(*names)
+    assert_includes sent, values.values_at(*names).join(", ")
+    assert_empty page_data["people"].last["values"].values_at(*(names - ["subscriber.email"])).compact
+  end
+
+  test "blocks the rules refuse aren't saved, and it says why" do
+    save(body_blocks: blocks("Hi {% if first_name %}"))
+    assert_response :unprocessable_entity
+    assert_match(/\Aheading b\w+: /, response.parsed_body["errors"].first)
+
+    save(body_blocks: "nonsense")
+    assert_response :unprocessable_entity
+    assert_equal "The blue bowls are back", @campaign.reload.body_blocks["blocks"].find { |b| b["type"] == "heading" }["props"]["text"]
+  end
+
+  test "an email that is going out can't be changed" do
+    revision = EmailBlocks::Autosave.revision(@campaign)
+    @campaign.update_columns(status: "sending")
+
+    get editor_account_campaign_url(@campaign)
+    assert_redirected_to account_campaign_url(@campaign)
+    save(revision: revision, subject: "Too late")
+    assert_response :unprocessable_entity
+    assert response.parsed_body["locked"]
+    assert_equal "Bowls", @campaign.reload.subject
+  end
+
+  test "a spell of typing is one row of history" do
+    assert_difference("@campaign.versions.count", 1) do
+      %w[A Ab Abc].each { |subject| save(subject: subject) }
+    end
+    assert_equal ["Bowls", "Abc"], @campaign.versions.last.changeset["subject"]
+
+    travel(EmailBlocks::Autosave::WINDOW + 1.minute) do
+      sign_in @user
+      assert_difference("@campaign.versions.count", 1) { save(subject: "Abcd") }
+      assert_equal ["Abc", "Abcd"], @campaign.versions.last.changeset["subject"]
+    end
+  end
+
+  test "autosave never folds into a change made elsewhere" do
+    PaperTrail.request(whodunnit: @user.id.to_s) { @campaign.update!(scheduled_for: 1.day.from_now) }
+    assert_difference("@campaign.versions.count", 1) { save(subject: "Mine") }
+  end
+
+  test "campaign pages lead to the editor for emails made of blocks" do
+    get account_campaign_url(@campaign)
+    assert_select "a[href=?]", editor_account_campaign_path(@campaign), text: "Edit email"
+
+    get edit_account_campaign_url(@campaign)
+    assert_select "[name=?]", "campaign[segment_id]"
+    assert_select "[name=?]", "campaign[sender_address_id]"
+    assert_select "[name=?]", "campaign[body_markdown]", count: 0
+    assert_select "[name=?]", "campaign[subject]", count: 0
+
+    get account_team_campaigns_url(@team)
+    assert_select "form[action=?]", editor_account_team_campaigns_path(@team)
+    assert_select "tr a[href=?]", editor_account_campaign_path(@campaign)
+  end
+
+  test "no way into the editor shows while the team's switch is off" do
+    @team.update!(email_builder_enabled: false)
+
+    [account_campaign_url(@campaign), edit_account_campaign_url(@campaign), account_team_campaigns_url(@team)].each do |page|
+      get page
+      assert_response :ok
+      refute_includes response.body, "/editor", page
+    end
+    @team.campaigns.destroy_all
+    get account_team_campaigns_url(@team)
+    refute_includes response.body, "/editor", "the empty list"
+  end
+
+  test "a test send answers the editor in place" do
+    original = Rails.application.config.ses_client
+    Rails.application.config.ses_client = :stub
+    @campaign.update!(sender_address: @team.sender_addresses.create!(email: "hello@example.com", verified: true))
+    post test_send_account_campaign_url(@campaign), as: :json
+    assert_response :ok
+    assert_match(/\ATest email sent to #{Regexp.escape(@user.email)}\./, response.parsed_body["message"])
+
+    Suppression.suppress(team: @team, email: @user.email, reason: "manual")
+    post test_send_account_campaign_url(@campaign), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "Test send failed: #{@user.email} is on this team's suppression list.", response.parsed_body["message"]
+    assert_nil flash[:notice]
+  ensure
+    Rails.application.config.ses_client = original
+  end
+
+  # SQLite has one writer, so waiting for Node inside a transaction would make
+  # every other write in the app wait too.
+  test "the compiler is never asked while the database is locked" do
+    outside = Campaign.connection.open_transactions
+    depths = []
+    worker = EmailBlocks::Worker.instance
+    worker.define_singleton_method(:call) do |request|
+      depths << Campaign.connection.open_transactions
+      super(request)
+    end
+
+    save(body_blocks: blocks("Fresh words #{SecureRandom.hex}"))
+    assert_response :ok
+    save(body_blocks: blocks("Refused {% if #{SecureRandom.hex} %}"))
+    assert_response :unprocessable_entity
+    @team.update!(name: "Never seen #{SecureRandom.hex}")
+    assert_difference("Campaign.count") { post editor_account_team_campaigns_url(@team) }
+
+    assert_equal [outside] * 3, depths
+  ensure
+    worker.singleton_class.remove_method(:call)
+  end
+
+  test "the subject and preview text have a longest length" do
+    save(subject: "s" * 10_000, preheader: "p" * 10_000)
+    assert_response :ok
+
+    {subject: "Subject", preheader: "Preheader"}.each do |field, label|
+      save(field => "x" * 10_001)
+      assert_response :unprocessable_entity
+      assert_equal ["#{label} is too long (maximum is 10000 characters)"], response.parsed_body["errors"]
+    end
+    assert_equal ["s" * 10_000, "p" * 10_000], [@campaign.reload.subject, @campaign.preheader]
+  end
+end

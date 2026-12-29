@@ -276,10 +276,14 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     assert_nothing_kept
   end
 
+  # It is written in its own editor, which saves by itself.
   test "an email made of blocks isn't kept here" do
     @campaign.update_columns(body_blocks: {"version" => 1, "blocks" => []})
-    open_editor
-    fill_in "campaign_subject", with: "Typed subject"
+    visit account_campaign_path(@campaign)
+    click_on "Audience and sender"
+    assert_text "Who receives this campaign"
+    assert_no_field "campaign_subject"
+    assert_no_selector "[data-controller~='unsaved-campaign']"
     assert_nothing_kept
   end
 

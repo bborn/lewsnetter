@@ -8,7 +8,7 @@ import {History, InvalidEdit, apply, find, pieces, validate, walk} from "../../a
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
-import {clean, plain, withoutTags} from "../../app/javascript/email_blocks/markup.js"
+import {clean, fillTags, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
 import {FONTS, PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
@@ -139,6 +139,30 @@ test("text on every brand color is readable, light and dark", () => {
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
 })
 
+test("alt text can be read while images are blocked, on any background, light and dark", async () => {
+  for (const bg of ["paper", "ink", "primary"]) for (const dark of [false, true]) {
+    const {html} = await render(block("image", {src: "https://a.example/a.jpg", alt: "Bowls"}, {bg}), {dark})
+    const role = html.match(/class="[^"]*\balt-(\w+)/)[1]
+    const color = [...html.matchAll(new RegExp(`\\.alt-${role} img\\{color:(#\\w+)`, "g"))].at(dark ? -1 : 0)[1]
+    assert.ok(contrast(color, roleHex(PLAIN, bg, {dark, fill: true})) >= 4.5, `${bg} ${dark ? "dark" : "light"} ${color}`)
+  }
+})
+
+test("lists and labels show the words, never the tag", () => {
+  const text = '<p>Hi {{ first_name | default: "there" }}, <b>welcome</b></p>'
+  assert.equal(reads(text, {first_name: "Ada"}), "Hi Ada, welcome")
+  assert.equal(reads(text), "Hi there, welcome"); assert.equal(reads(null), "")
+})
+
+test("a tag named after something every object has is an ordinary missing detail", () => {
+  for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+    const seen = [], html = fillTags(`<p>{{ ${name} }}</p>`, {plan: "Pro"}, (value, tag, missing) => { seen.push([value, tag, missing]); return value })
+    assert.equal(html, "<p></p>"); assert.deepEqual(seen, [["", name, true]])
+    assert.equal(reads(`{{ ${name} | default: "none" }}`, {}), "none")
+  }
+  assert.equal(reads("{{ constructor }}", {constructor: "Ada"}), "Ada")
+})
+
 test("no font is fetched when an email is opened, and the preview says so too", async () => {
   for (const font of Object.keys(FONTS)) for (const preview of [false, true]) {
     const doc = {...shop(), theme: {fonts: {heading: font, body: font}}}
@@ -157,6 +181,14 @@ test("phone settings stay inside the phone rule, and problems are reported", () 
   const doc = block("heading", {text: "Hi", level: 1}, {}, {size: 20}), out = compile({...doc, meta: {}}, kit)
   assert.match(out.split('@media (prefers-color-scheme:dark)')[0], /@media \(max-width:479px\)\{.*font-size:20px!important\}\}$/)
   const titles = check({...doc, meta: {subject: "Hi"}}, kit).map((i) => i.title); assert.ok(titles.includes("No unsubscribe link"))
+})
+
+test("links with no address stop a send", () => {
+  const stops = (...blocks) => check({v: 1, blocks, meta: {subject: "x"}}, {...PLAIN, address: "1 Main St"}).filter((c) => c.level === "stop").map((c) => c.title)
+  const footer = make("footer")
+  assert.deepEqual(stops(make("button", {text: "Go", href: "https://"}), footer), ["“Go” goes nowhere"])
+  assert.deepEqual(stops(make("social", {links: [["Shop", "https://"], ["Blog", "https://blog.example"]]}), footer), ["“Shop” goes nowhere"])
+  assert.deepEqual(stops(make("button", {text: "Write", href: "mailto:a@b.example"}), footer), [])
 })
 
 test("the pieces Rails checks are the words as they go into the email", () => {

@@ -42,6 +42,11 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
   </aside>
 <% end %>
 
+<%# An email made of blocks is written in its own editor. This page then holds
+    only who gets it, who it's from and when. %>
+<% blocks = campaign.body_blocks? %>
+
+<% unless blocks %>
 <%# ============================================================
     AI Drafter — its own card. Lives outside the main campaign form
     so we don't nest two forms in the DOM. The endpoint applies the
@@ -112,6 +117,8 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
   </div>
 </section>
 
+<% end %>
+
 <%# multipart: true so file uploads in the Assets section below encode
     correctly — same rationale as the email_templates form. %>
 <%= form_with model: campaign, url: (campaign.persisted? ? [:account, campaign] : [:account, @team, :campaigns]), html: { multipart: true }, class: 'form', data: unsaved_campaign_data(campaign, @team) do |form| %>
@@ -120,6 +127,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 
     <% with_field_settings form: form do %>
 
+      <% unless blocks %>
       <%# Continuation of Section 1 (Content): subject, preheader, body,
           raw MJML disclosure, preview iframe. Visually a separate card so
           the section header stays with the AI draft above. %>
@@ -252,13 +260,14 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           </div>
         </section>
       <% end %>
+      <% end %>
 
       <%# ============================================================
           Section 2 — Audience
           ============================================================ %>
       <section class="campaign-edit-section">
         <header class="campaign-edit-section__header">
-          <div class="campaign-edit-section__eyebrow">Section 2 · Audience</div>
+          <div class="campaign-edit-section__eyebrow">Section <%= blocks ? 1 : 2 %> · Audience</div>
           <h3 class="campaign-edit-section__title">Audience</h3>
           <p class="campaign-edit-section__description">Who receives this campaign and which sender address sends it.</p>
         </header>
@@ -302,9 +311,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           ============================================================ %>
       <section class="campaign-edit-section">
         <header class="campaign-edit-section__header">
-          <div class="campaign-edit-section__eyebrow">Section 3 · Settings</div>
+          <div class="campaign-edit-section__eyebrow">Section <%= blocks ? 2 : 3 %> · Settings</div>
           <h3 class="campaign-edit-section__title">Settings</h3>
-          <p class="campaign-edit-section__description">Optional schedule + which email template provides the layout chrome.</p>
+          <p class="campaign-edit-section__description"><%= blocks ? "Optional schedule." : "Optional schedule + which email template provides the layout chrome." %></p>
         </header>
         <div class="campaign-edit-section__body campaign-edit-grid">
 
@@ -315,6 +324,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
               no template (raw MJML/HTML body). Backed by Campaign#delivery_format,
               so the plain_text_only + email_template_id columns stay the source
               of truth and can never contradict. %>
+          <% unless blocks %>
           <div class="campaign-edit-field">
             <%= form.label :delivery_format, "Format", class: "campaign-edit-field-label" %>
             <% format_options = [
@@ -332,6 +342,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
               every format.
             </p>
           </div>
+          <% end %>
 
           <%# B6: the gem's `shared/fields/date_and_time_field` partial relied on a
               flatpickr-wrapped Stimulus widget that wasn't rendering through the
@@ -370,6 +381,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
       <div class="campaign-edit-actions__inner">
         <div class="campaign-edit-actions__hint">
           <% if campaign.persisted? %>
+            <% if blocks && campaign.team.email_builder_enabled? && campaign.content_editable? %>
+              <%= link_to "Edit the email itself", editor_account_campaign_path(campaign), class: "campaign-edit-actions__link", data: {turbo: false} %>.
+            <% end %>
             Changes save on update. To send the campaign, go to <%= link_to "campaign overview", [:account, campaign], class: "campaign-edit-actions__link" %>.
           <% else %>
             Save first, then add audience + sender on the next screen.

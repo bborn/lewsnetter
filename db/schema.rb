@@ -864,6 +864,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.string "send_window_time_zone"
     t.datetime "deletion_requested_at"
     t.string "deletion_error"
+    t.boolean "email_builder_enabled", default: false, null: false
   end
 
   create_table "users", force: :cascade do |t|

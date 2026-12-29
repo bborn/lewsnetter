@@ -56,6 +56,18 @@ module EmailBlocks
         .transform_values { |value| MergeTags.defuse(value.to_s.first(500)) }
     end
 
+    # What a new email starts with.
+    def starter
+      block = ->(id, type, props, style = {}) { {"id" => id, "type" => type, "props" => props, "style" => style, "mobile" => {}} }
+      {"v" => 1, "theme" => {}, "blocks" => [
+        block.call("logo1", "logo", {"href" => ""}),
+        block.call("heading1", "heading", {"text" => "Say the main thing here", "level" => 1}),
+        block.call("text1", "text", {"text" => "<p>Hi {{ first_name | default: &quot;there&quot; }}, write two or three sentences on why this matters today.</p>"}),
+        block.call("button1", "button", {"text" => "Read more", "href" => ""}),
+        block.call("footer1", "footer", {"reason" => "You signed up for our emails."})
+      ]}
+    end
+
     # The words of the email, for excerpts.
     def plain_text(doc)
       texts = []

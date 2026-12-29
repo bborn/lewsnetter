@@ -1,0 +1,3 @@
+<% content_for :title, @campaign.display_subject.presence || "Untitled email" %>
+<div id="email-editor"><noscript>The email editor needs JavaScript.</noscript></div>
+<script type="application/json" id="email-editor-data"><%= raw json_escape(@page.to_json) %></script>

@@ -20,8 +20,11 @@ export function check(doc, baseBrand, html = "") {
       else if (!b.props.alt?.trim()) add("fix", b.id, "Image has no alt text", "Say what is in the picture for people who cannot see it.")
     }
     if (b.columns?.some((c) => !c.length)) add("fix", b.id, "A column is empty", "It leaves a hole. Fill it, or use fewer columns.")
-    if (b.type === "button" && !b.props.href) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
+    const nowhere = (url) => !url || /^(https?:\/\/|mailto:|tel:|sms:)$/i.test(url)
+    if (b.type === "button" && nowhere(b.props.href)) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
     if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
+    for (const [label, url] of b.props.links || []) if (nowhere(url)) add("stop", b.id, `“${label}” goes nowhere`, "Add an address to the link.")
+    if (b.type === "social" && !b.props.links?.length) add("fix", b.id, "No social links yet", "Add one or delete the block.")
     if (/<a href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
 
     for (const [, name, fallback] of (b.props.text || "").matchAll(TAG))
@@ -41,7 +44,7 @@ export function check(doc, baseBrand, html = "") {
     }
   }
   if (!footer) add("stop", null, "No unsubscribe link", "Add a Footer block. The law asks for a way out and a postal address.", {legal: true})
-  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Add one in the brand kit.", {legal: true})
+  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Save yours under Email Sending.", {legal: true})
   if (!doc.meta.subject?.trim()) add("stop", null, "No subject", "Write one at the top of the email.")
   const size = bytes(html)
   if (size > CLIP) add("stop", null, "Gmail will cut this email short", `It is ${Math.round(size / 1024)} KB. Gmail cuts at about 102 KB.`)
