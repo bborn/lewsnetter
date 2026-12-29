@@ -24,7 +24,7 @@ module Subscribers::Regions
     "ON" => "Ontario", "PE" => "Prince Edward Island", "QC" => "Quebec", "SK" => "Saskatchewan", "YT" => "Yukon"
   }.freeze
 
-  ALSO = ["Washington DC", "US Virgin Islands", "Newfoundland & Labrador", "Yukon Territory"].freeze
+  ALSO = ["Washington DC", "US Virgin Islands", "Newfoundland & Labrador", "Newfoundland", "Yukon Territory"].freeze
 
   def self.plain(text) = ActiveSupport::Inflector.transliterate(text.to_s).downcase.gsub(/[^a-z]/, "")
 
