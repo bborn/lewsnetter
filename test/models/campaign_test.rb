@@ -1,8 +1,6 @@
 require "test_helper"
 
 class CampaignTest < ActiveSupport::TestCase
-  include ActiveJob::TestHelper
-
   setup do
     @team = create(:team)
     @sender = @team.sender_addresses.create!(
@@ -577,8 +575,17 @@ class CampaignTest < ActiveSupport::TestCase
     campaign.update!(subject: "Changed")
     assert_equal ["draft", at], [campaign.reload.status, campaign.scheduled_for]
 
-    assert_no_enqueued_jobs(only: SendCampaignJob) { ScheduledCampaignDispatchJob.perform_now(now: at + 1.minute) }
-    assert_equal "draft", campaign.reload.status
+    ScheduledCampaignDispatchJob.perform_now(now: at + 1.minute)
+    assert_equal ["draft", 0], [campaign.reload.status, campaign.deliveries.count]
+  end
+
+  test "an edit from a page that was opened before the campaign went out doesn't make it a draft" do
+    campaign = @campaign.team.campaigns.create!(subject: "Approved", body_markdown: "Body", status: "scheduled", scheduled_for: 1.minute.ago)
+    segment = @campaign.team.segments.create!(name: "Other", definition: {"predicate" => "subscribed = 1"})
+    stale = Campaign.find(campaign.id)
+    campaign.update_columns(status: "sent", sent_at: Time.current)
+    stale.update(segment: segment)
+    assert_equal "sent", campaign.reload.status
   end
 
   test "an edited campaign loses a time that has passed" do

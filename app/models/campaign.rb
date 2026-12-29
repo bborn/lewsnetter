@@ -583,14 +583,16 @@ class Campaign < ApplicationRecord
   # what it says, who gets it or who it is from sends it back to draft, so
   # the new version is approved by whoever schedules it again. A time that is
   # still ahead stays, so that's one step. Changing only the time keeps it
-  # scheduled.
+  # scheduled. The row is read again because it may have started, or even
+  # finished, since this one was loaded.
   def return_edited_schedule_to_draft
     return unless status_in_database == "scheduled" && status == "scheduled"
     return unless SENDING_ATTRIBUTES.any? { |attr| will_save_change_to_attribute?(attr) }
+    return unless self.class.uncached { self.class.scheduled.exists?(id) }
 
     self.status = "draft"
     self.scheduled_for = nil unless scheduled_for&.future?
-    self.unscheduled_reason = EDITED_AFTER_SCHEDULING
+    self.unscheduled_reason = scheduled_for_in_database&.past? ? EDITED_WHILE_WAITING : EDITED_AFTER_SCHEDULING
   end
 
   # Someone is working on a stopped campaign, so it waits for them to press
