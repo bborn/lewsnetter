@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "open3"
+
+# Boots with Sentry on and a transport that keeps what it would send. Every
+# request goes through the real middleware and both callbacks.
+class SentryMaskingTest < ActiveSupport::TestCase
+  SCRIPT = <<~'RUBY'
+    signature = "ab12" * 10
+    sign = ->(data) { "#{data}--#{signature}" }
+    storage = "https://storage.example.com/acme-media/photo?X-Amz-Expires=300&X-Amz-Credential=made-up-key%2F2026&X-Amz-Signature=#{"cd34" * 16}&x-id=GetObject"
+    links = {
+      open: "/track/o/#{sign.("b3BlbmRhdGE=")}.gif",
+      click: "/track/c/#{sign.("Y2xpY2tkYXRh/bW9yZWNsaWNr/bGFzdGNsaWNr+w==")}",
+      encoded_click: "/track/c/#{sign.("Y2xpY2tkYXRh%2FbW9yZWNsaWNr%2Bw%3D%3D")}",
+      unsubscribe: "/unsubscribe/#{sign.("dW5zdWJkYXRh")}",
+      image: "/e/#{sign.("aW1hZ2VkYXRh")}",
+      encoded_image: "/e/#{sign.("aW1hZ2VkYXRh%3D%3D").sub("--", "%2D%2D")}",
+      disk: "/rails/active_storage/disk/#{sign.("ZGlza2RhdGE=")}/photo.png"
+    }
+
+    Sentry.configuration.traces_sample_rate = 1.0
+    Sentry.configuration.background_worker_threads = 0
+    sent = []
+    Sentry.get_current_client.transport.define_singleton_method(:send_event) { |event| sent << event.to_json_compatible }
+
+    # A request that fails after calling the storage service.
+    ApplicationController.before_action do
+      Sentry.add_breadcrumb(Sentry::Breadcrumb.new(category: "http", message: "GET #{storage}", data: {url: URI(storage), "X-Amz-Signature" => "cd34" * 16}))
+      Sentry.with_child_span(op: "http.client", description: "GET #{storage}") do |span|
+        span.set_data("url", storage)
+        span.set_data("http.query", URI(storage).query)
+      end
+      raise "failed on #{request.path.start_with?("/users") ? request.path : request.fullpath}"
+    end
+    ActiveStorage::DiskController.before_action { raise "failed on #{request.fullpath}" }
+
+    ask = lambda do |env|
+      sent.clear
+      Rails.application.call(env)
+    rescue RuntimeError
+      nil
+    end
+
+    links.each do |name, path|
+      env = Rack::MockRequest.env_for("https://post.acme.example#{path}?next=#{CGI.escape(links[:click])}", "HTTP_REFERER" => "https://post.acme.example#{path}", "HTTP_USER_AGENT" => "check")
+      ask.call(env)
+      puts "SENT #{{name: name, events: sent}.to_json}"
+    end
+
+    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/sign_in", method: "POST", params: {user: {email: "ann@acme.example", password: "pass-ef56"}, page: "2"}))
+    puts "FORM #{sent.to_json}"
+    ask.call(Rack::MockRequest.env_for("https://post.acme.example/users/password/edit?reset_password_token=reset-ef56&page=2"))
+    puts "FORM #{sent.to_json}"
+  RUBY
+
+  test "errors and sampled requests carry no signed address" do
+    out, status = Open3.capture2e({"SENTRY_DSN" => "https://key@sentry.example/1", "RAILS_ENV" => "test"},
+      "bin/rails", "runner", SCRIPT, chdir: Rails.root.to_s)
+    assert status.success?, out
+    sent = out.scan(/^SENT (.*)$/).flatten.map { JSON.parse(it) }
+    assert_equal 7, sent.size, out
+
+    forms = out.scan(/^FORM (.*)$/).flatten
+    assert_equal 2, forms.size, out
+    forms.each do |events|
+      refute_match(/ef56|ann@/, events)
+      JSON.parse(events).each { assert_equal "2", it.dig("contexts", "request", "params", "page") }
+    end
+
+    sent.each do |request|
+      name, events = request.values_at("name", "events")
+      error, transaction = events.partition { it["type"] == "event" }.map(&:first)
+      assert error && transaction, "#{name}: #{events.map { it["type"] }}"
+
+      text = events.to_json
+      refute_match(/(ab12|cd34){3}|made-up-key/, text, name)
+      # The data of each link, whole or in pieces.
+      refute_match(/b3Blbm|Y2xpY2|bW9yZWN|bGFzdGN|dW5zdWJ|aW1hZ2|ZGlza2/, text, name)
+
+      path = {"open" => "/track/o/[FILTERED].gif", "click" => "/track/c/[FILTERED]", "encoded_click" => "/track/c/[FILTERED]",
+              "unsubscribe" => "/unsubscribe/[FILTERED]", "disk" => "/rails/active_storage/disk/[FILTERED]/photo.png"}
+        .fetch(name, "/e/[FILTERED]")
+      assert_equal "https://post.acme.example#{path}", error.dig("request", "url")
+      assert_equal "https://post.acme.example#{path}", error.dig("request", "headers", "Referer")
+      assert_includes error.dig("exception", "values", 0, "value"), "failed on #{path}?next="
+      next if name == "disk"
+
+      link = "GET https://storage.example.com/acme-media/photo?X-Amz-Expires=300&X-Amz-Credential=[FILTERED]&X-Amz-Signature=[FILTERED]&x-id=GetObject"
+      span = transaction["spans"].find { it["op"] == "http.client" }
+      assert_equal link, span["description"]
+      assert_equal link.delete_prefix("GET "), span.dig("data", "url")
+      assert_equal link.split("?").last, span.dig("data", "http.query")
+      crumb = error.dig("breadcrumbs", "values").find { it["category"] == "http" }
+      assert_equal link, crumb["message"]
+      assert_equal link.delete_prefix("GET "), crumb.dig("data", "url")
+      assert_equal "[FILTERED]", crumb.dig("data", "X-Amz-Signature")
+    end
+  end
+end

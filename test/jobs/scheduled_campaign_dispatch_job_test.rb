@@ -16,7 +16,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
   # Segment-less campaigns are only dispatched when scheduled with the
   # all-subscribers confirmation, so the helper confirms by default.
   def campaign(team, status:, scheduled_for: nil, all_subscribers_confirmed: true, segment: nil, unscheduled_reason: nil)
-    team.campaigns.create!(subject: "Hi", body_markdown: "Hello", status: status, scheduled_for: scheduled_for,
+    team.campaigns.create!(subject: "Hi", plain_text_only: true, body_markdown: "Hello#{EMAIL_FOOTER}", status: status, scheduled_for: scheduled_for,
       all_subscribers_confirmed: all_subscribers_confirmed, segment: segment, unscheduled_reason: unscheduled_reason)
   end
 
@@ -44,7 +44,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
 
   test "overlapping ticks send a scheduled campaign exactly once" do
     due = campaign(@team, status: "scheduled", scheduled_for: 1.minute.ago)
-    due.update!(sender_address: create(:sender_address, team: @team))
+    due.update_columns(sender_address_id: create(:sender_address, team: @team).id)
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
 
@@ -109,7 +109,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
     Rails.application.config.ses_client = :stub
 
     ScheduledCampaignDispatchJob.perform_now
-    due.update!(segment: nil)
+    due.update_columns(segment_id: nil)
     assert_no_difference -> { Delivery.count } do
       perform_enqueued_jobs
     end

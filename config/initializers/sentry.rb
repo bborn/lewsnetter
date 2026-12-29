@@ -59,8 +59,10 @@ Sentry.init do |config|
         ""
       end
     return nil if (msg + exception_values).match?(%r{ActionController::RoutingError.*/up\b})
-    event
+    SentryMasking.mask(event)
   end
+  # 4. Both callbacks mask signed addresses. See lib/sentry_masking.rb.
+  config.before_send_transaction = ->(event, _hint) { SentryMasking.mask(event) }
 
   # Don't capture infrastructure noise — routing 404s, CSRF flaps on
   # webhook endpoints, expected RecordNotFound from CanCanCan.

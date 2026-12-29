@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -33,9 +33,11 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/teams/:team_id/campaigns
   # POST /account/teams/:team_id/campaigns.json
   def create
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.save
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { render :show, status: :created, location: [:account, @campaign] }
       else
         format.html { render :new, status: :unprocessable_entity }
@@ -49,7 +51,7 @@ class Account::CampaignsController < Account::ApplicationController
   def update
     respond_to do |format|
       if @campaign.update(campaign_params)
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated") }
+        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated"), flash: {forget_unsaved_campaign: unsaved_key} }
         format.json { render :show, status: :ok, location: [:account, @campaign] }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -61,9 +63,11 @@ class Account::CampaignsController < Account::ApplicationController
   # DELETE /account/campaigns/:id
   # DELETE /account/campaigns/:id.json
   def destroy
+    unsaved = unsaved_key
+
     respond_to do |format|
       if @campaign.destroy
-        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed") }
+        format.html { redirect_to [:account, @team, :campaigns], notice: I18n.t("campaigns.notifications.destroyed"), flash: {forget_unsaved_campaign: unsaved} }
         format.json { head :no_content }
       else
         format.html { redirect_to [:account, @campaign], alert: @campaign.errors.full_messages.to_sentence }
@@ -145,15 +149,18 @@ class Account::CampaignsController < Account::ApplicationController
   # Gated on Campaign#sendable? so we don't allow a re-send of a campaign
   # that's already in flight, completed, or failed. The job itself sets
   # `sent_at` + `status = 'sent'` on success.
+  # `spread_over_days`: as much a day as the AWS account may send.
   def send_now
-    if @campaign.sendable?
-      return if refuse_unsendable!
-      confirm_audience!
-      SendCampaignJob.perform_later(@campaign.id)
+    spread = params[:spread_over_days].present?
+    return if @campaign.sendable? && (refuse_unsendable! || refuse_too_big!(spread: spread))
+
+    if @campaign.send_now!(spread: spread)
       redirect_to [:account, @campaign], notice: "Campaign queued for sending."
     else
       redirect_to [:account, @campaign], alert: "Only draft or scheduled campaigns can be sent."
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to [:account, @campaign], alert: "Not sent. #{e.record.errors.full_messages.to_sentence}"
   end
 
   # POST /account/campaigns/:id/resume_send
@@ -163,12 +170,36 @@ class Account::CampaignsController < Account::ApplicationController
   # campaign, so nobody already sent to gets it twice.
   def resume_send
     if @campaign.resumable?
-      return if refuse_unsendable!(resume: true)
+      spread = params[:spread_over_days].present? || @campaign.spread_over_days?
+      return if refuse_unsendable!(resume: true) || refuse_too_big!(spread: spread)
       confirm_audience!
+      @campaign.update_column(:spread_over_days, spread)
       SendCampaignJob.perform_later(@campaign.id, resume: true)
       redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
+    end
+  end
+
+  # POST /account/campaigns/:id/cancel_resume
+  #
+  # Keeps a stopped send from carrying on by itself at resume_at.
+  def cancel_resume
+    if @campaign.cancel_resume!
+      redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
+    else
+      redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+    end
+  end
+
+  # POST /account/campaigns/:id/unschedule
+  #
+  # Back to draft, for a campaign that hasn't started yet.
+  def unschedule
+    if @campaign.unschedule!
+      redirect_to [:account, @campaign], notice: "This campaign is a draft again. It won't go out until you send or schedule it."
+    else
+      redirect_to [:account, @campaign], alert: "This campaign isn't waiting to go out, so there was nothing to cancel."
     end
   end
 
@@ -178,9 +209,10 @@ class Account::CampaignsController < Account::ApplicationController
   # Returns the rendered HTML preview of the campaign, suitable for embedding
   # in an iframe on the edit form.
   #
-  # GET renders the *persisted* campaign state — that's what direct iframe
-  # `src` access loads on first paint and the legacy "Refresh preview" button
-  # depended on. POST accepts the *in-memory* form values from the editor
+  # GET renders the *persisted* campaign state, for opening the preview on its
+  # own. The editor's iframe only uses POST.
+  #
+  # POST accepts the *in-memory* form values from the editor
   # (body_markdown, body_mjml, subject, preheader, email_template_id) and
   # renders without saving, so authors see their changes live without
   # round-tripping through update. Body is read as either JSON or
@@ -296,6 +328,9 @@ class Account::CampaignsController < Account::ApplicationController
 
   private
 
+  # Which text the browser kept for this campaign's form.
+  def unsaved_key = helpers.unsaved_campaign_key(@campaign, @team)
+
   # Why a one-off send to the current user didn't go out. SesSender tags
   # render errors with a `render_failed:` prefix for internal logging; that
   # prefix shouldn't leak into the UI flash. A suppressed address isn't a
@@ -320,6 +355,21 @@ class Account::CampaignsController < Account::ApplicationController
 
     @campaign.block_resume!(problem) if resume
     redirect_to [:account, @campaign], alert: "Not sent. #{problem}"
+    true
+  end
+
+  # More people than the AWS account may still send to today. The page then
+  # says so, and offers to spread it.
+  def refuse_too_big!(spread:)
+    return false if spread
+
+    Ses::Pace.refresh(@campaign.team)
+    problem = @campaign.daily_limit_problem
+    return false if problem.nil?
+
+    # The page of a campaign scheduled for later is about that day.
+    details = problem if @campaign.scheduled? && !@campaign.send_due?
+    redirect_to [:account, @campaign], alert: ["Not sent. This is more than your AWS account can send right now.", details].compact.join(" ")
     true
   end
 

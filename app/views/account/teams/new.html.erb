@@ -1,0 +1,77 @@
+<%# Bullet Train's page, plus deleting your account when you have no team. That
+    can happen after deleting your only team (Teams::Deletion). %>
+<%
+no_team = current_user.teams.none?
+@title = no_team ? t('.no_team_header') : t('teams.new.header')
+%>
+
+<%= render 'account/shared/workflow/box' do |box| %>
+  <% box.title @title %>
+  <% box.body do %>
+    <%= form_with model: @team, url: [:account, @team], class: 'form' do |form| %>
+      <%= render 'account/shared/notices' %>
+      <%= render 'account/shared/forms/errors', form: form %>
+
+      <% if no_team %>
+        <p><%= t('.no_team', user_email: current_user.email) %></p>
+
+        <% if invited? || !invitation_only? %>
+          <h3 class="text-lg leading-5 font-semibold"><%= t('.new_team_header') %></h3>
+        <% end %>
+      <% end %>
+
+      <% if invited? || !invitation_only? %>
+
+        <%= render 'shared/fields/text_field', form: form, method: :name, options: {autofocus: true} %>
+        <%= render 'shared/fields/super_select', form: form, method: :time_zone, choices: time_zone_options_for_select(current_user.time_zone, nil, ActiveSupport::TimeZone) %>
+        <%# 🚅 super scaffolding will insert new fields above this line. %>
+
+        <div class="buttons">
+          <% other_teams = current_user.teams.select(&:persisted?).count > 0 %>
+          <%= form.submit t('.buttons.create'), class: "button #{'full' unless other_teams}" %>
+          <% if other_teams %>
+            <%= link_to t('global.buttons.back'), account_teams_path, class: 'button-secondary' %>
+          <% end %>
+        </div>
+
+      <% elsif no_team %>
+        <p><%= t('teams.notifications.invitation_only') %></p>
+      <% else %>
+        <%= render 'account/shared/alert' do %>
+          <%= t('teams.notifications.invitation_only') %>
+        <% end %>
+
+        <div class="buttons">
+          <% if current_user.teams.any? %>
+            <%= link_to t('global.buttons.back'), main_app.account_teams_path, class: first_button_primary %>
+          <% else %>
+            <%= link_to t('menus.main.labels.logout'), main_app.destroy_user_session_path, class: first_button_primary, data: {turbo_method: 'delete'} %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if no_team %>
+      <div class="mt-8 space-y-6 border-t divide-y border-zinc-200 divide-zinc-200 dark:border-zinc-800 dark:divide-zinc-800">
+        <div class="space-y-3 pt-6">
+          <h3 class="text-lg leading-5 font-semibold"><%= t('.invitation_header') %></h3>
+          <p><%= t('.invitation') %></p>
+        </div>
+
+        <div class="space-y-3 pt-6">
+          <h3 class="text-lg leading-5 font-semibold"><%= t('.logout_header') %></h3>
+          <p><%= t('.log_out') %></p>
+          <%= button_to t('menus.main.labels.logout'), main_app.destroy_user_session_path, method: :delete, class: 'button-secondary' %>
+        </div>
+
+        <div class="space-y-3 pt-6">
+          <h3 class="text-lg leading-5 font-semibold"><%= t('.delete_account_header') %></h3>
+          <p><%= t('.delete_account') %></p>
+          <%= button_to t('.delete_account_button'), main_app.user_registration_path, method: :delete,
+                class: 'button-secondary button-danger',
+                data: {turbo_confirm: t('.confirm_delete_account', email: current_user.email)} %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

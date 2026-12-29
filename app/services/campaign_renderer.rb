@@ -22,7 +22,8 @@
 #
 #   - Substitute {{name}} / {{first_name}} / {{last_name}} / {{email}} / {{external_id}} /
 #     {{unsubscribe_url}} / {{sender_postal_address}} and any top-level key from
-#     subscriber.custom_attributes.
+#     subscriber.custom_attributes. {{subscriber.name}} and so on work too
+#     (see SubscriberFields).
 #   - Compile MJML → HTML with MjmlCompiler.
 #   - Inline CSS with Premailer (so Outlook + Gmail don't strip <style> blocks).
 #   - Add the hidden preheader and build a plain-text alternative.
@@ -132,7 +133,6 @@ class CampaignRenderer
       html = append_address_footer(html, address)
       text = "#{text}\n\n#{address}"
     end
-    preheader = substitute(@campaign.preheader.to_s, escape: nil)
     html = add_preheader(html, preheader)
     html = inject_tracking(html) if @delivery
     Result.new(
@@ -165,6 +165,8 @@ class CampaignRenderer
     )
   end
 
+  def preheader = @preheader ||= substitute(@campaign.preheader.to_s, escape: nil)
+
   # The team's saved postal address on one line, nil when none is saved.
   def sender_postal_address
     @sender_postal_address ||= PostalAddress.one_line(@campaign.team&.ses_configuration&.physical_postal_address)
@@ -193,9 +195,10 @@ class CampaignRenderer
       raise TooLong, TOO_LONG if @for_send && sent_size(html) > EmailBlocks::GMAIL_CUTS_AT
       neutralize_unsafe_hrefs(html)
     else
-      raw_html = MjmlCompiler.compile(resolved_mjml)
+      raw_html = MjmlCompiler.compile(resolved_mjml, source: [mjml_source, @campaign.body_markdown])
       # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
+      # Last, because inlining writes the HTML out again.
       neutralize_unsafe_hrefs(inline_styles(raw_html))
     end
   end
@@ -203,11 +206,12 @@ class CampaignRenderer
   TooLong = Class.new(StandardError)
   TOO_LONG = "Gmail will cut this email short. With merge tags filled in and links tracked it is over 102 KB."
 
-  # About how big the email is once opens and clicks are tracked. A tracking
-  # link holds the address it leads to, and that takes a third more room.
+  # About how big the email is once opens and clicks are tracked and the hidden
+  # preheader is in. A tracking link holds the address it leads to, and that
+  # takes a third more room.
   def sent_size(html)
     links = html.scan(/\shref="(https?:[^"]*)"/i).sum { |(url)| 100 + tracking_host.bytesize + url.bytesize / 3 }
-    html.bytesize + links + 600
+    html.bytesize + links + 600 + (preheader.present? ? 1_200 + ERB::Util.html_escape(preheader).bytesize : 0)
   end
 
   TooDeep = Class.new(StandardError)
@@ -215,7 +219,7 @@ class CampaignRenderer
 
   def inline_styles(html)
     raise TooDeep, TOO_DEEP if cut_short?(html)
-    Premailer.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
+    EmailInliner.new(html, with_html_string: true, warn_level: Premailer::Warnings::SAFE).to_inline_css
   end
 
   # Premailer's parser stops reading at 256 levels and drops the rest without
@@ -520,6 +524,7 @@ class CampaignRenderer
     source = self.class.liquid_source(string)
     template = Liquid::Template.parse(source, error_mode: :lax)
     vars = string_keyed_variables.merge(overrides)
+    add_subscriber_fields!(vars, source)
     fill_unknown_vars_with_literals!(vars, template)
     add_escaping_filters!(template.root) if escape
     LimitedLiquid.render(template, vars, filters: [MissingAttributeFilters, OutputEscaping],
@@ -553,6 +558,20 @@ class CampaignRenderer
     def size = 0
 
     def empty? = true
+  end
+
+  # Lets people write {{subscriber.first_name}} for {{first_name}}. Only the
+  # fields inside it exist: on its own, {{subscriber}} is still an unknown
+  # variable, so it never prints everything we hold about a person.
+  class SubscriberFields < UnknownVariable
+    NAMES = %w[name first_name last_name email external_id].freeze
+
+    def initialize(fields)
+      super("{{subscriber}}")
+      @fields = fields
+    end
+
+    def [](key) = @fields[key]
   end
 
   # Filters that treat a missing attribute as empty rather than as its
@@ -630,6 +649,18 @@ class CampaignRenderer
     end
   end
 
+  LOOKS_INSIDE_SUBSCRIBER = /\bsubscriber\s*[.\[]/
+
+  # The fields are copied from the plain ones, so both spellings give the same
+  # value and get the same escaping. A subscriber's own attribute called
+  # "subscriber" wins. Emails that never look inside it aren't touched.
+  def add_subscriber_fields!(vars, source)
+    return if vars.key?("subscriber") || !LOOKS_INSIDE_SUBSCRIBER.match?(source)
+    vars["subscriber"] = SubscriberFields.new(
+      vars.slice(*SubscriberFields::NAMES).merge("attributes" => custom_attributes)
+    )
+  end
+
   # Liquid renders unknown variables as empty by default. Lewsnetter's
   # convention is to leave them as `{{name}}` so the author notices.
   # Walk the parsed template's variable references; for any name that
@@ -683,7 +714,7 @@ class CampaignRenderer
       external_id: identity.external_id.presence
     }
 
-    custom = (@subscriber.custom_attributes || {}).each_with_object({}) do |(k, v), h|
+    custom = custom_attributes.each_with_object({}) do |(k, v), h|
       h[k.to_sym] = v
     end
 
@@ -693,7 +724,7 @@ class CampaignRenderer
     # "custom_data" or "company".
     company = @subscriber.company
     namespaced = {
-      custom_data: (@subscriber.custom_attributes || {}).to_h,
+      custom_data: custom_attributes,
       company: {
         "name" => company&.name.presence,
         "custom_data" => (company&.custom_attributes || {}).to_h
@@ -706,6 +737,8 @@ class CampaignRenderer
     own[:sender_postal_address] = sender_postal_address if sender_postal_address
     base.merge(namespaced).merge(custom).merge(own)
   end
+
+  def custom_attributes = (@subscriber.custom_attributes || {}).to_h
 
   # This recipient's unsubscribe link: a signed GlobalID for a saved
   # subscriber, a readable `/unsubscribe/preview-only` for the in-memory

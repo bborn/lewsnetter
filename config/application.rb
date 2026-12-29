@@ -7,19 +7,26 @@ require "rails/all"
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/bullet_train_oauth_scaffolder_support"
+require_relative "../lib/allowed_hosts"
 require_relative "../lib/brand"
 require_relative "../lib/brand/error_pages"
+require_relative "../lib/service_settings"
 
 module Lewsnetter
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.0
 
+    # Threads that run the agent's turns and deliver live updates. Chats::Turns
+    # keeps turns from taking them all.
+    config.action_cable.worker_pool_size = 16
+
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    # Brand and the encryption keys are required before autoloading is ready.
-    config.autoload_lib(ignore: %w[assets tasks brand brand.rb active_record_encryption_keys.rb])
+    # AllowedHosts, Brand, ServiceSettings and the encryption keys are required
+    # before autoloading is ready.
+    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb service_settings.rb active_record_encryption_keys.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #
