@@ -38,8 +38,13 @@ module EmailBlocks
       now = values_set(doc, campaign)
       names = now.map(&:first)
       clash = read.include?(nil) ? names.first : (names & read).first
-      return if clash.nil? || (now - values_set(campaign.body_blocks, campaign)).empty?
+      if clash.nil? || (now - values_set(campaign.body_blocks, campaign)).empty?
+        # Taking one out, or moving it, can change what an address stands for too.
+        return AgentPictureRule.check_campaigns!(Campaign.new(team: campaign.team, subject: campaign.subject, body_blocks: doc), campaign)
+      end
       raise Error, ["ops: the address of a picture in this email uses “#{clash}”, and the email gives that a value of its own. assign, capture and for can't be added or changed then. Use other names, or let the person do it in the editor"]
+    rescue AgentPictureRule::Refused
+      raise Error, ["ops: that would change which details go into the address of a picture in this email. Keep the assign, capture or for it uses where it is, or let the person do it in the editor"]
     end
 
     def check_addresses(addresses)

@@ -85,12 +85,14 @@ class EmailBlocksAgentPicturesTest < ActiveSupport::TestCase
     assert_includes refused(campaign, words("{% capture ph&amp;#111;to %}{{ email }}{% endcapture %}")), "uses “ph”"
   end
 
-  test "values a person set themselves can stay, but not be changed or built on" do
-    campaign = email(picture(PHOTO), block("text", "own", text: "<p>{% assign photo = city %}Hi</p>"))
-    assert edit(campaign, words("Hello"), {op: "move", id: "own", index: 0})[:saved]
+  test "values a person set themselves can stay, but not be changed, built on, moved or taken out" do
+    campaign = email(block("text", "own", text: "<p>{% assign photo = city %}Hi</p>"), picture(PHOTO))
+    assert edit(campaign, words("Hello"))[:saved]
     assert_includes refused(campaign, {op: "update", id: "own", props: {text: "<p>{% assign photo = email %}Hi</p>"}}), "uses “photo”"
     assert_includes refused(campaign, words("{% assign city = email %}")), "uses “photo”"
-    assert edit(campaign, {op: "remove", id: "own"})[:saved]
+    assert_includes refused(campaign, {op: "remove", id: "own"}), "which details go into the address"
+    assert_includes refused(campaign, {op: "move", id: "own", index: 2}), "which details go into the address"
+    assert edit(campaign, {op: "remove", id: "own"}, {op: "remove", id: "pic"})[:saved]
 
     text = "<p>{% capture photo %}{% if city %}{{ city }}{% else %}x{% endif %}{% endcapture %}{% for photo in tags %}{{ photo }}{% endfor %}Hi</p>"
     campaign = email(picture(PHOTO), block("text", "own", text: text))

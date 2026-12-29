@@ -5,6 +5,7 @@ module Mcp
     module EmailTemplates
       class Update < Mcp::Tool::Base
         include Mcp::Tools::Serializers
+        include Mcp::Tool::PictureRule
 
         tool_name "email_templates_update"
 
@@ -18,6 +19,7 @@ module Mcp
           one can't be sent. Only put text here that belongs in every email.
           Example: <mjml><mj-body>{{body}}<mj-section><mj-column><mj-text><a
           href="{{unsubscribe_url}}">Unsubscribe</a></mj-text></mj-column></mj-section></mj-body></mjml>
+          Other merge tags go in words and links. A picture's address can't get a new one.
           Returns warnings: what is wrong with the saved template. Fix them before you use it.
         DESC
         arguments_schema(
@@ -34,6 +36,7 @@ module Mcp
         def call(arguments:, context:)
           template = context.team.email_templates.find_by!(id: arguments["id"])
           attrs = arguments.slice("name", "mjml_body")
+          check_pictures(attrs, template)
           template.update!(attrs)
           {email_template: serialize_email_template(template), warnings: EmailTemplateCheck.new(template).warnings}
         end
