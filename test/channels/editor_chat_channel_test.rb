@@ -57,6 +57,28 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     assert_equal "Calm again", heading
   end
 
+  test "what the agent says before a tool call goes away, live and after a reload" do
+    join
+    stub_replies aloud("The heading is selected. I'll soften it.", edit("Calm again")), "Calmer now."
+    perform :send_message, content: "Calmer"
+    assert_equal [true, nil], events.select { |e| e["type"] == "message_end" }.map { |e| e["aside"] }
+    assert_equal ["Calmer", "Changed the heading", "Calmer now."], EmailBlocks::EditorChat.new(@chat).items.map { |i| i[:text] || i[:label] }
+  end
+
+  test "the agent writes no em dashes into an email that has none, and leaves one that has" do
+    join
+    stub_replies edit("Back in blue \u2014 at last"), "Done."
+    perform :send_message, content: "Better"
+    assert_equal "Back in blue, at last", heading
+
+    blocks = @campaign.body_blocks.deep_dup
+    blocks["blocks"].find { |b| b["id"] == @heading }["props"]["text"] = "Bowls \u2014 blue"
+    @campaign.update!(body_blocks: blocks)
+    stub_replies edit("Cups \u2014 blue"), "Done."
+    perform :send_message, content: "Cups"
+    assert_equal "Cups \u2014 blue", heading
+  end
+
   test "a request says which line it is about and what the person undid, and nothing else gets through" do
     join
     stub_replies "Fine.", "Fine."

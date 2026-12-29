@@ -15,6 +15,7 @@
 #   {type: "message_start",  message_id, role}                        — empty bubble appears
 #   {type: "chunk",          message_id, content_delta}               — append text to bubble
 #   {type: "message_end",    message_id, html}                        — replace bubble with final rendered HTML (markdown formatted)
+#                                                                       (`aside` in the editor: it was said before a tool call)
 #   {type: "tool_call",      tool_call_id, name, arguments}           — "→ Calling foo({...})"
 #   {type: "tool_result",    tool_call_id, name, result_excerpt}      — "← result"
 #   {type: "approval_request",  tool_call_id, html}                   — Approve/Decline card
@@ -294,7 +295,7 @@ class ChatChannel < ApplicationCable::Channel
       end
     end
 
-    @chat.after_message do |_msg|
+    @chat.after_message do |message|
       record = @chat.messages.order(:id).last
       next if record.nil?
 
@@ -307,7 +308,9 @@ class ChatChannel < ApplicationCable::Channel
       next if role == "tool"
       next if role == "assistant" && record.content.to_s.strip.empty?
 
-      broadcast(type: "message_end", message_id: record.id, **words(record))
+      # Said before a tool call. The editor takes it away again.
+      aside = {aside: true} if editor && message.tool_call?
+      broadcast(type: "message_end", message_id: record.id, **words(record), **aside.to_h)
       @streamed_message_id = nil
     end
 

@@ -26,7 +26,9 @@ export function reduce(agent, event) {
       const now = items.find((i) => i.who === "agent" && i.id === event.message_id)
       return now?.whole ? agent : put({id: event.message_id, who: "agent", text: (now?.text || "") + event.content_delta})
     }
-    case "message_end": return event.content?.trim() ? put({id: event.message_id, who: "agent", text: event.content, whole: true}) : agent
+    case "message_end":
+      if (event.aside) return {...agent, items: items.filter((i) => !(i.who === "agent" && i.id === event.message_id))}
+      return event.content?.trim() ? put({id: event.message_id, who: "agent", text: event.content, whole: true}) : agent
     case "tool_call": return put({id: event.tool_call_id, who: "step", name: event.name, label: event.arguments?.label, busy: true})
     case "tool_result": {
       const at = items.findLastIndex((i) => i.who === "step" && i.busy)

@@ -2,7 +2,8 @@
 // box to write in.
 import {Fragment, useEffect, useRef} from "react"
 import {BLOCKS} from "../email_blocks/registry.js"
-import {reads} from "../email_blocks/markup.js"
+import {reads, undash} from "../email_blocks/markup.js"
+import {dashed} from "../email_blocks/agent.js"
 import {find} from "../email_blocks/document.js"
 import {ideas} from "./ideas.js"
 import {Send} from "./ask_box.jsx"
@@ -19,6 +20,7 @@ export function Chat() {
   const editor = useEditor(), {agent, state, page} = editor, {items, status, asked, problem, draft} = state.agent, end = useRef(null), near = useRef(true), box = useRef(null)
   const working = status === "working", last = items.at(-1), empty = items.length === 0 && !asked, {ready} = page.agent
   useEffect(() => { if (near.current) end.current?.scrollTo({top: end.current.scrollHeight}) }, [items, asked, working])
+  const dashes = dashed(editor.doc)
   const send = (e) => { e?.preventDefault(); near.current = true; agent.send() }
   const start = ({text, start}) => { if (!start) return agent.send(text); agent.write(start); setTimeout(() => { box.current.focus(); box.current.setSelectionRange(start.length, start.length) }) }
   return <aside className="chat" aria-label="Agent">
@@ -28,7 +30,7 @@ export function Chat() {
       <div className="talk" ref={end} role="log" aria-label="Conversation" aria-busy={working} onScroll={(e) => { const t = e.currentTarget; near.current = t.scrollHeight - t.scrollTop - t.clientHeight < 60 }}>
         {empty && <div className="start"><p className="hello">{greeting()}{page.you ? `, ${page.you}` : ""}.<br /><span>What should this email do?</span></p>
           <div className="ideas">{ideas(editor.doc, state.issues).map((idea) => <button key={idea.text} type="button" onClick={() => start(idea)}>{idea.text}</button>)}</div></div>}
-        {items.map((item) => <Item key={item.who + item.id} item={item} working={working} />)}
+        {items.map((item) => <Item key={item.who + item.id} item={item} working={working} dashes={dashes} />)}
         {asked && <p className="you">{asked}</p>}
         {working && !(last?.who === "agent" && last.text && !asked) && !last?.busy && <p className="busy">Working</p>}
       </div>
@@ -55,10 +57,10 @@ function About() {
   return tags.length > 0 && <ul className="tags" aria-label="About">{tags.map(([label, words, drop, key]) => <li key={key}><b>{label}</b>{words && <span>{words}</span>}<button type="button" aria-label={`Remove ${label.toLowerCase()} from the message`} onClick={drop}><Cross /></button></li>)}</ul>
 }
 
-function Item({item, working}) {
+function Item({item, working, dashes}) {
   const editor = useEditor()
   if (item.who === "you") return <p className="you">{item.text}</p>
-  if (item.who === "agent") return item.text ? <div className="says"><Words text={item.text} /></div> : null
+  if (item.who === "agent") return item.text ? <div className="says"><Words text={dashes ? item.text : undash(item.text)} /></div> : null
   if (item.who === "step") return <p className={`step${item.name === "emails_edit" ? " edit" : ""}${item.busy ? " busy" : ""}`}>{item.label || STEPS[item.name] || "Looked something up"}</p>
   if (item.who === "ask") return <div className="ask"><p>{item.text}?</p><div className="row"><button type="button" className="btn tiny primary" disabled={working} onClick={() => editor.agent.answer(item.id, true)}>Yes, do it</button><button type="button" className="btn tiny" disabled={working} onClick={() => editor.agent.answer(item.id, false)}>No</button></div></div>
   const undo = editor.canUndoTurn(item.id), said = item.limit ? "Stopped after many steps. Tell it to carry on if it isn’t done." : item.stopped ? "Stopped" : ""

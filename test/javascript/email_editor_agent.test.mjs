@@ -87,6 +87,7 @@ test("nothing is saved while a newer version is being fetched", async () => {
 test("a turn, as it arrives", () => {
   const events = [
     {type: "message_full", role: "user", message_id: 1, content: "Shorter"}, {type: "turn_start", turn: "t"},
+    {type: "message_start", message_id: 9}, {type: "chunk", message_id: 9, content_delta: "I'll shorten it"}, {type: "message_end", message_id: 9, content: "I'll shorten it", aside: true},
     {type: "tool_call", tool_call_id: "a", name: "emails_edit", arguments: {label: "Shortened it"}}, {type: "tool_result", ok: false},
     {type: "tool_call", tool_call_id: "b", name: "emails_edit", arguments: {label: "Shortened the intro"}}, {type: "tool_result", ok: true},
     {type: "message_start", message_id: 2}, {type: "chunk", message_id: 2, content_delta: "Do"}, {type: "chunk", message_id: 2, content_delta: "ne"}, {type: "message_end", message_id: 2, content: "Done."},
