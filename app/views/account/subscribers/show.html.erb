@@ -59,6 +59,8 @@
 
     <%= render 'account/subscribers/custom_attributes', subscriber: @subscriber, custom_attrs: custom_attrs %>
 
+    <%= render 'account/subscribers/signups', subscriber: @subscriber %>
+
     <%= render 'account/subscribers/timeline', subscriber: @subscriber, entries: timeline_entries %>
 
     <%# 🚅 super scaffolding will insert new children above this line. %>

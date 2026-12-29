@@ -1,0 +1,54 @@
+<%# What the person agreed to on a sign-up form, and how they got on the list. %>
+<% signups = subscriber.signups.on_list.includes(:signup_form).order(id: :desc).limit(5).to_a %>
+<% return if signups.empty? %>
+<% dt = "font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1" %>
+<% dd = "font-sans text-zinc-900 dark:text-zinc-100 break-words" %>
+<% time = ->(at) { tag.time(at.utc.strftime("%B %-d, %Y, %H:%M UTC"), datetime: at.iso8601) } %>
+
+<%= render "account/shared/box", divider: true do |box| %>
+  <% box.title "Signed up with a form" %>
+  <% box.description "What they read and agreed to. It is deleted with the subscriber." %>
+
+  <% box.body do %>
+    <% signups.each_with_index do |signup, index| %>
+      <div data-signup class="<%= "mt-6 pt-6 border-t border-zinc-200 dark:border-zinc-800" if index.positive? %>">
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 text-sm">
+          <div>
+            <dt class="<%= dt %>">Form</dt>
+            <dd class="<%= dd %>">
+              <% if can?(:manage, signup.team) && signup.team.signup_forms_enabled? %>
+                <%= link_to signup.signup_form.name, edit_account_signup_form_path(signup.signup_form), class: "text-orange-700 dark:text-orange-400 underline" %>
+              <% else %>
+                <%= signup.signup_form.name %>
+              <% end %>
+            </dd>
+          </div>
+          <div>
+            <dt class="<%= dt %>">Signed up</dt>
+            <dd class="<%= dd %>"><%= time.(signup.created_at) %><%= " on #{signup.source_host}" if signup.source_host.present? %></dd>
+          </div>
+          <div>
+            <dt class="<%= dt %>">Confirmed by email</dt>
+            <dd class="<%= dd %>"><%= signup.confirmed_at ? time.(signup.confirmed_at) : "No. The form's confirmation email was off." %></dd>
+          </div>
+          <% if can?(:manage, subscriber) && signup.ip.present? %>
+            <div>
+              <dt class="<%= dt %>">IP address</dt>
+              <dd class="<%= dd %>"><%= signup.ip %><%= ", confirmed from #{signup.confirmed_ip}" if signup.confirmed_ip.present? && signup.confirmed_ip != signup.ip %></dd>
+            </div>
+          <% end %>
+          <div class="sm:col-span-2">
+            <dt class="<%= dt %>">What they read</dt>
+            <dd class="<%= dd %> space-y-1">
+              <p class="font-medium"><%= signup.wording["headline"] %></p>
+              <% if signup.wording["intro"].present? %><p class="whitespace-pre-line"><%= signup.wording["intro"] %></p><% end %>
+              <% Array(signup.wording["questions"]).each do |question| %><p><%= question %></p><% end %>
+              <p>Button: "<%= signup.wording["button"] %>"</p>
+              <p class="whitespace-pre-line text-zinc-600 dark:text-zinc-400"><%= signup.wording["consent"] %></p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>
