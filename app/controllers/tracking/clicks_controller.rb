@@ -27,6 +27,10 @@ class Tracking::ClicksController < ApplicationController
     delivery = payload && Delivery.find_by(id: payload[:delivery_id])
     url = payload && payload[:url].to_s
 
+    # A link made by another team doesn't lead anywhere from a customer's host,
+    # or one customer could send its links out under another's name.
+    return head :not_found if delivery && !AllowedHosts.open_here?(request, delivery.campaign.team_id)
+
     if delivery && payload[:honeypot]
       record_click_event(delivery, nil, honeypot: true)
       head :ok

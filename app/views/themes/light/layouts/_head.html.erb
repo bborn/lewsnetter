@@ -6,7 +6,9 @@
   <link href="<%= image_path('logo/favicon.png') %>" rel="shortcut icon" />
   <link href="<%= image_path('logo/icon.png') %>" rel="apple-touch-icon" />
 <% end %>
-<%= render 'shared/layouts/head/color_scheme_preference' unless BulletTrain::Themes::Light.force_color_scheme_to.presence %>
+<%# Without this script a page never gets the "dark" class, which every dark
+    rule needs. A layout that is always light asks for that. %>
+<%= render 'shared/layouts/head/color_scheme_preference' unless local_assigns[:always_light] || BulletTrain::Themes::Light.force_color_scheme_to.presence %>
 <%= javascript_include_tag 'application', 'data-turbo-track': 'reload' %>
 <%= stylesheet_link_tag 'application', media: 'all', 'data-turbo-track': 'reload' %>
 <%= javascript_include_tag 'application.light', 'data-turbo-track': 'reload' %>

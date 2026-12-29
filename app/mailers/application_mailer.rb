@@ -20,14 +20,12 @@ class ApplicationMailer < ActionMailer::Base
     default_host = Rails.application.config.action_mailer.default_url_options&.dig(:host)
     return if default_host.blank?
 
-    # Per-team unsubscribe subdomain — falls back to the app-wide default
-    # if the team hasn't configured one.
     one_click_url = UnsubscribeUrlHelper.url_for(
       subscriber: subscriber,
       default_host: default_host
     )
 
-    resolved_host = subscriber.team.ses_configuration&.unsubscribe_host.presence || default_host
+    resolved_host = UnsubscribeUrlHelper.host_for(team: subscriber.team, default_host: default_host)
 
     headers["List-Unsubscribe"] = "<#{one_click_url}>, <mailto:unsubscribe@#{resolved_host}>"
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"

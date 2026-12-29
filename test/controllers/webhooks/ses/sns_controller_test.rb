@@ -289,6 +289,63 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
       "only two soft bounces since the last open; must not suppress"
   end
 
+  # Three soft bounces in a row, with something done to the middle one's
+  # delivery first. True when the address is suppressed after the last.
+  def suppressed_after_streak?(name)
+    3.times do |i|
+      delivery = make_delivery(ses_message_id: "msg-#{name}-#{i}", sent_at: (4 - i).days.ago)
+      yield delivery if i == 1
+      post_sns(soft_bounce_payload("msg-#{name}-#{i}"))
+    end
+    @team.suppressions.exists?(email: "victim@example.com")
+  end
+
+  BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+  def click(delivery, user_agent: BROWSER, **options)
+    get tracking_click_path(token: delivery.signed_click_token(url: "https://example.com/offer", **options)), headers: {"User-Agent" => user_agent}
+  end
+
+  test "a scanner's click doesn't break a soft-bounce streak" do
+    assert suppressed_after_streak?("scanner") { |delivery|
+      click(delivery, user_agent: "python-requests/2.31")
+      assert delivery.reload.clicked_at
+      assert_equal [true], delivery.click_events.pluck(:automated)
+    }
+  end
+
+  test "a hit on the hidden link doesn't break a soft-bounce streak, or the clicks around it" do
+    assert suppressed_after_streak?("hidden") { |delivery|
+      click(delivery)
+      click(delivery, honeypot: true)
+      assert delivery.reload.clicked_at
+      assert_equal %w[honeypot honeypot_burst], delivery.click_events.pluck(:automated_reason).sort
+    }
+  end
+
+  test "a person's click breaks a soft-bounce streak, also after a scanner's" do
+    assert_not suppressed_after_streak?("person") { |delivery|
+      click(delivery, user_agent: "python-requests/2.31")
+      click(delivery)
+      assert_equal [false, true], delivery.click_events.pluck(:automated).sort_by(&:to_s)
+    }
+  end
+
+  test "a click from before click events were kept breaks a soft-bounce streak" do
+    assert_not suppressed_after_streak?("old") { |delivery| delivery.update!(clicked_at: 2.days.ago) }
+  end
+
+  test "the clicks of a streak are looked up together" do
+    3.times { |i| make_delivery(ses_message_id: "msg-q-#{i}", sent_at: (4 - i).days.ago, bounce_type: "Transient", status: "bounced") }
+    @subscriber.deliveries.each { |delivery| click(delivery, user_agent: "python-requests/2.31") }
+    queries = []
+    count = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('FROM "click_events"') }
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") do
+      assert Suppression.suppress_after_repeated_soft_bounces(team: @team, subscriber: @subscriber)
+    end
+    assert_equal 1, queries.size, queries.join("\n")
+  end
+
   test "a campaign skipped for the send gap doesn't break a soft-bounce streak" do
     make_delivery(ses_message_id: "msg-skip-0", sent_at: 4.days.ago)
     post_sns(soft_bounce_payload("msg-skip-0"))

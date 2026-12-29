@@ -100,4 +100,19 @@ class Account::ChatsControllerTest < ActionDispatch::IntegrationTest
       assert_select "button[data-action='agent-chat#decline']", text: "Decline"
     end
   end
+
+  test "a first message over the limit starts no chat, and says why" do
+    limit = ChatChannel::MAX_LENGTH
+    # The page it goes back to opens a chat for the panel, so count before that.
+    assert_no_difference ["Chat.count", "Message.count"] do
+      post account_team_chats_url(@team), params: {chat: {}, starter_prompt: "a" * (limit + 1)}
+    end
+    assert_redirected_to account_team_chats_path(@team)
+    assert_match(/under 8,000 characters/, flash[:alert])
+
+    assert_difference ["Chat.count", "Message.count"], 1 do
+      post account_team_chats_url(@team), params: {chat: {}, starter_prompt: "a" * limit}
+    end
+    assert_redirected_to account_chat_path(Chat.order(:id).last)
+  end
 end

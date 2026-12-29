@@ -288,6 +288,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
     t.index ["team_id"], name: "index_invitations_on_team_id"
   end
 
+  create_table "job_watches", force: :cascade do |t|
+    t.datetime "reported_at"
+    t.string "problem"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "link_hosts", force: :cascade do |t|
+    t.string "host", null: false
+    t.integer "team_id"
+    t.string "customer_domain"
+    t.datetime "created_at", null: false
+    t.index ["host"], name: "index_link_hosts_on_customer_host", unique: true, where: "customer_domain IS NOT NULL"
+    t.index ["host"], name: "index_link_hosts_on_host"
+    t.index ["team_id", "customer_domain"], name: "index_link_hosts_on_team_id_and_customer_domain", unique: true, where: "customer_domain IS NOT NULL"
+    t.index ["team_id", "host"], name: "index_link_hosts_on_team_id_and_host", unique: true
+  end
+
   create_table "mailkick_subscriptions", force: :cascade do |t|
     t.string "subscriber_type"
     t.integer "subscriber_id"
@@ -1009,6 +1027,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
   add_foreign_key "integrations_stripe_installations", "teams"
   add_foreign_key "invitations", "account_onboarding_invitation_lists", column: "invitation_list_id"
   add_foreign_key "invitations", "teams"
+  add_foreign_key "link_hosts", "teams", on_delete: :nullify
   add_foreign_key "memberships", "invitations"
   add_foreign_key "memberships", "memberships", column: "added_by_id"
   add_foreign_key "memberships", "oauth_applications", column: "platform_agent_of_id"

@@ -33,7 +33,8 @@ class EmailImagesController < ApplicationController
     # both collapse to a plain 404, so no rescue is needed here.
     image = EmailImage.find_by_token(params[:id])
 
-    unless image&.file&.attached?
+    # Another team's image doesn't open on a customer's host.
+    unless image&.file&.attached? && AllowedHosts.open_here?(request, image.team_id)
       return head :not_found
     end
 
