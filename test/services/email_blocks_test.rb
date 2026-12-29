@@ -56,6 +56,22 @@ class EmailBlocksTest < ActiveSupport::TestCase
     assert_empty CampaignSendCheck.new(@campaign).problems
   end
 
+  test "links are read by a browser's rules, and an email with safe ones is sent as compiled" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
+    filled = renderer.send(:substitute, EmailBlocks.compile(@campaign).html)
+    assert_equal filled, renderer.send(:neutralize_block_hrefs, filled)
+
+    changed = renderer.send(:neutralize_block_hrefs, "<p>Hi</p><a href=note:one>1</a><a href='https://a.example/?b=1&amp;c=2'>2</a>")
+    assert_equal ["#", "https://a.example/?b=1&c=2"], Nokogiri::HTML5(changed).css("a").map { |a| a["href"] }
+  end
+
+  test "only web addresses are tracked" do
+    delivery = Delivery.create!(campaign: @campaign, subscriber: @subscriber, status: "sent")
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber, delivery: delivery)
+    links = ["https://a.example", "HTTP://a.example", "mailto:a@b.example", "tel:+15550100", "#top", "note:one", ""]
+    assert_equal links.first(2), links.select { |link| renderer.send(:trackable_link?, link) }
+  end
+
   test "someone with no name gets the fallback" do
     assert_includes render(@campaign, subscriber("x@example.com", nil)).html, "Hi there, we opened"
   end

@@ -188,7 +188,7 @@ class CampaignRenderer
 
   def render_html
     @render_html ||= if @campaign.body_blocks?
-      neutralize_unsafe_hrefs(substitute(EmailBlocks.compile(@campaign).html))
+      neutralize_block_hrefs(substitute(EmailBlocks.compile(@campaign).html))
     else
       raw_html = MjmlCompiler.compile(resolved_mjml)
       # Bad MJML compiles to "" outside development.
@@ -212,6 +212,11 @@ class CampaignRenderer
   # Replaces an href whose scheme is not in SAFE_HREF_SCHEMES with "#". Only
   # attributes of tags count: the same letters in the words of an email, or
   # inside another attribute, are text and stay as they are.
+  #
+  # These patterns expect HTML that Premailer has written out: every value in
+  # quotes, every tag closed. They also read inside Outlook's comments, which
+  # an HTML parser skips. For HTML that didn't go through Premailer, use
+  # neutralize_block_hrefs.
   def neutralize_unsafe_hrefs(html)
     html.gsub(TAG_OR_ASIDE) do |part|
       part.gsub(START_TAG) do |tag|
@@ -225,13 +230,27 @@ class CampaignRenderer
     end
   end
 
-  # The value is decoded and stripped of whitespace/control characters first,
-  # because browsers ignore those inside a scheme ("java&#9;script:"). An HTML
-  # parser does the decoding, so every entity a browser knows is read here too.
-  # A value it can't read counts as unsafe.
+  # The same for an email made of blocks. It skips Premailer, so its links are
+  # read by a browser's rules. An email with only safe links, which is nearly
+  # all of them, is returned exactly as it came.
+  def neutralize_block_hrefs(html)
+    doc = Nokogiri::HTML5(html, max_tree_depth: -1)
+    unsafe = doc.css("[href]").reject { |element| safe_scheme?(element["href"]) }
+    return html if unsafe.empty?
+    unsafe.each { |element| element["href"] = "#" }
+    doc.to_html
+  end
+
+  # An HTML parser decodes the value, so every entity a browser knows is read
+  # here too. A value it can't read counts as unsafe.
   def safe_href?(value)
     href = Nokogiri::HTML5.fragment("<a href=#{value}>").at_css("a")&.[]("href")
-    return false unless href
+    href ? safe_scheme?(href) : false
+  end
+
+  # Whitespace and control characters go first, because browsers ignore those
+  # inside a scheme ("java&#9;script:").
+  def safe_scheme?(href)
     scheme = href.gsub(/[\x00-\x20\u00a0\u200b-\u200d\ufeff]/, "")[/\A([a-z][a-z0-9+.-]*):/i, 1]
     scheme.nil? || SAFE_HREF_SCHEMES.include?(scheme.downcase)
   end
@@ -317,16 +336,13 @@ class CampaignRenderer
   end
 
   # Skip:
-  # - mailto: / tel: / sms: (no click to track)
-  # - fragment-only links (#section) — they don't leave the email
+  # - anything but a web address: mailto:, tel: and sms: have no click to
+  #   track, and a #section link doesn't leave the email
   # - absolute unsubscribe URLs (we don't want a tracking hop on the
   #   List-Unsubscribe link; that path needs to stay exactly what we put in
   #   the List-Unsubscribe header)
-  # - empty hrefs
   def trackable_link?(href)
-    return false if href.blank?
-    return false if href.start_with?("#")
-    return false if /\A(mailto|tel|sms):/i.match?(href)
+    return false unless /\A\s*https?:/i.match?(href)
     return false if href.include?("/unsubscribe/")
     true
   end
