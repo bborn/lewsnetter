@@ -77,6 +77,8 @@ let build_details = {
   define: {
     global: "window"
   },
+  // The email editor is React. minify also makes this React's production build.
+  jsx: "automatic",
   bundle: true,
   // ESM + Splitting will only work if the script is type="module"
   // splitting: true,

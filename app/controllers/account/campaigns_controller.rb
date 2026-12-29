@@ -27,6 +27,9 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   # GET /account/campaigns/:id/edit
+  #
+  # For an email made of blocks this is only the audience, sender and schedule.
+  # The email itself is edited in Account::Campaigns::EditorsController.
   def edit
   end
 
@@ -265,10 +268,13 @@ class Account::CampaignsController < Account::ApplicationController
     begin
       result = SesSender.send_bulk(campaign: @campaign, subscribers: [fake_subscriber])
 
-      if result.failed.empty? && result.message_ids.any?
-        redirect_to [:account, @campaign], notice: with_content_problems("Test email sent to #{current_user.email}.")
-      else
-        redirect_to [:account, @campaign], alert: "Test send failed: #{send_failure_reason(result)}"
+      sent = result.failed.empty? && result.message_ids.any?
+      message = sent ? with_content_problems("Test email sent to #{current_user.email}.") : "Test send failed: #{send_failure_reason(result)}"
+
+      respond_to do |format|
+        format.html { redirect_to [:account, @campaign], (sent ? :notice : :alert) => message }
+        # The block editor stays open and shows the message itself.
+        format.json { render json: {message: message}, status: sent ? :ok : :unprocessable_entity }
       end
     ensure
       @campaign.subject = original_subject

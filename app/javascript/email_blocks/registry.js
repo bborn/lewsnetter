@@ -20,7 +20,7 @@ export const FRAME = {
 export const BLOCKS = {
   logo: {
     label: "Logo",
-    hint: "Your name or logo image, from the brand kit",
+    hint: "Your name",
     content: {href: {type: "url", label: "Links to"}},
     style: {align: {...ALIGN, label: "Align", mobile: true}, size: n("Text size", 12, 60, "px", {mobile: true})},
     defaults: {props: {href: ""}, style: {align: "center", size: 20, ...pad(28, 24)}},
@@ -88,7 +88,7 @@ export const BLOCKS = {
     compile: (b, c) => {
       const inner = b.style.bleed ? c.width : c.width - c.padX * 2
       const px = Math.round(inner * b.style.width / 100)
-      return `<mj-image ${c.cls()} src="${esc(c.asset(b.props.src))}" alt="${esc(b.props.alt)}" ${b.props.href ? `href="${esc(b.props.href)}"` : ""} width="${px}px" align="${b.style.align}" border-radius="${b.style.radius}px" padding="0" font-size="14px" ${b.style.width === 100 ? 'fluid-on-mobile="true"' : ""} />`
+      return `<mj-image ${c.alt()} src="${esc(c.asset(b.props.src))}" alt="${esc(b.props.alt)}" ${b.props.href ? `href="${esc(b.props.href)}"` : ""} width="${px}px" align="${b.style.align}" border-radius="${b.style.radius}px" padding="0" font-size="14px" ${b.style.width === 100 ? 'fluid-on-mobile="true"' : ""} />`
     }
   },
 
