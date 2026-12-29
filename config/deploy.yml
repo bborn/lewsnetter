@@ -140,6 +140,8 @@ env:
     # Operator contact for legal/abuse — surfaced in legal pages + footer.
     LEWSNETTER_LEGAL_EMAIL: "legal@lewsnetter.dev"
     LEWSNETTER_ABUSE_EMAIL: "abuse@lewsnetter.dev"
+    # The company named in the terms, privacy policy and DPA.
+    LEWSNETTER_LEGAL_ENTITY: "Whiny Nil, LLC"
     HIDE_THINGS: "true"
     HIDE_EXAMPLES: "true"
     # Run a SINGLE Puma worker. The MCP server (fast-mcp RackTransport) keeps
