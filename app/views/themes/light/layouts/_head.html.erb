@@ -1,5 +1,6 @@
 <%# Ejected from bullet_train-themes-light 1.45.1 so an install with its own
-    brand doesn't also get the stock icons. layouts/_head adds the brand's. %>
+    brand doesn't also get the stock icons (layouts/_head adds the brand's), and
+    so its stylesheet comes last and can change what ours sets. %>
 <%= render 'shared/layouts/head/fonts' %>
 <% unless Brand.icon || Brand.custom_name? %>
   <link href="<%= image_path('logo/favicon.png') %>" rel="shortcut icon" />
@@ -10,4 +11,5 @@
 <%= stylesheet_link_tag 'application', media: 'all', 'data-turbo-track': 'reload' %>
 <%= javascript_include_tag 'application.light', 'data-turbo-track': 'reload' %>
 <%= stylesheet_link_tag 'application.light', media: 'all', 'data-turbo-track': 'reload' %>
+<%= stylesheet_link_tag Brand.stylesheet, media: 'all', 'data-turbo-track': 'reload' if Brand.stylesheet %>
 <%= render 'layouts/head' %>

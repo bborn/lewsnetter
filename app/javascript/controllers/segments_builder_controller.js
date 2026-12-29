@@ -359,7 +359,7 @@ export default class extends Controller {
       <div class="border border-zinc-200 rounded-lg p-3 ${path.length > 0 ? "bg-zinc-50" : "bg-white"}">
         <div class="flex items-center justify-between mb-2">
           <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono">
-            ${path.length === 0 ? "WHEN" : "GROUP"} · ${group.combinator.toUpperCase()}
+            ${path.length === 0 ? "When" : "Group"} · ${group.combinator.toUpperCase()}
           </div>
           ${removeBtn}
         </div>
