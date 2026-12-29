@@ -208,6 +208,24 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     assert_equal ["sending", @at], c.reload.values_at(:status, :scheduled_for)
   end
 
+  test "a save that arrives while the campaign starts changes nothing" do
+    c = campaign(status: "scheduled", scheduled_for: @at)
+    # The send gets the lock first, after the save has loaded the campaign.
+    starts = Module.new do
+      define_method(:with_lock) do |*args, &block|
+        self.class.where(id: id).update_all(status: "sending")
+        super(*args, &block)
+      end
+    end
+    original = Campaign.method(:find)
+    Campaign.define_singleton_method(:find) { |*args| original.call(*args).extend(starts) }
+    save c, subject: "Too late", scheduled_for: "2027-01-06T10:00"
+    assert_response :unprocessable_entity
+    assert_equal ["sending", @at, "News"], c.reload.values_at(:status, :scheduled_for, :subject)
+  ensure
+    Campaign.define_singleton_method(:find, original)
+  end
+
   test "a date in the past is refused in the form, with the reason" do
     c = campaign(status: "scheduled", scheduled_for: @at)
     save c, scheduled_for: "2026-12-29T06:59"
