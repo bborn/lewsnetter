@@ -6,18 +6,23 @@ test:
   service: Disk
   root: <%= Rails.root.join("tmp/storage#{ENV['TEST_ENV_NUMBER']}") %>
 
+# Cloudflare R2 (S3-compatible). The account comes from UPLOADS_ settings or
+# credentials.cloudflare.r2_uploads (see lib/service_settings.rb). With neither,
+# this service doesn't exist, so nothing can be sent to a bucket by mistake.
+# to_json quotes each value, so no character in a key can break this file.
+<% uploads = ServiceSettings.uploads %>
+<% if uploads %>
 amazon:
   service: S3
-  # Cloudflare R2 (S3-compatible). Keys live in
-  # credentials.cloudflare.r2_uploads (see config/credentials.yml.enc).
-  access_key_id: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :access_key_id) %>
-  secret_access_key: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :secret_access_key) %>
+  access_key_id: <%= uploads[:access_key_id].to_json %>
+  secret_access_key: <%= uploads[:secret_access_key].to_json %>
   region: auto
-  bucket: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :bucket) || "lewsnetter-uploads" %>
-  endpoint: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :endpoint) || "https://407493dfba8306ff79bb5cd68f609eb0.r2.cloudflarestorage.com" %>
+  bucket: <%= uploads[:bucket].to_json %>
+  endpoint: <%= uploads[:endpoint].to_json %>
   force_path_style: true
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
+<% end %>
 
 # Dedicated bucket for email images (EmailImage#file). SEPARATE from the
 # `amazon` bucket — that one also holds subscriber-CSV imports; keeping
@@ -40,11 +45,6 @@ amazon:
 # /rails/storage volume. Email images reach inboxes via the /e/:id Rails
 # redirect (EmailImage#public_url) regardless of backing store, so the local
 # Disk path works fine for a zero-R2 self-hosted deploy.
-<%
-  r2_configured =
-    Rails.application.credentials.dig(:cloudflare, :r2_uploads, :access_key_id).present? ||
-    ENV["LITESTREAM_REPLICA_BUCKET"].present?
-%>
 <% if Rails.env.test? %>
 email_media:
   service: Disk
@@ -53,14 +53,14 @@ email_media:
 email_media:
   service: Disk
   root: <%= Rails.root.join("storage_email_media") %>
-<% elsif r2_configured %>
+<% elsif uploads %>
 email_media:
   service: S3
-  access_key_id: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :access_key_id) %>
-  secret_access_key: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :secret_access_key) %>
+  access_key_id: <%= uploads[:access_key_id].to_json %>
+  secret_access_key: <%= uploads[:secret_access_key].to_json %>
   region: auto
-  bucket: lewsnetter-email-media
-  endpoint: <%= Rails.application.credentials.dig(:cloudflare, :r2_uploads, :endpoint) || "https://407493dfba8306ff79bb5cd68f609eb0.r2.cloudflarestorage.com" %>
+  bucket: <%= uploads[:email_media_bucket].to_json %>
+  endpoint: <%= uploads[:endpoint].to_json %>
   force_path_style: true
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
