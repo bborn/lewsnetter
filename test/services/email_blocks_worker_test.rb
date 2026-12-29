@@ -44,7 +44,7 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
       module Rails; def self.root = Pathname.new(#{Rails.root.to_s.dump}); end
       module Mjml; def self.mjml_binary = #{Mjml.mjml_binary.to_s.dump}; end
       module EmailBlocks; Error = Class.new(StandardError); end
-      require Rails.root.join("app/services/email_blocks/worker").to_s
+      %w[fair_lock worker].each { |file| require Rails.root.join("app/services/email_blocks", file).to_s }
       EmailBlocks::Worker.instance.call(action: "validate", doc: {v: 1, blocks: []})
       node = EmailBlocks::Worker.instance.instance_variable_get(:@process).pid
       child = #{fork} ? fork { $stdout.reopen(File::NULL); sleep 30; exit!(0) } : 0
@@ -173,6 +173,43 @@ class EmailBlocksWorkerTest < ActiveSupport::TestCase
     refute_equal parent, child["pid"]
     assert_equal ["slow", parent], request.value.values_at("say", "pid")
     assert_gone child["pid"]
+  end
+
+  test "a forked process that stops its worker leaves the parent's running" do
+    w = fake(ECHO)
+    parent = w.call(say: "a")["pid"]
+    in_fork { w.stop }
+    assert_equal parent, w.call(say: "b")["pid"]
+  end
+
+  test "an interrupted start is not used" do
+    w = fake(ECHO)
+    popen2 = Open3.method(:popen2)
+    Open3.define_singleton_method(:popen2) do |*args, **options|
+      popen2.call(*args, **options).tap { |stdin, *| stdin.define_singleton_method(:timeout=) { |_| raise Interrupt } }
+    end
+    assert_raises(Interrupt) { w.call(say: "a") }
+    Open3.define_singleton_method(:popen2, popen2)
+    assert_equal "b", w.call(say: "b")["say"]
+  ensure
+    Open3.define_singleton_method(:popen2, popen2)
+  end
+
+  test "a thread that keeps asking doesn't keep others waiting" do
+    w = fake(ECHO)
+    w.call(say: "a")
+    turns = 0
+    greedy = Thread.new { 2000.times { w.call(say: turns += 1) } }
+    gone = Thread.new { 2000.times { w.call(say: "b") } }
+    sleep 0.05
+    gone.kill.join
+    5.times do
+      before = turns
+      w.call(say: "c")
+      assert_operator turns - before, :<, 20
+    end
+  ensure
+    greedy.kill.join
   end
 
   test "replaces the process after a set number of requests" do

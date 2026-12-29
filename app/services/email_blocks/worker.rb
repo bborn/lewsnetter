@@ -9,7 +9,9 @@ module EmailBlocks
   # way. A process that dies or answers nonsense is replaced and the request
   # is tried once more. One that hangs is replaced too, but not asked again.
   class Worker
-    TIMEOUT = 10
+    # Everyone waits while one email compiles. Starting Node on a quarter of a
+    # CPU takes under 2 seconds, and a very large email under half a second.
+    TIMEOUT = 5
     # A fresh process now and then, in case a library holds on to memory.
     MAX_REQUESTS = 5_000
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
@@ -29,7 +31,7 @@ module EmailBlocks
       @command = command
       @timeout = timeout
       @max_requests = max_requests
-      @lock = Mutex.new
+      @lock = FairLock.new
       @last_id = 0
     end
 
@@ -50,9 +52,11 @@ module EmailBlocks
       end
     end
 
+    # In a forked child this only closes the child's ends of the pipes: the
+    # thread behind `alive?` doesn't survive a fork, so the parent keeps its Node.
     def stop
       [@stdin, @stdout].compact.each { |io| io.close unless io.closed? }
-      if @process&.alive? && @pid == Process.pid
+      if running?
         Process.kill("KILL", @process.pid)
         @process.join
       end
@@ -80,7 +84,7 @@ module EmailBlocks
 
     # After a fork the pipes belong to the parent, so the child starts its own.
     def running?
-      @process&.alive? && @pid == Process.pid
+      @process&.alive?
     end
 
     def start
@@ -89,11 +93,12 @@ module EmailBlocks
       # the input open.
       #
       # Nothing in the compiler needs our environment, which holds secrets.
-      @stdin, @stdout, @process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
-      @stdin.sync = true
-      @stdin.timeout = @stdout.timeout = @timeout
-      @pid = Process.pid
+      stdin, stdout, process = Open3.popen2({"PATH" => ENV["PATH"], "HOME" => ENV["HOME"]}, *command, unsetenv_others: true)
+      stdin.sync = true
+      stdin.timeout = stdout.timeout = @timeout
+      # Kept only once it is ready, so an interrupted start isn't used.
       @requests = 0
+      @stdin, @stdout, @process = stdin, stdout, process
     end
 
     # The small semi-space keeps Node from holding memory it doesn't need.

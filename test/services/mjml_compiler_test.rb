@@ -68,6 +68,24 @@ class MjmlCompilerTest < ActiveSupport::TestCase
     Mjml.raise_render_exception = original
   end
 
+  test "refuses MJML that is too large, or that makes a page that is" do
+    image = %(<mj-section><mj-column><mj-image src="data:image/png;base64,#{"A" * 700_000}" /></mj-column></mj-section>)
+    assert_includes MjmlCompiler.compile(page(image)), "AAAA"
+    error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page(image * 2)) }
+    assert_equal "The MJML is 1.4 MB. The limit is 1 MB.", error.message
+    error = assert_raises(MjmlCompiler::TooLarge) { MjmlCompiler.compile(page("<mj-raw>#{"<div>" * 5_000}</mj-raw>")) }
+    assert_match(/makes a \d+ MB page/, error.message)
+  end
+
+  test "never reads files, even when asked" do
+    Tempfile.create(["secret", ".mjml"], Rails.root.join("tmp")) do |file|
+      file.write("<mj-section><mj-column><mj-text>SECRET</mj-text></mj-column></mj-section>")
+      file.flush
+      request = {action: "mjml", mjml: page(%(<mj-include path="./#{File.basename(file.path)}" />)), options: {ignoreIncludes: false, filePath: Rails.root.join("tmp").to_s}}
+      refute_includes EmailBlocks::Worker.instance.call(request).fetch("html"), "SECRET"
+    end
+  end
+
   # An empty page would hide the reason, so this raises whatever Mjml is told.
   test "a missing compiler raises instead of giving an empty page" do
     working = EmailBlocks::Worker.instance

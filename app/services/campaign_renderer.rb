@@ -151,7 +151,7 @@ class CampaignRenderer
       raw_html = MjmlCompiler.compile(resolved_mjml)
       # Bad MJML compiles to "" outside development.
       raise "Campaign #{@campaign.id} MJML compiled to empty HTML" if raw_html.blank?
-      html = Premailer.new(
+      html = EmailInliner.new(
         raw_html,
         with_html_string: true,
         warn_level: Premailer::Warnings::SAFE
