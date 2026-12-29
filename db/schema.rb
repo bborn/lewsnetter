@@ -119,6 +119,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.index ["subscription_id"], name: "index_billing_subscriptions_included_prices_on_subscription_id"
   end
 
+  create_table "brand_kits", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.string "name"
+    t.string "logo_url"
+    t.string "logo_dark_url"
+    t.integer "logo_width"
+    t.string "logo_tone"
+    t.json "look", default: {}, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_brand_kits_on_team_id", unique: true
+  end
+
   create_table "campaigns", force: :cascade do |t|
     t.integer "team_id", null: false
     t.integer "email_template_id"
@@ -988,6 +1002,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   add_foreign_key "billing_stripe_subscriptions", "teams"
   add_foreign_key "billing_subscriptions", "teams"
   add_foreign_key "billing_subscriptions_included_prices", "billing_subscriptions", column: "subscription_id"
+  add_foreign_key "brand_kits", "teams"
   add_foreign_key "campaigns", "email_templates"
   add_foreign_key "campaigns", "segments"
   add_foreign_key "campaigns", "sender_addresses"

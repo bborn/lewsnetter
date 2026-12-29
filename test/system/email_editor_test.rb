@@ -339,4 +339,35 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal "image/png", file.content_type
     refute_includes file.download, "place-44.9778"
   end
+
+  test "whole look of one email can become the brand" do
+    @team.create_brand_kit!(name: "Northlight", look: {"button" => {"radius" => 0}})
+    open_editor
+    click_on "Look"
+    page.execute_script("document.getElementById('email-editor').editor.setColor('primary', '#1d4ed8', 'Primary')")
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now. Emails with a look of their own keep it."
+
+    look = @team.reload.brand_kit.look
+    assert_equal ["#1d4ed8", 0], [look.dig("colors", "primary"), look.dig("button", "radius")]
+    assert_equal "#1d4ed8", js("E.look.colors.primary")
+    assert_empty saved.body_blocks["theme"]
+    assert_no_button "Make this your brand"
+  end
+
+  test "whole logo block shows only the settings that count" do
+    open_editor
+    page.execute_script("document.getElementById('email-editor').editor.select(arguments[0])", block("logo"))
+    assert_field "Text size"
+    assert_no_field "Logo width"
+
+    @team.create_brand_kit!(name: "Northlight", logo_url: "https://a.example/x.png", logo_width: 180)
+    open_editor
+    click_block block("logo"), "img"
+    assert_field "Logo width", with: "180"
+    assert_no_field "Text size"
+    click_on "Name"
+    assert_field "Text size"
+    assert_equal "name", js("E.hit.block.props.show")
+  end
 end

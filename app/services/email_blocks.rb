@@ -50,10 +50,16 @@ module EmailBlocks
       known
     end
 
-    # The team's name and saved address on a plain look, until brand kits exist.
+    # The team's brand kit, with its name and saved address.
     def brand_for(team)
-      {name: team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
-        .transform_values { |value| MergeTags.defuse(value.to_s.first(500)) }
+      kit = team&.brand_kit&.to_brand || {}
+      words = {name: kit[:name] || team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
+      kit.merge(words.transform_values { |value| MergeTags.defuse(value.to_s.first(500)) })
+    end
+
+    # Messages saying what is wrong with a brand kit's or an email's look.
+    def look_errors(look)
+      Compiler.call({action: "look", look: look}, source: look).fetch("errors").map { |e| "#{e["path"]} #{e["message"]}" }
     end
 
     # What a new email starts with.

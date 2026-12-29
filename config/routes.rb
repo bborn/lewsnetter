@@ -289,6 +289,12 @@ Rails.application.routes.draw do
 
         resources :chats, only: [:index, :show, :create, :destroy]
 
+        # How the team's block emails look. Gated per team by
+        # teams.email_builder_enabled.
+        resource :brand, only: [:show, :update], controller: "brand_kits" do
+          post :picture
+        end
+
         # Singleton "Email Sending" page — there's at most one
         # Team::SesConfiguration per team. We use member routes rather than
         # a `resource :email_sending` so the URLs read naturally

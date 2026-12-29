@@ -5,10 +5,11 @@ module EmailBlocks
   class EditorPage
     IMAGES = 24
 
-    def initialize(campaign, routes:)
+    def initialize(campaign, routes:, brand_editable: false)
       @campaign = campaign
       @team = campaign.team
       @routes = routes
+      @brand_editable = brand_editable
     end
 
     def as_json(*)
@@ -17,6 +18,7 @@ module EmailBlocks
         **self.class.plan(@campaign),
         from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
         brand: EmailBlocks.brand_for(@team),
+        kit: BrandPage.kit(BrandKit.for(@team)),
         people: people.map { |person| person.merge(values: person[:values].slice(*tags)) },
         tags: tags,
         images: images,
@@ -30,7 +32,8 @@ module EmailBlocks
           audience: @routes.edit_account_campaign_path(@campaign),
           campaign: @routes.account_campaign_path(@campaign),
           campaigns: @routes.account_team_campaigns_path(@team),
-          address: @routes.account_team_email_sending_path(@team)
+          address: @routes.account_team_email_sending_path(@team),
+          brand: (@routes.account_team_brand_path(@team) if @brand_editable)
         }
       }
     end

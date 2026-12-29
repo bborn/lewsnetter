@@ -5,9 +5,9 @@
 // subject and preview text (`doc.meta`), so undo covers them; they are saved in
 // columns of their own.
 import {BLOCKS, make} from "../email_blocks/registry.js"
-import {History, InvalidEdit, copy, find} from "../email_blocks/document.js"
-import {toHtml, brandFor} from "../email_blocks/compile.js"
-import {PLAIN, darkFor} from "../email_blocks/brand.js"
+import {History, InvalidEdit, copy, find, merge} from "../email_blocks/document.js"
+import {toHtml, brandFor, kitFrom} from "../email_blocks/compile.js"
+import {recolor} from "../email_blocks/brand.js"
 import {check} from "../email_blocks/checks.js"
 import {reads} from "../email_blocks/markup.js"
 import {Autosave} from "./autosave.js"
@@ -26,7 +26,7 @@ export const nameOf = (block) => block.type === "heading" && reads(block.props.t
 export class Editor {
   constructor(page, mjml) {
     this.page = page; this.mjml = mjml; this.urls = page.urls
-    this.brand = {...PLAIN, ...page.brand}
+    this.brand = kitFrom(page.brand)
     this.history = new History(opened(page.email))
     this.listeners = new Set()
     const small = matchMedia(SMALL)
@@ -120,8 +120,24 @@ export class Editor {
   type(id, text) { this.edit([{op: "update", id, props: {text}}], {label: `Typed in ${nameOf(find(this.doc, id).block)}`, merge: `type-${id}`, typing: true}) }
   setMeta(key, value) { this.edit([{op: "meta", patch: {[key]: value}}], {label: key === "subject" ? "Changed the subject" : "Changed the preview text", merge: `meta-${key}`, typing: true}) }
   setTheme(patch, label) { this.edit([{op: "theme", patch}], {label, merge: `theme-${label}`}) }
-  setColor(role, value, label) { this.setTheme({colors: {[role]: value}, dark: {[role]: darkFor(role, value, this.look)}}, `Changed ${label.toLowerCase()}`) }
-  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Went back to the plain look"}) }
+  setColor(role, value, label) { this.setTheme(recolor(role, value, this.look), `Changed ${label.toLowerCase()}`) }
+  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Went back to your brand"}) }
+
+  // Makes this email's look the one every email has.
+  async saveToBrand() {
+    const {page: {kit}} = this, look = merge(kit.look, this.doc.theme)
+    this.update({savingBrand: true})
+    const reply = await fetch(this.urls.brand, {method: "PATCH", credentials: "same-origin", headers: {Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": this.autosave.token}, body: JSON.stringify({look, lock_version: kit.lock_version})}).catch(() => null)
+    const answer = await reply?.json().catch(() => null)
+    this.update({savingBrand: false})
+    if (reply?.status === 409 && answer?.kit) { this.useKit(answer.kit); return this.say("Someone changed your brand just now, so this email shows theirs. Try again to replace it.") }
+    if (!reply?.ok || !answer?.kit) return this.say(answer?.errors?.[0] || "That didn’t save. Check your connection and try again.")
+    this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
+  }
+  useKit(kit) {
+    const {name, address, logo} = this.brand
+    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, ...(logo && {logo})}); this.canvas.draw(); this.measure()
+  }
 
   /* ---------- Choosing a block ---------- */
 

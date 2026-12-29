@@ -39,6 +39,8 @@ class Team < ApplicationRecord
   # table allows many; the has_one keeps the wizard simple and reflects
   # today's product surface.
   has_one :ses_domain, class_name: "Team::SesDomain", dependent: :destroy
+  # How its block emails look. Nil until someone saves one.
+  has_one :brand_kit, dependent: :destroy
   # 🚅 add has_one associations above.
 
   # 🚅 add scopes above.
