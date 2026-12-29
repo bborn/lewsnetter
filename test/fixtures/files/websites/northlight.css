@@ -1,0 +1,9 @@
+:root{--brand:#1d4ed8;--round:8px;--loop:var(--loop)}
+body{color:#1c1917;font-family:"Inter",sans-serif;background:#fff}
+h1,h2{font-family:"Playfair Display",Georgia,serif}
+a{color:var(--brand)}
+.btn{border-radius:var(--round)}.btn-main{background:var(--brand);color:#fff}.btn-main:hover{background:#ff0000}
+.sale-not-on-this-page{background:#00ff00}
+@media (prefers-color-scheme: dark){body{color:#fff}.btn-main{background:#ff00ff}}
+@media (min-width:1px){.home{background-color:rgb(234 88 12)}}
+.broken{color:var(--loop

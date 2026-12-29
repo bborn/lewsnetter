@@ -1132,6 +1132,60 @@ class CampaignRendererTest < ActiveSupport::TestCase
     end
   end
 
+  test "a link's scheme is read the way a browser reads it" do
+    ["javascript&colon;alert(1)", "java&Tab;script&colon;alert(1)", "java&NewLine;script:alert(1)", "&#106avascript:alert(1)", "vbscript&colon;x", "data&colon;text/html,x"].each do |address|
+      @subscriber.update_columns(custom_attributes: {"site" => address})
+      ['"', "'"].each do |quote|
+        link = "<a href=#{quote}#{address}#{quote}>go</a>"
+        assert_equal "<a href=#{quote}##{quote}>go</a>", CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).send(:neutralize_unsafe_hrefs, link)
+      end
+      [%(<a href="#{address}">go</a>), %(<a href="{{ site | escape_once }}">go</a>), %(<a href="{{ site | raw }}">go</a>)].each do |link|
+        href = Nokogiri::HTML5(render_text(link).html).at_css("a")["href"].gsub(/[\x00-\x20]/, "")
+        refute_match(/\A(javascript|vbscript|data):/i, href, "#{address} in #{link}")
+      end
+    end
+  end
+
+  test "words that look like an attribute are text, whoever wrote them" do
+    @subscriber.update!(name: "href='note: Ann", custom_attributes: {"note" => "it's here"})
+    html = render_mjml(%({{ name }}, <a href="{{ unsubscribe_url }}">leave</a> {{ note }}))
+    link = Nokogiri::HTML5(html).css("a").find { |a| a.text == "leave" }
+    assert_includes link["href"], "/unsubscribe/"
+    assert_includes Nokogiri::HTML5(html).text, "href='note: Ann, leave it's here"
+  end
+
+  # HTML as block emails hand it over, without Premailer in between.
+  test "links in untidy HTML are read by a browser's rules" do
+    renderer = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber)
+    [
+      %(<a href=javascript:alert(1)>go</a>),
+      %(<a x=1\v"y="z href='javascript:alert(1)' ">go</a>),
+      %(<a title="b"href="javascript:alert(1)">go</a>),
+      %(<!-- <a x=" --><a href="javascript:alert(1)">go</a>),
+      %(<style title="</style>"><b x="</style><a href='javascript:alert(1)'>">go</a>),
+      %(<textarea><b x="</textarea><a href='javascript:alert(1)'>">go</a>),
+      %(#{"<div>" * 1000}<a href=javascript:alert(1)>deep</a>)
+    ].each do |html|
+      hrefs = Nokogiri::HTML5(renderer.send(:neutralize_unsafe_hrefs, html), max_tree_depth: -1).css("[href]").map { |a| a["href"] }
+      assert_equal ["#"], hrefs, html.last(80)
+    end
+  end
+
+  test "a tag can't put another scheme into a block email's link" do
+    @subscriber.update_columns(custom_attributes: {"site" => "javascript:alert(1)"})
+    {
+      "{% if true %}javascript&colon;alert(1){% endif %}" => "#",
+      "{{ site }}" => "#",
+      "https://a.example" => "https://a.example"
+    }.each do |address, expected|
+      @campaign.update!(body_mjml: nil, email_template: nil, body_blocks: {"v" => 1, "theme" => {}, "blocks" => [
+        {"id" => "b1", "type" => "text", "props" => {"text" => %(<p><a href="#{address}">Go</a></p>)}, "style" => {}, "mobile" => {}}
+      ]})
+      html = CampaignRenderer.new(campaign: @campaign, subscriber: @subscriber).call.html
+      assert_equal expected, Nokogiri::HTML5(html).css("a").find { |a| a.text == "Go" }["href"], address
+    end
+  end
+
   test "code samples in the words of an email stay as written" do
     html = render_mjml("Type href='page: one' or href=\"page: two\" in the box")
     assert_includes Nokogiri::HTML5(html).text, "Type href='page: one' or href=\"page: two\" in the box"

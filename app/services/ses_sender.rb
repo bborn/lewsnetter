@@ -247,7 +247,8 @@ class SesSender
         rendered =
           begin
             CampaignRenderer.new(
-              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity
+              campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity,
+              for_send: subscriber.persisted?
             ).call.tap do |result|
               problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end

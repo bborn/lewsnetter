@@ -44,7 +44,11 @@
             <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mb-6">
               Compose in markdown, pick a segment and a sender, send it.
             </p>
-            <%= link_to "Create a campaign →", [:new, :account, team, :campaign], class: "button" %>
+            <% if team.email_builder_enabled? %>
+              <%= button_to "Design an email →", editor_account_team_campaigns_path(team), class: "button", form: {data: {turbo: false}} %>
+            <% else %>
+              <%= link_to "Create a campaign →", [:new, :account, team, :campaign], class: "button" %>
+            <% end %>
           </div>
         <% end %>
       <% end %>
@@ -53,6 +57,9 @@
         <% unless hide_actions %>
           <% if context == team %>
             <% if can? :create, Campaign.new(team: team) %>
+              <% if team.email_builder_enabled? %>
+                <%= button_to "New email", editor_account_team_campaigns_path(team), class: first_button_primary(:campaign), form: {class: "inline-block", data: {turbo: false}} %>
+              <% end %>
               <%= link_to t('.buttons.new'), [:new, :account, team, :campaign], class: "#{first_button_primary(:campaign)} new" %>
             <% end %>
           <% end %>

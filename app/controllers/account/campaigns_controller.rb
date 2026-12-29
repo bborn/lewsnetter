@@ -1,4 +1,6 @@
 class Account::CampaignsController < Account::ApplicationController
+  include EmailImageUploads
+
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
@@ -27,6 +29,9 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   # GET /account/campaigns/:id/edit
+  #
+  # For an email made of blocks this is only the audience, sender and schedule.
+  # The email itself is edited in Account::Campaigns::EditorsController.
   def edit
   end
 
@@ -103,46 +108,7 @@ class Account::CampaignsController < Account::ApplicationController
   # { url, name, asset_id } so the JS controller can splice `![name](url)`
   # into the markdown body at the cursor.
   def upload_asset
-    file = params[:file]
-    if file.blank?
-      render json: {error: "No file provided"}, status: :unprocessable_entity
-      return
-    end
-
-    unless file.content_type.to_s.start_with?("image/")
-      render json: {error: "Only image files are allowed."}, status: :unprocessable_entity
-      return
-    end
-
-    if file.size > Campaign::ASSET_MAX_BYTES
-      max_mb = (Campaign::ASSET_MAX_BYTES / 1.megabyte.to_f).round
-      render json: {error: "Image is too large. Max #{max_mb}MB."}, status: :unprocessable_entity
-      return
-    end
-
-    email_image = @campaign.team.email_images.new(
-      content_type: file.content_type,
-      byte_size: file.size,
-      original_filename: file.original_filename
-    )
-    email_image.file.attach(file)
-
-    unless email_image.save
-      render json: {error: email_image.errors.full_messages.to_sentence.presence || "Upload failed"},
-        status: :unprocessable_entity
-      return
-    end
-
-    blob = email_image.file.blob
-
-    render json: {
-      url: email_image.public_url,
-      name: blob.filename.to_s,
-      asset_id: email_image.id
-    }
-  rescue => e
-    Rails.logger.error("upload_asset failed: #{e.class}: #{e.message}")
-    render json: {error: "Upload failed"}, status: :unprocessable_entity
+    render_uploaded_image(@campaign.team, max_bytes: Campaign::ASSET_MAX_BYTES)
   end
 
   # DELETE /account/campaigns/:id/assets/:asset_id
@@ -297,10 +263,13 @@ class Account::CampaignsController < Account::ApplicationController
     begin
       result = SesSender.send_bulk(campaign: @campaign, subscribers: [fake_subscriber])
 
-      if result.failed.empty? && result.message_ids.any?
-        redirect_to [:account, @campaign], notice: with_content_problems("Test email sent to #{current_user.email}.")
-      else
-        redirect_to [:account, @campaign], alert: "Test send failed: #{send_failure_reason(result)}"
+      sent = result.failed.empty? && result.message_ids.any?
+      message = sent ? with_content_problems("Test email sent to #{current_user.email}.") : "Test send failed: #{send_failure_reason(result)}"
+
+      respond_to do |format|
+        format.html { redirect_to [:account, @campaign], (sent ? :notice : :alert) => message }
+        # The block editor stays open and shows the message itself.
+        format.json { render json: {message: message}, status: sent ? :ok : :unprocessable_entity }
       end
     ensure
       @campaign.subject = original_subject

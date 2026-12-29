@@ -4,10 +4,11 @@ require "open3"
 
 module EmailBlocks
   # A long-lived Node process running lib/email_blocks/worker.mjs. `instance` is
-  # the one a Ruby process shares; use it through Compiler. Requests go one at
-  # a time, one JSON line each way. A process that dies or answers nonsense is
-  # replaced and the request is tried once more. One that hangs is replaced
-  # too, but not asked again.
+  # the one a Ruby process shares; use it through Compiler. It takes about
+  # 140 MB, so it quits after IDLE without work and the next request starts
+  # another. Requests go one at a time, one JSON line each way. A process that
+  # dies or answers nonsense is replaced and the request is tried once more. One
+  # that hangs is replaced too, but not asked again.
   #
   # Unavailable: it can't be started, or gets stuck while starting. TooSlow and
   # Died: it started, but this request took too long or ended it twice.
@@ -16,6 +17,7 @@ module EmailBlocks
     # a second. Starting Node doesn't count: that can take 2 on a busy machine.
     TIMEOUT = 1.5
     START_TIMEOUT = 10
+    IDLE = 5.minutes
     # A fresh process now and then, in case a library holds on to memory.
     MAX_REQUESTS = 5_000
     SCRIPT = Rails.root.join("lib/email_blocks/worker.mjs").to_s
@@ -41,10 +43,11 @@ module EmailBlocks
     # How long the last request took, without starting Node.
     attr_reader :seconds
 
-    def initialize(command: nil, timeout: TIMEOUT, start_timeout: START_TIMEOUT, max_requests: MAX_REQUESTS)
+    def initialize(command: nil, timeout: TIMEOUT, start_timeout: START_TIMEOUT, idle: IDLE, max_requests: MAX_REQUESTS)
       @command = command
       @timeout = timeout
       @start_timeout = start_timeout
+      @idle = idle
       @max_requests = max_requests
       @lock = FairLock.new
       @last_id = 0
@@ -139,7 +142,7 @@ module EmailBlocks
 
     # The small semi-space keeps Node from holding memory it doesn't need.
     def command
-      @command ||= [node, "--max-semi-space-size=4", SCRIPT, mjml_package]
+      @command ||= [node, "--max-semi-space-size=4", SCRIPT, mjml_package, @idle.to_f.to_s]
     end
 
     # MJML is the copy mjml-rails already uses, so there is one version.

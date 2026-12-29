@@ -4,12 +4,12 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import mjmlModule from "mjml"
-import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javascript/email_blocks/document.js"
+import {History, InvalidEdit, apply, find, pieces, validate, walk} from "../../app/javascript/email_blocks/document.js"
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
-import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
+import {compile, kitFrom, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
-import {clean, plain} from "../../app/javascript/email_blocks/markup.js"
-import {PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {clean, fillTags, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
+import {FONTS, PLAIN, contrast, recolor, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
 const shop = () => JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url)))
@@ -116,11 +116,19 @@ test("whatever passes the rules compiles, with as little as they allow", async (
   assert.ok(wrong(block("text", {}, {size: null}))); assert.ok(wrong(block("social", {links: null})))
 })
 
+test("merge tags don't count toward a length, and image addresses may hold them", () => {
+  assert.equal(withoutTags('Hi {{ first_name | default: "you" }}{% if a %}, b{% endif %} {{ open'), "Hi , b {{ open")
+  assert.equal(wrong(block("button", {text: '{{ first_name | default: "Friend" }}, ' + "x".repeat(50), href: "https://a.example"})), "")
+  assert.match(wrong(block("button", {text: "x".repeat(61), href: "https://a.example"})), /60 characters or fewer, not counting merge tags, got 61/)
+  for (const src of ["https://a.example/{{ first_name }}.png", "{{ photo }}", '{{ photo | default: "https://a.example/x.png" }}']) assert.equal(wrong(block("image", {src})), "", src)
+  for (const src of ["https://a.example/a b.png", "{{ photo }} x", '{{ photo }}"x', "http://a.example/{{ x }}", "x{{ photo }}"]) assert.ok(wrong(block("image", {src})), src)
+})
+
 test("no text can make the rules slow", () => {
   const started = performance.now()
-  for (const bit of ["<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
+  for (const bit of ["{{ x }}", "{{%}", "<", "<!--", "<style ", "<script>", '<a "', "<a '", "{{", "{%", "<p", "</script"]) for (const end of ["", ">"]) {
     const text = bit.repeat(49_000 / bit.length) + end
-    clean(text); plain(text); validate(block("text", {text}))
+    clean(text); plain(text); withoutTags(text); validate(block("text", {text}))
   }
   assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`)
   assert.match(wrong(block("text", {text: "x".repeat(50_001)})), /under 50 KB/)
@@ -131,8 +139,113 @@ test("text on every brand color is readable, light and dark", () => {
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
 })
 
+test("alt text can be read while images are blocked, on any background, light and dark", async () => {
+  for (const bg of ["paper", "ink", "primary"]) for (const dark of [false, true]) {
+    const {html} = await render(block("image", {src: "https://a.example/a.jpg", alt: "Bowls"}, {bg}), {dark})
+    const role = html.match(/class="[^"]*\balt-(\w+)/)[1]
+    const color = [...html.matchAll(new RegExp(`\\.alt-${role} img\\{color:(#\\w+)`, "g"))].at(dark ? -1 : 0)[1]
+    assert.ok(contrast(color, roleHex(PLAIN, bg, {dark, fill: true})) >= 4.5, `${bg} ${dark ? "dark" : "light"} ${color}`)
+  }
+})
+
+test("lists and labels show the words, never the tag", () => {
+  const text = '<p>Hi {{ first_name | default: "there" }}, <b>welcome</b></p>'
+  assert.equal(reads(text, {first_name: "Ada"}), "Hi Ada, welcome")
+  assert.equal(reads(text), "Hi there, welcome"); assert.equal(reads(null), "")
+})
+
+test("a tag named after something every object has is an ordinary missing detail", () => {
+  for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+    const seen = [], html = fillTags(`<p>{{ ${name} }}</p>`, {plan: "Pro"}, (value, tag, missing) => { seen.push([value, tag, missing]); return value })
+    assert.equal(html, "<p></p>"); assert.deepEqual(seen, [["", name, true]])
+    assert.equal(reads(`{{ ${name} | default: "none" }}`, {}), "none")
+  }
+  assert.equal(reads("{{ constructor }}", {constructor: "Ada"}), "Ada")
+})
+
+test("no font is fetched when an email is opened, and the preview says so too", async () => {
+  for (const font of Object.keys(FONTS)) for (const preview of [false, true]) {
+    const doc = {...shop(), theme: {fonts: {heading: font, body: font}}}
+    doc.blocks.push(make("text", {text: "<p>font-family: Ubuntu, Roboto, Lato, 'Open Sans'</p>"}))
+    const {html} = await render(doc, {preview})
+    assert.doesNotMatch(html, /googleapis|gstatic|@import|@font-face|rel="stylesheet"/i)
+  }
+  for (const font of ["Young Serif", "Roboto"]) assert.match(wrong({v: 1, blocks: [], theme: {fonts: {body: font}}}), /must be one of Georgia/)
+})
+
+test("the sample email is ready to send", async () => {
+  const {html} = await render(shop()); assert.deepEqual(check({...shop(), meta: {subject: "Hi"}}, kit, html).filter((c) => c.level === "stop"), [])
+})
+
 test("phone settings stay inside the phone rule, and problems are reported", () => {
   const doc = block("heading", {text: "Hi", level: 1}, {}, {size: 20}), out = compile({...doc, meta: {}}, kit)
   assert.match(out.split('@media (prefers-color-scheme:dark)')[0], /@media \(max-width:479px\)\{.*font-size:20px!important\}\}$/)
   const titles = check({...doc, meta: {subject: "Hi"}}, kit).map((i) => i.title); assert.ok(titles.includes("No unsubscribe link"))
+})
+
+test("links with no address stop a send", () => {
+  const stops = (...blocks) => check({v: 1, blocks, meta: {subject: "x"}}, {...PLAIN, address: "1 Main St"}).filter((c) => c.level === "stop").map((c) => c.title)
+  const footer = make("footer")
+  assert.deepEqual(stops(make("button", {text: "Go", href: "https://"}), footer), ["“Go” goes nowhere"])
+  assert.deepEqual(stops(make("social", {links: [["Shop", "https://"], ["Blog", "https://blog.example"]]}), footer), ["“Shop” goes nowhere"])
+  assert.deepEqual(stops(make("button", {text: "Write", href: "mailto:a@b.example"}), footer), [])
+})
+
+test("the pieces Rails checks are the words as they go into the email", () => {
+  const texts = (type, text) => pieces(block(type, {text})).map((p) => p.text)
+  assert.deepEqual(texts("heading", "<p>One</p><ul><li><strong>two</strong></li></ul>"), ["One<strong>two</strong>"])
+  assert.deepEqual(texts("text", "<p>One</p><p>two</p>"), ["<p>One</p><p>two</p>"])
+})
+
+/* ---------- The brand kit ---------- */
+
+const logo = {src: "https://a.example/day.png", dark: "https://a.example/night.png", width: 180, tone: "dark"}
+const branded = (more) => kitFrom({name: "Northlight", address: kit.address, ...more})
+const draw = async (brand, ...of) => (await toHtml(mjml, {v: 1, blocks: [make(...of)], meta: {subject: "Hi"}}, brand)).html
+const said = (brand, ...of) => check({v: 1, blocks: [make(...of)], meta: {subject: "Hi"}}, brand).map((c) => c.title)
+
+test("a kit keeps the plain look for everything it doesn't say", () => {
+  const brand = branded({colors: {primary: "#7c2d12"}, button: {radius: 0}})
+  assert.equal(brand.colors.primary, "#7c2d12"); assert.equal(brand.colors.ink, PLAIN.colors.ink)
+  assert.deepEqual(brand.button, {...PLAIN.button, radius: 0}); assert.equal(brand.logo, null)
+})
+
+test("any brand color stays readable in light and dark, and keeps its hue in dark mode", async () => {
+  const hue = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) }
+  const seen = ["#000000", "#ffffff", "#ff0000", "#ffff00", "#00ff00", "#0000ff", "#1d4ed8", "#ea580c", "#fde68a", "#14532d", "#808080", "#ff69b4", "#4774e1", "#cd4a96", "#05ffe4"]
+  for (const hex of seen) for (const role of ["primary", "accent"]) {
+    const brand = kitFrom(recolor(role, hex, PLAIN)), doc = {v: 1, meta: {subject: "Hi"}, blocks: ["heading", "text", "button", "quote", "footer"].flatMap((type) => [make(type, type === "button" ? {href: "https://a.example"} : {}, {bg: role}), make(type, type === "button" ? {href: "https://a.example"} : {})])}
+    assert.deepEqual(check(doc, {...brand, address: "x"}).filter((c) => /read/.test(c.title)), [], `${role} ${hex}`)
+    if (!["#000000", "#ffffff", "#808080"].includes(hex)) for (const v of [brand.dark[role], brand.darkFill[role]]) assert.ok(v === "#ffffff" || Math.abs(hue(v) - hue(hex)) < 0.12, `${role} ${hex} became ${v}`)
+  }
+})
+
+test("in dark mode, words in a color of their own stay bright and a deep brand color stays as it is", () => {
+  const brand = kitFrom(recolor("ink", "#29353c", PLAIN)); assert.ok(contrast(brand.dark.ink, brand.dark.paper) >= 12.9)
+  assert.equal(recolor("primary", "#146dc7", brand).darkFill.primary, "#146dc7")
+})
+
+test("the logo is a picture when the kit has one, and the name when it doesn't or when asked", async () => {
+  assert.match(await draw(branded(), "logo"), />Northlight</)
+  const html = await draw(branded({logo: {...logo, dark: undefined}}), "logo", {href: "https://a.example"})
+  assert.match(html, /<a href="https:\/\/a\.example"[^>]*><img src="https:\/\/a\.example\/day\.png" alt="Northlight" width="180"/)
+  assert.equal(html.match(/<img/g).length, 1)
+  assert.match(await draw(branded({logo}), "logo", {show: "name"}), />Northlight</)
+})
+
+test("a logo for dark backgrounds takes over in dark mode, and on a dark block", async () => {
+  const html = await draw(branded({logo}), "logo")
+  assert.match(html, /day\.png"[^>]*display:inline-block/); assert.match(html, /<!--\[if !mso\]><!-->\s*<img src="[^"]*night\.png"[^>]*display:none/)
+  assert.match(html, /prefers-color-scheme:dark\)\{[^@]*\.lg-day\{display:none!important\}\.lg-night\{display:inline-block!important\}/)
+  const deep = await draw(branded({logo}), "logo", {}, {bg: "primary"})
+  assert.match(deep, /night\.png/); assert.doesNotMatch(deep, /day\.png/)
+})
+
+test("a logo that would vanish is pointed out", () => {
+  const only = {...logo, dark: undefined}
+  assert.deepEqual(said(branded({logo: only}), "logo").filter((t) => /logo/.test(t)), ["Your logo is hard to see in dark mode"])
+  assert.deepEqual(said(branded({logo: only}), "logo", {}, {bg: "primary"}).filter((t) => /logo/.test(t)), ["Your logo is hard to see"])
+  assert.deepEqual(said(branded({logo: {...only, tone: "light"}}), "logo").filter((t) => /logo/.test(t)), ["Your logo is hard to see"])
+  for (const fine of [logo, {...only, tone: "mixed"}]) assert.deepEqual(said(branded({logo: fine}), "logo").filter((t) => /logo/.test(t)), [])
+  assert.ok(said(branded({name: " "}), "logo").includes("Your logo block is empty"))
 })

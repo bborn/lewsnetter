@@ -1,0 +1,3 @@
+Email Address,First Name,Last Name,Company,Position,ZIP Code,MEMBER_RATING,OPTIN_TIME,OPTIN_IP,CONFIRM_TIME,CONFIRM_IP,LATITUDE,LONGITUDE,GMTOFF,DSTOFF,TIMEZONE,CC,REGION,LAST_CHANGED,LEID,EUID,NOTES,TAGS
+ann@example.com,Ann,Lee,Acme Post,,,2,,,2023-02-01 10:00:00,,,,,,,,,,1,a1,,"""One"",""Two, too"""
+ben@example.com,Ben,,,,,2,,,2023-02-01 10:00:00,,,,,,,,,,1,a1,,

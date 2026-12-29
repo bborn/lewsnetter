@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_141943) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -121,6 +121,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
     t.index ["subscription_id"], name: "index_billing_subscriptions_included_prices_on_subscription_id"
   end
 
+  create_table "brand_kits", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.string "name"
+    t.string "logo_url"
+    t.string "logo_dark_url"
+    t.integer "logo_width"
+    t.string "logo_tone"
+    t.json "look", default: {}, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_brand_kits_on_team_id", unique: true
+  end
+
+  create_table "brand_readings", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.string "website", null: false
+    t.string "status", default: "waiting", null: false
+    t.json "result"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_brand_readings_on_team_id"
+  end
+
   create_table "campaigns", force: :cascade do |t|
     t.integer "team_id", null: false
     t.integer "email_template_id"
@@ -163,6 +187,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
     t.boolean "cancelled", default: false, null: false
     t.string "claim_token"
     t.datetime "claimed_until"
+    t.integer "campaign_id"
+    t.index ["campaign_id"], name: "index_chats_on_campaign_id"
     t.index ["claimed_until"], name: "index_chats_on_claimed_until", where: "claim_token IS NOT NULL"
     t.index ["ruby_llm_model_id"], name: "index_chats_on_ruby_llm_model_id"
     t.index ["team_id", "user_id"], name: "index_chats_on_team_id_and_user_id"
@@ -787,6 +813,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
     t.datetime "finished_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "not_subscribed_count", default: 0, null: false
+    t.json "unknown_statuses", default: {}, null: false
     t.index ["team_id", "created_at"], name: "index_subscribers_imports_on_team_id_and_created_at"
     t.index ["team_id"], name: "index_subscribers_imports_on_team_id"
   end
@@ -866,6 +894,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
     t.string "send_window_time_zone"
     t.datetime "deletion_requested_at"
     t.string "deletion_error"
+    t.boolean "email_builder_enabled", default: false, null: false
   end
 
   create_table "users", force: :cascade do |t|
@@ -1007,6 +1036,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_090000) do
   add_foreign_key "billing_stripe_subscriptions", "teams"
   add_foreign_key "billing_subscriptions", "teams"
   add_foreign_key "billing_subscriptions_included_prices", "billing_subscriptions", column: "subscription_id"
+  add_foreign_key "brand_kits", "teams"
+  add_foreign_key "brand_readings", "teams"
   add_foreign_key "campaigns", "email_templates"
   add_foreign_key "campaigns", "segments"
   add_foreign_key "campaigns", "sender_addresses"

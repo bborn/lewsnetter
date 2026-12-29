@@ -17,6 +17,14 @@ module Mcp
           @other = @other_team.campaigns.create!(subject: "Other", status: "draft", body_markdown: "Hello")
         end
 
+        test "marks the ones made of blocks, without the blocks themselves" do
+          @team.campaigns.create!(subject: "Designed", body_blocks: EmailBlocks.starter)
+
+          rows = List.new.invoke(arguments: {}, context: @ctx)[:campaigns]
+          assert_equal({"Draft One" => false, "Sent One" => false, "Designed" => true}, rows.to_h { [it[:subject], it[:made_of_blocks]] })
+          assert rows.none? { it.key?(:body_blocks) }
+        end
+
         test "lists team campaigns with correct total" do
           result = List.new.invoke(arguments: {}, context: @ctx)
           ids = result[:campaigns].map { |h| h[:id] }

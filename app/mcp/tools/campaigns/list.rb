@@ -9,7 +9,7 @@ module Mcp
         tool_name "campaigns_list"
         read_only
         requires_ability :read, ::Campaign
-        description "Lists campaigns on the calling team. Supports pagination and optional status filter."
+        description "Lists campaigns on the calling team. Supports pagination and optional status filter. made_of_blocks marks the ones to open with emails_read."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -26,7 +26,7 @@ module Mcp
           total = scope.count
           limit = arguments["limit"] || 50
           offset = arguments["offset"] || 0
-          rows = scope.order(:id).limit(limit).offset(offset).map { |c| serialize_campaign(c) }
+          rows = scope.order(:id).limit(limit).offset(offset).map { |c| serialize_campaign(c).except(:body_blocks).merge(made_of_blocks: c.body_blocks?) }
           {campaigns: rows, total: total, limit: limit, offset: offset}
         end
       end

@@ -1,13 +1,14 @@
 // The checks run on every change in the editor and again before a send.
-// "stop" blocks a send. "fix" is worth a look.
+// "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
+// Rails judges `legal` ones on the finished email instead, by its own rules.
 import {brandFor, resolve, CLIP, bytes} from "./compile.js"
-import {contrast, roleHex, textOn, buttonOn} from "./brand.js"
+import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
-import {plain, TAG} from "./markup.js"
+import {clean, plain, TAG} from "./markup.js"
 
 export function check(doc, baseBrand, html = "") {
   const brand = brandFor(baseBrand, doc), out = []
-  const add = (level, id, title, detail) => out.push({level, id, title, detail})
+  const add = (level, id, title, detail, more) => out.push({level, id, title, detail, ...more})
   let footer = false, bg = "paper"
 
   for (const {block: b, parent} of walk(doc.blocks)) {
@@ -18,15 +19,31 @@ export function check(doc, baseBrand, html = "") {
       if (!b.props.src) add("stop", b.id, "Image block is empty", "Pick an image or delete the block.")
       else if (!b.props.alt?.trim()) add("fix", b.id, "Image has no alt text", "Say what is in the picture for people who cannot see it.")
     }
+    if (b.type === "logo") {
+      if (b.props.show === "name" || !brand.logo) { if (!brand.name?.trim()) add("fix", b.id, "Your logo block is empty", "Add your name or a logo to your brand.") }
+      // Without a version for dark backgrounds the same picture shows on all of them.
+      else for (const dark of [false, true]) {
+        const deep = isDark(roleHex(brand, bg, {dark, fill: true})), tone = deep && brand.logo.dark ? null : brand.logo.tone
+        if (tone === (deep ? "dark" : "light")) { add("fix", b.id, `Your logo is hard to see${dark ? " in dark mode" : ""}`, deep ? "Add one for dark backgrounds to your brand." : "It is a light picture on a light background."); break }
+      }
+    }
     if (b.columns?.some((c) => !c.length)) add("fix", b.id, "A column is empty", "It leaves a hole. Fill it, or use fewer columns.")
-    if (b.type === "button" && !b.props.href) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
+    const nowhere = (url) => !url || /^(https?:\/\/|mailto:|tel:|sms:)$/i.test(url)
+    if (b.type === "button" && nowhere(b.props.href)) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
     if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
-    if (/href="(#|)"/.test(b.props.text || "")) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
+    for (const [label, url] of b.props.links || []) if (nowhere(url)) add("stop", b.id, `“${label}” goes nowhere`, "Add an address to the link.")
+    if (b.type === "social" && !b.props.links?.length) add("fix", b.id, "No social links yet", "Add one or delete the block.")
+    if (/<a href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
 
     for (const [, name, fallback] of (b.props.text || "").matchAll(TAG))
       if (!fallback && name !== "unsubscribe_url") add("fix", b.id, `${name.replace(/_/g, " ")} has no fallback`, "People without one on file will see a gap.")
 
-    // Contrast is measured in light and in dark.
+    // Contrast is measured in light and in dark. The footer holds the way out,
+    // so one nobody can see stops the send.
+    if (b.type === "footer") {
+      const [ratio, dark] = [false, true].map((d) => [contrast(roleHex(brand, quietOn(brand, bg), {dark: d}), roleHex(brand, bg, {dark: d, fill: true})), d]).sort((x, y) => x[0] - y[0])[0]
+      if (ratio < 4.5) add(ratio < 3 ? "stop" : "fix", b.id, `The footer is hard to read${dark ? " in dark mode" : ""}`, `Contrast is ${ratio.toFixed(1)} to 1. It needs 4.5. Change the quiet text color or the footer's background.`)
+    }
     for (const dark of [false, true]) {
       const pick = pairFor(b, s, brand, dark, bg)
       if (!pick) continue
@@ -34,8 +51,8 @@ export function check(doc, baseBrand, html = "") {
       if (ratio < need) { add("fix", b.id, `Hard to read${dark ? " in dark mode" : ""}`, `Contrast is ${ratio.toFixed(1)} to 1. It needs ${need}.`); break }
     }
   }
-  if (!footer) add("stop", null, "No unsubscribe link", "Add a Footer block. The law asks for a way out and a postal address.")
-  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Add one in the brand kit.")
+  if (!footer) add("stop", null, "No unsubscribe link", "Add a Footer block. The law asks for a way out and a postal address.", {legal: true})
+  else if (!brand.address?.trim()) add("stop", null, "No postal address", "Save yours under Email Sending.", {legal: true})
   if (!doc.meta.subject?.trim()) add("stop", null, "No subject", "Write one at the top of the email.")
   const size = bytes(html)
   if (size > CLIP) add("stop", null, "Gmail will cut this email short", `It is ${Math.round(size / 1024)} KB. Gmail cuts at about 102 KB.`)
