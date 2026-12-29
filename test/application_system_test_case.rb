@@ -456,10 +456,18 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     module ::Selenium::WebDriver::Remote
       class Bridge
         @@execute_sleep_time = 0
+        # When a page replaces itself while a test reads it, Chrome sometimes
+        # answers with this unknown error instead of a stale element. Capybara
+        # only looks again for a stale element.
+        REPLACED_PAGE = "Node with given id does not belong to the document"
+
         alias_method :patched_execute, :execute
         def execute(*)
           sleep @@execute_sleep_time
           patched_execute(*)
+        rescue ::Selenium::WebDriver::Error::UnknownError => e
+          raise unless e.message.include?(REPLACED_PAGE)
+          raise ::Selenium::WebDriver::Error::StaleElementReferenceError, e.message
         end
 
         def self.slow_down_execute_time

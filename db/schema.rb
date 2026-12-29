@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_180000) do
   create_table "accepted_pictures", force: :cascade do |t|
     t.integer "team_id", null: false
     t.integer "campaign_id"
@@ -119,6 +119,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "status", default: "initiated"
+    t.datetime "overdue_since"
+    t.integer "overdue_notices", default: 0, null: false
     t.index ["provider_subscription_type", "provider_subscription_id"], name: "index_billing_subscriptions_on_provider_subscription"
     t.index ["team_id"], name: "index_billing_subscriptions_on_team_id"
   end
@@ -323,6 +325,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.integer "invitation_list_id"
     t.index ["invitation_list_id"], name: "index_invitations_on_invitation_list_id"
     t.index ["team_id"], name: "index_invitations_on_team_id"
+  end
+
+  create_table "job_watches", force: :cascade do |t|
+    t.datetime "reported_at"
+    t.string "problem"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "link_hosts", force: :cascade do |t|
+    t.string "host", null: false
+    t.integer "team_id"
+    t.string "customer_domain"
+    t.datetime "created_at", null: false
+    t.index ["host"], name: "index_link_hosts_on_customer_host", unique: true, where: "customer_domain IS NOT NULL"
+    t.index ["host"], name: "index_link_hosts_on_host"
+    t.index ["team_id", "customer_domain"], name: "index_link_hosts_on_team_id_and_customer_domain", unique: true, where: "customer_domain IS NOT NULL"
+    t.index ["team_id", "host"], name: "index_link_hosts_on_team_id_and_host", unique: true
   end
 
   create_table "mailkick_subscriptions", force: :cascade do |t|
@@ -806,6 +826,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.datetime "finished_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "not_subscribed_count", default: 0, null: false
+    t.json "unknown_statuses", default: {}, null: false
     t.index ["team_id", "created_at"], name: "index_subscribers_imports_on_team_id_and_created_at"
     t.index ["team_id"], name: "index_subscribers_imports_on_team_id"
   end
@@ -845,7 +867,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.string "sns_delivery_topic_arn"
     t.string "aws_account_id"
     t.datetime "quota_checked_at"
-    t.json "former_unsubscribe_hosts", default: [], null: false
     t.index ["sns_bounce_topic_arn"], name: "index_team_ses_configurations_on_sns_bounce_topic_arn", where: "sns_bounce_topic_arn IS NOT NULL"
     t.index ["sns_complaint_topic_arn"], name: "index_team_ses_configurations_on_sns_complaint_topic_arn", where: "sns_complaint_topic_arn IS NOT NULL"
     t.index ["sns_delivery_topic_arn"], name: "index_team_ses_configurations_on_sns_delivery_topic_arn", where: "sns_delivery_topic_arn IS NOT NULL"
@@ -1053,6 +1074,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
   add_foreign_key "integrations_stripe_installations", "teams"
   add_foreign_key "invitations", "account_onboarding_invitation_lists", column: "invitation_list_id"
   add_foreign_key "invitations", "teams"
+  add_foreign_key "link_hosts", "teams", on_delete: :nullify
   add_foreign_key "memberships", "invitations"
   add_foreign_key "memberships", "memberships", column: "added_by_id"
   add_foreign_key "memberships", "oauth_applications", column: "platform_agent_of_id"

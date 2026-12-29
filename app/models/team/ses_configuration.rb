@@ -12,13 +12,8 @@ class Team::SesConfiguration < ApplicationRecord
   # 🚅 add has_one associations above.
 
   STATUSES = %w[unconfigured verifying verified failed].freeze
-  FORMER_HOSTS = 20
 
   scope :verified, -> { where(status: "verified") }
-  # Teams whose email links use this host, or did.
-  scope :with_link_host, ->(host) {
-    where("LOWER(unsubscribe_host) = :host OR EXISTS (SELECT 1 FROM json_each(former_unsubscribe_hosts) WHERE value = :host)", host: host.downcase)
-  }
   # 🚅 add scopes above.
 
   validates :region, presence: true
@@ -26,11 +21,15 @@ class Team::SesConfiguration < ApplicationRecord
   validates :unsubscribe_host,
     format: {with: /\A[a-z0-9.-]+\z/i, allow_blank: true},
     length: {maximum: 253}
+  validate :unsubscribe_host_is_free, if: :unsubscribe_host_changed?
   # CAN-SPAM physical postal address. Optional in the form (we don't want
   # to block setup) but campaigns inject this into the footer before send.
   # 500 chars is plenty for a multi-line US/intl. address.
   validates :physical_postal_address, length: {maximum: 500}, allow_blank: true
   # 🚅 add validations above.
+
+  # Links already sent keep opening on it after a change.
+  after_save(if: -> { saved_change_to_unsubscribe_host? && unsubscribe_host.present? }) { LinkHost.remember(team_id, unsubscribe_host) }
 
   # Pasted into a text field. AWS knows no "us-east-1 ".
   normalizes :region, with: ->(region) { region.strip.downcase }
@@ -38,12 +37,6 @@ class Team::SesConfiguration < ApplicationRecord
   # Other keys can belong to another AWS account.
   before_save(if: -> { encrypted_access_key_id_changed? || encrypted_secret_access_key_changed? }) do
     self.aws_account_id = nil unless aws_account_id_changed?
-  end
-
-  # Emails already written, and those in inboxes, still link to the old host.
-  before_save(if: :unsubscribe_host_changed?) do
-    hosts = [unsubscribe_host_was, *former_unsubscribe_hosts].compact_blank.map(&:downcase).uniq
-    self.former_unsubscribe_hosts = (hosts - [unsubscribe_host.to_s.downcase]).first(FORMER_HOSTS)
   end
   # 🚅 add callbacks above.
 
@@ -82,6 +75,21 @@ class Team::SesConfiguration < ApplicationRecord
   # hard-coding "lewsnetter.dev" in the model.
   def resolved_unsubscribe_host(default:)
     unsubscribe_host.presence || default
+  end
+
+  private
+
+  # On the app's own host or on another customer's name, a team's links would
+  # open as if they were theirs.
+  def unsubscribe_host_is_free
+    return if unsubscribe_host.blank?
+
+    host = unsubscribe_host.downcase.chomp(".")
+    if (problem = AllowedHosts.taken_by_install(host))
+      errors.add(:unsubscribe_host, "can't be #{problem}. Use a host on a domain of your own.")
+    elsif LinkHost.where(host: host).where.not(customer_domain: nil).exists?
+      errors.add(:unsubscribe_host, "belongs to another team. Use a host on a domain of your own.")
+    end
   end
   # 🚅 add methods above.
 end

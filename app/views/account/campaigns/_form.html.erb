@@ -348,19 +348,24 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
               flatpickr-wrapped Stimulus widget that wasn't rendering through the
               ejected `_field.html.erb` — the label appeared with no input below
               it. Use a plain native `<input type="datetime-local">` so users can
-              actually pick a schedule. We pass the local-time iso8601 (no zone
-              suffix) because that's what `datetime-local` accepts; the column
-              type-casts it via Rails' default time zone. %>
+              actually pick a schedule. It has no time zone of its own, so
+              PersonTime reads and writes it in the person's. %>
           <div class="campaign-edit-field">
             <%= form.label :scheduled_for, "Scheduled for", class: "campaign-edit-field-label" %>
-            <% scheduled_value = form.object.scheduled_for&.in_time_zone(Time.zone)&.strftime("%Y-%m-%dT%H:%M") %>
             <%= form.datetime_field :scheduled_for,
-                  value: scheduled_value,
+                  value: person_time.input_value(form.object.scheduled_for),
                   class: "campaign-edit-input" %>
+            <% if form.object.errors[:scheduled_for].any? %>
+              <p class="mt-1.5 text-xs text-red-600 dark:text-red-400">Scheduled for <%= form.object.errors[:scheduled_for].to_sentence %></p>
+            <% end %>
             <p class="campaign-edit-field-hint">
-              <%= "Saving a date doesn't schedule the campaign yet." unless campaign.scheduled? %>
-              Send always sends right away. Times are in
-              <span class="campaign-edit-field-hint__mono"><%= Time.zone.name %></span>.
+              <% if campaign.status_in_database == "scheduled" %>
+                This campaign is scheduled. A later date moves it. Clearing the date or changing anything else makes it a draft again.
+              <% else %>
+                A date alone doesn't send anything. After you save, press Schedule on the campaign's page.
+              <% end %>
+              <%= person_time_zone_note %>
+              <%= person_time.twice_note(form.object.scheduled_for) if form.object.scheduled_for %>
             </p>
           </div>
 

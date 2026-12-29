@@ -41,15 +41,16 @@ module UnsubscribeUrlHelper
   # If the team has configured a branded unsubscribe subdomain (a CNAME to the
   # Lewsnetter app, e.g. "email.example.com"), every email link — unsub,
   # open pixel, click redirect — uses it so the whole message shares one host
-  # aligned with the From: domain. Otherwise we fall back to the app-wide
-  # default (BASE_URL → action_mailer.default_url_options[:host]).
+  # aligned with the From: domain. Otherwise the team gets a name under
+  # CUSTOMER_DOMAIN if the install has that setting, and the app-wide default
+  # (BASE_URL → action_mailer.default_url_options[:host]) if it doesn't.
   #
   # @param team [Team] the sending team
   # @param default_host [String, nil] fallback hostname; if nil we read
   #   Rails.application.config.action_mailer.default_url_options[:host]
   # @return [String] a bare hostname (no scheme), e.g. "email.example.com"
   def self.host_for(team:, default_host: nil)
-    team_host = team&.ses_configuration&.unsubscribe_host
+    team_host = team&.ses_configuration&.unsubscribe_host.presence || team&.customer_host
     team_host.presence ||
       default_host.presence ||
       Rails.application.config.action_mailer.default_url_options&.dig(:host)
@@ -57,8 +58,7 @@ module UnsubscribeUrlHelper
 
   # Every host this team's links have used, and the app's own.
   def self.hosts_for(team:)
-    own = team&.ses_configuration
-    [own&.unsubscribe_host, *own&.former_unsubscribe_hosts, host_for(team: nil)].compact_blank.map(&:downcase).uniq
+    [*LinkHost.where(team: team).pluck(:host), host_for(team: team), host_for(team: nil)].compact_blank.map(&:downcase).uniq
   end
 
   # @param subscriber [Subscriber] the recipient

@@ -46,7 +46,7 @@ This team has the block email editor. For an email that should look good, use `e
 - **Segment with bad predicate** — `segments_count_matching` returns `predicate_error: "..."` — fix the predicate before sending.
 - **No segment set** — the campaign would go to every subscribed contact, so `campaigns_send_now` refuses unless you pass `all_subscribers: true`. Only do that when the user asked for everyone.
 - **Send failed or stalled partway** — status `failed`, or `sending` with no progress for 15 minutes. Use `campaigns_resume_send`; it only mails subscribers who don't already have a delivery for the campaign. A send cut off by a deploy or a crash carries on by itself, unless its template, sender or segment changed meanwhile; then it's `failed` and waits for a resume. Never duplicate the campaign to "resend" it, because the copy goes to everyone again. If `campaigns_get` shows a `resume_at`, Amazon SES turned the send away or stopped answering, and it carries on by itself then. Editing the campaign, its template, sender or segment clears `resume_at`, and so do `campaigns_cancel_resume` and the "Don't resume by itself" button on the campaign page. Then it waits for a resume.
-- **Scheduled sends** — `campaigns_schedule` sets `scheduled_for`; a job checks every minute and sends once that time has passed (including after downtime, on the first check back).
+- **Scheduled sends** — `campaigns_schedule` sets `scheduled_for`; a job checks every minute and sends once that time has passed (including after downtime, on the first check back). A time that has already passed is refused: use `campaigns_send_now` instead.
 
 ## What "done" looks like
 

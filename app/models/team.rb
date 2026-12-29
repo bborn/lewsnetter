@@ -80,8 +80,8 @@ class Team < ApplicationRecord
     Teams::SampleDataSeeder.call(self)
   end
 
-  # The only paywalled action is connecting SES (saving AWS credentials).
-  # Everything else in the app is free. A team passes the gate if it has
+  # The only paywalled actions are connecting SES (saving AWS credentials) and
+  # sending (Teams::Subscribed#sending_paid_for?). Everything else in the app is free. A team passes the gate if it has
   # an active billing subscription, or if any member with a verified email
   # matches the comma-separated BILLING_EXEMPT_EMAILS allowlist (operator
   # accounts).
@@ -122,6 +122,14 @@ class Team < ApplicationRecord
     if send_window_time_zone.present? && SendWindow.find_zone(send_window_time_zone).nil?
       errors.add(:send_window_time_zone, "isn't a valid time zone")
     end
+  end
+
+  # The team's name under CUSTOMER_DOMAIN, made at first use. Nil without the
+  # setting. Kept, because every link in an email asks for it.
+  def customer_host
+    return unless persisted? && (domain = AllowedHosts.customer_domain)
+
+    @customer_host ||= LinkHost.customer_host(self, domain)
   end
   # 🚅 add methods above.
 end

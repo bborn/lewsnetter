@@ -1,0 +1,11 @@
+Your campaign wasn't sent
+
+"<%= @name %>" was due to go out on <%= l(@due_at, format: "%A, %B %-d at %-I:%M %p %Z") %>, but it couldn't be sent. <%= @some_sent ? "It's" : "No emails went out, and it's" %> a draft again.
+
+Why: <%= @reason %>
+
+Open the campaign: <%= @url %>
+
+It won't go out by itself. When it's ready, send it again from its page.
+
+You get this email because you're an admin of <%= @campaign.team.name %>.

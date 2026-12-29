@@ -271,6 +271,17 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal @campaign, AcceptedPicture.find_by!(address: "https://mine.example/{{ first_name }}.jpg").campaign
   end
 
+  test "it also says so when the email was scheduled somewhere else after this page opened" do
+    open_editor
+    @campaign.update!(status: "scheduled", scheduled_for: 2.days.from_now)
+    2.times do |i|
+      fill_in "Subject", with: "Changed #{i}"
+      assert_equal ["Changed #{i}", "draft"], [saved.subject, @campaign.status]
+      assert_text "You changed it, so it’s a draft again and won’t go out by itself."
+    end
+    assert_empty errors_in_page
+  end
+
   test "changing a scheduled email says that it is a draft again" do
     @campaign.update!(status: "scheduled", scheduled_for: 2.days.from_now)
     open_editor

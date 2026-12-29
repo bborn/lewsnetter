@@ -354,11 +354,12 @@ export class Editor {
 
   /* ---------- Saving and leaving ---------- */
 
-  // Each save says whether the email is still scheduled.
-  planned({status, scheduledFor}) {
-    if (!status || (status === this.page.status && scheduledFor === this.page.scheduledFor)) return
+  // Each save says whether the email is still scheduled, and if that save took
+  // it off, when it was going out: it may have been scheduled in another tab.
+  planned({status, scheduledFor, offSchedule}) {
+    if (!status || (!offSchedule && status === this.page.status && scheduledFor === this.page.scheduledFor)) return
     const was = this.page.scheduledFor; Object.assign(this.page, {status, scheduledFor})
-    this.update({offSchedule: status === "draft" ? was || this.state.offSchedule : null})
+    this.update({offSchedule: status === "draft" ? offSchedule || was || this.state.offSchedule : null})
   }
 
   // The other version replaces this one as a normal change, so undo brings

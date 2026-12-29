@@ -85,8 +85,13 @@ class EmailImage < ApplicationRecord
   # to it 302-redirects to a freshly-signed R2 URL (valid a little longer
   # than the redirect may be cached) — see
   # EmailImagesController. That's why the bucket can stay private.
+  #
+  # Nil for an image whose team is deleted, on an install with CUSTOMER_DOMAIN:
+  # there is no host left to put in a new link. Links already sent keep opening
+  # on the team's old hosts.
   def public_url
     return nil unless file.attached?
+    return nil if team.nil? && AllowedHosts.customer_domain
 
     host = UnsubscribeUrlHelper.host_for(team: team)
     "https://#{host}/e/#{signed_id(purpose: SIGNED_ID_PURPOSE)}"

@@ -302,7 +302,28 @@ Add those, push to master, and CI redeploys on every commit.
 |---|---|---|
 | `ALLOWED_HOSTS` | Extra host names the app answers on, separated by commas, like `old.example.com,www.example.com`. Any other host gets a plain 404 | Unset: the app answers on any host |
 
-Add it to `env.clear` in `config/deploy.yml`, next to `BASE_URL`, which it needs. The hosts of `BASE_URL`, `APP_BASE_URL` and `MARKETING_BASE_URL` are always allowed, so if you have no others, set `ALLOWED_HOSTS` to the host of `BASE_URL` to turn the check on. A team's own link host, and those it used before, keep working without being listed, but only for what the people it emails open: unsubscribe, tracking links and images. `/up` answers on any host, for health checks. The addresses given to AI clients and to Amazon then always come from `BASE_URL`, never from the request. List names only, without `https://`, a path, a port or `*`; the app refuses to start on anything else. If a proxy in front of the app replaces the `Host` header with a name of its own, list that name too.
+Add it to `env.clear` in `config/deploy.yml`, next to `BASE_URL`, which it needs. The hosts of `BASE_URL`, `APP_BASE_URL` and `MARKETING_BASE_URL` are always allowed, so if you have no others, set `ALLOWED_HOSTS` to the host of `BASE_URL` to turn the check on. A team's own link host keeps working without being listed, but only for what the people it emails open: unsubscribe, tracking links and images. `/up` answers on any host, for health checks. The addresses given to AI clients and to Amazon then always come from `BASE_URL`, never from the request. List names only, without `https://`, a path, a port or `*`; the app refuses to start on anything else. If a proxy in front of the app replaces the `Host` header with a name of its own, list that name too.
+
+A team's links also keep opening on every link host it has had since you installed this version, so changing the host doesn't break emails already sent. Keep the old host in DNS and in the proxy for as long as you want them to work. Those hosts set no cookie and run no script, and an image or a tracked click opens only on a host of the team that sent it. A team can't take one of the app's own hosts as its link host.
+
+### Links for customers without a domain
+
+A team that has no link host of its own puts its unsubscribe, tracking and image links on the app's host. If you send for customers, one of them can then hurt your app's name with spam filters. Give those links a domain of their own, one you use for nothing else:
+
+| Setting | What it does | Default |
+|---|---|---|
+| `CUSTOMER_DOMAIN` | A domain like `example.net`. Each team without a link host gets a name under it, like `acme-shop.example.net`. Needs `ALLOWED_HOSTS` | Unset: those links stay on the app's host |
+| `CUSTOMER_DOMAIN_RESERVED` | Names no team gets, separated by commas, like `shop,news`. `www`, `mail`, `app`, `support` and others like them are always reserved | None |
+
+The name comes from the team's name, the first time the team needs a link. It doesn't change when the team is renamed, and it never goes to another team, not even after the team is deleted. The domain can't be, contain or be part of a host the app answers on. Links in emails sent before you turned this on keep working on the app's host.
+
+You need three things before you set it:
+
+1. **DNS:** a wildcard record, `*.example.net`, that points where your app's own host points.
+2. **A certificate for `*.example.net`.** Let's Encrypt gives one only through a DNS check, which Kamal's proxy doesn't do, so bring your own. With `proxy.ssl.certificate_pem` in `config/deploy.yml`, the one certificate has to cover both the app's hosts and `*.example.net`.
+3. **The proxy:** add `"*.example.net"` to `proxy.hosts` in `config/deploy.yml`, with the quotes, or to `KAMAL_EXTRA_PROXY_HOSTS`. Kamal's proxy (tried with v0.10.5) takes one name in place of the `*`: `acme-shop.example.net` works, `a.b.example.net` and `example.net` don't.
+
+If you change `CUSTOMER_DOMAIN` later, teams get new names under the new domain. Links under the old one keep working while its DNS, certificate and proxy entry are there.
 
 ## Your own brand (optional)
 
@@ -429,7 +450,7 @@ Not covered yet: billing pages, and the public landing, pricing and facts pages.
 
 ## Billing (optional)
 
-Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
+Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES and to send, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.
 
 To turn it on:
 
@@ -442,16 +463,19 @@ To turn it on:
 
 Things to know when running it:
 
-- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.*` job writes the status from its own event, which may be out of date by now.
+- **Failed webhook jobs are not retried.** Check the event before re-running one by hand. A `customer.subscription.created` or `updated` job asks Stripe for the current state first.
 - A subscription event can arrive before its checkout has been linked, and that job fails. The checkout event copies the current state from Stripe, so you can leave it.
 - **`UnknownPrice` errors** mean Stripe is billing a price the app doesn't know. Check that the price is in `products.yml` and that its `STRIPE_PRODUCT_..._PRICE_ID` variable is set.
-- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe when it is overdue, set to cancel or canceled, but it can't go back to active.
+- Keep retired prices in `products.yml`, with their variables set, for as long as anyone pays them. A running subscription on a missing price still follows Stripe, but a new one can't start.
 - Each subscription record follows one Stripe subscription. Once it has one, it can't be checked out again.
 
 ## Common gotchas
 
 **SSL handshake failed (Cloudflare error 525).**
 The Origin CA cert in `.kamal/secrets` doesn't match the hostname Cloudflare is sending. Confirm the cert SANs cover the hostname (`openssl x509 -in cert.pem -text | grep DNS`) and that kamal-proxy is using the right cert (`kamal app logs`).
+
+**"Background jobs are stuck or far behind" in the log, in Sentry or on the Email Sending page.**
+The web process looks once a minute whether the jobs that run every minute have finished in the last five, and whether jobs are waiting that nobody takes. If not, scheduled campaigns and sequences don't go out. Check that the worker (`bin/jobs`) is up and restart it: `kamal app boot --roles worker`. It says so again when they run. `/up` stays green meanwhile, so the web pages stay up. The line in the log says which jobs are running: a large import can keep the worker busy for a while, and then it passes by itself. The first request after a start sets the looking going, and a deploy's own check of `/up` is enough. If the whole web process is down nothing is said, so let something outside the server watch `/up` too.
 
 **Litestream isn't replicating.**
 Check `kamal app logs | grep litestream`. Usually one of: R2 credentials wrong, bucket doesn't exist, or `litestream.yml` config path is wrong. The replica section in `litestream.yml` (repo root) should reference each SQLite file by absolute path.

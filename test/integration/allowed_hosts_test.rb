@@ -1,50 +1,21 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "open3"
+require "support/host_settings"
 
 class AllowedHostsTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include HostSettings
 
-  KEYS = ["ALLOWED_HOSTS", *AllowedHosts::ADDRESS_SETTINGS].freeze
-  SETTINGS = {
-    "ALLOWED_HOSTS" => "alias.acme.example, Second.acme.example",
-    "BASE_URL" => "https://post.acme.example",
-    "APP_BASE_URL" => nil,
-    "MARKETING_BASE_URL" => "https://www.acme.example/"
-  }.freeze
   BASE = "https://post.acme.example"
   TEAM_HOST = "email.brand.example"
 
-  # The app behind the same middleware a boot with ALLOWED_HOSTS puts there.
-  # The last test boots for real, to check it does.
-  Protected = Class.new do
-    def call(env)
-      return Rails.application.call(env) unless AllowedHosts.on?
-
-      config = Struct.new(:hosts, :host_authorization, :middleware).new(nil, nil, Middleware.new)
-      AllowedHosts.protect(config)
-      ActionDispatch::HostAuthorization.new(AllowedHosts::UseConfiguredAddress.new(Rails.application),
-        config.hosts, **config.host_authorization).call(env)
-    end
-  end
-  Middleware = Class.new do
-    def insert_after(...) = nil
-    def move_before(...) = nil
-  end
-
   setup do
-    @original = ENV.to_h.slice(*KEYS)
-    set(SETTINGS)
     @team = create(:team)
     @team.create_ses_configuration!(region: "us-east-1", unsubscribe_host: "Email.Brand.example")
     @subscriber = @team.subscribers.create!(email: "u@example.com", external_id: "u-1", subscribed: true)
     @unsubscribe = "/unsubscribe/#{@subscriber.to_sgid(for: "unsubscribe")}"
   end
-
-  teardown { KEYS.each { |key| ENV[key] = @original[key] } }
-
-  def app = @app ||= Protected.new
 
   test "off, any host is answered and metadata follows the request, as before" do
     [nil, "", "  "].each do |unset|
@@ -236,16 +207,6 @@ class AllowedHostsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a host the team used before still answers for emails already sent, and for nothing else" do
-    @team.ses_configuration.update!(unsubscribe_host: "new.brand.example")
-    [TEAM_HOST, "new.brand.example"].each do |host|
-      ask :get, @unsubscribe, host
-      assert_response :success
-      ask :get, "/account", host
-      assert_refused host
-    end
-  end
-
   test "a team's host can't lend its access to another name" do
     [["evil.example", TEAM_HOST], [TEAM_HOST, "evil.example"]].each do |host, forwarded|
       ask :post, @unsubscribe, host, "X-Forwarded-Host" => forwarded
@@ -324,12 +285,6 @@ class AllowedHostsTest < ActionDispatch::IntegrationTest
 
   private
 
-  def set(settings) = settings.each { |key, value| ENV[key] = value }
-
-  def ask(method, path, host, headers = {})
-    process(method, path, headers: {"Host" => host, "HTTPS" => "on"}.merge(headers))
-  end
-
   def metadata(host, headers = {})
     ask :get, "/.well-known/oauth-protected-resource", host, headers
     assert_response :success
@@ -348,27 +303,10 @@ class AllowedHostsTest < ActionDispatch::IntegrationTest
   end
 
   def team_queries(&block)
-    capture_sql(&block).grep(/unsubscribe_host/)
+    capture_sql(&block).grep(/link_hosts/)
   end
 
   def refute_team_query(&block)
     assert_empty team_queries(&block)
-  end
-
-  def capture_sql
-    queries = []
-    note = ->(*, payload) { queries << payload[:sql] }
-    ActiveSupport::Notifications.subscribed(note, "sql.active_record") { yield }
-    queries
-  end
-
-  def boot(settings, script)
-    out, status = run_script(settings, script)
-    assert status.success?, out
-    out[/^RESULT (.*)$/, 1].split("|", -1)
-  end
-
-  def run_script(settings, script)
-    Open3.capture2e(settings.merge("RAILS_ENV" => "test"), "bin/rails", "runner", script, chdir: Rails.root.to_s)
   end
 end

@@ -14,8 +14,9 @@ module EmailBlocks
     # How many history rows `changed_by` reads before it gives up.
     LOOK_BACK = 50
 
-    # `state` is :saved, :conflict or :refused.
-    Result = Struct.new(:state, :messages, keyword_init: true)
+    # `state` is :saved, :conflict or :refused. `was_scheduled_for` is when the
+    # email was going out, if this save took it off the schedule.
+    Result = Struct.new(:state, :messages, :was_scheduled_for, keyword_init: true)
 
     # Names one version of the email's content.
     def self.revision(campaign) = digest(campaign.attributes.slice(*CONTENT))
@@ -81,12 +82,13 @@ module EmailBlocks
       return Result.new(state: :conflict) unless current?(revision)
       return not_a_draft if locked?
 
+      due = @campaign.scheduled_for if @campaign.scheduled?
       before = @campaign.versions.last
       return refused unless @campaign.update(content)
 
       saved = @campaign.versions.last
       fold(before, saved) if saved != before
-      Result.new(state: :saved)
+      Result.new(state: :saved, was_scheduled_for: (due if @campaign.draft?))
     end
 
     def current?(revision) = self.class.revision(@campaign) == revision
