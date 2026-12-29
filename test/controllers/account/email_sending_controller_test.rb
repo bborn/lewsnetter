@@ -20,7 +20,7 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-note=jobs-stopped]", false
     JobWatch.create!(id: 1, reported_at: Time.utc(2026, 12, 29, 14, 2), problem: "x")
     get account_team_email_sending_path(@team)
-    assert_select "[data-note=jobs-stopped]", /Background jobs have stopped.*since 29 Dec 14:02/m
+    assert_select "[data-note=jobs-stopped]", /Background jobs are stuck or far behind.*since 29 Dec 14:02/m
     get rails_health_check_path
     assert_response :success
     JobWatch.find(1).over!
