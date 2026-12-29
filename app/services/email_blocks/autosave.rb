@@ -12,8 +12,9 @@ module EmailBlocks
     # Saves by one person within this long become one row in the audit history.
     WINDOW = 10.minutes
 
-    # `state` is :saved, :conflict or :refused.
-    Result = Struct.new(:state, :messages, keyword_init: true)
+    # `state` is :saved, :conflict or :refused. `was_scheduled_for` is when the
+    # email was going out, if this save took it off the schedule.
+    Result = Struct.new(:state, :messages, :was_scheduled_for, keyword_init: true)
 
     # Names one version of the email's content.
     def self.revision(campaign)
@@ -43,12 +44,13 @@ module EmailBlocks
     def save_locked(content, revision)
       return Result.new(state: :conflict) unless current?(revision)
 
+      due = @campaign.scheduled_for if @campaign.scheduled?
       before = @campaign.versions.last
       return refused unless @campaign.update(content)
 
       saved = @campaign.versions.last
       fold(before, saved) if saved != before
-      Result.new(state: :saved)
+      Result.new(state: :saved, was_scheduled_for: (due if @campaign.draft?))
     end
 
     def current?(revision) = self.class.revision(@campaign) == revision

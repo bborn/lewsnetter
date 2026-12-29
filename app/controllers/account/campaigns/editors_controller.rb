@@ -44,7 +44,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
 
     case result.state
     when :saved
-      render json: {revision: EmailBlocks::Autosave.revision(@campaign), **EmailBlocks::EditorPage.plan(@campaign)}
+      render json: {revision: EmailBlocks::Autosave.revision(@campaign), **EmailBlocks::EditorPage.plan(@campaign), offSchedule: result.was_scheduled_for&.iso8601}
     when :conflict
       render json: {email: EmailBlocks::EditorPage.email(@campaign), by: last_editor, editable: @campaign.content_editable?, **EmailBlocks::EditorPage.plan(@campaign)}, status: :conflict
     else
