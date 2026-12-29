@@ -740,6 +740,17 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
     assert_equal ["b", "failed", "unknown"], rows(c).second
   end
 
+  test "someone SES turned away whose row can't be removed still gets the email later" do
+    ses { |email, _| NOT_VERIFIED.call(email) }
+    c = campaign
+    replacing(Delivery, :destroy!, with: ->(*) { raise ActiveRecord::StatementTimeout, "locked" }) { SendCampaignJob.perform_now(c.id) }
+    assert_equal ["failed", 3], [c.reload.status, c.deliveries.preparing.count]
+    ses
+    @calls.clear
+    travel(1.minute) { SendCampaignJob.perform_now(c.id, resume: true) }
+    assert_equal [%w[a b c], "sent"], [@calls.map { it[0] }, c.reload.status]
+  end
+
   test "counts come from the rows when some couldn't be saved" do
     ses { |email, _| {"b@example.com" => TOO_FAST, "c@example.com" => "MessageRejected"}[email] }
     busy_for = ->(names) do

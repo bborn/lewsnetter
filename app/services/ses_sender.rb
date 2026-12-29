@@ -434,12 +434,14 @@ class SesSender
       raise AlreadyDelivered
     end
 
-    # For someone who wasn't mailed and still should be. If the row can't be
-    # removed it stays, and at worst they count as "not confirmed".
+    # For someone who wasn't mailed and still should be. A row that can't be
+    # removed goes back to "preparing", which the next run mails. If that fails
+    # too, they count as "not confirmed".
     def discard_delivery(delivery)
       with_database_retries { delivery&.destroy! }
     rescue => e
       Rails.logger.error("[SesSender] couldn't remove Delivery id=#{delivery.id}: #{e.class}: #{e.message}")
+      back_to_preparing(delivery)
     end
 
     # Stamp the row as sent + tag with the SES (or stub) message id. Uses
