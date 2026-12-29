@@ -874,6 +874,30 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a bounce of a form's confirmation email reaches the team that sent it, and closes a form that collects them" do
+    second_team = share_topic_with_other_team
+    form = second_team.signup_forms.create!(name: "F", headline: "F")
+    form.update_columns(status: "published", published_at: 1.hour.ago)
+    signups = 6.times.map do |n|
+      form.signups.create!(team: second_team, email: "p#{n}@example.com", state: "waiting", confirmation_sent_at: Time.current, ses_message_id: "form-#{n}")
+    end
+
+    signups.each_with_index do |signup, n|
+      assert_equal "published", form.reload.status
+      post "/webhooks/ses/sns", params: {
+        "Type" => "Notification", "TopicArn" => @bounce_topic,
+        "Message" => {
+          eventType: "Bounce", mail: {messageId: "form-#{n}"},
+          bounce: {bounceType: "Permanent", bouncedRecipients: [{emailAddress: signup.email}]}
+        }.to_json
+      }.to_json, headers: {"CONTENT_TYPE" => "application/json"}
+      assert signup.reload.confirmation_bounced_at
+    end
+    assert_equal ["closed", "bounces"], form.reload.values_at(:status, :closed_reason)
+    assert_empty @team.suppressions
+    assert_equal signups.map(&:email).sort, second_team.suppressions.map(&:email).sort
+  end
+
   test "an event on a shared topic about a message none of its teams sent is ignored" do
     second_team = share_topic_with_other_team
     outsider = create(:team)

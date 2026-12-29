@@ -124,6 +124,15 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
     assert_match(/plain@example.com/, response.body)
   end
 
+  test "a name that starts like a formula is text in the csv export" do
+    subscriber = @campaign.deliveries.first.subscriber
+    ["=HYPERLINK(1)", "+1", "-1", "@x"].each do |name|
+      subscriber.update_columns(name: name)
+      get account_campaign_deliveries_url(@campaign, format: :csv)
+      assert_includes CSV.parse(response.body).map { it[1] }, "'#{name}"
+    end
+  end
+
   test "csv export returns one row per delivery plus a header row" do
     get account_campaign_deliveries_url(@campaign, format: :csv)
     assert_response :success

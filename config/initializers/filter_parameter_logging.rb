@@ -5,6 +5,8 @@
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
+  # What a stranger types into a sign-up form.
+  :first_name, /\Afields\z/, :notes_2,
   :body_blocks # Not a secret: a whole email on every autosave would fill the log.
 ]
 

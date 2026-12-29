@@ -29,10 +29,12 @@ module AllowedHosts
   CUSTOMER_DOMAIN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]\z/
 
   HEALTH_CHECK = "/up"
-  UNSUBSCRIBE = "/unsubscribe/"
-  # The unsubscribe page, the tracking links, and images in emails. An image
-  # redirects to the disk path when uploads are kept on the server.
-  RECIPIENT_PATHS = [UNSUBSCRIBE, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
+  # People also post to these: the unsubscribe button, a sign-up form, and the
+  # button that confirms a sign-up.
+  POST_PATHS = ["/unsubscribe/", "/f/", "/confirm/"].freeze
+  # And the tracking links, and images in emails. An image redirects to the
+  # disk path when uploads are kept on the server.
+  RECIPIENT_PATHS = [*POST_PATHS, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
   # No segment may start with a dot, so ".." can't climb out of public/.
   FILE_PATH = %r{\A(?:/[\w@-][\w@.-]*)+\z}
 
@@ -220,7 +222,7 @@ module AllowedHosts
 
     def recipient_path?(request, reading)
       path = request.path
-      return request.get_header("REQUEST_METHOD") == "POST" && path.start_with?(UNSUBSCRIBE) unless reading
+      return request.get_header("REQUEST_METHOD") == "POST" && path.start_with?(*POST_PATHS) unless reading
 
       path.start_with?(*RECIPIENT_PATHS) || (path.match?(FILE_PATH) && File.file?("#{Rails.public_path}#{path}"))
     end

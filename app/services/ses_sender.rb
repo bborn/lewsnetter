@@ -453,6 +453,33 @@ class SesSender
       nil
     end
 
+    # Returns [client_or_nil, stub_mode_bool]. We're in stub mode when either:
+    #   1. The global override `Rails.application.config.ses_client = :stub`
+    #      is set — preserved so existing tests can force stub mode.
+    #   2. The team has no SES configuration (NotConfigured) — every brand-new
+    #      team starts here until they paste credentials.
+    def resolve_client(team)
+      global = Rails.application.config.respond_to?(:ses_client) ? Rails.application.config.ses_client : nil
+      return [nil, true] if global == :stub
+
+      begin
+        [Ses::ClientFor.call(team, retries: false), false]
+      rescue Ses::ClientFor::NotConfigured
+        Rails.logger.info(
+          "[SesSender] team #{team.id} has no SES config — running in stub mode."
+        )
+        [nil, true]
+      end
+    end
+
+    # Per-team override falls back to the shared default. We treat blank as
+    # "use the default" so an empty string in the DB doesn't disable event
+    # publishing.
+    def resolve_configuration_set_name(team)
+      configured = team.ses_configuration&.configuration_set_name.presence
+      configured || "lewsnetter-default"
+    end
+
     private
 
     # SES has just said it didn't take the email, so the row goes back to
@@ -609,33 +636,6 @@ class SesSender
       Rails.logger.warn(
         "[SesSender] failed to mark Delivery id=#{delivery.id} failed: #{e.class}: #{e.message}"
       )
-    end
-
-    # Returns [client_or_nil, stub_mode_bool]. We're in stub mode when either:
-    #   1. The global override `Rails.application.config.ses_client = :stub`
-    #      is set — preserved so existing tests can force stub mode.
-    #   2. The team has no SES configuration (NotConfigured) — every brand-new
-    #      team starts here until they paste credentials.
-    def resolve_client(team)
-      global = Rails.application.config.respond_to?(:ses_client) ? Rails.application.config.ses_client : nil
-      return [nil, true] if global == :stub
-
-      begin
-        [Ses::ClientFor.call(team, retries: false), false]
-      rescue Ses::ClientFor::NotConfigured
-        Rails.logger.info(
-          "[SesSender] team #{team.id} has no SES config — running in stub mode."
-        )
-        [nil, true]
-      end
-    end
-
-    # Per-team override falls back to the shared default. We treat blank as
-    # "use the default" so an empty string in the DB doesn't disable event
-    # publishing.
-    def resolve_configuration_set_name(team)
-      configured = team.ses_configuration&.configuration_set_name.presence
-      configured || "lewsnetter-default"
     end
   end
 end

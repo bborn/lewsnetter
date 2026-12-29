@@ -1,0 +1,26 @@
+<%# The public pages of a sign-up form. No script, and no style in the HTML: the policy on them forbids both. %>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= content_for(:title) || @form&.headline || "Sign-up form" %></title>
+    <% unless action_name == "show" && controller_name == "pages" && @form %>
+      <meta name="robots" content="noindex">
+    <% end %>
+    <%= yield :head %>
+    <link rel="stylesheet" href="<%= @form ? "/f/#{@form.slug}/style.css" : "/confirm/style.css" %>">
+  </head>
+  <body>
+    <% if @form %>
+      <p class="name"><%= @form.team.name %></p>
+    <% end %>
+    <%= yield %>
+    <footer>
+      <% if sender_line %>
+        <p><%= sender_line %></p>
+      <% end %>
+      <p>Sent with <%= link_to_if app_home, Brand.name, app_home %></p>
+    </footer>
+  </body>
+</html>

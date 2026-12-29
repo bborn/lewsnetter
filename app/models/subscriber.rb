@@ -39,6 +39,8 @@ class Subscriber < ApplicationRecord
   # GDPR-style subscriber deletes don't leave orphan delivery rows.
   has_many :deliveries, dependent: :destroy
   has_many :sequence_enrollments, dependent: :delete_all
+  # The record of what they agreed to on a sign-up form.
+  has_many :signups, dependent: :delete_all
   # 🚅 add has_many associations above.
 
   # 🚅 add has_one associations above.
@@ -76,6 +78,7 @@ class Subscriber < ApplicationRecord
   before_validation { self.external_id = external_id.presence }
   before_save :set_email_domain
   before_create :keep_address_unsubscribed
+  after_destroy { Signup.where(team_id: team_id, email: email, subscriber_id: nil).delete_all }
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.

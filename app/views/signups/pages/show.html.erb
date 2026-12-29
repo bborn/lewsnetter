@@ -1,0 +1,25 @@
+<main>
+  <h1><%= @form.headline %></h1>
+  <% if @form.intro %>
+    <%= signup_paragraphs @form.intro %>
+  <% end %>
+  <form action="/f/<%= @form.slug %>" method="post">
+    <input type="hidden" name="stamp" value="<%= stamp %>">
+    <div class="trap" aria-hidden="true">
+      <label for="trap">Leave this empty</label>
+      <input id="trap" name="<%= trap %>" tabindex="-1" autocomplete="off">
+    </div>
+    <% if @again %>
+      <p class="problem" role="alert"><%= @again %></p>
+    <% end %>
+    <% if @form.ask_first_name? %>
+      <%= render "field", id: "first_name", name: "first_name", label: "First name", optional: true, value: @signup.first_name, autocomplete: "given-name" %>
+    <% end %>
+    <%= render "field", id: "email", name: "email", label: "Email", type: "email", value: @signup.email, autocomplete: "email", placeholder: "you@example.com", required: true, maxlength: 254 %>
+    <% @form.extra_fields.each do |field| %>
+      <%= render "field", id: "fields.#{field["key"]}", name: "fields[#{field["key"]}]", label: field["label"], optional: true, value: @signup.fields[field["key"]] %>
+    <% end %>
+    <button type="submit"><%= @form.button_label %></button>
+  </form>
+  <p class="small"><%= signup_lines @form.consent_line %></p>
+</main>

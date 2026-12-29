@@ -1,0 +1,8 @@
+<%# locals: (id:, name:, label:, value:, type: "text", optional: false, required: false, autocomplete: nil, placeholder: nil, maxlength: Signup::MAX_TEXT) -%>
+<% problem = @signup.errors[id].first %>
+<label for="<%= id %>"><%= label %><% if optional %> <span>(optional)</span><% end %></label>
+<%= tag.input id: id, name: name, type: type, value: value, required: required, autocomplete: autocomplete, placeholder: placeholder, maxlength: maxlength,
+      aria: {invalid: (true if problem), describedby: ("#{id}-problem" if problem)} %>
+<% if problem %>
+  <p class="problem" id="<%= id %>-problem"><%= problem %></p>
+<% end %>

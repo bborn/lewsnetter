@@ -23,6 +23,10 @@ class Avo::Resources::Team < Avo::BaseResource
     field :locale, as: :text
     # Per-team gate for Sequences (UI, enrollment and sending).
     field :sequences_enabled, as: :boolean
+    # Per-team gate for sign-up forms, and their limits; blank = the usual.
+    field :signup_forms_enabled, as: :boolean
+    field :signups_per_form_hour, as: :number
+    field :signups_per_day, as: :number
     # Per-team gate for the block email editor.
     field :email_builder_enabled, as: :boolean
     # Minimum hours between marketing emails to one subscriber; blank = off.

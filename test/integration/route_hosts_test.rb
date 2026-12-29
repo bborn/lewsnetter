@@ -17,7 +17,7 @@ class RouteHostsTest < ActiveSupport::TestCase
       /testing/ /users /users/ /verify_email /webhooks/
     ],
     site: %w[/ /acceptable-use /data/ /dpa /facts /guides /guides/ /llms.txt /pricing /privacy /robots.txt /sitemap.xml /terms],
-    recipient: %w[/e/ /rails/active_storage/disk/ /track/ /unsubscribe/],
+    recipient: %w[/confirm/ /e/ /f/ /rails/active_storage/disk/ /track/ /unsubscribe/],
     any: %w[/up]
   }.freeze
 

@@ -43,7 +43,12 @@ module EmailBlocks
     end
 
     def compile(campaign)
-      request = {doc: campaign.body_blocks, brand: brand_for(campaign.team), subject: campaign.subject.to_s.first(Campaign::SUBJECT_MAX)}
+      compile_doc(campaign.body_blocks, team: campaign.team, subject: campaign.subject)
+    end
+
+    # For an email that isn't a campaign.
+    def compile_doc(doc, team:, subject:)
+      request = {doc: doc, brand: brand_for(team), subject: subject.to_s.first(Campaign::SUBJECT_MAX)}
       key = Digest::SHA256.hexdigest(request.to_json)
       known = @cache_lock.synchronize { @cache[key] } || remember(key, compile_or_problems(request))
       raise Error, known.problems if known.is_a?(Error)
