@@ -10,7 +10,9 @@ A form only adds people. It can't send a campaign. The confirmation email's
 subject, message and button can't hold a web address, because it goes to any
 address people type. The same goes for what stands around them: the team's name
 (or its brand kit's), its postal address, the sender's name, and the part before
-the @ in the sender's and reply-to addresses. They're checked when the form is
+the @ in the sender's and reply-to addresses. A name may be the team's own
+domain ("Shop.example"), when that is a domain verified in Amazon SES or the
+team's link host. They're checked when the form is
 published and again before every email. If one has a web address in it, nothing
 goes out, the sign-up is tried again every hour for a day, and the admins are
 told what to fix.
@@ -29,8 +31,9 @@ told what to fix.
 | `POST /confirm/:token/stop` | Puts the address on the team's suppression list, and unsubscribes it |
 
 They're served on the team's link host: its own, its name under
-`CUSTOMER_DOMAIN`, or the app's host if there is neither. No page sets a cookie
-or runs a script. A slug is never used for a second form.
+`CUSTOMER_DOMAIN`, or the app's host if there is neither. A link
+host has only the forms of the team that owns it. No page sets a cookie or runs
+a script. A slug is never used for a second form.
 
 ## One answer for every address
 

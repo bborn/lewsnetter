@@ -82,7 +82,13 @@ class SignupForm < ApplicationRecord
 
   def url = "https://#{host}/f/#{slug}"
 
-  def host = UnsubscribeUrlHelper.host_for(team: team)
+  # The team's link host, unless that is another team's by now.
+  def host
+    host = UnsubscribeUrlHelper.host_for(team: team)
+    return host unless LinkHost.exists?(team_id: team_id, host: host, duplicate: true)
+
+    team.customer_host || UnsubscribeUrlHelper.host_for(team: nil)
+  end
 
   # The exact words a visitor sees, saved with each sign-up.
   def wording
@@ -98,17 +104,19 @@ class SignupForm < ApplicationRecord
   # so they're checked again for every email.
   def web_address_problems
     brand = EmailBlocks.brand_for(team)
-    words = {
-      (team.brand_kit&.name ? "The name in your brand kit" : "Your team name") => brand[:name],
-      "Your postal address" => brand[:address],
-      "The sender's name" => sender_address&.name
+    own = own_domains
+    found = {
+      (team.brand_kit&.name ? "The name in your brand kit" : "Your team name") => web_addresses(brand[:name]) - own,
+      "Your postal address" => web_addresses(brand[:address]),
+      "The sender's name" => web_addresses(sender_address&.name) - own
     }
-    found = words.filter_map { |what, text| [what, text[Signup::WHOLE_LINK]] if text.to_s.match?(Signup::LINK) }
     # An email address always has a domain in it, so only what comes before the @ counts.
     {"The sender's address" => sender_address&.email, "The reply-to address" => sender_address&.reply_to}.each do |what, address|
-      found << [what, address] if address.to_s.split("@").first.to_s.match?(%r{//|www\.}i)
+      found[what] = [address].grep(%r{\A[^@]*(?://|www\.)}i)
     end
-    found.map { |what, text| "#{what} has a web address in it (#{text}). The confirmation email goes to any address people type, so it can't have one." }
+    found.reject { |_, addresses| addresses.empty? }.map do |what, addresses|
+      "#{what} has a web address in it (#{addresses.join(", ")}). The confirmation email goes to any address people type, so it can't have one."
+    end
   end
 
   def publish! = update!(status: "published", closed_reason: nil, published_at: Time.current)
@@ -158,6 +166,19 @@ class SignupForm < ApplicationRecord
   end
 
   private
+
+  # Whole words, so "shop.example/a" and "shop.example.evil.biz" are never
+  # taken for shop.example.
+  def web_addresses(text)
+    text.to_s.split(/[[:space:]]+/).grep(Signup::LINK).map { it.downcase.gsub(/\A[("']+|[)"',;:!?.]+\z/, "") }
+  end
+
+  # A team called "Shop.example" can use its name when the domain is its own.
+  # DNS has to say so: having an address at gmail.com doesn't make it theirs.
+  def own_domains
+    hosts = LinkHost.where(team_id: team_id, host: team.ses_configuration&.unsubscribe_host, duplicate: false).pluck(:host)
+    Team::SesDomain.verified.where(team_id: team_id).pluck(:domain).map(&:downcase) + hosts
+  end
 
   def last_emails = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
 

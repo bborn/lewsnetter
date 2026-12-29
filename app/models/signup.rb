@@ -46,8 +46,6 @@ class Signup < ApplicationRecord
   # Anything a mail app could turn into a link. What a stranger types here can
   # end up in the owner's emails.
   LINK = %r{//|www\.|[\p{L}\d-]\.\p{L}{2,}}i
-  # The same, with the rest of the word, to show the owner what to change.
-  WHOLE_LINK = /\S*(?:#{LINK.source})\S*/i
   UNSEEN = /[\p{C}\p{Zl}\p{Zp}]+/
 
   encrypts :email, deterministic: true, support_unencrypted_data: true

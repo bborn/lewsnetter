@@ -146,6 +146,36 @@ class SignupFormTest < ActiveSupport::TestCase
     end
   end
 
+  test "a team can have its own domain in its name, and no other" do
+    form = signup_form(name: "New")
+    ok = ->(name) do
+      @team.update!(name: name)
+      in_name = SignupForm.find(form.id).web_address_problems.empty?
+      @team.update!(name: "Harbor Books")
+      @sender.update!(name: name)
+      assert_equal in_name, SignupForm.find(form.id).web_address_problems.empty?, name
+      @sender.update!(name: "Harbor")
+      in_name
+    end
+
+    @sender.update_columns(email: "someone@gmail.com", verified: true, ses_status: "success")
+    assert_not ok.call("Gmail.com")
+    domain = Team::SesDomain.create!(team: @team, domain: "something.com", status: "pending")
+    assert_not ok.call("Something.com")
+    domain.update!(status: "verified")
+    ["Something.com", "The SOMETHING.COM shop", "Books (something.com)"].each { assert ok.call(it), it }
+    ["something.com.evil.biz", "something.com/login", "www.something.com.evil.biz", "Something.com evil.biz", "https://something.com",
+      "//something.com", "Something.com //", "evil-something.com", "something.com@evil.biz", "something.com,evil.biz", "a@something.com",
+      "something.com:80", "something.com?u=evil.biz", "news.something.com"].each { assert_not ok.call(it), it }
+
+    @team.ses_configuration.update!(unsubscribe_host: "news.something.com")
+    assert ok.call("News.Something.com")
+    LinkHost.where(host: "news.something.com").update_all(duplicate: true)
+    assert_not ok.call("News.Something.com"), "another team's by now"
+    Team::SesDomain.create!(team: create(:team), domain: "other.example", status: "verified")
+    assert_not ok.call("Other.example")
+  end
+
   test "10 of its last 100 emails that weren't asked for tell the admins, once a day" do
     rows = 9.times.map { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "waiting", confirmation_sent_at: Time.current) }
     # Turned away without an email, so it doesn't count.

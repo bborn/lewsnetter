@@ -38,6 +38,41 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     assert_empty @team.suppressions
   end
 
+  test "a host that is another team's by now has only the owner's forms" do
+    @team.ses_configuration.update!(unsubscribe_host: "news.harbor.example")
+    LinkHost.where(host: "news.harbor.example").update_all(duplicate: true)
+    owner = create(:team, name: "Lake Shop", signup_forms_enabled: true)
+    config = owner.ses_configuration || owner.create_ses_configuration!(region: "us-east-1")
+    config.update_columns(unsubscribe_host: "news.harbor.example")
+    LinkHost.create!(team: owner, host: "news.harbor.example")
+    theirs = owner.signup_forms.create!(name: "Lake", headline: "Lake")
+    theirs.update_columns(status: "published")
+    assert_equal "news.harbor.example", URI(theirs.url).host
+    ask :get, path(theirs), "news.harbor.example"
+    assert_response :ok
+
+    signup = @form.signups.create!(team: @team, email: "a@list.example", state: "waiting", confirmation_sent_at: Time.current)
+    confirm_path = "/confirm/#{signup.confirmation_token}"
+    [path, confirm_path, "#{confirm_path}/stop"].each do |page|
+      ask :get, page, "news.harbor.example"
+      assert_response :not_found, page
+      ask :post, page, "news.harbor.example"
+      assert_response :not_found, page
+    end
+
+    # So the form is on the team's other host, and so are the links in its email.
+    @form.reload
+    assert_equal "harbor-books.links.example", URI(@form.url).host
+    assert_equal "harbor-books.links.example", URI(signup.reload.confirmation_url).host
+    ask :get, path, "harbor-books.links.example"
+    assert_response :ok
+    ask :get, path, "post.acme.example"
+    assert_redirected_to @form.url
+    set("CUSTOMER_DOMAIN" => nil)
+    ask :get, path, "post.acme.example"
+    assert_response :ok
+  end
+
   test "the whole way on the team's host" do
     host = URI(@form.url).host
     ask :get, path, host

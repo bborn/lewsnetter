@@ -80,7 +80,7 @@ class Signups::PagesController < Signups::BaseController
   # team has one of its own. A post still works there, for forms already pasted.
   def belongs_on_own_host?
     AllowedHosts.on? && request.get_header(AllowedHosts::LINK_HOST_TEAMS).nil? &&
-      UnsubscribeUrlHelper.host_for(team: @form.team, default_host: request.host) != request.host
+      ![request.host, UnsubscribeUrlHelper.host_for(team: nil)].include?(@form.host)
   end
 
   def typed

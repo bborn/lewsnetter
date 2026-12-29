@@ -77,7 +77,7 @@ class SignupJobTest < ActiveSupport::TestCase
     second = signup("two@list.example")
     assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { [first, second].each { SignupJob.perform_now(it.id) } }
     mail = ActionMailer::Base.deliveries.last
-    [mail.html_part, mail.text_part].each { assert_match(/Your team name has a web address in it \(Harbor.example\)/, it.body.to_s) }
+    [mail.html_part, mail.text_part].each { assert_match(/Your team name has a web address in it \(harbor.example\)/, it.body.to_s) }
     assert_equal ["received", nil], [first.reload.state, first.confirmation_sent_at]
     assert_empty @calls
 

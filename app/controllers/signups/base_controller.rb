@@ -21,8 +21,15 @@ class Signups::BaseController < ActionController::Base
     response.set_header("Cache-Control", "no-store")
   end
 
-  # Another team's form is as good as none on a customer's host.
-  def here?(form) = form.team.signup_forms_enabled? && AllowedHosts.open_here?(request, form.team_id)
+  # A customer's host has only the forms of the team that owns it. That is
+  # stricter than for links in sent emails, which also open on a host that has
+  # gone to another team since.
+  def here?(form)
+    return false unless form.team.signup_forms_enabled?
+
+    request.get_header(AllowedHosts::LINK_HOST_TEAMS).nil? ||
+      LinkHost.exists?(host: AllowedHosts.plain(request.host), team_id: form.team_id, duplicate: false)
+  end
 
   # Only the path: a whole address with another scheme or port than the page's
   # would be blocked by the policy when it follows a form.
