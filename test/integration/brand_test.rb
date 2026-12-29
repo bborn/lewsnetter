@@ -17,6 +17,8 @@ class BrandTest < ActionDispatch::IntegrationTest
     "BRAND_LOGO" => LOGO,
     "BRAND_LOGO_DARK" => LOGO_DARK,
     "BRAND_ICON" => ICON,
+    "BRAND_EMAIL_BUTTON_COLOR" => "#FDE047",
+    "BRAND_EMAIL_LINK_COLOR" => "#1D4ED8",
     "BRAND_SESSION_COOKIE" => "_acme_session",
     "BRAND_SOURCE_LINKS" => "false",
     "SUPPORT_EMAIL" => "help@acme.example",
@@ -38,6 +40,67 @@ class BrandTest < ActionDispatch::IntegrationTest
   teardown do
     SETTINGS.each_key { |key| ENV[key] = @original_env[key] }
     I18n.reload!
+  end
+
+  test "the logo starts the menu bar, and sits left of the menu button on phones" do
+    sign_in @user
+    ["BRAND_LOGO", "BRAND_NAME"].each do |key|
+      use_brand(SETTINGS.slice(key))
+      get account_team_path(@team)
+      assert_select "a[href='/']", 2
+      assert_select "a[href='/'].lg\\:hidden + button#mobile-menu-open", 1
+      assert_select "a[href='/'] + nav a.menu-item", {minimum: 2, text: /Dashboard|Campaigns/}
+      assert_select "a[href='/'] img.h-7", 4 if key == "BRAND_LOGO"
+    end
+
+    use_brand({})
+    get account_team_path(@team)
+    assert_select "a[href='/']", 0
+    assert_select "nav a.menu-item--active", /Dashboard/
+  end
+
+  test "the stylesheet loads after ours, signed in and signed out" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.write("#{dir}/theme.css", ":root { --brand-link: #1D4ED8 }")
+      ENV["BRAND_STYLESHEET"] = "/#{File.basename(dir)}/theme.css"
+      get new_user_session_path
+      assert_themed(dir)
+      sign_in @user
+      get account_team_path(@team)
+      assert_themed(dir)
+    end
+
+    ENV.delete("BRAND_STYLESHEET")
+    get account_team_path(@team)
+    assert_match(/application\.light/, css_select("link[rel=stylesheet]").last["href"])
+    assert_select "meta[name='theme-color']", 2
+  ensure
+    ENV.delete("BRAND_STYLESHEET")
+  end
+
+  test "system email buttons and links, as delivered" do
+    colors = lambda do |mail|
+      mail = mail.message
+      Premailer::Rails::Hook.perform(mail)
+      page = Nokogiri::HTML(html(mail))
+      refute_match(/047BF8/i, page.to_s)
+      page.at_css("a.button")["style"]
+    end
+    mails = -> { [EmailVerificationMailer.verify(@user), DeviseMailer.reset_password_instructions(@user, "token")] }
+
+    mails.call.each do |mail|
+      style = colors.call(mail)
+      assert_match(/background-color: #FDE047/, style)
+      assert_match(/(\A|; ?)color: #000000/, style)
+      assert_match(/a \{\s*color: #1D4ED8/, html(mails.call.first))
+    end
+
+    use_brand({})
+    mails.call.each do |mail|
+      style = colors.call(mail)
+      assert_match(/background-color: #C2410C/, style)
+      assert_match(/(\A|; ?)color: #FFFFFF/, style)
+    end
   end
 
   test "signed-in pages" do
@@ -371,6 +434,12 @@ class BrandTest < ActionDispatch::IntegrationTest
     refute_match(/.{0,60}lewsnetter.{0,60}/i, body, "#{what} body")
     headers = response.headers.to_h.to_s.gsub(Rails.application.config.session_options[:key], "")
     refute_match(/lewsnetter/i, headers, "#{what} headers")
+  end
+
+  def assert_themed(dir)
+    assert_match(%r{\A/#{File.basename(dir)}/theme\.css\?v=\d+\z}, css_select("link[rel=stylesheet]").last["href"])
+    # It has our orange, which a phone would paint around the page.
+    assert_select "meta[name='theme-color']", 0
   end
 
   def error_page(status)

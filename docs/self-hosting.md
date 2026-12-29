@@ -173,7 +173,7 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 - `env.clear.LEWSNETTER_LEGAL_EMAIL` + `LEWSNETTER_ABUSE_EMAIL` → real mailboxes you check
 - `env.clear.LEWSNETTER_LEGAL_ENTITY` → your company's legal name, used in the terms, privacy policy and DPA (and `LEWSNETTER_LEGAL_ADDRESS` to show its address). Replace or remove the value in the shipped `deploy.yml`
 - `env.clear.LEWSNETTER_PUBLIC_SIGNUPS` → the shipped config has `"true"`; set it to `"false"` except for a controlled window if you need to create the first operator account
-- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional, not in the shipped config) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
+- `env.clear.MCP_ACCESS_TOKEN_MINUTES` (optional; the shipped config has `"43200"`, 30 days) → how long a connected AI app's access lasts before the app has to renew it, for example `"60"`. Unset, it never expires. Set it before anyone connects an app: apps that are already connected keep what they had, even if they renew or are approved again, until you revoke their tokens
 - `env.clear.LITESTREAM_REPLICA_*` → **Path A (no R2):** delete this block. **Path B (R2):** point it at your R2 / S3 bucket details
 - `registry.username` → your GHCR (or other) username
 
@@ -223,13 +223,16 @@ Add those, push to master, and CI redeploys on every commit.
 
 ## Your own brand (optional)
 
-These settings put your name and logo on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
+These settings put your name, logo, colours and font on the signed-in app, the sign-in pages, system emails, error pages and the name AI clients see over MCP. Add them to `env.clear` in `config/deploy.yml`. Leave them all out and nothing changes.
 
 | Setting | What it does | Default |
 |---|---|---|
 | `BRAND_NAME` | The name of the app | `LEWSNETTER_COMPANY` if set, else Lewsnetter |
-| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text |
+| `BRAND_LOGO` | Logo in the menu bar, sign-in pages, emails and error pages | The name as text |
 | `BRAND_LOGO_DARK` | Logo for dark mode | `BRAND_LOGO` |
+| `BRAND_STYLESHEET` | Your colours and font. See [Colours and font](#colours-and-font) | The Lewsnetter colours |
+| `BRAND_EMAIL_BUTTON_COLOR` | Buttons in system emails, like `#1D4ED8`. The label is white, or black if white would be hard to read (under 4.5:1) | `#C2410C` |
+| `BRAND_EMAIL_LINK_COLOR` | Links in system emails, on white | `#C2410C` |
 | `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once the app has another name |
 | `SUPPORT_EMAIL` | From address of system emails, and the address they tell people to write to | `system_mail.from` in your credentials |
 | `BRAND_SENDER_NAME` | Name beside that address | The name of the app; no name if that is still Lewsnetter |
@@ -240,7 +243,7 @@ These settings put your name and logo on the signed-in app, the sign-in pages, s
 
 **If you already set `LEWSNETTER_COMPANY`**, it now names the whole app, not only the legal pages. With just that set:
 
-- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and signed-in pages get a row at the top with it
+- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and the menu bar starts with it
 - system emails are sent from that name, not only the bare address
 - emails show the name as text at the top
 - the browser tab shows no icon until you set `BRAND_ICON`
@@ -259,11 +262,87 @@ env:
     BRAND_NAME: "Acme Post"
     BRAND_LOGO: "/brand/logo.png"
     BRAND_ICON: "/brand/icon.png"
+    BRAND_STYLESHEET: "/brand/theme.css"
+    BRAND_EMAIL_BUTTON_COLOR: "#1D4ED8"
+    BRAND_EMAIL_LINK_COLOR: "#1D4ED8"
 ```
 
-The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later.
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later. A mounted `BRAND_LOGO` other than an SVG is attached to every system email, so it can be at most 1 MB. A symbolic link has to point to a file inside `public/`.
 
-Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
+The logo is shown 28px high in the menu bar and 40px high on sign-in, so crop empty space around it and use a transparent background.
+
+### Colours and font
+
+`BRAND_STYLESHEET` is the path of a CSS file in the same mounted folder. It loads after the app's own CSS and sets variables, once for light mode and once for dark. Anything you leave out keeps the Lewsnetter value, so set related ones together. A button colour without its hover goes orange when you point at it, and a new card colour may need a new muted text colour to stay readable.
+
+```css
+@import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+  --brand-font: "Nunito Sans", sans-serif;
+  --brand-font-mono: "Nunito Sans", sans-serif;
+  --brand-label-case: none;
+  --brand-label-spacing: 0;
+  --brand-label-size: 12px;
+  --brand-label-weight: 500;
+
+  --brand-button: #1D4ED8;
+  --brand-button-hover: #1E40AF;
+  --brand-button-label: #FFFFFF;
+  --brand-link: #1D4ED8;
+  --brand-menu-active: #1D4ED8;
+  --brand-menu-active-wash: #EFF6FF;
+  --brand-focus: #1D4ED8;
+  --brand-accent-wash: #EFF6FF;
+  --brand-accent-border: #BFDBFE;
+  --brand-page: #F1F5F9;
+  --brand-text: #0F172A;
+  --brand-text-muted: #475569;
+}
+
+.dark {
+  --brand-button: #93C5FD;
+  --brand-button-hover: #BFDBFE;
+  --brand-button-label: #0F172A;
+  --brand-link: #93C5FD;
+  --brand-menu-active: #93C5FD;
+  --brand-menu-active-wash: rgb(147 197 253 / 0.12);
+  --brand-focus: #93C5FD;
+  --brand-accent-wash: rgb(147 197 253 / 0.12);
+  --brand-accent-border: rgb(147 197 253 / 0.3);
+  --brand-page: #0F172A;
+  --brand-card: #1E293B;
+  --brand-fill: #334155;
+  --brand-border: #334155;
+  --brand-field-border: #475569;
+  --brand-text: #F1F5F9;
+  --brand-text-muted: #CBD5E1;
+}
+```
+
+| Variable | What it colours |
+|---|---|
+| `--brand-button`, `--brand-button-hover`, `--brand-button-label` | Main buttons, checkboxes, progress bars and other solid accents |
+| `--brand-secondary`, `--brand-secondary-hover`, `--brand-secondary-label`, `--brand-secondary-border` | Secondary buttons |
+| `--brand-link`, `--brand-link-hover` | Links and accent text. Hover follows the link colour if you leave it out |
+| `--brand-menu`, `--brand-menu-active`, `--brand-menu-active-wash` | Menu items, the current one and its line, and the fill behind it in dropdowns |
+| `--brand-focus` | The ring around the button, link or field in use |
+| `--brand-accent-wash`, `--brand-accent-border` | Tinted cards, like "Finish setting up email sending", and the selected row in a list |
+| `--brand-success`, `--brand-success-wash`, `--brand-success-border` | Text, fill and border of success messages and labels |
+| `--brand-warning`, `--brand-warning-wash`, `--brand-warning-border` | The same for warnings |
+| `--brand-error`, `--brand-error-wash`, `--brand-error-border` | The same for errors, and "Delete" labels. Solid red delete buttons stay red |
+| `--brand-info`, `--brand-info-wash`, `--brand-info-border` | The same for notices |
+| `--brand-page`, `--brand-card`, `--brand-fill` | The page, the cards on it, and small grey fills such as hovered rows |
+| `--brand-border`, `--brand-field-border` | Lines and card edges, and the edges of form fields |
+| `--brand-text`, `--brand-text-muted`, `--brand-label` | Text, quieter text, and table headings with other small labels |
+| `--brand-font`, `--brand-font-mono` | Text, and labels, numbers and code. Set both to use one font everywhere |
+| `--brand-label-case`, `--brand-label-spacing`, `--brand-label-size`, `--brand-label-weight` | Table headings and small labels. `none`, `0` and `12px` turn the spaced capitals into plain text. The weight is a number like `500` |
+
+Any CSS colour works, including see-through ones. Check that text has a contrast of at least 4.5:1 with what is behind it, in both modes. The file is ordinary CSS, so you can add rules of your own, but only the variables are meant to keep working after an upgrade.
+
+Campaigns your customers send never use these colours. Error pages, charts on the sequence pages and the Markdown editor keep their own.
+
+Not covered yet: billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 
 ## Billing (optional)
 

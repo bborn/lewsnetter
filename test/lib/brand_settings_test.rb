@@ -5,6 +5,7 @@ require "open3"
 
 class BrandSettingsTest < ActiveSupport::TestCase
   KEYS = %w[BRAND_NAME BRAND_LOGO BRAND_LOGO_DARK BRAND_ICON BRAND_SENDER_NAME BRAND_MCP_NAME
+    BRAND_STYLESHEET BRAND_EMAIL_BUTTON_COLOR BRAND_EMAIL_LINK_COLOR
     BRAND_SESSION_COOKIE BRAND_SOURCE_LINKS LEWSNETTER_COMPANY SOURCE_REPO_URL SUPPORT_EMAIL].freeze
 
   setup do
@@ -24,6 +25,7 @@ class BrandSettingsTest < ActiveSupport::TestCase
     assert_nil Brand.logo
     assert_nil Brand.logo_dark
     assert_nil Brand.icon
+    assert_nil Brand.stylesheet
     assert_nil Brand.sender_name
     assert_equal Brand.support_email, Brand.email_from
   end
@@ -99,6 +101,53 @@ class BrandSettingsTest < ActiveSupport::TestCase
     assert_equal Rails.public_path.join("icon.png").to_s, Brand.email_logo
   end
 
+  # Every system email attaches it, and SES refuses messages over 40 MB, so a
+  # huge logo would stop password resets.
+  test "refuses a mounted logo too big to attach to every email" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.binwrite("#{dir}/logo.png", "0" * (Brand::MAX_EMAIL_LOGO_BYTES + 1))
+      set "BRAND_LOGO" => "/#{File.basename(dir)}/logo.png"
+      error = assert_raises(Brand::InvalidSetting) { Brand.validate! }
+      assert_match(/BRAND_LOGO .* 1 MB/, error.message)
+
+      File.binwrite("#{dir}/logo.png", "0" * Brand::MAX_EMAIL_LOGO_BYTES)
+      Brand.validate!
+    end
+  end
+
+  test "a big SVG logo is fine, because emails leave it out" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.binwrite("#{dir}/logo.svg", "0" * (Brand::MAX_EMAIL_LOGO_BYTES + 1))
+      set "BRAND_LOGO" => "/#{File.basename(dir)}/logo.svg"
+      Brand.validate!
+    end
+  end
+
+  test "refuses a link to a file outside public/" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      name = File.basename(dir)
+      File.symlink(Rails.root.join("config/database.yml"), "#{dir}/file.png")
+      %w[BRAND_LOGO BRAND_ICON].each do |key|
+        set key => "/#{name}/file.png"
+        error = assert_raises(Brand::InvalidSetting) { Brand.validate! }
+        assert_match(/#{key} .* outside/, error.message)
+        set key => nil
+      end
+
+      # A folder that is a link, with an image in it that isn't.
+      Dir.mktmpdir do |outside|
+        FileUtils.cp(Rails.public_path.join("icon.png"), "#{outside}/logo.png")
+        File.symlink(outside, "#{dir}/elsewhere")
+        set "BRAND_LOGO" => "/#{name}/elsewhere/logo.png"
+        assert_raises(Brand::InvalidSetting) { Brand.validate! }
+      end
+
+      File.symlink(Rails.public_path.join("icon.png"), "#{dir}/inside.png")
+      set "BRAND_LOGO" => "/#{name}/inside.png"
+      Brand.validate!
+    end
+  end
+
   test "an SVG logo is left out of emails" do
     set "BRAND_LOGO" => "/icon.svg"
     assert_nil Brand.email_logo
@@ -121,12 +170,45 @@ class BrandSettingsTest < ActiveSupport::TestCase
       "BRAND_NAME" => "<b>Acme</b>", "BRAND_SENDER_NAME" => "Acme\r\nBcc: x@example.com",
       "BRAND_MCP_NAME" => "acme post",
       "BRAND_SESSION_COOKIE" => "acme;session", "BRAND_SOURCE_LINKS" => "no",
-      "BRAND_LOGO_DARK" => "/icon.png"
+      "BRAND_LOGO_DARK" => "/icon.png",
+      "BRAND_EMAIL_BUTTON_COLOR" => "red; } body { display: none", "BRAND_EMAIL_LINK_COLOR" => "#FFF"
     }.each do |key, value|
       KEYS.each { |k| ENV.delete(k) }
       set key => value
       error = assert_raises(Brand::InvalidSetting, key) { Brand.validate! }
       assert_match(/#{key}/, error.message)
+    end
+  end
+
+  test "a mounted stylesheet's address changes with the file" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.write("#{dir}/theme.css", ":root {}")
+      set "BRAND_STYLESHEET" => "/#{File.basename(dir)}/theme.css"
+      Brand.validate!
+      assert_match(%r{\A/#{File.basename(dir)}/theme\.css\?v=\d+\z}, Brand.stylesheet)
+    end
+  end
+
+  test "refuses a stylesheet that isn't a CSS file in public" do
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      File.symlink(Rails.root.join("config/database.yml"), "#{dir}/outside.css")
+      ["https://cdn.example.com/theme.css", "/../app/assets/stylesheets/application.css", "/brand/missing.css",
+        "/icon.svg", "theme.css", "/a.css\n<script>", "/#{File.basename(dir)}/outside.css"].each do |value|
+        set "BRAND_STYLESHEET" => value
+        error = assert_raises(Brand::InvalidSetting, value) { Brand.validate! }
+        assert_match(/BRAND_STYLESHEET/, error.message)
+      end
+    end
+  end
+
+  test "email buttons get a label that can be read" do
+    assert_equal ["#C2410C", "#FFFFFF", "#C2410C"], [Brand.email_button_color, Brand.email_button_label_color, Brand.email_link_color]
+
+    # White on #767676 is 4.54:1, on #777777 it is 4.48:1.
+    {"#767676" => "#FFFFFF", "#777777" => "#000000", "#FDE047" => "#000000", "#1d4ed8" => "#FFFFFF"}.each do |color, label|
+      set "BRAND_EMAIL_BUTTON_COLOR" => color
+      Brand.validate!
+      assert_equal label, Brand.email_button_label_color, color
     end
   end
 

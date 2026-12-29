@@ -27,19 +27,14 @@
 
       <div class="flex flex-col w-0 flex-1">
 
-        <% if Brand.custom? %>
-          <div class="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
-            <div class="mx-auto w-full max-w-[1120px] px-8 py-3 flex">
-              <%= link_to root_path, class: "flex items-center group" do %>
-                <%= render "shared/brand_mark", text_size: "text-[15px]" %>
-              <% end %>
-            </div>
-          </div>
-        <% end %>
-
         <% if BulletTrain::Themes::Light.navigation == :top %>
           <div class="hidden lg:flex bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
-            <div class="mx-auto w-full max-w-[1120px] px-8">
+            <div class="mx-auto w-full max-w-[1120px] px-8 <%= "flex items-center" if Brand.custom? %>">
+              <% if Brand.custom? %>
+                <%= link_to root_path, class: "flex items-center shrink-0 mr-5 group" do %>
+                  <%= render "shared/brand_mark", text_size: "text-[15px]", image_size: "h-7 max-w-[180px]" %>
+                <% end %>
+              <% end %>
               <%= render "account/shared/menu/top" %>
             </div>
           </div>
@@ -47,9 +42,14 @@
 
         <main class="flex-1 relative z-0 focus:outline-none" tabindex="0">
           <div class="flex flex-row items-center border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 electron-draggable">
+            <% if Brand.custom? %>
+              <%= link_to root_path, class: "lg:hidden flex items-center shrink-0 pl-4 group" do %>
+                <%= render "shared/brand_mark", text_size: "text-[15px]", image_size: "h-7 max-w-[140px]" %>
+              <% end %>
+            <% end %>
             <%= render "account/shared/menu/open" %>
 
-            <nav class="flex items-center overflow-auto mx-auto w-full max-w-[1120px] px-8 py-3 select-none" aria-label="Breadcrumb">
+            <nav class="flex items-center overflow-auto mx-auto w-full max-w-[1120px] <%= Brand.custom? ? "px-4 lg:px-8" : "px-8" %> py-3 select-none" aria-label="Breadcrumb">
               <ol class="breadcrumb whitespace-nowrap flex items-center space-x-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
                 <%= render('breadcrumbs').strip.html_safe %>
               </ol>
@@ -64,7 +64,8 @@
                         onclick="document.dispatchEvent(new CustomEvent('search-palette:open'))"
                         aria-label="Open search palette (Cmd or Ctrl K)">
                   <span class="search-palette-chip__label">Search</span>
-                  <kbd class="search-palette-chip__kbd" data-search-palette-keycap>⌘K</kbd>
+                  <%# The logo needs the room on a phone, which has no Ctrl key. %>
+                  <kbd class="search-palette-chip__kbd <%= "max-lg:hidden" if Brand.custom? %>" data-search-palette-keycap>⌘K</kbd>
                 </button>
               <% end %>
             </nav>

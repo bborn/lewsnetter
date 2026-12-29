@@ -5,6 +5,7 @@ module Mcp
     module Campaigns
       class SendTest < Mcp::Tool::Base
         include Mcp::Tools::Serializers
+        include Mcp::Tool::SendGuard
 
         tool_name "campaigns_send_test"
 
@@ -14,7 +15,8 @@ module Mcp
           calling user's email). Other addresses are refused. Mirrors the test_send controller action: uses the same
           render pipeline, prefixes the subject with [TEST], and never changes campaign
           status or records stats. blocking_real_send lists what the email still needs
-          (an unsubscribe link, a postal address) before it can go to subscribers.
+          (a sender address, an unsubscribe link, a postal address) before it can go to subscribers.
+          warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
         arguments_schema(
           type: "object",
@@ -60,7 +62,8 @@ module Mcp
               recipient_email: fake.email,
               message_ids: result.message_ids,
               errors: errors,
-              blocking_real_send: CampaignSendCheck.new(campaign).content_problems
+              blocking_real_send: with_fixes(CampaignSendCheck.new(campaign).email_problems),
+              warnings: template_warnings(campaign)
             }
           ensure
             campaign.subject = original_subject
