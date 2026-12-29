@@ -26,6 +26,8 @@ module Brand
   # climb out of it.
   IMAGE_PATH = %r{\A(?:/[\w-][\w.-]*)+\.(?:svg|png|jpe?g|gif|webp|ico)\z}i
   PUBLIC_PATH = File.expand_path("../public", __dir__)
+  # A mounted BRAND_LOGO is attached to every system email.
+  MAX_EMAIL_LOGO_BYTES = 1024 * 1024
 
   NAME_FORMAT = /\A[^<>{}"\\[:cntrl:]]{1,60}\z/
   TOKEN_FORMAT = /\A[\w.-]{1,64}\z/
@@ -154,6 +156,8 @@ module Brand
           "#{key} must be an https:// URL or the path of an image under public/, like /brand/logo.svg"
         elsif !File.file?(public_file(value))
           "#{key} is #{value}, but there is no file at #{public_file(value)}"
+        elsif key == "BRAND_LOGO" && File.size(public_file(value)) > MAX_EMAIL_LOGO_BYTES
+          "BRAND_LOGO is attached to every email, so it must be at most 1 MB"
         end
       end
       errors << "BRAND_LOGO_DARK needs BRAND_LOGO" if setting("BRAND_LOGO_DARK") && !setting("BRAND_LOGO")
