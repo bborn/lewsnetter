@@ -1,5 +1,5 @@
-// The two side panels. Left: what can go in, the order of things, and the look
-// of this email. Right: the chosen block, the checks, and earlier versions.
+// The panel beside the email: the chosen block, what can go in, the order of
+// things, the look of this email, the checks, and earlier versions.
 import {useMemo, useEffect, useState, useId} from "react"
 import {BLOCKS, fieldsOf} from "../email_blocks/registry.js"
 import {COLOR_ROLES, FONTS, roleHex} from "../email_blocks/brand.js"
@@ -8,16 +8,12 @@ import {reads} from "../email_blocks/markup.js"
 import {LAYOUTS} from "./layouts.js"
 import {startDrag} from "./drag.js"
 import {Glyph, Seg, Tabs, Thumb, useEditor} from "./parts.jsx"
-import {AgentPanel} from "./agent_panel.jsx"
 import {Control, NumberField, ToggleField} from "./fields.jsx"
 
 export function LeftPanel() {
-  const editor = useEditor(), {left} = editor.state, Panel = {agent: AgentPanel, add: Add, outline: Outline, look: Look}[left]
-  return <aside className="left" aria-label="Build"><Tabs label="Build" name="left" value={left} onChange={(k) => editor.update({left: k})} tabs={[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]]}><Panel /></Tabs></aside>
-}
-export function RightPanel() {
-  const editor = useEditor(), {right, issues} = editor.state, Panel = {design: Design, checks: Checks, versions: Versions}[right]
-  return <aside className="right" aria-label="Details"><Tabs label="Details" name="right" value={right} onChange={(k) => editor.update({right: k})} tabs={[["design", "Design"], ["checks", issues.length ? `Checks ${issues.length}` : "Checks"], ["versions", "Versions"]]}><Panel /></Tabs></aside>
+  const editor = useEditor(), {left, issues} = editor.state, Panel = {block: Design, add: Add, outline: Outline, look: Look, checks: Checks, versions: Versions}[left]
+  const tabs = [["block", "Block"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"], ["checks", issues.length ? `Checks ${issues.length}` : "Checks"]]
+  return <aside className="left" aria-label="Email settings"><Tabs label="Email settings" name="left" value={left} onChange={(k) => editor.update({left: k})} tabs={left === "versions" ? [["versions", "Versions"], ["add", "Back"]] : tabs}><Panel /></Tabs></aside>
 }
 
 /* ---------- Left ---------- */
@@ -38,9 +34,9 @@ function Add() {
 const excerpt = (b, person) => b.type === "image" ? b.props.alt : b.type === "columns" ? `${b.columns.length} side by side` : reads(b.props.text || b.props.reason, person)
 
 function Outline() {
-  const editor = useEditor(), {selected} = editor.state
+  const editor = useEditor(), {selected, also} = editor.state
   const item = (b) => <li key={b.id}>
-    <button type="button" aria-current={b.id === selected || undefined} onClick={() => { editor.select(b.id); editor.reveal(b.id) }} onDoubleClick={() => BLOCKS[b.type].text && editor.select(b.id, {text: true})}><b>{BLOCKS[b.type].label}</b><span>{excerpt(b, editor.state.person.values).slice(0, 60)}</span></button>
+    <button type="button" aria-current={b.id === selected || also.includes(b.id) || undefined} onClick={(e) => { if (e.shiftKey) editor.addAbout(b.id); else editor.select(b.id); editor.reveal(b.id) }} onDoubleClick={() => BLOCKS[b.type].text && editor.select(b.id, {text: true})}><b>{BLOCKS[b.type].label}</b><span>{excerpt(b, editor.state.person.values).slice(0, 60)}</span></button>
     {b.columns && <ol>{b.columns.map((list, i) => <li key={i} className="column"><span>Column {i + 1}</span>{list.length ? <ol>{list.map(item)}</ol> : <span className="note">Empty</span>}</li>)}</ol>}
   </li>
   const hit = editor.hit, writable = hit && BLOCKS[hit.block.type].text

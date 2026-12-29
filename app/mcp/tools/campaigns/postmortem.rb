@@ -22,7 +22,7 @@ module Mcp
           covers sends that errored locally (render failure) or were rejected by
           SES before reaching the network. `unconfirmed` is the part of `failed` where
           SES never answered: those people may have the email, and are never mailed
-          again. `suppressed` counts recipients who
+          again. An SES event that arrives later moves them to `sent`. `suppressed` counts recipients who
           were not mailed because their address is on the suppression list, and
           `skipped` counts recipients left out by the team's marketing send gap;
           neither is part of `sent` or `failed`. `opened`, `clicked` and `clicks_total`

@@ -6,6 +6,7 @@ import {apply, carry, find, validate} from "../../app/javascript/email_blocks/do
 import {make} from "../../app/javascript/email_blocks/registry.js"
 import {Autosave} from "../../app/javascript/email_editor/autosave.js"
 import {reduce} from "../../app/javascript/email_editor/agent.js"
+import {ideas} from "../../app/javascript/email_editor/ideas.js"
 
 const shop = () => ({...JSON.parse(readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url))), meta: {subject: "Bowls", preheader: ""}})
 const text = (doc, id) => find(doc, id)?.block.props.text
@@ -107,4 +108,14 @@ test("an agent's new footer replaces the old one, below what the person added", 
   const agent = apply(from, [{op: "remove", id: old}, {op: "insert", block: next, to: {}}]), mine = apply(from, [{op: "insert", block: make("text", {text: "<p>Mine</p>"}), to: {index: from.blocks.length - 1}}])
   const {doc, kept} = carry(from, agent, mine)
   assert.deepEqual(kept, []); assert.equal(doc.blocks.at(-1).id, next.id); assert.equal(find(doc, old), null); assert.match(JSON.stringify(doc), /Mine/)
+})
+
+test("an empty conversation offers three things that fit this email", () => {
+  const doc = shop(), all = (d, issues) => ideas(d, issues).map((i) => i.text)
+  assert.equal(all(doc).length, 3); assert.equal(all(doc)[0], "Write the preview text")
+  assert.deepEqual(all(doc, [{title: "Image has no alt text"}, {title: "Image has no alt text"}, {title: "first_name has no fallback"}]), ["Write the preview text", "Describe the 2 pictures without alt text", "Add a fallback where a detail can be missing"])
+  const done = {...doc, meta: {subject: "Bowls", preheader: "On Saturday"}}
+  assert.ok(!all(done).includes("Write the preview text")); assert.equal(all(done).length, 3)
+  const empty = {blocks: [make("heading", {text: "Say the main thing here", level: 1})], meta: {}}
+  assert.ok(ideas(empty).every((i) => i.start && i.text)); assert.equal(ideas({blocks: [], meta: {}}).length, 3)
 })

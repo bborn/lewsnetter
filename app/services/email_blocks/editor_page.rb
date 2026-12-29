@@ -5,11 +5,12 @@ module EmailBlocks
   class EditorPage
     IMAGES = 24
 
-    def initialize(campaign, routes:, brand_editable: false)
+    def initialize(campaign, routes:, brand_editable: false, user: nil)
       @campaign = campaign
       @team = campaign.team
       @routes = routes
       @brand_editable = brand_editable
+      @user = user
     end
 
     def as_json(*)
@@ -23,6 +24,7 @@ module EmailBlocks
         people: people.map { |person| person.merge(values: person[:values].slice(*tags)) },
         tags: tags,
         images: images,
+        you: @user&.first_name.presence,
         agent: {ready: Llm::Configuration.current.usable?},
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {

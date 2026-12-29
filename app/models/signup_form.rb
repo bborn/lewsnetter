@@ -81,6 +81,10 @@ class SignupForm < ApplicationRecord
 
   def valid_sender_addresses = team.sender_addresses
 
+  # The sender, when it's the team's own. The checks run together with
+  # validation and name the address, so they never look at another team's.
+  def sender = (sender_address if sender_address&.team_id == team_id)
+
   # Takes sign-ups now.
   def open? = published? && team.signup_forms_enabled? && address_problem.nil?
 
@@ -107,7 +111,7 @@ class SignupForm < ApplicationRecord
   def publish_checks
     [
       {about: :sending, done: "Amazon SES is connected and can email anyone", problem: sending_problem},
-      {about: :sender, done: "#{sender_address&.email} is verified", problem: sender_problem},
+      {about: :sender, done: "#{sender&.email} is verified", problem: sender_problem},
       ({about: :address, done: "It's on your own web address, #{host}", problem: address_problem} if needs_own_address?),
       *web_address_problems.map { {about: :words, problem: it} }
     ].compact
@@ -136,10 +140,10 @@ class SignupForm < ApplicationRecord
     found = {
       (team.brand_kit&.name ? "The name in your brand kit" : "Your team name") => web_addresses(brand[:name]) - own,
       "Your postal address" => web_addresses(brand[:address]),
-      "The sender's name" => web_addresses(sender_address&.name) - own
+      "The sender's name" => web_addresses(sender&.name) - own
     }
     # An email address always has a domain in it, so only what comes before the @ counts.
-    {"The sender's address" => sender_address&.email, "The reply-to address" => sender_address&.reply_to}.each do |what, address|
+    {"The sender's address" => sender&.email, "The reply-to address" => sender&.reply_to}.each do |what, address|
       found[what] = [address].grep(%r{\A[^@]*(?://|www\.)}i)
     end
     found.reject { |_, addresses| addresses.empty? }.map do |what, addresses|
@@ -254,10 +258,10 @@ class SignupForm < ApplicationRecord
   end
 
   def sender_problem
-    if sender_address.nil?
+    if sender.nil?
       NO_SENDER
-    elsif !sender_address.verified?
-      "#{sender_address.email} isn't verified yet, so it can't send the confirmation email."
+    elsif !sender.verified?
+      "#{sender.email} isn't verified yet, so it can't send the confirmation email."
     end
   end
 

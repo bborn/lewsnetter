@@ -1,7 +1,8 @@
 # A team that can send, and an Amazon SES that answers what the test says. It
 # goes through the real AWS client, so `@calls` holds the addresses Amazon
-# would have been asked to mail, `@waits` the seconds between tries, and
-# `@slot_waits` the seconds each email waited for its turn (Ses::Pace).
+# would have been asked to mail, `@tags` their message tags, `@waits` the
+# seconds between tries, and `@slot_waits` the seconds each email waited for
+# its turn (Ses::Pace).
 module FakeSes
   extend ActiveSupport::Concern
 
@@ -25,6 +26,7 @@ module FakeSes
       Rails.application.config.ses_client = nil
       @original_aws = Aws.config[:sesv2]
       @calls = []
+      @tags = {}
       @waits = waits = []
       @original_pause = SesSender.method(:pause)
       SesSender.define_singleton_method(:pause) { |seconds| waits << seconds }
@@ -41,16 +43,18 @@ module FakeSes
     end
   end
 
-  # Answers each send_email call with the block's result: an error, or
-  # anything else for "accepted". The block gets the address and how many
+  # Answers each send_email call with the block's result: an error, the
+  # {message_id:} to accept it with, or anything else for "accepted". The block gets the address and how many
   # times that address has been tried, counting this one.
   def ses(&answer)
     calls = @calls
+    tags = @tags
     Aws.config[:sesv2] = {stub_responses: {send_email: ->(context) do
       email = context.params[:destination][:to_addresses].first
       calls << email
+      tags[email] = context.params[:email_tags].to_a.to_h { [it[:name], [it[:value]]] }
       result = answer&.call(email, calls.count(email))
-      (result.is_a?(String) || result.is_a?(Exception)) ? result : {message_id: SecureRandom.uuid}
+      (result.is_a?(String) || result.is_a?(Exception)) ? result : {message_id: (result[:message_id] if result.is_a?(Hash)) || SecureRandom.uuid}
     end}}
   end
 

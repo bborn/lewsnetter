@@ -38,6 +38,7 @@ export class Canvas {
     fd.addEventListener("mousedown", (e) => {
       const id = this.blockAt(e.target)
       ed.closePop()
+      if (e.shiftKey && id && ed.state.selected && id !== ed.state.selected) { e.preventDefault(); return ed.addAbout(id) }
       if (e.target.closest(".empty-col")) ed.openAdd()
       if (id !== ed.state.selected) { e.preventDefault(); ed.select(id, {point: {x: e.clientX, y: e.clientY}}) }
     })
@@ -103,7 +104,7 @@ export class Canvas {
       a.setAttribute("role", "textbox"); a.setAttribute("aria-label", label)
       a.oninput = () => onChange(a.textContent.trim())
       a.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); this.leaveText() } }
-      this.text = {isFocused: false, destroy() {}, set: (value) => { a.textContent = value }, focus: () => { a.focus(); fd.getSelection().selectAllChildren(a); fd.getSelection().collapseToEnd() }, blur: () => a.blur()}
+      this.text = {isFocused: false, destroy() {}, set: (value) => { a.textContent = value }, focus: (all) => { a.focus(); fd.getSelection().selectAllChildren(a); if (!all) fd.getSelection().collapseToEnd() }, blur: () => a.blur()}
       return
     }
     const inline = kind === "inline"
@@ -132,11 +133,13 @@ export class Canvas {
   stopText() { this.text?.destroy(); this.text = null; this.textFor = null }
   leaveText() { if (this.text?.commands) this.text.view.dom.blur(); else this.text?.blur(); this.frame.contentWindow.focus() }
 
-  // Puts the caret where the pointer was, or at the end.
-  place(point) {
+  // Puts the caret where the pointer was, or at the end. `all` chooses every word,
+  // so typing replaces them.
+  place(point, {all = false} = {}) {
     const {text} = this
     if (!text) return this.frame.contentWindow.focus()
-    if (!text.commands) return text.focus()
+    if (!text.commands) return text.focus(all)
+    if (all) { text.commands.selectAll(); return text.view.focus() }
     const at = point && text.view.posAtCoords({left: point.x, top: point.y})
     this.focusText(at ? at.pos : text.state.doc.content.size)
   }
