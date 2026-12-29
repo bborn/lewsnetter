@@ -109,7 +109,6 @@ class ImportSubscribersJob < ApplicationJob
 
     import.update_columns(
       status: "completed",
-      notes: nil,
       processed: processed,
       total_rows: processed,
       created_count: created,
