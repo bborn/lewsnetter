@@ -84,6 +84,7 @@ class Campaign < ApplicationRecord
   # carries a template. Enforced as a callback (not just in the form) so the
   # MCP/API path can't persist the contradictory state either.
   before_validation :clear_template_when_plain_text
+  before_validation :return_edited_schedule_to_draft, on: :update
   before_save :clear_unscheduled_reason
   before_update :cancel_automatic_resume
   before_update :stop_waiting_when_edited
@@ -574,6 +575,21 @@ class Campaign < ApplicationRecord
     return if changed.empty?
 
     errors.add(:base, "#{changed.map { |attr| self.class.human_attribute_name(attr) }.to_sentence} can't change once a campaign is #{status_now}; create a new campaign instead")
+  end
+
+  EDITED_AFTER_SCHEDULING = "It was edited after it was scheduled, so it needs to be scheduled again."
+
+  # A schedule approves the email as it was when it was scheduled. Changing
+  # what it says, who gets it or who it is from sends it back to draft, so
+  # the new version is approved by whoever schedules it again. Changing only
+  # the time keeps it scheduled.
+  def return_edited_schedule_to_draft
+    return unless status_in_database == "scheduled" && status == "scheduled"
+    return unless SENDING_ATTRIBUTES.any? { |attr| will_save_change_to_attribute?(attr) }
+
+    self.status = "draft"
+    self.scheduled_for = nil
+    self.unscheduled_reason = EDITED_AFTER_SCHEDULING
   end
 
   # Someone is working on a stopped campaign, so it waits for them to press
