@@ -81,6 +81,7 @@ Rails.application.configure do
 
   # TODO for some reason this doesn't seem to be doing anything.
   config.active_job.queue_adapter = :inline
+  config.solid_queue.connects_to = { database: { writing: :queue } }
 
   if defined?(Capybara::Lockstep)
     config.middleware.insert_before 0, Capybara::Lockstep::Middleware
