@@ -5,7 +5,7 @@ module Signups
   # An address counts once for each form, however often it was typed. One that
   # may not be emailed isn't counted.
   class Numbers
-    DAYS = 30
+    DAYS = Signup::KEEP_UNCONFIRMED_FOR.in_days.to_i
 
     Row = Data.define(:views, :views_before, :signups, :confirmed) do
       def not_confirmed = signups - confirmed
