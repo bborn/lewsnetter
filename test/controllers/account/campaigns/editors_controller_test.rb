@@ -117,7 +117,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
 
   test "saving keeps the email exactly, empty columns and all" do
     doc = blocks("New words")
-    doc["blocks"] << {"id" => "cols", "type" => "columns", "props" => {}, "style" => {}, "mobile" => {}, "columns" => [[], []]}
+    doc["blocks"].insert(-2, {"id" => "cols", "type" => "columns", "props" => {}, "style" => {}, "mobile" => {}, "columns" => [[], []]})
 
     save(subject: "Fresh", preheader: "Look", body_blocks: doc)
 

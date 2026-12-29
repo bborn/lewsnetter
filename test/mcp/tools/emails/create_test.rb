@@ -44,6 +44,15 @@ module Mcp
           end
         end
 
+        test "refuses too much before anything is worked out" do
+          EmailBlocks::Agent.singleton_class.alias_method(:start_for_real, :start)
+          EmailBlocks::Agent.define_singleton_method(:start) { |*| raise "should not get this far" }
+          assert_match(/300/, refusal(Create, subject: "Hi", blocks: Array.new(301) { {type: "divider"} }))
+          assert_match(/under 500 KB/, refusal(Create, subject: "Hi", blocks: [{type: "text", props: {text: "a" * 500_000}}]))
+        ensure
+          EmailBlocks::Agent.singleton_class.alias_method(:start, :start_for_real)
+        end
+
         test "nothing of another team's can be used" do
           theirs = draft(@stranger)
           assert_raises(ActiveRecord::RecordNotFound) { call(Create, subject: "Hi", copy_from: theirs.id) }

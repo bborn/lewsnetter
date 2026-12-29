@@ -15,6 +15,7 @@ module Mcp
           preheader, body, plain_text_only and template can't change (raises
           ActiveRecord::RecordInvalid); create a new campaign instead. Set plain_text_only: true to send a pure plain-text
           email (body_markdown sent verbatim, no HTML part, template, or tracking).
+          The subject and preheader of a scheduled email made of blocks can't change here either.
           Validation errors raise ActiveRecord::RecordInvalid.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
@@ -42,6 +43,10 @@ module Mcp
         def call(arguments:, context:)
           campaign = context.team.campaigns.find_by!(id: arguments["id"])
           attrs = arguments.slice(*PERMITTED)
+          # What goes out is what the person saw when they scheduled it, as with emails_edit.
+          if campaign.body_blocks? && campaign.scheduled? && attrs.keys.intersect?(Campaign::SENT_CONTENT_ATTRIBUTES)
+            raise Mcp::Tool::ArgumentError, "Nothing was changed. This email is scheduled, and its content can only be changed in a draft. A person can take it off the schedule first."
+          end
           if (sf = attrs.delete("scheduled_for"))
             attrs["scheduled_for"] = begin
               Time.parse(sf)

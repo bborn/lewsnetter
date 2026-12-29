@@ -25,6 +25,20 @@ module Mcp
           end
         end
 
+        test "a scheduled email made of blocks keeps its words, and a draft doesn't have to" do
+          blocks = JSON.parse(file_fixture("email_blocks/shop.json").read)
+          campaign = @team.campaigns.create!(subject: "As seen", body_blocks: blocks, status: "scheduled", scheduled_for: 1.day.from_now)
+          %w[subject preheader].each do |field|
+            error = assert_raises(Mcp::Tool::ArgumentError) { Update.new.invoke(arguments: {"id" => campaign.id, field => "New"}, context: @ctx) }
+            assert_match(/only be changed in a draft/, error.message)
+          end
+          assert_equal "As seen", campaign.reload.subject
+
+          campaign.update!(status: "draft", scheduled_for: nil)
+          Update.new.invoke(arguments: {"id" => campaign.id, "subject" => "New"}, context: @ctx)
+          assert_equal "New", campaign.reload.subject
+        end
+
         test "a failed campaign can still be edited before it is resumed" do
           campaign = @team.campaigns.create!(subject: "Typo", body_markdown: "Body", status: "failed")
 
