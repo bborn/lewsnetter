@@ -14,6 +14,8 @@ class CampaignEditorNavigationTest < ApplicationSystemTestCase
   teardown { page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride") }
 
   test "opening the editor adds one entry to the history, so one Back leaves it" do
+    # Chrome keeps 50 pages per tab, and the tests before this one share theirs.
+    switch_to_window open_new_window
     visit account_campaign_path(@campaign)
     entries = history_length
     click_on "Edit campaign"

@@ -56,7 +56,8 @@ module Mcp
           {
             enqueued: true,
             campaign_id: campaign.id,
-            status_after: "sending",
+            status_after: campaign.room_to_send? ? "sending" : "scheduled",
+            waiting_for_other_campaigns: !campaign.room_to_send?,
             subscriber_count: subscriber_count,
             warnings: template_warnings(campaign)
           }
