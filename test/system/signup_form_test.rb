@@ -12,6 +12,8 @@ class SignupFormSystemTest < ApplicationSystemTestCase
     set("CUSTOMER_DOMAIN" => "links.localhost")
     @server = Capybara::Server.new(app, port: nil).boot
   end
+  # The next test would find this one's messages in the browser's log.
+  teardown { page.driver.browser.logs.get(:browser) }
 
   test "from the form to the list, and on to the owner's page" do
     @form.update!(redirect_url: "https://shop.invalid/thanks", intro: "Garden notes.")
