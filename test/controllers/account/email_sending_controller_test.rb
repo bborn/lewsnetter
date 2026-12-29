@@ -214,6 +214,7 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
       end
     ensure
       ENV["BILLING_EXEMPT_EMAILS"] = original
+      unstub_billing_enabled
     end
   end
 
