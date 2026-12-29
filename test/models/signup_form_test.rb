@@ -189,6 +189,24 @@ class SignupFormTest < ActiveSupport::TestCase
     assert_not ok.call("Other.example")
   end
 
+  test "one line in the log when a form closes itself or is full" do
+    lines = []
+    logger = ActiveSupport::Logger.new(StringIO.new)
+    logger.define_singleton_method(:warn) { |text = nil, &block| lines << (text || block&.call) }
+    original = Rails.logger
+    Rails.logger = logger
+    @team.update!(signups_per_form_hour: 1)
+    @form.reload.signups.create!(team: @team, email: "a@list.example", state: "waiting", confirmation_sent_at: Time.current)
+    3.times { @form.tell_admins_it_is_full }
+    @team.update!(signups_per_form_hour: nil, signups_per_day: 1)
+    2.times { @form.reload.tell_admins_it_is_full }
+    2.times { @form.signups.create!(team: @team, email: "c@list.example", state: "waiting", confirmation_sent_at: Time.current, complained_at: Time.current) }
+    2.times { SignupForm.find(@form.id).close_if_unwanted! }
+    assert_equal %w[form_limit_an_hour team_limit_a_day closed_for_complaints].map { "[forms] team=#{@team.id} form=#{@form.id} reason=#{it}" }, lines.grep(/\[forms\]/)
+  ensure
+    Rails.logger = original if original
+  end
+
   test "10 of its last 100 emails that weren't asked for tell the admins, once a day" do
     rows = 9.times.map { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "waiting", confirmation_sent_at: Time.current) }
     # Turned away without an email, so it doesn't count.

@@ -4,7 +4,7 @@
 # A form only ever adds people. It never sends a campaign, and the one email it
 # causes asks an address to confirm (Signups::ConfirmationEmail).
 #
-# Off for every team without `teams.signup_forms_enabled`.
+# Every team has them, unless `teams.signup_forms_enabled` is off.
 class SignupForm < ApplicationRecord
   STATUSES = %w[draft published closed].freeze
   # `closed_reason` when we closed it, not the owner.
@@ -16,6 +16,7 @@ class SignupForm < ApplicationRecord
   REFUSALS_WORTH_TELLING = 10
   # Its last confirmation emails.
   COUNTED_IN = 100
+  NO_SENDER = "The form has no sender address. Choose who the confirmation email is from."
   MAX_QUESTIONS = 10
   MAX_TAGS = 10
 
@@ -142,13 +143,12 @@ class SignupForm < ApplicationRecord
 
   # Has it, or its team, had as many tries as it may? Counts saved rows, so it
   # says nothing about any address.
-  def full?
-    signups.where(created_at: 1.hour.ago..).count >= (team.signups_per_form_hour || Signup::PER_FORM_HOUR) ||
-      team.signups.where(created_at: 1.day.ago..).count >= (team.signups_per_day || Signup::PER_TEAM_DAY)
-  end
+  def full? = !limit_reached.nil?
 
   # Once a day for a team, however many people are turned away.
   def tell_admins_it_is_full
+    reason = limit_reached
+    log(reason) if reason && Rails.cache.write("signup_form/#{id}/#{reason}", true, unless_exist: true, expires_in: 1.hour)
     return if team.signup_limit_told_at&.after?(1.day.ago)
 
     told = Team.where(id: team_id, signup_limit_told_at: team.signup_limit_told_at).update_all(signup_limit_told_at: Time.current)
@@ -184,6 +184,17 @@ class SignupForm < ApplicationRecord
 
   private
 
+  def limit_reached
+    if signups.where(created_at: 1.hour.ago..).count >= (team.signups_per_form_hour || Signup::PER_FORM_HOUR)
+      "form_limit_an_hour"
+    elsif team.signups.where(created_at: 1.day.ago..).count >= (team.signups_per_day || Signup::PER_TEAM_DAY)
+      "team_limit_a_day"
+    end
+  end
+
+  # For whoever runs the app: `grep "\[forms\]"` shows what needs a look.
+  def log(reason) = Rails.logger.warn("[forms] team=#{team_id} form=#{id} reason=#{reason}")
+
   # Whole words, so "shop.example/a" and "shop.example.evil.biz" are never
   # taken for shop.example.
   def web_addresses(text)
@@ -208,7 +219,10 @@ class SignupForm < ApplicationRecord
 
   def close_by_itself(reason)
     closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: reason, updated_at: Time.current)
-    tell_admins(:"closed_for_#{reason}") if closed == 1
+    return unless closed == 1
+
+    log("closed_for_#{reason}")
+    tell_admins(:"closed_for_#{reason}")
   end
 
   def tell_admins(what, *details)
@@ -225,7 +239,7 @@ class SignupForm < ApplicationRecord
 
   def sender_problem
     if sender_address.nil?
-      "The form has no sender address. Choose who the confirmation email is from."
+      NO_SENDER
     elsif !sender_address.verified?
       "#{sender_address.email} isn't verified yet, so it can't send the confirmation email."
     end

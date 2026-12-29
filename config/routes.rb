@@ -238,7 +238,7 @@ Rails.application.routes.draw do
           resources :sequence_steps, path: "steps", except: [:index, :show]
         end
 
-        # Sign-up forms. Gated per team by teams.signup_forms_enabled, see
+        # Sign-up forms. teams.signup_forms_enabled turns them off for one team, see
         # Account::SignupFormsController. Their public pages are at the top.
         resources :signup_forms do
           post :preview, on: :member

@@ -23,7 +23,7 @@ class Avo::Resources::Team < Avo::BaseResource
     field :locale, as: :text
     # Per-team gate for Sequences (UI, enrollment and sending).
     field :sequences_enabled, as: :boolean
-    # Per-team gate for sign-up forms, and their limits; blank = the usual.
+    # Sign-up forms are on for every team; this turns them off for one. Limits: blank = the usual.
     field :signup_forms_enabled, as: :boolean
     field :signups_per_form_hour, as: :number
     field :signups_per_day, as: :number

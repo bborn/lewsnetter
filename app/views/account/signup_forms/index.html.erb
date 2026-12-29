@@ -19,6 +19,7 @@
           <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
             <th class="<%= th %>">Form</th>
             <th class="<%= th %>">Status</th>
+            <th class="<%= th %> text-right">Sign-ups</th>
             <th class="<%= th %> text-right hidden sm:table-cell">Last sign-up</th>
           </tr>
         </thead>
@@ -33,6 +34,12 @@
                 <%= status_pill(form.status) %>
                 <% if form.closed_reason %>
                   <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= (form.closed_reason == SignupForm::BOUNCES) ? "Too many bounces" : "Reported as spam" %></div>
+                <% end %>
+              </td>
+              <td class="px-4 sm:px-6 py-3.5 align-top font-mono text-[13px] tabular-nums text-right text-zinc-900 dark:text-zinc-100">
+                <%= number_with_delimiter(@on_the_list[form.id].to_i) %>
+                <% if (waiting = @waiting[form.id]) %>
+                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= number_with_delimiter(waiting) %> not confirmed</div>
                 <% end %>
               </td>
               <td class="px-4 sm:px-6 py-3.5 hidden sm:table-cell align-top font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300 whitespace-nowrap">

@@ -26,6 +26,48 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a new team has them, and is told what to do before it can publish" do
+    team = create(:team, name: "Brand New")
+    assert team.signup_forms_enabled
+    create(:membership, user: @user, team: team, role_ids: ["admin"])
+    get account_team_signup_forms_url(team)
+    assert_select "a", "New form"
+    post account_team_signup_forms_url(team), params: {signup_form: {name: "First", headline: "Hello"}}
+    form = team.signup_forms.sole
+    in_production { follow_redirect! }
+    assert_response :ok
+    checklist = css_select("[data-signup-form-target=checklist]").first
+    assert_match(/Before you can publish\s+0 of 2/, checklist.text)
+    assert_equal [account_team_email_sending_path(team), account_team_sender_addresses_path(team)], checklist.css("a").pluck("href")
+    checklist.css("a").each do |link|
+      get link["href"]
+      assert_response :ok, link["href"]
+    end
+
+    %w[publish test].each do |press|
+      in_production { save(form, press: press) }
+      assert_redirected_to edit_account_signup_form_url(form)
+      assert_match(/\ASaved, but .*sending isn't set up/, flash[:alert])
+    end
+    assert form.reload.draft?
+    get path(form)
+    assert_response :not_found
+  end
+
+  test "the list counts people, not tries" do
+    make = ->(email, state, form = @form) { form.signups.create!(team: @team, email: email, state: state, block_reason: ("no_mail" if state == "blocked")) }
+    make.call("a@list.example", "waiting")
+    2.times { make.call("a@list.example", "confirmed") }
+    make.call("b@list.example", "added")
+    2.times { make.call("c@list.example", "waiting") }
+    make.call("d@list.example", "blocked")
+    other = signup_form(name: "Second")
+    make.call("a@list.example", "waiting", other)
+    get account_team_signup_forms_url(@team)
+    rows = css_select("tbody tr").to_h { |row| [row.at_css("a").text, row.css("td")[2].text.squish] }
+    assert_equal({"Sunday notes" => "2 1 not confirmed", "Second" => "0 1 not confirmed"}, rows)
+  end
+
   test "another team's form is a 404, and a plain member can't open the pages" do
     other = create(:team, signup_forms_enabled: true).signup_forms.create!(name: "X", headline: "X")
     [[:get, edit_account_signup_form_url(other)], [:patch, account_signup_form_url(other)], [:post, preview_account_signup_form_url(other)], [:delete, account_signup_form_url(other)]].each do |verb, url|

@@ -21,7 +21,7 @@ module Signups
 
     def call(to:, url:, subject: nil)
       problem = CampaignSendCheck.team_problem(@team)
-      problem ||= CampaignSendCheck::NO_SENDER if @form.sender_address.nil?
+      problem ||= SignupForm::NO_SENDER if @form.sender_address.nil?
       problem ||= @form.web_address_problems.first
       return Result.new(:later, nil, MUCH_LATER, problem) if problem
 

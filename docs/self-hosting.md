@@ -327,6 +327,8 @@ You need three things before you set it:
 2. **A certificate for `*.example.net`.** Let's Encrypt gives one only through a DNS check, which Kamal's proxy doesn't do, so bring your own. With `proxy.ssl.certificate_pem` in `config/deploy.yml`, the one certificate has to cover both the app's hosts and `*.example.net`.
 3. **The proxy:** add `"*.example.net"` to `proxy.hosts` in `config/deploy.yml`, with the quotes, or to `KAMAL_EXTRA_PROXY_HOSTS`. Kamal's proxy (tried with v0.10.5) takes one name in place of the `*`: `acme-shop.example.net` works, `a.b.example.net` and `example.net` don't.
 
+The public pages of [sign-up forms](signup-forms.md), which every team has, are on the same hosts. Without `CUSTOMER_DOMAIN`, a team that has no link host has them on the app's own host, where people sign in. If you host teams you don't know, set it: then strangers' pages are never on that host.
+
 If you change `CUSTOMER_DOMAIN` later, teams get new names under the new domain. Links under the old one keep working while its DNS, certificate and proxy entry are there.
 
 ## Your own brand (optional)
