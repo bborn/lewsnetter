@@ -263,6 +263,11 @@ th,
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* The pages above are short, so they stay whole and the current page's
+     name takes the cut. */
+  nav > .breadcrumb > li:not(:last-child) {
+    flex-shrink: 0;
+  }
   nav > .search-palette-chip {
     flex-shrink: 0;
   }

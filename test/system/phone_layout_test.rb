@@ -87,6 +87,21 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_link "Back", href: account_team_campaigns_path(@team)
   end
 
+  test "on a tablet the pages above stay whole, and only the current page's name is cut" do
+    @campaign.update!(subject: "Everything new at the shop this winter, and what we are reading")
+    phone(768, 1024)
+    visit account_campaign_path(@campaign)
+    assert_equal ["DASHBOARD", "CAMPAIGNS", @campaign.subject.upcase], shown_in_breadcrumb
+    links = all("nav > .breadcrumb > li:not(:last-child) a")
+    assert_equal 2, links.size
+    links.each do |link|
+      assert_equal link.evaluate_script("this.clientWidth"), link.evaluate_script("this.scrollWidth"), "#{link.text} is cut"
+    end
+    name = find("nav > .breadcrumb > li:last-child span")
+    assert_operator name.evaluate_script("this.scrollWidth"), :>, name.evaluate_script("this.clientWidth")
+    assert_operator right_edge(name), :<=, find(".search-palette-chip").evaluate_script("this.getBoundingClientRect().left")
+  end
+
   test "Preview as is stacked on a phone, inside its card" do
     @campaign.update!(status: "draft", scheduled_for: nil)
     phone(390, 844)
