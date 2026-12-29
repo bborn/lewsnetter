@@ -44,6 +44,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
 
   test "overlapping ticks send a scheduled campaign exactly once" do
     due = campaign(@team, status: "scheduled", scheduled_for: 1.minute.ago)
+    due.update!(sender_address: create(:sender_address, team: @team))
     original = Rails.application.config.ses_client
     Rails.application.config.ses_client = :stub
 

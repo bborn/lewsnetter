@@ -25,11 +25,17 @@ module Brand
   # A file under public/. No segment may start with a dot, so ".." can't
   # climb out of it.
   IMAGE_PATH = %r{\A(?:/[\w-][\w.-]*)+\.(?:svg|png|jpe?g|gif|webp|ico)\z}i
+  STYLESHEET_PATH = %r{\A(?:/[\w-][\w.-]*)+\.css\z}i
   PUBLIC_PATH = File.expand_path("../public", __dir__)
   # A mounted BRAND_LOGO is attached to every system email.
   MAX_EMAIL_LOGO_BYTES = 1024 * 1024
 
   NAME_FORMAT = /\A[^<>{}"\\[:cntrl:]]{1,60}\z/
+  HEX_COLOR = /\A#\h{6}\z/
+  # orange-700. White text on DESIGN.md's orange-600 is only 3.56:1.
+  DEFAULT_EMAIL_COLOR = "#C2410C"
+  # The least contrast text needs against what is behind it (WCAG AA).
+  MIN_CONTRAST = 4.5
   TOKEN_FORMAT = /\A[\w.-]{1,64}\z/
 
   class << self
@@ -59,6 +65,27 @@ module Brand
 
     def icon
       image("BRAND_ICON")
+    end
+
+    # A stylesheet that sets the --brand-* variables: the app's colours and
+    # font. docs/self-hosting.md lists them.
+    def stylesheet
+      versioned(setting("BRAND_STYLESHEET"))
+    end
+
+    # Emails need colours of their own: mail clients drop CSS variables.
+    def email_button_color
+      setting("BRAND_EMAIL_BUTTON_COLOR") || DEFAULT_EMAIL_COLOR
+    end
+
+    # White, or black on a colour too light for white. One of them always
+    # reaches 4.5:1.
+    def email_button_label_color
+      (contrast_with_white(email_button_color) >= MIN_CONTRAST) ? "#FFFFFF" : "#000000"
+    end
+
+    def email_link_color
+      setting("BRAND_EMAIL_LINK_COLOR") || DEFAULT_EMAIL_COLOR
     end
 
     # The logo for emails: an https URL, or the path on disk of a mounted
@@ -115,6 +142,11 @@ module Brand
     # installs already run with whatever the older ones hold.
     def validate!
       errors = image_errors
+      errors << stylesheet_error if stylesheet_error
+      %w[BRAND_EMAIL_BUTTON_COLOR BRAND_EMAIL_LINK_COLOR].each do |key|
+        next if setting(key).nil? || setting(key).match?(HEX_COLOR)
+        errors << "#{key} must be a colour like #C2410C"
+      end
       %w[BRAND_NAME BRAND_SENDER_NAME].each do |key|
         next if setting(key).nil? || setting(key).match?(NAME_FORMAT)
         errors << "#{key} must be at most 60 characters, without < > { } \" or \\"
@@ -137,14 +169,42 @@ module Brand
       ENV[key].to_s.dup.force_encoding(Encoding::UTF_8).scrub("").strip.presence
     end
 
-    # Files in public/ are cached for a year, so a mounted file's address
-    # changes when the file does.
     def image(key)
       value = setting(key)
-      return value if value.nil? || url?(value)
+      (value && url?(value)) ? value : versioned(value)
+    end
+
+    # Files in public/ are cached for a year, so a mounted file's address
+    # changes when the file does.
+    def versioned(value)
+      return if value.nil?
 
       file = public_file(value)
       File.file?(file) ? "#{value}?v=#{File.mtime(file).to_i}" : value
+    end
+
+    def stylesheet_error
+      value = setting("BRAND_STYLESHEET")
+      return if value.nil?
+
+      file = public_file(value)
+      if !value.match?(STYLESHEET_PATH)
+        "BRAND_STYLESHEET must be the path of a stylesheet under public/, like /brand/theme.css"
+      elsif !File.file?(file)
+        "BRAND_STYLESHEET is #{value}, but there is no file at #{file}"
+      elsif !File.realpath(file).start_with?("#{File.realpath(PUBLIC_PATH)}/")
+        # Anyone can read it, so it can't be a way to a private file.
+        "BRAND_STYLESHEET is #{value}, but that is a link to a file outside #{PUBLIC_PATH}"
+      end
+    end
+
+    # The WCAG contrast ratio between white and a colour like #C2410C.
+    def contrast_with_white(hex)
+      red, green, blue = hex.scan(/\h\h/).map do |pair|
+        value = pair.hex / 255.0
+        (value <= 0.04045) ? value / 12.92 : ((value + 0.055) / 1.055)**2.4
+      end
+      1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05)
     end
 
     def image_errors
