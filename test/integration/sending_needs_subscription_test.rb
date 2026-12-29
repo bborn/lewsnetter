@@ -23,10 +23,10 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
 
   def subscribe(status) = create_stripe_subscription(@team, status:, stripe_subscription_id: "sub_1").generic_subscription
 
-  # What goes out by now, including from jobs that queue others.
+  # What the hourly job sends now.
   def mails
     ActionMailer::Base.deliveries.clear
-    nil until perform_enqueued_jobs(at: Time.current).zero?
+    perform_enqueued_jobs { CardDeclinedJob.perform_now }
     ActionMailer::Base.deliveries
   end
 
@@ -80,13 +80,14 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     first = mails.sole
     assert_equal [[@user.email], "Your card was declined"], [first.to, first.subject]
     stops_at = I18n.l(14.days.from_now.in_time_zone("Central Time (US & Canada)"), format: "%A, %B %-d at %-I:%M %p %Z")
+    assert_empty mails
     [first.html_part, first.text_part].each do |part|
       assert_includes Nokogiri::HTML(part.decoded).text.squish, "keep going out as normal until #{stops_at}"
     end
 
     travel 11.days
     assert_match(/\ASending stops on /, mails.sole.subject)
-    assert_empty enqueued_jobs
+    assert_empty mails
 
     travel 3.days - 1.minute
     assert @team.sending_paid_for?
@@ -108,6 +109,8 @@ class SendingNeedsSubscriptionTest < ActionDispatch::IntegrationTest
     assert_empty mails
     travel 9.days
     assert_equal 1, mails.size
+    travel 4.days
+    assert_empty mails
   end
 
   test "no email to an unverified admin, or when the team doesn't have to pay" do
