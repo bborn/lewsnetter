@@ -25,7 +25,7 @@
 %>
 
 <%= send (method ? :button_to : :link_to), url,
-    class: "#{layout_classes} text-sm font-medium hover:no-underline transition-colors #{spacing_classes} #{state_classes}",
+    class: "menu-item #{"menu-item--active" if active} #{layout_classes} text-sm font-medium hover:no-underline transition-colors #{spacing_classes} #{state_classes}",
     data: {"desktop-menu-target": "menuItemLink"},
     tabIndex: 0,
     method: method do %>

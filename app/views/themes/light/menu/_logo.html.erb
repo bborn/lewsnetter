@@ -2,7 +2,7 @@
     the brand logo, or its name in Geist Sans 600 + accent dot. See DESIGN.md → "Layout". %>
 <% if BulletTrain::Themes::Light.show_logo_in_account %>
   <%= link_to root_path, class: "flex items-center shrink-0 py-5 pr-8 group" do %>
-    <%= render "shared/brand_mark", text_size: "text-[15px]" %>
+    <%= render "shared/brand_mark", text_size: "text-[15px]", image_size: "h-7 max-w-[180px]" %>
     <%= render "account/shared/menu/close" %>
   <% end %>
 <% end %>
