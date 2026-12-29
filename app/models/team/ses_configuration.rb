@@ -30,6 +30,14 @@ class Team::SesConfiguration < ApplicationRecord
 
   # Links already sent keep opening on it after a change.
   after_save(if: -> { saved_change_to_unsubscribe_host? && unsubscribe_host.present? }) { LinkHost.remember(team_id, unsubscribe_host) }
+
+  # Pasted into a text field. AWS knows no "us-east-1 ".
+  normalizes :region, with: ->(region) { region.strip.downcase }
+
+  # Other keys can belong to another AWS account.
+  before_save(if: -> { encrypted_access_key_id_changed? || encrypted_secret_access_key_changed? }) do
+    self.aws_account_id = nil unless aws_account_id_changed?
+  end
   # 🚅 add callbacks above.
 
   # 🚅 add delegations above.
@@ -41,6 +49,13 @@ class Team::SesConfiguration < ApplicationRecord
   def configured?
     encrypted_access_key_id.present? && encrypted_secret_access_key.present?
   end
+
+  # Which Ses::Pace this team sends at. Amazon's limits are per account and
+  # region. Until we know the account, teams with the same keys share one.
+  def pace_key = "#{aws_account_id.presence || "key-#{keys_digest}"}:#{region}"
+
+  # Both keys, because an access key id alone isn't a secret.
+  def keys_digest = Digest::SHA256.hexdigest([encrypted_access_key_id, encrypted_secret_access_key].to_json).first(32)
 
   def access_key_id_last_four
     encrypted_access_key_id.to_s.last(4)
