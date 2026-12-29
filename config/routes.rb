@@ -203,6 +203,7 @@ Rails.application.routes.draw do
         # not subscriber-scoped.
         namespace :subscribers do
           resources :imports, only: %i[index new create show]
+          resource :download, only: :create
         end
 
         resources :segments do
