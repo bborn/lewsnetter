@@ -1,0 +1,16 @@
+<h1>Verify your email address</h1>
+<p>Please confirm that <strong><%= @user.email %></strong> is your address for your <%= t("application.name") %> account.</p>
+<table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0">
+  <tr>
+    <td align="center">
+      <table border="0" cellspacing="0" cellpadding="0">
+        <tr>
+          <td>
+            <a href="<%= @verification_url %>" class="button" target="_blank">Verify email</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+<p>The link works once and expires in <%= @expires_in_words %>. If you didn't create this account or change its email, you can ignore this message.</p>

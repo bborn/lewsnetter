@@ -103,9 +103,11 @@ STRIPE_SECRET_KEY=
 STRIPE_WEBHOOKS_ENDPOINT_SECRET=
 SENTRY_DSN=
 
-# Your own account email gets instance admin access (/admin/avo).
+# Your own account email gets instance admin access (/admin/avo) once
+# the address is verified.
 DEVELOPER_EMAILS=you@example.com
-# Optional: operator emails whose teams connect SES without a subscription.
+# Optional: verified operator emails whose teams connect SES without a
+# subscription. "@yourdomain.com" covers every verified address there.
 BILLING_EXEMPT_EMAILS=
 
 ORIGIN_CERT='-----BEGIN CERTIFICATE-----
@@ -153,7 +155,21 @@ The shipped config is for the hosted Lewsnetter deployment. You'll want to chang
 bundle exec kamal setup    # first run only — installs Docker, builds + pushes image, starts containers
 ```
 
-About 5-15 minutes later, your app is live at https://your-domain.com. Creating a team account does not grant instance admin access. Sign in with the account listed in `DEVELOPER_EMAILS`. If you opened public signups to create it, set `LEWSNETTER_PUBLIC_SIGNUPS` back to `false` and redeploy.
+About 5-15 minutes later, your app is live at https://your-domain.com. Creating a team account does not grant instance admin access. Sign up with the address listed in `DEVELOPER_EMAILS`, then verify it. If you opened public signups to create it, set `LEWSNETTER_PUBLIC_SIGNUPS` back to `false` and redeploy.
+
+### Verify your operator email
+
+`DEVELOPER_EMAILS` and `BILLING_EXEMPT_EMAILS` only count an account whose email address is verified, so whoever signs up first with your address can't take over the instance. Every new account gets a verification link by email when it signs up and again whenever its email changes. Until then the account works normally, without operator access.
+
+If outgoing mail is set up (`system_mail` in your credentials), open the link in that email while signed in to that account. You can send a new one from your account settings.
+
+On a fresh install, mail usually isn't set up yet. Verify your account from the server instead:
+
+```sh
+bundle exec kamal app exec --reuse 'bin/rails "users:verify_email[you@example.com]"'
+```
+
+After that, `/admin/avo` opens for that account.
 
 Subsequent deploys:
 
@@ -171,8 +187,8 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 - `LITESTREAM_REPLICA_ACCESS_KEY_ID` + `_SECRET_ACCESS_KEY` — **optional** (Path B only); leave unset for a volume-only deploy and the workflow writes empty values
 - `STRIPE_PUBLISHABLE_KEY` + `_SECRET_KEY` + `_WEBHOOKS_ENDPOINT_SECRET` (only if you enable billing)
 - `SENTRY_DSN` (optional; leave unset if you do not use Sentry)
-- `DEVELOPER_EMAILS` — your account email, for instance admin access
-- `BILLING_EXEMPT_EMAILS` (optional)
+- `DEVELOPER_EMAILS` — your account email, for instance admin access (the account's email has to be verified)
+- `BILLING_EXEMPT_EMAILS` (optional; also requires a verified email)
 - `KAMAL_EXTRA_PROXY_HOSTS` (optional; comma-separated tenant-branded hosts)
 
 Add those, push to master, and CI redeploys on every commit.
