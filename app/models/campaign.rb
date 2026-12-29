@@ -612,7 +612,7 @@ class Campaign < ApplicationRecord
   # The row is read again because it may have started since this one was loaded.
   def stop_waiting_when_edited
     return unless status_in_database == "scheduled" && send_due? && scheduled_for_in_database&.past?
-    return if (changed - %w[status scheduled_for all_subscribers_confirmed updated_at]).empty?
+    return if (changed - %w[status scheduled_for all_subscribers_confirmed spread_over_days updated_at]).empty?
     return unless self.class.uncached { self.class.scheduled.exists?(id) }
     assign_attributes(status: "draft", scheduled_for: nil, unscheduled_reason: EDITED_WHILE_WAITING)
   end

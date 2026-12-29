@@ -26,13 +26,17 @@
   remaining_count = resumable ? @campaign.remaining_recipient_count : nil
   # Not when a part has gone out: the rest goes by itself, however many they are.
   between_parts = @campaign.between_parts?
-  people_to_mail = @campaign.sendable? ? recipient_count : remaining_count
-  daily_limit = Ses::DailyLimit.for(@campaign) if people_to_mail && !between_parts
-  # A scheduled campaign goes out on another day, when only the limit counts.
-  later = @campaign.scheduled? && !@campaign.send_due?
-  too_big = daily_limit&.problem(people_to_mail, later: later) unless resumable && @campaign.spread_over_days?
-  spread_days = daily_limit.days(people_to_mail, later: later) if too_big
+  daily_limit = Ses::DailyLimit.for(@campaign) if (@campaign.sendable? || resumable) && !between_parts
+  people_to_mail = (resumable ? remaining_count : @campaign.remaining_recipient_count) if daily_limit
+  # For the buttons, which send now.
+  too_big = daily_limit.problem(people_to_mail) if people_to_mail && !(resumable && @campaign.spread_over_days?)
+  spread_days = daily_limit.days(people_to_mail) if too_big
   fits_in_a_day = !too_big || people_to_mail <= daily_limit.max
+  # For the note. A scheduled campaign goes out on another day, when only the
+  # limit counts.
+  later = @campaign.scheduled? && !@campaign.send_due?
+  too_big_then = later ? (daily_limit.problem(people_to_mail, later: true) if too_big) : too_big
+  days_then = daily_limit.days(people_to_mail, later: later) if too_big_then
   resume_label = remaining_count.nil? ? "Resume send" : "Resume send to #{remaining_count} remaining"
 %>
 <%= render 'account/shared/page' do |page| %>
@@ -86,7 +90,7 @@
                         params: { spread_over_days: true },
                         class: "btn-editorial btn-editorial--primary",
                         form: { class: "inline" },
-                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out now. Continue?" } %>
+                        data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{daily_limit.part(people_to_mail).positive? ? "now" : "when enough of today's limit is free again"}. Continue?" } %>
                 <% end %>
                 <% if fits_in_a_day %>
                   <%= button_to "#{send_label} →".html_safe,
@@ -226,15 +230,15 @@
         </aside>
       <% end %>
 
-      <% if too_big && @campaign.scheduled? && @campaign.spread_over_days? %>
+      <% if too_big_then && @campaign.scheduled? && @campaign.spread_over_days? %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="spread">
-          <strong>Goes out over about <%= spread_days %> days.</strong>
-          <%= too_big %> Each part goes out by itself.
+          <strong>Goes out over about <%= days_then %> days.</strong>
+          <%= too_big_then %> Each part goes out by itself.
         </aside>
-      <% elsif too_big && !resumable && !Ses::DailyLimit.problem?(@campaign.unscheduled_reason) %>
+      <% elsif too_big_then && !resumable && !Ses::DailyLimit.problem?(@campaign.unscheduled_reason) %>
         <aside class="campaign-show-callout campaign-show-callout--warn" data-note="too-big">
           <strong>More than your AWS account can send <%= fits_in_a_day ? "right now" : "in a day" %>.</strong>
-          <%= too_big %> You can spread it over about <%= spread_days %> days, or ask Amazon SES for a higher limit.
+          <%= too_big_then %> You can spread it over about <%= days_then %> days, or ask Amazon SES for a higher limit.
         </aside>
       <% end %>
 
@@ -257,7 +261,7 @@
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>Recipient count unavailable.</strong> The segment's predicate is invalid. Edit the segment to fix.
           </aside>
-        <% elsif recipient_count > 0 && !too_big %>
+        <% elsif recipient_count > 0 && !too_big_then %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
             <strong>About to send to <%= recipient_count %> subscriber<%= "s" unless recipient_count == 1 %>.</strong>
             <%= audience_label %>. This cannot be undone — bounces and complaints flow through SES + SNS automatically.

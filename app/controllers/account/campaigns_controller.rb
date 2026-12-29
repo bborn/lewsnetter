@@ -357,9 +357,12 @@ class Account::CampaignsController < Account::ApplicationController
     return false if spread
 
     Ses::Pace.refresh(@campaign.team)
-    return false if @campaign.daily_limit_problem.nil?
+    problem = @campaign.daily_limit_problem
+    return false if problem.nil?
 
-    redirect_to [:account, @campaign], alert: "Not sent. This is more than your AWS account can send right now."
+    # The page of a campaign scheduled for later is about that day.
+    details = problem if @campaign.scheduled? && !@campaign.send_due?
+    redirect_to [:account, @campaign], alert: ["Not sent. This is more than your AWS account can send right now.", details].compact.join(" ")
     true
   end
 

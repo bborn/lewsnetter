@@ -48,7 +48,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     c = press(:send_now, campaign)
     assert_equal ["draft", []], [c.status, @calls]
     get account_campaign_url(c)
-    assert_select "[data-note=too-big]", /120 people would get this, and this AWS account may send 100 emails in 24 hours/
+    assert_select "[data-note=too-big]", /Up to 120 people would get this, and this AWS account may send 100 emails in 24 hours/
     assert_select "form[action='#{send_now_account_campaign_path(c)}'] button", 1
     assert_select "form[action='#{send_now_account_campaign_path(c)}'] button", /Send over 2 days/
 
@@ -56,7 +56,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     c.update!(segment: @team.segments.create!(name: "A", predicate: "subscribers.external_id = 'a'"))
     press(:send_now, c)
     get account_campaign_url(c)
-    assert_select "[data-note=too-big]", /1 person would get this,.*It has 0 left now\./m
+    assert_select "[data-note=too-big]", /Up to 1 person would get this,.*It has 0 left now\./m
     assert_select "form[action='#{send_now_account_campaign_path(c)}'] button", 2
 
     @used = 99
@@ -68,7 +68,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     c = campaign(status: "scheduled", scheduled_for: 1.minute.ago)
     scheduler
     assert_equal ["draft", []], [c.reload.status, @calls]
-    assert_match(/120 people would get this, and this AWS account may send 100/, c.unscheduled_reason)
+    assert_match(/Up to 120 people would get this, and this AWS account may send 100/, c.unscheduled_reason)
     get account_campaign_url(c)
     assert_select "[data-note=too-big]", false, "said once"
     assert_select "form button", /Send over 2 days/
@@ -248,6 +248,44 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
       job.perform_now
       assert_equal sent, @calls.size
     end
+  end
+
+  test "pressing Send again with the other choice keeps a waiting campaign waiting" do
+    people(80)
+    c = campaign(status: "scheduled", scheduled_for: 1.minute.ago)
+    [true, false].each do |spread|
+      assert c.send_now!(spread: spread)
+      assert_equal ["scheduled", spread], [c.reload.status, c.spread_over_days?]
+    end
+  end
+
+  test "spread: rows that share an address don't use up the part, or hold up the others" do
+    @max = 20
+    people(43)
+    @team.subscribers.order(:id).limit(31).update_all(email: "same@example.com")
+    c = press(:send_now, campaign, spread_over_days: true)
+    assert_equal ["sent", 13, 30], [c.status, @calls.size, c.stats["duplicates"]]
+  end
+
+  test "one scheduled for later: the note is about that day, the buttons about now" do
+    people(60)
+    @used = 60
+    c = campaign(status: "scheduled", scheduled_for: 1.day.from_now)
+    Ses::Pace.refresh(@team)
+    get account_campaign_url(c)
+    assert_select "[data-note=too-big]", false
+    assert_select "form button", /Send over 2 days/
+    press(:send_now, c)
+    assert_match(/Up to 60 people would get this.* It has 40 left now/, flash[:alert])
+    assert_equal ["scheduled", []], [c.status, @calls]
+
+    @max = 50
+    Ses::Pace.refresh(@team)
+    c.update!(spread_over_days: true)
+    get account_campaign_url(c)
+    assert_select "[data-note=spread]", /Goes out over about 2 days/
+    assert_select "form button", /Send over 3 days/
+    assert_select "form button", text: /Send to 60/, count: 0
   end
 
   test "scheduling checks the whole day's limit only, and a spread one starts by itself" do

@@ -159,17 +159,20 @@ class SendCampaignJob < ApplicationJob
       seen_emails << subscriber.email.to_s.strip.downcase
     end
 
-    each_recipient_batch(campaign) do |whole_batch|
-      batch = left_today ? whole_batch.first(left_today) : whole_batch
+    each_recipient_batch(campaign) do |batch|
       unique_batch = []
+      part_full = false
       result = nil
       batch.each do |subscriber|
         key = subscriber.email.to_s.strip.downcase
         next if key.blank?
-        if seen_emails.add?(key)
-          unique_batch << subscriber
-        else
+        if seen_emails.include?(key)
           duplicate_count += 1
+        elsif unique_batch.size == left_today
+          break part_full = true
+        else
+          seen_emails << key
+          unique_batch << subscriber
         end
       end
 
@@ -220,8 +223,7 @@ class SendCampaignJob < ApplicationJob
         return stop_for_now(campaign, retry_later: result.retry_later, progress: sent_count > sent_before, made_of: made_of)
       end
       return hand_over(campaign) if result&.interrupted
-      # Someone in this batch wasn't reached, so the send can't finish here.
-      if day_over || batch.size < whole_batch.size
+      if day_over || part_full
         return stop_for_now(campaign, next_part: true, progress: sent_count > sent_before, made_of: made_of)
       end
     end
@@ -309,7 +311,8 @@ class SendCampaignJob < ApplicationJob
         next false
       end
 
-      # One that already started keeps going until Amazon says no.
+      # One that is sending keeps going until Amazon says no. One that stopped
+      # and doesn't fit any more waits for a person, who can spread the rest.
       unless campaign.sending? || campaign.spread_over_days? || (problem = campaign.daily_limit_problem).nil?
         refuse_send(campaign, problem, resume: resume, from_scheduler: from_scheduler)
         next false

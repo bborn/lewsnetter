@@ -59,7 +59,7 @@ class Ses::DailyLimit
   def problem(people, later: false)
     return if people <= (later ? max : left)
 
-    "#{count(people)} #{"person".pluralize(people)} would get this, and #{MAY_SEND} #{count(max)} emails in 24 hours." +
+    "Up to #{count(people)} #{"person".pluralize(people)} would get this, and #{MAY_SEND} #{count(max)} emails in 24 hours." +
       ((people > max) ? "" : " It has #{count(left)} left now#{" for this one, because other campaigns are going out" if taken.positive?}.")
   end
 
