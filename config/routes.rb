@@ -18,9 +18,9 @@ Rails.application.routes.draw do
   end
 
   # Public unsubscribe endpoint. Mounted BEFORE the BulletTrain engines so it
-  # can be hit without authentication. Both GET (link click) and POST
-  # (RFC 8058 one-click) hit the same controller.
-  get "/unsubscribe/:token", to: "unsubscribe#update", as: :unsubscribe
+  # can be hit without authentication. GET (link click) asks first, POST (that
+  # page's button and RFC 8058 one-click) unsubscribes.
+  get "/unsubscribe/:token", to: "unsubscribe#show", as: :unsubscribe
   post "/unsubscribe/:token", to: "unsubscribe#update"
 
   # Public legal pages. Mounted at the top level so they're reachable

@@ -114,7 +114,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 
 <%# multipart: true so file uploads in the Assets section below encode
     correctly — same rationale as the email_templates form. %>
-<%= form_with model: campaign, url: (campaign.persisted? ? [:account, campaign] : [:account, @team, :campaigns]), html: { multipart: true }, class: 'form' do |form| %>
+<%= form_with model: campaign, url: (campaign.persisted? ? [:account, campaign] : [:account, @team, :campaigns]), html: { multipart: true }, class: 'form', data: unsaved_campaign_data(campaign, @team) do |form| %>
   <%= render "shared/limits/form", form: form, cancel_path: cancel_path do %>
     <%= render 'account/shared/forms/errors', form: form %>
 
@@ -130,6 +130,12 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           <p class="campaign-edit-section__description">Subject line, preheader, and the markdown body the template will wrap.</p>
         </header>
         <div class="campaign-edit-section__body">
+          <% if keep_unsaved_campaign?(campaign) %>
+            <%= render "account/campaigns/unsaved_notices" %>
+          <% else %>
+            <%= render "account/campaigns/forget_unsaved", key: unsaved_campaign_key(campaign, @team) %>
+          <% end %>
+
           <%# autofocus puts the field in the middle of the window, which scrolls
               the title and the AI drafter away. %>
           <%= render 'shared/fields/text_field', method: :subject, options: {data: {controller: "focus-in-view"}} %>
@@ -341,7 +347,8 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   value: scheduled_value,
                   class: "campaign-edit-input" %>
             <p class="campaign-edit-field-hint">
-              Leave blank to send immediately when you hit Send. Times are in
+              <%= "Saving a date doesn't schedule the campaign yet." unless campaign.scheduled? %>
+              Send always sends right away. Times are in
               <span class="campaign-edit-field-hint__mono"><%= Time.zone.name %></span>.
             </p>
           </div>
