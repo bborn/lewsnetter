@@ -8,7 +8,7 @@ import {History, InvalidEdit, apply, find, validate, walk} from "../../app/javas
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
-import {clean, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
+import {clean, fillTags, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
 import {FONTS, PLAIN, contrast, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 
 const mjml = mjmlModule.default || mjmlModule
@@ -144,6 +144,15 @@ test("lists and labels show the words, never the tag", () => {
   const text = '<p>Hi {{ first_name | default: "there" }}, <b>welcome</b></p>'
   assert.equal(reads(text, {first_name: "Ada"}), "Hi Ada, welcome")
   assert.equal(reads(text), "Hi there, welcome"); assert.equal(reads(null), "")
+})
+
+test("a tag named after something every object has is an ordinary missing detail", () => {
+  for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+    const seen = [], html = fillTags(`<p>{{ ${name} }}</p>`, {plan: "Pro"}, (value, tag, missing) => { seen.push([value, tag, missing]); return value })
+    assert.equal(html, "<p></p>"); assert.deepEqual(seen, [["", name, true]])
+    assert.equal(reads(`{{ ${name} | default: "none" }}`, {}), "none")
+  }
+  assert.equal(reads("{{ constructor }}", {constructor: "Ada"}), "Ada")
 })
 
 test("no font is fetched when an email is opened, and the preview says so too", async () => {

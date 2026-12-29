@@ -18,6 +18,7 @@ const SMALL = "(max-width: 859px)"
 const csrf = (root = document) => root.querySelector("meta[name=csrf-token]")?.content || ""
 const opened = ({subject, preheader, body_blocks}) => ({...body_blocks, meta: {subject, preheader}})
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+const tagsIn = (doc) => [...JSON.stringify(doc).matchAll(/\{\{\s*([\w.]+)/g)].map((m) => m[1])
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 
 export const nameOf = (block) => block.type === "heading" && reads(block.props.text) ? `“${reads(block.props.text).slice(0, 26)}”` : BLOCKS[block.type].label.toLowerCase()
@@ -91,7 +92,20 @@ export class Editor {
   // Size and checks come from the email as it is sent, without the editor's marks.
   async measure() {
     const {doc} = this, {html} = await toHtml(this.mjml, doc, this.brand)
+    if (tagsIn(doc).some((name) => !this.page.tags.includes(name))) this.details()
     if (doc === this.doc) this.update({html, issues: check(doc, this.brand, html)})
+  }
+
+  // The page starts with only the details this email uses. The rest are fetched
+  // once, when someone opens the list of them or types a tag for a new one.
+  details() {
+    return this.loadingDetails ||= fetch(this.urls.people, {credentials: "same-origin", headers: {Accept: "application/json"}})
+      .then((reply) => reply.ok ? reply.json() : Promise.reject(new Error(`people: ${reply.status}`)))
+      .then(({people}) => {
+        const at = this.page.people.indexOf(this.state.person)
+        this.page.people = people; this.update({person: people[at] || people[0]})
+        return this.canvas.draw()
+      }).catch(() => { this.loadingDetails = null })
   }
 
   step(which) {

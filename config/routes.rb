@@ -241,6 +241,7 @@ Rails.application.routes.draw do
           end
           member do
             get :editor, to: "campaigns/editors#show"
+            get "editor/people", to: "campaigns/editors#people", as: :editor_people
             patch :editor, to: "campaigns/editors#update"
             post :send_now
             post :resume_send

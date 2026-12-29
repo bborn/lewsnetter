@@ -18,13 +18,14 @@ export async function prepare(file, maxBytes) {
     return file
   }
   const picture = await load(file), scale = Math.min(1, WIDEST / picture.width)
-  if (file.type === "image/png" && scale === 1 && file.size < HEAVY) return file
 
   const canvas = Object.assign(document.createElement("canvas"), {width: Math.round(picture.width * scale), height: Math.max(1, Math.round(picture.height * scale))})
   const ink = canvas.getContext("2d", {willReadFrequently: true})
   ink.imageSmoothingQuality = "high"
   ink.drawImage(picture, 0, 0, canvas.width, canvas.height)
-  const png = file.type !== "image/jpeg" && seeThrough(ink, canvas), type = png ? "image/png" : "image/jpeg"
+  // A small PNG is often a logo, which JPEG would blur.
+  const crisp = file.type === "image/png" && scale === 1 && file.size < HEAVY
+  const png = crisp || (file.type !== "image/jpeg" && seeThrough(ink, canvas)), type = png ? "image/png" : "image/jpeg"
   const blob = await encode(canvas, type)
   if (!blob) throw new Error("That picture is too large for this browser to resize.")
   if (blob.size > maxBytes) throw new Error(`That picture is over ${limit}, even after making it smaller.`)

@@ -3,7 +3,7 @@
 class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
-  before_action :load_campaign, only: [:show, :update]
+  before_action :load_campaign, only: [:show, :people, :update]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -12,6 +12,13 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     end
 
     @page = EmailBlocks::EditorPage.new(@campaign, routes: self)
+  end
+
+  # GET /account/campaigns/:id/editor/people (JSON)
+  #
+  # The people to view the email as, with every detail a tag can use.
+  def people
+    render json: {people: EmailBlocks::EditorPage.new(@campaign, routes: self).people}
   end
 
   # POST /account/teams/:team_id/campaigns/editor
@@ -23,7 +30,8 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     campaign = @team.campaigns.new(body_blocks: EmailBlocks.starter)
     authorize! :create, campaign
 
-    if campaign.save
+    # Checked before the save opens a transaction, like Autosave does.
+    if campaign.valid? && campaign.save
       redirect_to editor_account_campaign_path(campaign)
     else
       redirect_to [:account, @team, :campaigns], alert: campaign.errors.full_messages.to_sentence

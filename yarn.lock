@@ -4480,11 +4480,11 @@ __metadata:
   linkType: hard
 
 "prosemirror-changeset@npm:^2.4.4":
-  version: 2.5.1
-  resolution: "prosemirror-changeset@npm:2.5.1"
+  version: 2.5.0
+  resolution: "prosemirror-changeset@npm:2.5.0"
   dependencies:
     prosemirror-transform: "npm:^1.0.0"
-  checksum: 10c0/9660dc12c2d526e8ae0d0e8dbfd8cc51903690514fe0f15fd793d338536041bffbd8474e13cf210efd4721978154eb92df0144cf03941a65ae41d5fac58881dd
+  checksum: 10c0/b734ad0e37646206b84ed0bec19658c64bc835c204bd2e74b9d5b630097c98ce52b01ceda758d151177eeb8f7a271100586ec42c627fa9d052446c78bb2ef56b
   languageName: node
   linkType: hard
 
@@ -4599,22 +4599,22 @@ __metadata:
   linkType: hard
 
 "prosemirror-transform@npm:^1.0.0, prosemirror-transform@npm:^1.1.0, prosemirror-transform@npm:^1.10.2, prosemirror-transform@npm:^1.10.5, prosemirror-transform@npm:^1.12.2, prosemirror-transform@npm:^1.13.0, prosemirror-transform@npm:^1.7.3":
-  version: 1.14.0
-  resolution: "prosemirror-transform@npm:1.14.0"
+  version: 1.13.1
+  resolution: "prosemirror-transform@npm:1.13.1"
   dependencies:
     prosemirror-model: "npm:^1.26.0"
-  checksum: 10c0/348f9722b0d194c46006bb932162ef96af8034fe67007dcede0997fec11576647c13d3b96741d63aa979207db1df5f6b688338f798c6dd30d24f09811f6ade70
+  checksum: 10c0/ad13041b13cc8505a1d45f59c5de9a32af7810846a2413846d6795f51e4102cbfbfc58be9d58eee0b46d90fade2e5abe42506aa88f7f6ffe7f690299e0901c85
   languageName: node
   linkType: hard
 
 "prosemirror-view@npm:^1.0.0, prosemirror-view@npm:^1.1.0, prosemirror-view@npm:^1.27.0, prosemirror-view@npm:^1.31.0, prosemirror-view@npm:^1.41.4, prosemirror-view@npm:^1.42.6":
-  version: 1.46.0
-  resolution: "prosemirror-view@npm:1.46.0"
+  version: 1.45.0
+  resolution: "prosemirror-view@npm:1.45.0"
   dependencies:
     prosemirror-model: "npm:^1.25.12"
     prosemirror-state: "npm:^1.0.0"
     prosemirror-transform: "npm:^1.13.0"
-  checksum: 10c0/3eaf0f164f971ba896a1039abd0a427f99dc49b43aa2386ceb79c0dd5788d2b81f81baa040279af5f79b7c997f905457485cfed3541989f384741fb66dce7592
+  checksum: 10c0/0c6789d40f142886c9bbeff8ad0c0010e5e9672af66e5c34c2d0d5007ab470f0f6ed587ca4fef849560a0cca25b956f613d84cdf7074caba216732add240463d
   languageName: node
   linkType: hard
 

@@ -30,7 +30,7 @@ module EmailBlocks
       return Result.new(state: :conflict) unless current?(revision)
 
       # Checked first without the lock: compiling can take a second, and SQLite
-      # has one writer. The result is cached for the save below.
+      # has one writer. EmailBlocks remembers the answer for the save below.
       @campaign.assign_attributes(content)
       return refused unless @campaign.valid?
       @campaign.reload

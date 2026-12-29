@@ -3,7 +3,7 @@
 import {Editor, Node, mergeAttributes} from "@tiptap/core"
 import StarterKit from "@tiptap/starter-kit"
 import Document from "@tiptap/extension-document"
-import {clean, TAG, tag, esc} from "../email_blocks/markup.js"
+import {clean, detail, TAG, tag, esc} from "../email_blocks/markup.js"
 
 const OneLine = Document.extend({content: "paragraph"})
 const mergeTag = (values) => Node.create({
@@ -13,7 +13,7 @@ const mergeTag = (values) => Node.create({
     fallback: {parseHTML: (el) => el.dataset.fallback || "", renderHTML: (a) => ({"data-fallback": a.fallback})}
   }),
   parseHTML: () => [{tag: "span[data-tag]"}],
-  renderHTML: ({node, HTMLAttributes}) => ["span", mergeAttributes(HTMLAttributes, {class: "lw-tag"}), values[node.attrs.name] || node.attrs.fallback || `${node.attrs.name.replace(/_/g, " ")} missing`]
+  renderHTML: ({node, HTMLAttributes}) => ["span", mergeAttributes(HTMLAttributes, {class: "lw-tag"}), detail(values, node.attrs.name) || node.attrs.fallback || `${node.attrs.name.replace(/_/g, " ")} missing`]
 })
 
 // Tags inside a link's address stay text: only ones between HTML tags become chips.

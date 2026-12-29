@@ -18,12 +18,14 @@ module EmailBlocks
         scheduledFor: @campaign.scheduled? ? @campaign.scheduled_for&.iso8601 : nil,
         from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
         brand: EmailBlocks.brand_for(@team),
-        people: people,
+        people: people.map { |person| person.merge(values: person[:values].slice(*tags)) },
+        tags: tags,
         images: images,
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {
           save: @routes.editor_account_campaign_path(@campaign),
           upload: @routes.upload_asset_account_campaign_path(@campaign),
+          people: @routes.editor_people_account_campaign_path(@campaign),
           test: @routes.test_send_account_campaign_path(@campaign),
           variables: @routes.account_team_variables_path(@team, format: :json),
           audience: @routes.edit_account_campaign_path(@campaign),
@@ -32,6 +34,15 @@ module EmailBlocks
           address: @routes.account_team_email_sending_path(@team)
         }
       }
+    end
+
+    # Real subscribers to look at the email as, then someone we know nothing
+    # about, which is where fallbacks show.
+    def people
+      subscribers = @team.subscribers.subscribed.includes(:company).order(:id).limit(3).to_a
+      subscribers = [@campaign.placeholder_preview_subscriber] if subscribers.empty?
+      nobody = Subscriber.new(team: @team, email: "someone@example.com", custom_attributes: {})
+      subscribers.map { |s| person(s, s.name.presence || s.email) } + [person(nobody, "Someone with no details on file")]
     end
 
     # The part that is saved, with the version it is.
@@ -46,13 +57,10 @@ module EmailBlocks
 
     private
 
-    # Real subscribers to look at the email as, then someone we know nothing
-    # about, which is where fallbacks show.
-    def people
-      subscribers = @team.subscribers.subscribed.includes(:company).order(:id).limit(3).to_a
-      subscribers = [@campaign.placeholder_preview_subscriber] if subscribers.empty?
-      nobody = Subscriber.new(team: @team, email: "someone@example.com", custom_attributes: {})
-      subscribers.map { |s| person(s, s.name.presence || s.email) } + [person(nobody, "Someone with no details on file")]
+    # The names of the details this email uses. The page starts with only these,
+    # and asks for the rest when someone wants to add one.
+    def tags
+      @tags ||= [@campaign.subject, @campaign.preheader, @campaign.body_blocks].to_json.scan(/\{\{\s*([\w.]+)/).flatten.uniq
     end
 
     def person(subscriber, label)

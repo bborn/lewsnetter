@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react"
 import {BLOCKS} from "../email_blocks/registry.js"
 import {bytes, CLIP} from "../email_blocks/compile.js"
 import {find} from "../email_blocks/document.js"
-import {reads, tag} from "../email_blocks/markup.js"
+import {detail, reads, tag} from "../email_blocks/markup.js"
 import {Dialog, EditorProvider, Glyph, Popover, Seg, useEditor} from "./parts.jsx"
 import {Issues, LeftPanel, RightPanel} from "./panels.jsx"
 import {BlockBar, Overlay} from "./overlay.jsx"
@@ -132,11 +132,11 @@ function LinkTo() {
 const HIDDEN = ["unsubscribe_url", "sender_postal_address"]
 function Tags() {
   const editor = useEditor(), {pop, person} = editor.state, [list, setList] = useState(null), [q, setQ] = useState("")
-  useEffect(() => { editor.variables().then((all) => setList(all.filter((v) => /^[\w.]+$/.test(v.name) && !HIDDEN.includes(v.name)))) }, [editor])
+  useEffect(() => { Promise.all([editor.variables(), editor.details()]).then(([all]) => setList(all.filter((v) => /^[\w.]+$/.test(v.name) && !HIDDEN.includes(v.name)))) }, [editor])
   const shown = (list || []).filter((v) => v.name.toLowerCase().includes(q.toLowerCase().replace(/ /g, "_")))
   return <Popover label="Insert a personal detail"><h2>Insert a personal detail</h2><p className="note">The fallback shows for people who have none on file.</p>
     {list?.length > 8 && <input type="text" className="find" aria-label="Find a detail" placeholder="Find" value={q} onChange={(e) => setQ(e.target.value)} />}
-    <div className="tag-list">{list === null ? <p className="note">Loading</p> : shown.length === 0 ? <p className="note">None found.</p> : shown.map((v) => <TagRow key={v.name} name={v.name} value={person.values[v.name]} onInsert={(fallback) => { editor.closePop(); pop.onInsert({name: v.name, fallback}) }} />)}</div></Popover>
+    <div className="tag-list">{list === null ? <p className="note">Loading</p> : shown.length === 0 ? <p className="note">None found.</p> : shown.map((v) => <TagRow key={v.name} name={v.name} value={detail(person.values, v.name)} onInsert={(fallback) => { editor.closePop(); pop.onInsert({name: v.name, fallback}) }} />)}</div></Popover>
 }
 function TagRow({name, value, onInsert}) {
   const [fallback, setFallback] = useState(""), label = name.replace(/_/g, " ")

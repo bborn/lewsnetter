@@ -61,7 +61,9 @@ class Campaign < ApplicationRecord
   # Inboxes show about 60 characters. The room above that is for merge tags:
   # a subject that picks its wording with if/elsif can run to thousands.
   SUBJECT_MAX = 10_000
+  PREHEADER_MAX = 10_000
   validates :subject, length: {maximum: SUBJECT_MAX}, if: :will_save_change_to_subject?
+  validates :preheader, length: {maximum: PREHEADER_MAX}, if: :will_save_change_to_preheader?
   validates :status, inclusion: {in: STATUSES}
   validates :email_template, scope: true
   validates :segment, scope: true

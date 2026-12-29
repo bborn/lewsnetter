@@ -152,7 +152,7 @@ class EmailEditorTest < ApplicationSystemTestCase
       click_on "Insert plan"
     end
     wait_until { doc.to_s.include?('{{ plan | default: \"free\" }}') || doc.to_s.include?('{{ plan | default: "free" }}') }
-    assert_includes js("F.body.textContent"), "Pro"
+    wait_until { js("F.body.textContent").include?("Pro") }
 
     press(:control, "a")
     within(".blockbar") { click_on "Link" }
@@ -285,5 +285,44 @@ class EmailEditorTest < ApplicationSystemTestCase
     JS
     assert_equal [[1200, 900], [600, 300], [600, 300]], results
     assert_equal %w[image/jpeg image/png image/jpeg], @team.email_images.order(:id).map { |i| i.file.content_type }
+  end
+
+  test "a detail the email didn't use yet is fetched when someone types its tag" do
+    open_editor
+    refute_includes js("JSON.stringify(E.page.people)"), "Pro"
+    fill_in "Subject", with: "Your {{ plan }} plan"
+    wait_until { js("E.state.person.values.plan") == "Pro" }
+    assert_equal "Ada Lovelace", js("E.state.person.label")
+    wait_until { find("h1.subject").text == "Your Pro plan" }
+    assert_empty errors_in_page
+  end
+
+  test "a block with an odd tag name can still be typed in" do
+    @campaign.update!(body_blocks: {"v" => 1, "theme" => {}, "blocks" => [
+      {"id" => "odd", "type" => "text", "props" => {"text" => "<p>Hi {{ constructor }}</p>"}, "style" => {}, "mobile" => {}}
+    ]})
+    open_editor
+    click_block("odd", "p")
+    press(:control, :end)
+    press(" there")
+    wait_until { doc["blocks"][0]["props"]["text"] == "<p>Hi {{ constructor }} there</p>" }
+    assert_includes js("F.body.textContent"), "constructor missing"
+    assert_empty errors_in_page
+  end
+
+  test "a small PNG stays a PNG and loses where it was taken" do
+    chunk = ->(type, data) { [data.bytesize].pack("N") + type + data + [Zlib.crc32(type + data)].pack("N") }
+    png = file_fixture("test-logo.png").binread
+    # Text goes right after the header, which is always 33 bytes.
+    tagged = png.byteslice(0, 33) + chunk.call("tEXt", "Location\0place-44.9778") + png.byteslice(33..)
+    open_editor
+    page.evaluate_async_script(<<~JS, Base64.strict_encode64(tagged))
+      const [data, done] = arguments, E = document.getElementById("email-editor").editor
+      const file = new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], "logo.png", {type: "image/png"})
+      E.upload(file).then(done, (e) => done(String(e)))
+    JS
+    file = @team.email_images.last.file
+    assert_equal "image/png", file.content_type
+    refute_includes file.download, "place-44.9778"
   end
 end
