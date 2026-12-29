@@ -1,4 +1,4 @@
-<% base_url = request.base_url %>
+<% base_url = AllowedHosts.origin || request.base_url %>
 <%= render 'account/shared/page' do |page| %>
   <% page.title "Sync setup" %>
   <% page.body do %>
