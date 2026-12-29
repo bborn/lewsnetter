@@ -1,0 +1,5 @@
+<h1>Your form is closed</h1>
+<p style="margin: 0 0 12px;">"<%= @form.name %>" was on your team's link host, and that was removed from your email settings. A form needs a web address of your own, so we closed it.</p>
+<p style="margin: 0 0 12px;">Everybody who signed up is still on your list. Add a link host and you can publish the form again.</p>
+<p style="margin: 0 0 12px;"><%= link_to "Open the form", edit_account_signup_form_url(@form) %></p>
+<p style="margin: 0 0 12px;">You get this email because you're an admin of <%= @form.team.name %>.</p>

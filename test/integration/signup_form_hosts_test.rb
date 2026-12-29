@@ -68,9 +68,6 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     ask :get, path, "post.acme.example"
     assert_redirected_to @form.url
-    set("CUSTOMER_DOMAIN" => nil)
-    ask :get, path, "post.acme.example"
-    assert_response :ok
   end
 
   test "the whole way on the team's host" do
@@ -87,8 +84,59 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     assert @team.subscribers.with_email("new@list.example").exists?
   end
 
-  test "without a customer domain it's on the app's host" do
+  test "without a customer domain a team needs a link host of its own, or no page is on the app's host" do
     set("CUSTOMER_DOMAIN" => nil)
+    ask :get, path, "post.acme.example"
+    assert_response :not_found
+    assert_includes response.body, "closed"
+    ask :post, path, "post.acme.example"
+    assert_response :not_found
+
+    draft = signup_form(name: "New")
+    assert_equal ["The page needs a web address of your own, like email.example.com. Add it as your link host."], draft.publish_problems
+    assert_raises(ActiveRecord::RecordInvalid) { draft.publish! }
+
+    @team.ses_configuration.update!(unsubscribe_host: "news.harbor.example")
+    draft = SignupForm.find(draft.id)
+    assert_includes draft.publish_checks.pluck(:done), "It's on your own web address, news.harbor.example"
+    draft.publish!
+    ask :get, path(draft), "news.harbor.example"
+    assert_response :ok
+    ask :get, path(draft), "post.acme.example"
+    assert_redirected_to draft.url
+  end
+
+  test "a published form closes when the team removes its link host, and says why" do
+    set("CUSTOMER_DOMAIN" => nil)
+    config = @team.ses_configuration
+    config.update!(unsubscribe_host: "news.harbor.example")
+    config.update!(unsubscribe_host: "mail.harbor.example")
+    assert @form.reload.published?, "another host is fine"
+
+    signup = @form.signups.create!(team: @team, email: "a@list.example", state: "waiting", confirmation_sent_at: Time.current)
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { config.update!(unsubscribe_host: nil) }
+    assert_equal ["closed", "no_link_host"], @form.reload.values_at(:status, :closed_reason)
+    assert_includes ActionMailer::Base.deliveries.last.text_part.body.to_s, "link host"
+    ["mail.harbor.example", "post.acme.example"].each do |host|
+      ask :get, path, host
+      assert_response :not_found, host
+    end
+    # Somebody who has the email already can still press its button.
+    ask :post, "/confirm/#{signup.confirmation_token}", "mail.harbor.example"
+    assert_response :see_other
+
+    set("CUSTOMER_DOMAIN" => "links.example")
+    assert_empty SignupForm.find(@form.id).publish_problems
+    config.update!(unsubscribe_host: "news.harbor.example")
+    SignupForm.find(@form.id).publish!
+    config.update!(unsubscribe_host: nil)
+    assert @form.reload.published?, "the team has its name under the domain"
+  end
+
+  test "an install that doesn't set its hosts has forms on the app's host" do
+    set("CUSTOMER_DOMAIN" => nil, "ALLOWED_HOSTS" => nil)
+    assert_empty signup_form(name: "New").publish_problems
+    assert_equal 2, @form.publish_checks.size
     ask :get, path, "post.acme.example"
     assert_response :ok
   end

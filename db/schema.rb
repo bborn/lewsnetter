@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_230500) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -798,6 +798,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.datetime "updated_at", null: false
     t.datetime "not_sending_told_at"
     t.datetime "refusals_told_at"
+    t.string "public_name"
+    t.boolean "first_name_required", default: false, null: false
     t.index ["sender_address_id"], name: "index_signup_forms_on_sender_address_id"
     t.index ["slug"], name: "index_signup_forms_on_slug", unique: true
     t.index ["team_id"], name: "index_signup_forms_on_team_id"
@@ -961,7 +963,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_210000) do
     t.string "send_window_time_zone"
     t.datetime "deletion_requested_at"
     t.string "deletion_error"
-    t.boolean "signup_forms_enabled", default: false, null: false
+    t.boolean "signup_forms_enabled", default: true, null: false
     t.integer "signups_per_form_hour"
     t.integer "signups_per_day"
     t.datetime "signup_limit_told_at"

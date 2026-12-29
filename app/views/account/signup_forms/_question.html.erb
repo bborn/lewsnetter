@@ -1,0 +1,22 @@
+<%# locals: (input:, question:, id:) -%>
+<% name = "signup_form[extra_fields][#{id}]" %>
+<li data-signup-form-target="question" class="mb-2 p-3 rounded-md border border-zinc-200 dark:border-zinc-800">
+  <input type="hidden" name="<%= name %>[key]" value="<%= question.key %>">
+  <input type="text" name="<%= name %>[label]" value="<%= question.label %>" maxlength="<%= SignupForm::Question::MAX_LABEL %>" aria-label="Question" placeholder="Your question" class="<%= input %>">
+  <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2">
+    <%= select_tag "#{name}[kind]", options_for_select(SignupForm::Question::KINDS.invert, question.kind), id: nil, aria: {label: "Kind of answer"},
+          data: {action: "signup-form#showChoices"}, class: input.sub("w-full", "w-auto").sub("px-3", "pl-3 pr-8") %>
+    <label class="inline-flex items-center gap-2 text-[13px] text-zinc-700 dark:text-zinc-300">
+      <input type="checkbox" name="<%= name %>[required]" value="1" <%= "checked" if question.required? %> class="rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:checked:bg-orange-700 text-orange-700 focus:ring-orange-600">
+      Required
+    </label>
+    <span class="ml-auto inline-flex">
+      <button type="button" data-action="signup-form#moveUp" class="button-light button-smaller" aria-label="Move this question up">↑</button>
+      <button type="button" data-action="signup-form#moveDown" class="button-light button-smaller" aria-label="Move this question down">↓</button>
+      <button type="button" data-action="signup-form#removeQuestion" class="button-light button-smaller" aria-label="Remove this question">Remove</button>
+    </span>
+  </div>
+  <div data-choices <%= "hidden" unless question.choices? %>>
+    <textarea name="<%= name %>[choices]" rows="4" aria-label="Choices, one on each line" placeholder="One choice on each line" class="mt-2 <%= input %>"><%= question.choices.join("\n") %></textarea>
+  </div>
+</li>

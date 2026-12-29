@@ -138,7 +138,7 @@ class CampaignRenderer
     Result.new(
       html: html,
       text: text,
-      subject: substitute(@campaign.subject.to_s, escape: nil),
+      subject: subject,
       preheader: preheader,
       unsubscribe_url: unsubscribe_url
     )
@@ -176,11 +176,14 @@ class CampaignRenderer
     Result.new(
       html: nil,
       text: text,
-      subject: substitute(@campaign.subject.to_s, escape: nil),
+      subject: subject,
       preheader: substitute(@campaign.preheader.to_s, escape: nil),
       unsubscribe_url: unsubscribe_url
     )
   end
+
+  # One line, whatever is in it: an answer to a sign-up form can have several.
+  def subject = substitute(@campaign.subject.to_s, escape: nil).gsub(/\s*[\r\n]+\s*/, " ")
 
   def preheader = @preheader ||= substitute(@campaign.preheader.to_s, escape: nil)
 
@@ -614,6 +617,9 @@ class CampaignRenderer
     # escape) plus the three things the GFM autolink extension turns into a
     # link on its own: `://`, `www.` and `@`.
     MARKDOWN_SPECIALS = /[\\\[\]@]|:(?=\/\/)|(?<=www)\./i
+    # What makes a heading, a list, a line, a table or code of a new line. A
+    # value can have several, like a long answer to a sign-up form.
+    MARKDOWN_LINE_STARTS = /(?<=[\r\n])[ \t]*(\d*)([#*+\-=~`_|]|(?<=\d)[.)])/
 
     def raw(input) = input
 
@@ -634,7 +640,9 @@ class CampaignRenderer
 
     private
 
-    def neutralize_markdown(string) = string.gsub(MARKDOWN_SPECIALS) { |c| "\\#{c}" }
+    def neutralize_markdown(string)
+      string.gsub(MARKDOWN_SPECIALS) { |c| "\\#{c}" }.gsub(MARKDOWN_LINE_STARTS) { "#{$1}\\#{$2}" }
+    end
 
     # Strings are escaped; the `{{name}}` placeholder and SafeText pass
     # through; arrays (Liquid prints them joined) are escaped per element.

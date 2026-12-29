@@ -84,13 +84,12 @@ class Signups::PagesController < Signups::BaseController
   end
 
   def typed
-    asked = @form.extra_fields.map { it["key"] }
-    extra = params[:fields].is_a?(ActionController::Parameters) ? params[:fields].slice(*asked).to_unsafe_h : {}
+    sent = params[:fields].is_a?(ActionController::Parameters) ? params[:fields] : {}
     {
       team: @form.team,
       email: Signup.tidy(params[:email]),
       first_name: (Signup.tidy(params[:first_name]).presence if @form.ask_first_name?),
-      fields: extra.transform_values { Signup.tidy(it) }.compact_blank,
+      fields: @form.questions.to_h { [it.key, it.read(sent[it.key])] }.compact,
       wording: @form.wording,
       source_host: source_host,
       ip: client_ip,
@@ -124,7 +123,7 @@ class Signups::PagesController < Signups::BaseController
     end
   end
 
-  def words_digest = Digest::SHA256.hexdigest(@form.wording.to_json).first(16)
+  def words_digest = Digest::SHA256.hexdigest([@form.wording, @form.extra_fields, @form.first_name_required].to_json).first(16)
 
   def stamp_verifier = Rails.application.message_verifier(:signup_page)
 

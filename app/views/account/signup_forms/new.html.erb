@@ -1,0 +1,26 @@
+<% content_for :page_title, "New form" %>
+<% input = "w-full text-[14px] px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 focus:outline-none focus:border-orange-600 dark:focus:border-orange-400 focus:ring-[3px] focus:ring-orange-100 dark:focus:ring-orange-950" %>
+<% lbl = "block text-[13px] font-medium text-zinc-700 dark:text-zinc-300 mb-1.5" %>
+<% help = "mt-1 text-[12px] text-zinc-500 dark:text-zinc-400" %>
+<div class="max-w-[640px] mx-auto px-4 sm:px-8 pt-14 pb-24">
+  <h1 class="mb-8 text-[32px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-zinc-50">New form</h1>
+  <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-6 py-6">
+    <%= form_with model: @signup_form, url: account_team_signup_forms_path(@team), class: "space-y-6" do |f| %>
+      <%= render "account/signup_forms/errors", signup_form: @signup_form %>
+      <div>
+        <%= f.label :name, class: lbl %>
+        <%= f.text_field :name, required: true, autofocus: true, maxlength: 120, class: input %>
+        <p class="<%= help %>">Only your team sees it, except that the page's address is made from it.</p>
+      </div>
+      <div>
+        <%= f.label :headline, class: lbl %>
+        <%= f.text_field :headline, required: true, maxlength: 120, class: input %>
+        <p class="<%= help %>">The first thing people read on the page.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <%= f.submit "Create form", class: "button cursor-pointer" %>
+        <%= link_to "Cancel", account_team_signup_forms_path(@team), class: "button-light" %>
+      </div>
+    <% end %>
+  </section>
+</div>
