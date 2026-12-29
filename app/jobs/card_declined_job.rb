@@ -6,7 +6,9 @@ class CardDeclinedJob < ApplicationJob
   def perform
     return unless billing_enabled?
 
-    Billing::Subscription.where(status: "overdue").find_each do |subscription|
+    overdue = Billing::Subscription.where(status: "overdue")
+    canceled = Billing::Subscription.where(status: "canceled", overdue_since: Billing::GivesDeclinedCardTime::GRACE.ago..)
+    overdue.or(canceled).find_each do |subscription|
       # It may be paid, and the event got lost. Saving also starts its time if
       # nothing has yet.
       subscription.provider_subscription.try(:refresh_status)

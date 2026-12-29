@@ -29,6 +29,10 @@ module Teams::Subscribed
     times.max if times.any? && times.all? && !billing_exempt?
   end
 
+  # Stripe gave up on the card, so a new card won't help: they have to
+  # subscribe again.
+  def subscribe_again? = sending_stops_at.present? && !checked_out?
+
   private
 
   def paying_subscriptions = Billing::Subscription.where(team_id: id).select(&:pays_for_sending?)
