@@ -1,0 +1,57 @@
+<% content_for :page_title, "Sign-up forms" %>
+<% th = "px-4 sm:px-6 py-3 font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 font-normal whitespace-nowrap" %>
+
+<div class="max-w-[1120px] mx-auto px-4 sm:px-8 pt-14 pb-24">
+  <header class="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div>
+      <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 mb-2">Audience</div>
+      <h1 class="text-[32px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-zinc-50 leading-tight">Sign-up forms</h1>
+    </div>
+    <%= link_to "New form", new_account_team_signup_form_path(@team), class: "button whitespace-nowrap" if @signup_forms.any? %>
+  </header>
+
+  <%= render "account/shared/notices" %>
+
+  <% if @signup_forms.any? %>
+    <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-x-auto bg-white dark:bg-zinc-900">
+      <table class="w-full text-left">
+        <thead>
+          <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+            <th class="<%= th %>">Form</th>
+            <th class="<%= th %>">Status</th>
+            <th class="<%= th %> text-right hidden sm:table-cell">Last sign-up</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @signup_forms.each do |form| %>
+            <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-950/40">
+              <td class="px-4 sm:px-6 py-3.5">
+                <%= link_to form.name, edit_account_signup_form_path(form), class: "text-[14px] font-medium text-zinc-900 dark:text-zinc-100 hover:text-orange-600 dark:hover:text-orange-400" %>
+                <div class="mt-0.5 font-mono text-[12px] text-zinc-500 dark:text-zinc-400 break-words">/f/<%= form.slug %></div>
+              </td>
+              <td class="px-4 sm:px-6 py-3.5 align-top">
+                <%= status_pill(form.status) %>
+                <% if form.closed_reason %>
+                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= (form.closed_reason == SignupForm::BOUNCES) ? "Too many bounces" : "Reported as spam" %></div>
+                <% end %>
+              </td>
+              <td class="px-4 sm:px-6 py-3.5 hidden sm:table-cell align-top font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                <% if (at = @last_signups[form.id]) %>
+                  <time datetime="<%= at.iso8601 %>"><%= time_ago_in_words(at) %> ago</time>
+                <% else %>
+                  –
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  <% else %>
+    <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center py-16 px-6">
+      <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">No forms yet</h2>
+      <p class="mt-2 mb-6 text-[14px] text-zinc-500 dark:text-zinc-400">A form is a page where people add themselves to your list.</p>
+      <%= link_to "New form", new_account_team_signup_form_path(@team), class: "button" %>
+    </div>
+  <% end %>
+</div>

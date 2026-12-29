@@ -6,6 +6,10 @@ email asking them to confirm, and are added when they press its button.
 Off for every team until `teams.signup_forms_enabled` is set (Avo: Teams → edit,
 or `Team.find(id).update!(signup_forms_enabled: true)`).
 
+People who manage the team set forms up under Audience → Sign-up forms, or with
+the `signup_forms_*` tools. The preview there draws the real pages and email
+(`Signups::Preview`).
+
 A form only adds people. It can't send a campaign. The confirmation email's
 subject, message and button can't hold a web address, because it goes to any
 address people type. The same goes for what stands around them: the team's name
@@ -51,6 +55,22 @@ starts a job. The job decides:
 
 Someone who is on the list already gets the form's tags and any details they
 hadn't given. Nothing the team knows is replaced.
+
+## Questions
+
+Up to 10, in the owner's order, in `signup_forms.extra_fields`. The rules are in
+`SignupForm::Question`. An answer becomes the custom attribute `key`.
+
+| Kind | Saved as | Rules |
+|---|---|---|
+| `short_text` | Text | 100 characters, no web addresses |
+| `long_text` | Text | 1,000 characters, no web addresses |
+| `choose_one` | Text | One of the form's choices |
+| `choose_several` | A list | Only the form's choices, at least one if it's required |
+| `checkbox` | true or false | Must be ticked if it's required |
+
+The first name can be required too. The server checks all of this. A page or a
+pasted form that doesn't send a question at all leaves the attribute alone.
 
 ## Limits
 

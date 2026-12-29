@@ -39,6 +39,12 @@ module Signups
       Result.new(:later, nil, LATER, e.message)
     end
 
+    # The same email to somebody on the team. Its button leads to a page that
+    # says there's nothing there.
+    def test(user)
+      call(to: user.email, url: "https://#{@form.host}/confirm/test", subject: "[TEST] #{@form.confirmation_subject}")
+    end
+
     private
 
     def deliver(client, to, message)

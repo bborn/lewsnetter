@@ -64,11 +64,25 @@ class Signup < ApplicationRecord
   validates :state, inclusion: {in: STATES}
   validates :block_reason, inclusion: {in: BLOCK_REASONS.keys}, allow_nil: true
   validate :email_must_be_an_address, on: :typed
-  validate :typed_text_must_be_plain, on: :typed
+  validate :answers_must_fit, on: :typed
 
   class << self
     # Spaces and characters nobody can see are taken out, not refused.
     def tidy(text) = text.is_a?(String) ? text.scrub("").gsub(UNSEEN, " ").squish : ""
+
+    # The same, but a longer text keeps its lines.
+    def tidy_lines(text)
+      return "" unless text.is_a?(String)
+      text.scrub("").split(/\r?\n|\r/).map { tidy(it) }.join("\n").gsub(/\n{3,}/, "\n\n").strip
+    end
+
+    def text_mistake(text, max_length)
+      if text.length > max_length
+        "Keep this under #{max_length} characters."
+      elsif text.match?(LINK)
+        "Leave out web addresses."
+      end
+    end
 
     # One mailbox has many spellings: "sam+1@", and dots at Gmail. They share
     # the limits, or a stranger could fill somebody's inbox with them.
@@ -102,13 +116,13 @@ class Signup < ApplicationRecord
     errors.add(:email, email.blank? ? "Type your email address." : "That doesn't look like an email address.")
   end
 
-  def typed_text_must_be_plain
-    {"first_name" => first_name, **fields.transform_keys { "fields.#{it}" }}.each do |field, text|
-      if text.to_s.length > MAX_TEXT
-        errors.add(field, "Keep this under #{MAX_TEXT} characters.")
-      elsif text.to_s.match?(LINK)
-        errors.add(field, "Leave out web addresses.")
-      end
+  def answers_must_fit
+    problem = "Type your first name." if first_name.nil? && signup_form.ask_first_name? && signup_form.first_name_required?
+    problem ||= self.class.text_mistake(first_name.to_s, MAX_TEXT)
+    errors.add(:first_name, problem) if problem
+    signup_form.questions.each do |question|
+      problem = question.mistake(fields[question.key])
+      errors.add("fields.#{question.key}", problem) if problem
     end
   end
 end

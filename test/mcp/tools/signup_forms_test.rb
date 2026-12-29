@@ -29,6 +29,16 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     assert_raises(Mcp::Tool::ArgumentError) { run_tool(Tools::Unpublish, id: made[:id]) }
   end
 
+  test "questions" do
+    rows = [{key: "topics", label: "Topics", kind: "choose_several", required: true, choices: %w[Roses Trees]}]
+    assert_equal rows.map(&:deep_stringify_keys), run_tool(Tools::Update, id: @form.id, extra_fields: rows)[:signup_form][:extra_fields]
+    [{key: "a", label: "A", kind: "file"}, {key: "a"}, {key: "a", label: "A", more: 1}].each do |bad|
+      assert_raises(Mcp::Tool::ArgumentError) { run_tool(Tools::Update, id: @form.id, extra_fields: [bad]) }
+    end
+    error = assert_raises(ActiveRecord::RecordInvalid) { run_tool(Tools::Update, id: @form.id, extra_fields: [{key: "a", label: "A", kind: "choose_one"}]) }
+    assert_includes error.message, "Question 1 (A) needs 2 to 20 choices"
+  end
+
   test "no tool can turn the confirmation off" do
     ALL.each { assert_not_includes it.arguments_schema.to_json, "confirmation_required" }
     [[Tools::Update, {id: @form.id}], [Tools::Create, {name: "x", headline: "x"}]].each do |tool, arguments|
@@ -56,7 +66,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     asks = ->(tool, **arguments) { tool.requires_approval?(arguments.deep_stringify_keys) }
     assert asks.call(Tools::Publish, id: 1)
     assert asks.call(Tools::Unpublish, id: 1)
-    %i[consent_line redirect_url confirmation_subject confirmation_message confirmation_button sender_address_id].each do |setting|
+    %i[public_name consent_line redirect_url confirmation_subject confirmation_message confirmation_button sender_address_id].each do |setting|
       assert asks.call(Tools::Update, :id => 1, setting => "x"), setting
     end
     assert_not asks.call(Tools::Update, id: 1, headline: "x")

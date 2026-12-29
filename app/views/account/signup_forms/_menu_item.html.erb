@@ -1,0 +1,6 @@
+<% if current_team.present? && current_team.signup_forms_enabled? && can?(:manage, current_team) %>
+  <%= render 'account/shared/menu/item', {
+    url: main_app.account_team_signup_forms_path(current_team),
+    label: "Sign-up forms",
+  } %>
+<% end %>

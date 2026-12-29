@@ -1,0 +1,6 @@
+<%# locals: (name: "") -%>
+<span data-signup-form-target="tag" class="inline-flex items-center gap-1 pl-2 rounded-sm border border-zinc-300 dark:border-zinc-700 font-mono text-[12px] text-zinc-700 dark:text-zinc-300 max-w-full">
+  <input type="hidden" name="signup_form[tags][]" value="<%= name %>">
+  <span data-name class="break-all"><%= name %></span>
+  <button type="button" data-action="signup-form#removeTag" aria-label="Remove the tag <%= name %>" class="px-1.5 py-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">×</button>
+</span>

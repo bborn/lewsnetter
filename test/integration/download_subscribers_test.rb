@@ -44,7 +44,7 @@ class DownloadSubscribersTest < ActionDispatch::IntegrationTest
   def fill(team)
     ago = ->(days) { days.days.ago.change(usec: 0) }
     add(:ann, team:, name: "Ann \"Annie\" Lee, Jr. 🎉", created_at: ago[400], tags: ["VIP", "Two, too", 'Say "hi"', " edge ", "=1+1", "line\nbreak"],
-      custom_attributes: {"First Name" => "Ann", "age" => 41, "score" => -1.5, "vip" => true, "zip" => "02134", "code" => "90210", "address" => {"city" => "Köln", "lines" => ["a", 1, nil]}, "mixed" => 5, "size (number)" => "42", "status" => "gold", "note" => "a\r\nb", "empty" => ""})
+      custom_attributes: {"First Name" => "Ann", "age" => 41, "score" => -1.5, "vip" => true, "zip" => "02134", "code" => "90210", "address" => {"city" => "Köln", "lines" => ["a", 1, nil]}, "mixed" => 5, "topics" => ["Roses", "Herbs, fresh"], "size (number)" => "42", "status" => "gold", "note" => "a\r\nb", "empty" => ""})
     add(:ben, team:, name: "=HYPERLINK(\"https://example.com\")", created_at: ago[300], subscribed: false, unsubscribed_at: ago[30], tags: ["=cmd"],
       custom_attributes: {"age" => 3.0, "vip" => false, "mixed" => "5", "=formula" => "+1 555 0100", "tabs" => "a,b", "note" => "'=quoted already"})
     add(:cat, team:, name: "", subscribed: false, bounced_at: ago[20], created_at: ago[200], custom_attributes: {"mixed" => [true]})

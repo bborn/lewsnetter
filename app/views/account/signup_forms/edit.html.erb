@@ -1,0 +1,212 @@
+<%
+  form = @signup_form
+  # What is saved, also when a mistake was sent back.
+  name = form.name_in_database
+  status = form.status_in_database
+  content_for :page_title, name
+  input = "w-full text-[14px] px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 focus:outline-none focus:border-orange-600 dark:focus:border-orange-400 focus:ring-[3px] focus:ring-orange-100 dark:focus:ring-orange-950"
+  lbl = "block text-[13px] font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+  help = "mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"
+  card = "rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+  head = "flex items-center justify-between gap-4 px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800"
+  h2 = "text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50"
+  row = "flex items-center gap-3 px-3 py-2 mb-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-[14px] text-zinc-700 dark:text-zinc-300"
+  seg = "inline-flex rounded-md border border-zinc-300 dark:border-zinc-700 overflow-hidden"
+  segment = "px-3 py-1.5 text-[13px] font-medium text-zinc-600 dark:text-zinc-400 cursor-pointer aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-950 dark:aria-pressed:text-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700 dark:has-[:checked]:bg-orange-950 dark:has-[:checked]:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-orange-600"
+  after = params[:after].presence_in(%w[message url]) || (form.redirect_url ? "url" : "message")
+%>
+<div class="max-w-[1120px] mx-auto px-4 sm:px-8 pt-14 pb-24"
+     data-controller="signup-form"
+     data-signup-form-url-value="<%= preview_account_signup_form_path(form) %>"
+     data-signup-form-max-questions-value="<%= SignupForm::MAX_QUESTIONS %>">
+  <%# Enter in a text box presses the form's first button on the page. That must be Save, not Close or Publish. %>
+  <button type="submit" form="signup_form" name="then" value="save" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div class="min-w-0">
+      <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 mb-2">
+        Audience / <%= link_to "Sign-up forms", account_team_signup_forms_path(@team), class: "hover:text-zinc-900 dark:hover:text-zinc-100" %>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-[32px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-zinc-50 leading-tight break-words min-w-0"><%= name %></h1>
+        <%= status_pill(status) %>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <% if status == "published" %>
+        <%= button_tag "Close form", form: "signup_form", name: "then", value: "close", class: "button-light", data: {turbo_confirm: "Close this form? Its page will say it's closed. You can publish it again."} %>
+        <%= button_tag "Email me a test", form: "signup_form", name: "then", value: "test", class: "button-secondary" %>
+        <%= button_tag "Save", form: "signup_form", name: "then", value: "save", class: "button" %>
+      <% else %>
+        <%= button_tag "Save", form: "signup_form", name: "then", value: "save", class: "button-light" %>
+        <%= button_tag "Email me a test", form: "signup_form", name: "then", value: "test", class: "button-secondary" %>
+        <%= button_tag((status == "closed") ? "Publish again" : "Publish form", form: "signup_form", name: "then", value: "publish", class: "button") %>
+      <% end %>
+    </div>
+  </header>
+
+  <%= render "account/shared/notices" %>
+
+  <% if form.closed_reason %>
+    <div class="mb-6 px-4 py-3 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-[14px] text-amber-800 dark:text-amber-200">
+      <% if form.closed_reason == SignupForm::BOUNCES %>
+        We closed this form because too many of its confirmation emails went to addresses that don't exist. That is usually a bot.
+      <% else %>
+        We closed this form because people marked its confirmation email as spam. Usually that means somebody typed in addresses that weren't theirs.
+      <% end %>
+      Publish it again when you're ready.
+    </div>
+  <% end %>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] gap-6 items-start">
+    <%= form_with model: form, url: account_signup_form_path(form), html: {id: "signup_form"}, class: "min-w-0",
+          data: {signup_form_target: "form", action: "input->signup-form#changed change->signup-form#changed"} do |f| %>
+      <div class="space-y-6">
+      <%= render "account/signup_forms/errors", signup_form: form %>
+
+      <section class="<%= card %>">
+        <div class="<%= head %>"><h2 class="<%= h2 %>">What people see</h2></div>
+        <div class="p-4 space-y-5">
+          <div><%= f.label :headline, class: lbl %><%= f.text_field :headline, required: true, maxlength: 120, class: input %></div>
+          <div><%= f.label :intro, class: lbl %><%= f.text_area :intro, rows: 3, maxlength: 1000, class: input %></div>
+          <fieldset>
+            <legend class="<%= lbl %>">Fields</legend>
+            <div class="<%= row %>"><span class="grow">Email</span><span class="text-[12px] text-zinc-500 dark:text-zinc-400">Always asked</span></div>
+            <div class="<%= row %> flex-wrap gap-y-1">
+              <label class="inline-flex items-center gap-3 grow cursor-pointer">
+                <%= f.check_box :ask_first_name, class: "rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:checked:bg-orange-700 text-orange-700 focus:ring-orange-600" %> First name
+              </label>
+              <label class="inline-flex items-center gap-2 text-[13px] cursor-pointer">
+                <%= f.check_box :first_name_required, class: "rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:checked:bg-orange-700 text-orange-700 focus:ring-orange-600", aria: {label: "First name is required"} %> Required
+              </label>
+            </div>
+            <ol data-signup-form-target="questions">
+              <% form.questions.each_with_index do |question, index| %>
+                <%= render "account/signup_forms/question", input: input, question: question, id: index %>
+              <% end %>
+            </ol>
+            <%# NEW becomes a number of its own. %>
+            <template data-signup-form-target="questionTemplate"><%= render "account/signup_forms/question", input: input, question: SignupForm::Question.new({}), id: "NEW" %></template>
+            <button type="button" data-signup-form-target="addQuestion" data-action="signup-form#addQuestion" class="button-light button-smaller -ml-2">+ Add a question</button>
+          </fieldset>
+          <div><%= f.label :button_label, "Button", class: lbl %><%= f.text_field :button_label, maxlength: 40, class: input %></div>
+          <div>
+            <%= f.label :consent_line, "Consent line, under the button", class: lbl %>
+            <%= f.text_area :consent_line, rows: 2, maxlength: 500, class: input %>
+            <p class="<%= help %>">We save this exact wording with each sign-up.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="<%= card %>">
+        <div class="<%= head %>"><h2 class="<%= h2 %>">Confirmation email</h2>
+          <%= form.confirmation_required ? status_pill("success", label: "On") : status_pill("neutral", label: "Off") %></div>
+        <div class="p-4 space-y-5">
+          <p class="text-[14px] text-zinc-600 dark:text-zinc-400">People are added when they press the button in this email. It keeps fake and mistyped addresses off your list.</p>
+          <div>
+            <%= label_tag "signup_form_public_name", class: lbl do %>What they sign up for <span class="text-zinc-500 dark:text-zinc-400 font-normal text-[11px]">(optional)</span><% end %>
+            <%= f.text_field :public_name, maxlength: 60, placeholder: "the Sunday notes", class: input %>
+            <p class="<%= help %>">The page behind the button asks "Add sam@example.com to <%= form.public_name || "the Sunday notes" %>?" If you leave it empty, it says "the list of <%= @team.name %>".</p>
+          </div>
+          <div><%= f.label :confirmation_subject, "Subject", class: lbl %><%= f.text_field :confirmation_subject, maxlength: 120, class: input %></div>
+          <div><%= f.label :confirmation_message, "Message", class: lbl %><%= f.text_area :confirmation_message, rows: 2, maxlength: 500, class: input %></div>
+          <div><%= f.label :confirmation_button, "Button", class: lbl %><%= f.text_field :confirmation_button, maxlength: 40, class: input %></div>
+          <div>
+            <%= f.label :sender_address_id, "From", class: lbl %>
+            <%= f.select :sender_address_id, @team.sender_addresses.order(:email).map { |sender| [sender.formatted_from_address, sender.id] }, {include_blank: "Choose a sender"}, class: input %>
+          </div>
+        </div>
+      </section>
+
+      <section class="<%= card %>">
+        <div class="<%= head %>"><h2 class="<%= h2 %>">After they confirm</h2></div>
+        <div class="p-4 space-y-5">
+          <fieldset>
+            <legend class="sr-only">What happens after they confirm</legend>
+            <div class="<%= seg %>">
+              <% {"message" => "Show a message", "url" => "Send to a web page"}.each do |value, text| %>
+                <label class="<%= segment %>"><%= radio_button_tag :after, value, after == value, class: "sr-only", data: {action: "signup-form#showAfter"} %><%= text %></label>
+              <% end %>
+            </div>
+          </fieldset>
+          <div data-signup-form-target="url" <%= "hidden" unless after == "url" %>>
+            <%= f.label :redirect_url, "Web page address", class: lbl %>
+            <%= f.url_field :redirect_url, placeholder: "https://", pattern: "https://.+", title: "An address that starts with https://", class: input %>
+            <p class="<%= help %>">Must start with https. We send everyone to the same address.</p>
+          </div>
+          <div data-signup-form-target="message" class="space-y-5" <%= "hidden" unless after == "message" %>>
+            <div><%= f.label :thanks_heading, "Heading", class: lbl %><%= f.text_field :thanks_heading, maxlength: 120, class: input %></div>
+            <div><%= f.label :thanks_message, "Message", class: lbl %><%= f.text_area :thanks_message, rows: 3, maxlength: 1000, class: input %></div>
+          </div>
+          <div>
+            <label for="new_tag" class="<%= lbl %>">Add these tags</label>
+            <div data-signup-form-target="tags" class="flex flex-wrap gap-1.5 mb-2 empty:mb-0"><% form.tags.each do |tag| %><%= render "account/signup_forms/tag", name: tag %><% end %></div>
+            <template data-signup-form-target="tagTemplate"><%= render "account/signup_forms/tag" %></template>
+            <div class="flex gap-2">
+              <%# Named like the others, so a tag that was typed but not added is saved too. %>
+              <input id="new_tag" name="signup_form[tags][]" type="text" maxlength="50" autocomplete="off" data-signup-form-target="newTag" data-action="keydown.enter->signup-form#addTag" class="<%= input %>">
+              <button type="button" data-action="signup-form#addTag" class="button-secondary shrink-0">Add tag</button>
+            </div>
+            <p class="<%= help %>">To send to these people later, make a segment from a tag.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="<%= card %>">
+        <div class="<%= head %>"><h2 class="<%= h2 %>">Share it</h2></div>
+        <div class="p-4 space-y-5">
+          <div data-controller="clipboard">
+            <div class="<%= lbl %>">Page address</div>
+            <div class="flex gap-2 items-center">
+              <code data-clipboard-target="source" class="grow min-w-0 px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-mono text-[13px] break-all text-zinc-700 dark:text-zinc-300"><%= form.url %></code>
+              <button type="button" data-clipboard-target="button" data-action="clipboard#copy" class="button-secondary shrink-0">Copy</button>
+            </div>
+            <p class="<%= help %>">
+              <% if status == "published" %>
+                <a href="<%= form.url %>" target="_blank" rel="noopener" class="text-orange-700 dark:text-orange-400 underline">Open the page</a>
+              <% elsif status == "closed" %>
+                The page says the form is closed.
+              <% else %>
+                It opens when you publish the form.
+              <% end %>
+            </p>
+          </div>
+          <div>
+            <%= f.label :name, "Name of the form", class: lbl %>
+            <%= f.text_field :name, required: true, maxlength: 120, class: input %>
+            <p class="<%= help %>">Only your team sees it. The page address stays the same if you change it.</p>
+          </div>
+        </div>
+      </section>
+      </div>
+    <% end %>
+
+    <div class="space-y-6 min-w-0 lg:sticky lg:top-6">
+      <section class="<%= card %> overflow-hidden" aria-label="Preview">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
+          <div class="<%= seg %>" role="group" aria-label="What to preview">
+            <% {"page" => "Page", "email" => "Confirmation email", "done" => "After they confirm"}.each do |tab, text| %>
+              <button type="button" data-action="signup-form#tab" data-signup-form-name-param="<%= tab %>" aria-pressed="<%= tab == "page" %>" class="<%= segment %>"><%= text %></button>
+            <% end %>
+          </div>
+          <div class="<%= seg %>" role="group" aria-label="Screen">
+            <% {"computer" => "Computer", "phone" => "Phone"}.each do |device, text| %>
+              <button type="button" data-action="signup-form#device" data-signup-form-name-param="<%= device %>" aria-pressed="<%= device == "computer" %>" class="<%= segment %>"><%= text %></button>
+            <% end %>
+          </div>
+        </div>
+        <div class="flex justify-between gap-4 px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 font-mono text-[12px] text-zinc-500 dark:text-zinc-400">
+          <span data-signup-form-target="bar" class="min-w-0 truncate"></span>
+          <span data-signup-form-target="note" role="status" class="shrink-0">Preview</span>
+        </div>
+        <div data-signup-form-target="stage" class="overflow-hidden min-h-[280px]">
+          <%# No scripts in it. Same origin, so that we can ask how high it is. %>
+          <iframe data-signup-form-target="frame" data-action="load->signup-form#fit" sandbox="allow-same-origin" title="Preview" tabindex="-1" class="block border-0 origin-top-left"></iframe>
+        </div>
+      </section>
+      <section class="<%= card %>" data-signup-form-target="checklist"><%= render "account/signup_forms/checklist", signup_form: form %></section>
+      <% if form.deletable? %>
+        <%= button_to "Delete form", account_signup_form_path(form), method: :delete, class: "button-secondary button-danger button-smaller", data: {turbo_confirm: "Delete this form? You can't undo this."} %>
+      <% end %>
+    </div>
+  </div>
+</div>

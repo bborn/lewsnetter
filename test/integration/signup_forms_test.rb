@@ -250,6 +250,91 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     assert_equal "Mary Jo", last_signup.first_name
   end
 
+  QUESTIONS = [
+    {key: "city", label: "City", required: true},
+    {key: "story", label: "Your story", kind: "long_text"},
+    {key: "size", label: "Size", kind: "choose_one", choices: ["S", "M, or so", "L"], required: true},
+    {key: "topics", label: "Topics", kind: "choose_several", choices: ["Roses", "Herbs, fresh", "Trees"], required: true},
+    {key: "colour", label: "Colour", kind: "choose_one", choices: %w[a b c d e f]},
+    {key: "terms", label: "I agree to the terms", kind: "checkbox", required: true},
+    {key: "calls", label: "You may call me", kind: "checkbox"}
+  ].freeze
+  ANSWERS = {city: "Duluth", story: "Line one\r\n\r\n\r\n\r\nLine two", size: "M, or so", topics: ["Trees", "Roses"], colour: "", terms: "1", calls: "0"}.freeze
+
+  test "every kind of question is saved so that segments can use it" do
+    @form.update!(extra_fields: QUESTIONS, first_name_required: true)
+    sign_up "new@list.example", first_name: "Maya", fields: ANSWERS
+    assert_response :see_other
+    assert_equal QUESTIONS.pluck(:label), last_signup.wording["questions"]
+    confirm last_signup
+    subscriber = @team.subscribers.with_email("new@list.example").sole
+    assert_equal({"city" => "Duluth", "story" => "Line one\n\nLine two", "size" => "M, or so", "topics" => ["Roses", "Trees"], "terms" => true, "calls" => false},
+      subscriber.custom_attributes)
+
+    [["topics", "array", "contains", "Roses", true], ["topics", "array", "contains", "Herbs, fresh", false], ["terms", "boolean", "equals", true, true],
+      ["calls", "boolean", "equals", true, false], ["calls", "boolean", "equals", false, true], ["size", "string", "equals", "M, or so", true]].each do |key, type, operator, value, found|
+      sql = Segments::PredicateCompiler.new({"type" => "group", "combinator" => "and", "rules" => [{"type" => "rule", "field" => "custom_attributes.#{key}", "value_type" => type, "operator" => operator, "value" => value}]}, team: @team).to_sql
+      assert_equal found, @team.subscribers.where(sql).exists?(id: subscriber.id), "#{key} #{operator} #{value}"
+    end
+  end
+
+  test "a required question must be answered, and a choice must be the form's own" do
+    @form.update!(extra_fields: QUESTIONS, first_name_required: true)
+    [
+      ["first_name", {}, "Type your first name."],
+      ["fields.city", {city: " "}, "Fill this in."],
+      ["fields.city", {city: "see evil.example"}, "Leave out web addresses."],
+      ["fields.story", {story: "a\nwww.evil.example"}, "Leave out web addresses."],
+      ["fields.story", {story: "x" * 1001}, "Keep this under 1000 characters."],
+      ["fields.size", {size: ""}, "Choose one."],
+      ["fields.size", {size: "XXL"}, "Choose from the list."],
+      ["fields.size", {size: ["S", "L"]}, "Choose one."],
+      ["fields.topics", {topics: [""]}, "Choose at least one."],
+      ["fields.topics", {topics: ["Roses", "Weeds"]}, "Choose from the list."],
+      ["fields.topics", {topics: Array.new(500) { "t#{it}" }}, "Choose from the list."],
+      ["fields.topics", {topics: {"a" => "Roses"}}, "Choose at least one."],
+      ["fields.colour", {colour: "z"}, "Choose from the list."],
+      ["fields.terms", {terms: "0"}, "Tick this box to sign up."],
+      ["fields.terms", {terms: "maybe"}, "Tick this box to sign up."]
+    ].each do |id, change, words|
+      sign_up "new@list.example", first_name: ((id == "first_name") ? "" : "Maya"), fields: ANSWERS.merge(change)
+      assert_response :unprocessable_content, "#{id} #{change}"
+      assert_equal [words], css_select(".problem").map(&:text), "#{id} #{change}"
+      assert css_select(".problem").first["id"] == "#{id}-problem"
+    end
+    assert_equal 0, Signup.count
+  end
+
+  test "a mistake keeps every answer on the page" do
+    @form.update!(extra_fields: QUESTIONS)
+    sign_up "new@list.example", first_name: "www.x", fields: ANSWERS.merge(colour: "c")
+    assert_response :unprocessable_content
+    assert_equal "Line one\n\nLine two", css_select("textarea").first.text.strip
+    assert_equal ["M, or so", "Roses", "Trees", "1"], css_select("input[checked]").pluck("value")
+    assert_equal ["c"], css_select("option[selected]").pluck("value")
+  end
+
+  test "a question that wasn't sent, or left empty, changes nothing the team knows" do
+    @form.update!(extra_fields: QUESTIONS.map { it.except(:required) })
+    known = {"calls" => false, "topics" => ["Herbs, fresh"], "terms" => true}
+    subscriber = @team.subscribers.create!(email: "on@list.example", subscribed: true, custom_attributes: known)
+    sign_up "on@list.example", fields: {calls: "1", topics: ["Roses"], city: ""}
+    assert_equal({"topics" => ["Roses"], "calls" => true}, last_signup.fields)
+    confirm last_signup
+    assert_equal known, subscriber.reload.custom_attributes
+  end
+
+  test "somebody who saw other questions sees the new ones first" do
+    @form.update!(extra_fields: QUESTIONS.first(1))
+    get path
+    stamp = css_select("input[name=stamp]").first["value"]
+    travel 5.seconds
+    @form.update!(extra_fields: [QUESTIONS.first.except(:required)])
+    post path, params: {email: "new@list.example", stamp: stamp}
+    assert_response :unprocessable_content
+    assert_includes response.body, "This form has just changed."
+  end
+
   test "what isn't an address is refused" do
     ["", "x", "a@b", "a b@list.example", "a@list.example, b@list.example", "a@list.example\r\nBcc: b@list.example", "=1+1@list.example", "<x>@list.example", "é@list.example", "#{"a" * 65}@list.example"].each do |email|
       sign_up email
@@ -526,6 +611,19 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     end
     sign_up "new@list.example"
     assert_no_match(/<script>x|<b>y|<i>go/, html_of(@emails.sole))
+  end
+
+  test "the public name is on the page that asks and in the email" do
+    sign_up "a@list.example"
+    get "/confirm/#{last_signup.confirmation_token}"
+    assert_includes response.body, "to the list of Harbor Books?"
+    assert_includes text_of(@emails.last), "you won't be added."
+
+    @form.update!(public_name: "the <i>Sunday</i> notes")
+    sign_up "b@list.example"
+    get "/confirm/#{last_signup.confirmation_token}"
+    assert_includes response.body, "to the &lt;i&gt;Sunday&lt;/i&gt; notes?"
+    assert_includes html_of(@emails.last), "added to the &lt;i&gt;Sunday&lt;/i&gt; notes."
   end
 
   test "people are sent on only right after the button" do

@@ -16,7 +16,7 @@ class SignupForm < ApplicationRecord
   REFUSALS_WORTH_TELLING = 10
   # Its last confirmation emails.
   COUNTED_IN = 100
-  MAX_EXTRA_FIELDS = 3
+  MAX_QUESTIONS = 10
   MAX_TAGS = 10
 
   # No vowels, so no words, and nothing that looks like something else.
@@ -25,7 +25,6 @@ class SignupForm < ApplicationRecord
   # Shares no factor with SLUG_NUMBERS, so every id gets an ending of its own.
   SLUG_STEP = 368_297
 
-  FIELD_KEY = /\A[a-z][a-z0-9_]{0,39}\z/
   # An address that can go into a page as it is.
   REDIRECT = %r{\Ahttps://[^\s"'<>\\]+\z}
   MERGE_TAG = /\{[{%]/
@@ -37,14 +36,17 @@ class SignupForm < ApplicationRecord
   scope :published, -> { where(status: "published") }
 
   normalizes :name, :headline, :button_label, :confirmation_subject, :confirmation_button, :thanks_heading, with: ->(text) { text.squish }
+  normalizes :public_name, with: ->(text) { text.squish.presence }
   normalizes :intro, :consent_line, :confirmation_message, :thanks_message, :redirect_url, with: ->(text) { text.strip.presence }
 
   before_validation :fill_in_wording
+  before_validation { self.extra_fields = Question.tidy(extra_fields) || extra_fields }
   before_validation { self.tags = Array(tags).map { it.to_s.squish }.reject(&:empty?).uniq }
   after_create { update_columns(slug: self.class.slug_for(name, id)) }
 
   validates :status, inclusion: {in: STATUSES}
   validates :name, :headline, :confirmation_subject, :thanks_heading, presence: true, length: {maximum: 120}
+  validates :public_name, length: {maximum: 60}
   validates :button_label, :confirmation_button, presence: true, length: {maximum: 40}
   validates :consent_line, :confirmation_message, presence: true, length: {maximum: 500}
   validates :intro, :thanks_message, length: {maximum: 1000}
@@ -52,7 +54,7 @@ class SignupForm < ApplicationRecord
   validate :words_have_no_merge_tags
   validate :email_has_no_links
   validate :redirect_must_be_a_web_page, if: -> { redirect_url.present? }
-  validate :extra_fields_must_make_sense
+  validate :questions_must_make_sense
   validate :tags_must_make_sense
   validate :ready_to_publish, if: -> { published? && (status_changed? || sender_address_id_changed?) }
 
@@ -90,13 +92,28 @@ class SignupForm < ApplicationRecord
     team.customer_host || UnsubscribeUrlHelper.host_for(team: nil)
   end
 
-  # The exact words a visitor sees, saved with each sign-up.
+  # What it asks besides the email address and the first name.
+  def questions = (Question.tidy(extra_fields) || []).map { Question.new(it) }
+
+  # The exact words a visitor sees, saved with each sign-up. A checkbox can be
+  # part of what they agree to.
   def wording
-    {headline: headline, intro: intro, button: button_label, consent: consent_line}.compact.stringify_keys
+    {headline: headline, intro: intro, button: button_label, consent: consent_line, questions: questions.map(&:label).presence}.compact.stringify_keys
   end
 
-  # What has to be fixed before it can go on the web.
-  def publish_problems = [sending_problem, sender_problem, *web_address_problems].compact
+  # What it needs before it can go on the web. `problem` is nil when it's done.
+  def publish_checks
+    [
+      {about: :sending, done: "Amazon SES is connected and can email anyone", problem: sending_problem},
+      {about: :sender, done: "#{sender_address&.email} is verified", problem: sender_problem},
+      *web_address_problems.map { {about: :words, problem: it} }
+    ]
+  end
+
+  def publish_problems = publish_checks.filter_map { it[:problem] }
+
+  # Not once somebody has signed up: it holds what they agreed to.
+  def deletable? = !published? && signups.none?
 
   # The confirmation email goes to whatever address a stranger types, so a web
   # address must not get into it through the words around the owner's own
@@ -230,7 +247,7 @@ class SignupForm < ApplicationRecord
   # Nobody's details are filled in on these pages or in the email, so a tag
   # would show up as it was typed.
   def words_have_no_merge_tags
-    %i[headline intro button_label consent_line confirmation_subject confirmation_message confirmation_button thanks_heading thanks_message].each do |words|
+    %i[public_name headline intro button_label consent_line confirmation_subject confirmation_message confirmation_button thanks_heading thanks_message].each do |words|
       errors.add(words, "can't have merge tags like {{first_name}}") if self[words].to_s.match?(MERGE_TAG)
     end
   end
@@ -238,7 +255,7 @@ class SignupForm < ApplicationRecord
   # The confirmation email goes to whatever address a stranger types, so it has
   # one link, and it's ours.
   def email_has_no_links
-    %i[confirmation_subject confirmation_message confirmation_button].each do |words|
+    %i[public_name confirmation_subject confirmation_message confirmation_button].each do |words|
       errors.add(words, "can't have a web address in it. This email goes to any address people type") if self[words].to_s.match?(Signup::LINK)
     end
   end
@@ -251,16 +268,15 @@ class SignupForm < ApplicationRecord
     errors.add(:redirect_url, "must be the address of a web page, starting https://")
   end
 
-  def extra_fields_must_make_sense
-    fields = extra_fields
-    unless fields.is_a?(Array) && fields.all? { it.is_a?(Hash) && it.keys.map(&:to_s).sort == %w[key label] }
-      return errors.add(:extra_fields, "must be a list of fields, each with a key and a label")
+  def questions_must_make_sense
+    if Question.tidy(extra_fields).nil?
+      return errors.add(:base, "The questions must be a list, each with a key and a label, and maybe a kind, choices and required")
     end
-    fields = fields.map(&:with_indifferent_access)
-    errors.add(:extra_fields, "can be at most #{MAX_EXTRA_FIELDS}") if fields.size > MAX_EXTRA_FIELDS
-    errors.add(:extra_fields, "can't use a key twice") if fields.uniq { it[:key] }.size < fields.size
-    errors.add(:extra_fields, "need keys of small letters, digits and _, starting with a letter") unless fields.all? { it[:key].to_s.match?(FIELD_KEY) }
-    errors.add(:extra_fields, "need labels of 1 to 60 characters") unless fields.all? { it[:label].is_a?(String) && it[:label].strip.length.between?(1, 60) }
+    errors.add(:base, "A form can have at most #{MAX_QUESTIONS} questions") if questions.size > MAX_QUESTIONS
+    errors.add(:base, "Two questions have the same key") if questions.uniq(&:key).size < questions.size
+    questions.each.with_index(1) do |question, number|
+      question.problems.each { errors.add(:base, "Question #{number}#{" (#{question.label.truncate(40)})" if question.label.present?} #{it}") }
+    end
   end
 
   def tags_must_make_sense

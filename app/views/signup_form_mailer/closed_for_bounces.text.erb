@@ -4,4 +4,6 @@ Too many of the last confirmation emails of "<%= @form.name %>" went to addresse
 
 Nobody was added who didn't confirm. You can publish the form again when you're ready.
 
+Open the form: <%= edit_account_signup_form_url(@form) %>
+
 You get this email because you're an admin of <%= @form.team.name %>.
