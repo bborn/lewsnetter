@@ -17,6 +17,9 @@
 #     mailbox is effectively dead, and continuing to mail it hurts sender
 #     reputation. See `.suppress_after_repeated_soft_bounces`.
 #
+#   - "I didn't ask for this" in the confirmation email of a sign-up form
+#     (reason: "not_requested", see Signups::Refusal)
+#
 # Manually populated from:
 #   - Operator add via the Suppressions UI  (reason: "manual")
 #   - GDPR erasure requests                 (reason: "gdpr_request")
@@ -25,7 +28,7 @@
 # `where(email: q)` still hits the unique index. Reason + source + note are
 # plaintext — low-stakes, useful for operator debugging.
 class Suppression < ApplicationRecord
-  REASONS = %w[hard_bounce complaint repeated_soft_bounce manual gdpr_request].freeze
+  REASONS = %w[hard_bounce complaint repeated_soft_bounce manual gdpr_request not_requested].freeze
 
   # How many consecutive campaigns must soft-bounce before an address is
   # suppressed. Self-hosters can override with SOFT_BOUNCE_SUPPRESSION_THRESHOLD.

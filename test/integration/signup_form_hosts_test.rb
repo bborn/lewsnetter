@@ -26,15 +26,16 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     host = UnsubscribeUrlHelper.host_for(team: other)
     assert_not_equal URI(@form.url).host, host
     signup = @form.signups.create!(team: @team, email: "a@list.example", state: "waiting", confirmation_sent_at: Time.current)
-    [path, "#{path}/sent", "#{path}/welcome", "#{path}/style.css", "/confirm/#{signup.confirmation_token}"].each do |page|
+    [path, "#{path}/sent", "#{path}/welcome", "#{path}/style.css", "/confirm/#{signup.confirmation_token}", "/confirm/#{signup.confirmation_token}/stop"].each do |page|
       ask :get, page, host
       assert_response :not_found, page
     end
-    [path, "/confirm/#{signup.confirmation_token}"].each do |page|
+    [path, "/confirm/#{signup.confirmation_token}", "/confirm/#{signup.confirmation_token}/stop"].each do |page|
       ask :post, page, host
       assert_response :not_found, page
     end
     assert signup.reload.waiting?
+    assert_empty @team.suppressions
   end
 
   test "the whole way on the team's host" do

@@ -210,7 +210,7 @@ class Webhooks::Ses::SnsController < ApplicationController
 
     return unless bounce_type == "Permanent"
 
-    note_signup_bounce(team, message_id)
+    note_on_signup(team, message_id, :confirmation_bounced_at)
     Array(bounce["bouncedRecipients"]).each do |recipient|
       email = recipient["emailAddress"].to_s.downcase
       next if email.blank?
@@ -229,13 +229,14 @@ class Webhooks::Ses::SnsController < ApplicationController
     end
   end
 
-  # The message was the confirmation email of a sign-up form.
-  def note_signup_bounce(team, message_id)
+  # The message was the confirmation email of a sign-up form. Remembers the
+  # first bounce or complaint, and closes a form that gets too many.
+  def note_on_signup(team, message_id, column)
     return if message_id.blank?
     signup = Signup.find_by(team_id: team.id, ses_message_id: message_id)
-    return if signup.nil? || signup.confirmation_bounced_at
-    signup.update!(confirmation_bounced_at: Time.current)
-    signup.signup_form.close_if_bouncing!
+    return if signup.nil? || signup[column]
+    signup.update!(column => Time.current)
+    signup.signup_form.close_if_unwanted!
   end
 
   # Transient bounce: no action on its own, but once the same address has
@@ -294,6 +295,8 @@ class Webhooks::Ses::SnsController < ApplicationController
   # underlying email provider will already have raised our complaint
   # rate — we just want to make sure we never send to this address again.
   def handle_complaint(team, complaint, message_id)
+    note_on_signup(team, message_id, :complained_at)
+
     # A complaint the delivery already recorded is a replay: keep the first times.
     replay = false
     update_delivery_for(team, message_id) do |delivery|

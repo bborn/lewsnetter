@@ -10,12 +10,12 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     @team.subscribers.create!(email: "on@list.example", subscribed: true)
     @team.subscribers.create!(email: "left@list.example", subscribed: false, unsubscribed_at: 1.year.ago)
     @team.subscribers.create!(email: "spam@list.example", subscribed: false, complained_at: 1.year.ago)
-    %w[complaint hard_bounce manual gdpr_request repeated_soft_bounce].each do |reason|
+    %w[complaint hard_bounce manual gdpr_request not_requested repeated_soft_bounce].each do |reason|
       @team.suppressions.create!(email: "#{reason}@list.example", reason: reason, suppressed_at: 1.month.ago)
     end
     waiting = @form.signups.create!(team: @team, email: "waiting@list.example", state: "waiting", confirmation_sent_at: 1.minute.ago)
     assert waiting.waiting?
-    %w[new on left spam complaint hard_bounce manual gdpr_request repeated_soft_bounce waiting].map { "#{it}@list.example" } +
+    %w[new on left spam complaint hard_bounce manual gdpr_request not_requested repeated_soft_bounce waiting].map { "#{it}@list.example" } +
       ["new@nomail.example"]
   end
 
@@ -32,7 +32,7 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
       [email, posted, answer]
     end
 
-    assert_equal 11, answers.size
+    assert_equal 12, answers.size
     assert_equal 303, answers.first[1][0]
     assert_equal "/f/#{@form.slug}/sent", answers.first[1][1]["location"]
     assert_includes answers.first[2][2], "Check your email"
@@ -67,7 +67,7 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
   test "the pages set no cookie and can't be framed, stored or scripted" do
     get path
     sign_up "a@list.example"
-    [path, "#{path}/sent", "#{path}/welcome", "/f/nothing-here", "/confirm/#{last_signup.confirmation_token}", "/confirm/x"].each do |page|
+    [path, "#{path}/sent", "#{path}/welcome", "/f/nothing-here", "/confirm/#{last_signup.confirmation_token}", "/confirm/#{last_signup.confirmation_token}/stop", "/confirm/x"].each do |page|
       get page
       assert_nil response.headers["Set-Cookie"], page
       assert_equal "no-store", response.headers["Cache-Control"], page
@@ -141,7 +141,7 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "a hard bounce, the owner's block and an erasure request send nothing until the owner lifts them" do
-    %w[hard_bounce manual gdpr_request].each do |reason|
+    %w[hard_bounce manual gdpr_request not_requested].each do |reason|
       suppression = @team.suppressions.create!(email: "#{reason}@list.example", reason: reason, suppressed_at: 1.year.ago)
       sign_up suppression.email
       assert_equal ["blocked", reason], [last_signup.state, last_signup.block_reason]
@@ -261,9 +261,76 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     assert_empty @calls
   end
 
+  # ----- "I didn't ask for this" -----
+
+  test "somebody who didn't ask can stop the team's email, with a button" do
+    subscriber = @team.subscribers.create!(email: "victim@list.example", subscribed: true)
+    sign_up "victim@list.example"
+    signup = last_signup
+    stop = "#{signup.confirmation_url}/stop"
+    assert_includes html_of(@emails.sole), %(href="#{stop}")
+    assert_includes text_of(@emails.sole), stop
+
+    2.times { get URI(stop).path }
+    assert_response :ok
+    assert_includes response.body, "Somebody typed <b>victim@list.example</b> into a form of Harbor Books."
+    assert_empty @team.suppressions, "opening the link must not change anything"
+
+    2.times { post URI(stop).path }
+    assert_response :ok
+    assert_includes response.body, "Harbor Books can't send email to <b>victim@list.example</b> any more."
+    assert_equal ["victim@list.example", "not_requested"], @team.suppressions.sole.then { [it.email, it.reason] }
+    assert_not subscriber.reload.subscribed
+    assert_equal ["blocked", "not_requested"], signup.reload.values_at(:state, :block_reason)
+    get URI(stop).path
+    assert_includes response.body, "You won't hear from them"
+
+    confirm signup
+    assert_response :gone
+    travel 1.day
+    sign_up "victim@list.example"
+    assert_equal "not_requested", last_signup.block_reason
+    assert_equal 1, @calls.size
+  end
+
+  test "it works after the link to confirm has expired, and after confirming" do
+    sign_up "new@list.example"
+    travel 8.days
+    post "/confirm/#{last_signup.confirmation_token}/stop"
+    assert_equal "new@list.example", @team.suppressions.sole.email
+
+    sign_up "other@list.example"
+    confirm last_signup
+    post "/confirm/#{last_signup.confirmation_token}/stop"
+    assert_equal 2, @team.suppressions.count
+    assert_not @team.subscribers.with_email("other@list.example").sole.subscribed
+    assert last_signup.confirmed?, "the record of the consent stays"
+  end
+
+  test "it also stops an address that was only suppressed for soft bounces, and leaves other reasons alone" do
+    soft = @team.suppressions.create!(email: "full@list.example", reason: "repeated_soft_bounce", suppressed_at: 1.month.ago)
+    sign_up "full@list.example"
+    post "/confirm/#{last_signup.confirmation_token}/stop"
+    assert_equal "not_requested", soft.reload.reason
+
+    sign_up "spam@list.example"
+    spam = @team.suppressions.create!(email: "spam@list.example", reason: "complaint", suppressed_at: Time.current)
+    post "/confirm/#{last_signup.confirmation_token}/stop"
+    assert_equal "complaint", spam.reload.reason
+  end
+
+  test "a made-up link stops nothing, and nor does another team's" do
+    other = create(:team)
+    sign_up "new@list.example"
+    [:get, :post].each { |verb| public_send(verb, "/confirm/#{last_signup.confirmation_token}x/stop").then { assert_response :not_found } }
+    assert_empty Suppression.all
+    post "/confirm/#{last_signup.confirmation_token}/stop"
+    assert_empty other.suppressions
+  end
+
   # ----- Limits -----
 
-  test "a visitor has 20 tries on a form in 10 minutes and 30 a day" do
+  test "a visitor has 20 tries on a form in 10 minutes and 150 a day over all forms" do
     21.times { |n| sign_up "p#{n}@list.example", ip: "198.51.100.1" }
     assert_response :too_many_requests
     assert_includes response.body, "Too many tries"
@@ -271,9 +338,15 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     sign_up "other@list.example", ip: "198.51.100.2"
     assert_response :see_other
 
+    # 21 so far. A filled trap counts as a try too.
+    other = signup_form(name: "Other")
+    other.publish!
+    129.times do |n|
+      travel 11.minutes if (n % 20).zero?
+      post path(n.even? ? @form : other), params: {notes_2: "x"}, headers: {"REMOTE_ADDR" => "198.51.100.1"}
+      assert_response :see_other
+    end
     travel 11.minutes
-    9.times { |n| sign_up "q#{n}@list.example", ip: "198.51.100.1" }
-    assert_response :see_other
     sign_up "last@list.example", ip: "198.51.100.1"
     assert_response :too_many_requests
     travel 1.day

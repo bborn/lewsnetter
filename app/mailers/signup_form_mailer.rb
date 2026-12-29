@@ -8,6 +8,8 @@ class SignupFormMailer < ApplicationMailer
 
   def closed_for_bounces(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
 
+  def closed_for_complaints(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
+
   private
 
   def tell(form, user, subject)

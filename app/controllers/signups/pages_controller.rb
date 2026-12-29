@@ -8,7 +8,7 @@ class Signups::PagesController < Signups::BaseController
   # An office or an event is one visitor, so there is room for a few people.
   TRIES = 20
   TRIES_WITHIN = 10.minutes
-  TRIES_A_DAY = 30
+  TRIES_A_DAY = 150
   # Nobody reads a form and fills it in faster. A page left open gets a new stamp.
   TOO_FAST = 2.seconds
   STAMP_LASTS = 1.day

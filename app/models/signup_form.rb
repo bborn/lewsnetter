@@ -9,8 +9,11 @@ class SignupForm < ApplicationRecord
   STATUSES = %w[draft published closed].freeze
   # `closed_reason` when we closed it, not the owner.
   BOUNCES = "bounces"
+  COMPLAINTS = "complaints"
   BOUNCES_ALLOWED = 5
-  BOUNCES_COUNTED_IN = 100
+  COMPLAINTS_ALLOWED = 1
+  # Its last confirmation emails.
+  COUNTED_IN = 100
   MAX_EXTRA_FIELDS = 3
   MAX_TAGS = 10
 
@@ -45,6 +48,7 @@ class SignupForm < ApplicationRecord
   validates :intro, :thanks_message, length: {maximum: 1000}
   validates :sender_address, scope: true
   validate :words_have_no_merge_tags
+  validate :email_has_no_links
   validate :redirect_must_be_a_web_page, if: -> { redirect_url.present? }
   validate :extra_fields_must_make_sense
   validate :tags_must_make_sense
@@ -105,18 +109,27 @@ class SignupForm < ApplicationRecord
     tell_admins(:full) if told == 1
   end
 
-  # Addresses that don't exist hurt the team's name with Amazon, which can stop
-  # all of its email. So a form that keeps collecting them closes itself.
-  def close_if_bouncing!
+  # Addresses that don't exist, and people who report the email as spam, hurt
+  # the team's name with Amazon, which can stop all of its email. So a form that
+  # keeps collecting them closes itself.
+  def close_if_unwanted!
     return unless published?
 
-    recent = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(BOUNCES_COUNTED_IN)
-    return if recent.pluck(:confirmation_bounced_at).compact.size <= BOUNCES_ALLOWED
-    closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: BOUNCES, updated_at: Time.current)
-    tell_admins(:closed_for_bounces) if closed == 1
+    recent = signups.where(confirmation_sent_at: published_at..).order(confirmation_sent_at: :desc).limit(COUNTED_IN)
+      .pluck(:confirmation_bounced_at, :complained_at)
+    if recent.count(&:last) > COMPLAINTS_ALLOWED
+      close_by_itself(COMPLAINTS)
+    elsif recent.count(&:first) > BOUNCES_ALLOWED
+      close_by_itself(BOUNCES)
+    end
   end
 
   private
+
+  def close_by_itself(reason)
+    closed = SignupForm.where(id: id, status: "published").update_all(status: "closed", closed_reason: reason, updated_at: Time.current)
+    tell_admins(:"closed_for_#{reason}") if closed == 1
+  end
 
   def tell_admins(what)
     team.memberships.where(platform_agent: [false, nil]).admins.filter_map(&:user).uniq.each do |user|
@@ -156,6 +169,14 @@ class SignupForm < ApplicationRecord
   def words_have_no_merge_tags
     %i[headline intro button_label consent_line confirmation_subject confirmation_message confirmation_button thanks_heading thanks_message].each do |words|
       errors.add(words, "can't have merge tags like {{first_name}}") if self[words].to_s.match?(MERGE_TAG)
+    end
+  end
+
+  # The confirmation email goes to whatever address a stranger types, so it has
+  # one link, and it's ours.
+  def email_has_no_links
+    %i[confirmation_subject confirmation_message confirmation_button].each do |words|
+      errors.add(words, "can't have a web address in it. This email goes to any address people type") if self[words].to_s.match?(Signup::LINK)
     end
   end
 

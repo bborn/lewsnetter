@@ -34,6 +34,8 @@ Rails.application.routes.draw do
     get "/confirm/style.css", to: "confirmations#style"
     get "/confirm/:token", to: "confirmations#show"
     post "/confirm/:token", to: "confirmations#update"
+    get "/confirm/:token/stop", to: "confirmations#stop"
+    post "/confirm/:token/stop", to: "confirmations#refuse"
   end
 
   # Public legal pages. Mounted at the top level so they're reachable

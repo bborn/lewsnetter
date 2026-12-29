@@ -77,18 +77,48 @@ class SignupFormTest < ActiveSupport::TestCase
     Signup.insert_all!(rows)
     old = @form.signups.create!(team: @team, email: "old@list.example", confirmation_sent_at: 1.day.ago, confirmation_bounced_at: 1.day.ago)
     @form.signups.where.not(id: old.id).limit(5).update_all(confirmation_bounced_at: Time.current)
-    @form.close_if_bouncing!
+    @form.close_if_unwanted!
     assert @form.reload.published?
 
     @form.signups.where(confirmation_bounced_at: nil).first.update!(confirmation_bounced_at: Time.current)
-    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { 2.times { SignupForm.find(@form.id).close_if_bouncing! } }
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { 2.times { SignupForm.find(@form.id).close_if_unwanted! } }
     assert_equal ["closed", "bounces"], @form.reload.values_at(:status, :closed_reason)
 
     travel 1.hour
     @form.publish!
-    @form.close_if_bouncing!
+    @form.close_if_unwanted!
     assert @form.reload.published?, "bounces from before it was published again don't count"
     assert_nil @form.closed_reason
+  end
+
+  test "2 spam reports in its last 100 emails close it and tell the admins, once" do
+    make = ->(at, **more) { @form.signups.create!(team: @team, email: "p#{Signup.count}@list.example", state: "waiting", confirmation_sent_at: at, **more) }
+    2.times { make.call(1.day.ago, complained_at: 1.day.ago) }
+    make.call(1.minute.from_now, complained_at: Time.current)
+    @form.close_if_unwanted!
+    assert @form.reload.published?, "one report, and two from before it was published"
+
+    # 100 later emails push the first report out.
+    Signup.insert_all!(100.times.map { |n| {team_id: @team.id, signup_form_id: @form.id, email: "q#{n}@list.example", mailbox_digest: n.to_s, state: "waiting", confirmation_sent_at: (n + 2).minutes.from_now, created_at: Time.current, updated_at: Time.current} })
+    make.call(3.hours.from_now, complained_at: Time.current)
+    @form.close_if_unwanted!
+    assert @form.reload.published?
+
+    make.call(4.hours.from_now, complained_at: Time.current)
+    assert_difference(-> { ActionMailer::Base.deliveries.size }, 1) { 2.times { SignupForm.find(@form.id).close_if_unwanted! } }
+    assert_equal ["closed", "complaints"], @form.reload.values_at(:status, :closed_reason)
+    assert_includes ActionMailer::Base.deliveries.last.html_part.body.to_s, "marked it as spam"
+  end
+
+  test "the confirmation email has no web address in its words" do
+    %i[confirmation_subject confirmation_message confirmation_button].each do |words|
+      ["See evil.example", "https://evil.example", "www.x", "Go to EVIL.example/a"].each do |bad|
+        @form.reload[words] = bad
+        assert_not @form.valid?, "#{words}: #{bad}"
+        assert @form.errors[words].any?
+      end
+    end
+    @form.reload.update!(consent_line: "Read https://shop.example/privacy", intro: "From shop.example")
   end
 
   test "deleting a form, a subscriber or a team leaves no sign-up behind" do
