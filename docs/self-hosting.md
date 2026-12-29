@@ -453,6 +453,9 @@ Things to know when running it:
 **SSL handshake failed (Cloudflare error 525).**
 The Origin CA cert in `.kamal/secrets` doesn't match the hostname Cloudflare is sending. Confirm the cert SANs cover the hostname (`openssl x509 -in cert.pem -text | grep DNS`) and that kamal-proxy is using the right cert (`kamal app logs`).
 
+**"Background jobs have stopped" in the log, in Sentry or on the Email Sending page.**
+The web process looks once a minute whether the jobs that run every minute have finished in the last five, and whether jobs are waiting that nobody takes. If not, scheduled campaigns and sequences don't go out. Check that the worker (`bin/jobs`) is up and restart it: `kamal app boot --roles worker`. It says so again when they run. `/up` stays green meanwhile, so the web pages stay up. It looks when a request comes in, so point a health check at `/up`; `kamal-proxy` already does that.
+
 **Litestream isn't replicating.**
 Check `kamal app logs | grep litestream`. Usually one of: R2 credentials wrong, bucket doesn't exist, or `litestream.yml` config path is wrong. The replica section in `litestream.yml` (repo root) should reference each SQLite file by absolute path.
 

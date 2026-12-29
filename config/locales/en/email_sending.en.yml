@@ -58,6 +58,9 @@ en:
     show:
       section: "%{teams_possessive} Email Sending"
       header: Email Sending
+      jobs_stopped:
+        header: Background jobs have stopped
+        description: "Scheduled campaigns, sequences and sends that carry on by themselves are waiting, since %{since}. Check that the worker (bin/jobs) is running, and restart it. The log has the details, in the line that starts with [JobWatch]."
       unconfigured_description: No SES credentials configured yet. Paste an AWS access key + secret + region below to get started.
       verified_description: Verified on %{last_verified_at}. %{quota_sent} of %{quota_max} sends used in the last 24 hours.
       verifying_description: We're checking your credentials with AWS.
