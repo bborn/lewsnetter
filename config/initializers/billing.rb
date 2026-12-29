@@ -4,6 +4,10 @@
 # These hooks run when each class loads. `to_prepare` is too early here:
 # Billing::Subscription reads its translations while it loads.
 if defined?(BulletTrain::Billing::Stripe)
+  Rails.autoloaders.main.on_load("Billing::Subscription") do |model, _path|
+    model.prepend(Billing::ClosesCheckoutFirst)
+  end
+
   Rails.autoloaders.main.on_load("Billing::Stripe::Subscription") do |model, _path|
     model.prepend(Billing::SyncsCheckoutSession)
   end
@@ -14,6 +18,8 @@ if defined?(BulletTrain::Billing::Stripe)
 
   Rails.autoloaders.main.on_load("Account::Billing::SubscriptionsController") do |controller, _path|
     controller.prepend(Billing::PermitsPlanChoice)
+    controller.prepend(Billing::ExplainsRefusedRemoval)
+    controller.prepend(Billing::OneSubscriptionPerTeam)
   end
 
   Rails.autoloaders.main.on_load("Account::Billing::Stripe::SubscriptionsController") do |controller, _path|

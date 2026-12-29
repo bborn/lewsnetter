@@ -24,27 +24,57 @@ class Billing::CancelTeamSubscriptions
   # 20 seconds (see config/initializers/stripe.rb).
   TIME_LIMIT = 2.minutes
 
-  def initialize(team)
+  # For `close_checkouts`, which runs in a web request: with the 20 seconds one
+  # call can take, it's over before the proxy gives up at 30.
+  WEB_TIME_LIMIT = 8.seconds
+
+  def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+  # With a row, only looks at that one and its checkouts.
+  def initialize(team, row: nil)
     @team_id = team.id
+    @row_id = row&.id
     @closed_session_ids = []
     reread
   end
 
   # From the database: the team may have started paying since it was loaded.
   def reread
-    @customer_id = Team.where(id: @team_id).pick(:stripe_customer_id)
-    @rows = Billing::Stripe::Subscription.where(team_id: @team_id).order(:id).includes(:generic_subscription).to_a
+    @state = current_state
+    @customer_id = Team.where(id: @team_id).pick(:stripe_customer_id) unless @row_id
+    @rows = Billing::Stripe::Subscription.where({team_id: @team_id, id: @row_id}.compact).order(:id).includes(:generic_subscription).to_a
+  end
+
+  # Whether a checkout was opened or paid since we read the rows. One we forgot
+  # since then doesn't count.
+  def changed?
+    current_state.any? do |id, (subscription_id, session_ids)|
+      old_subscription_id, old_session_ids = @state[id]
+      old_session_ids.nil? || subscription_id != old_subscription_id || (session_ids - old_session_ids).any?
+    end
   end
 
   def needed? = @rows.any? || @customer_id.present?
 
   def call
     return unless needed?
-    # Stripe can take seconds, and SQLite has one writer.
-    raise "Can't cancel Stripe subscriptions inside a transaction" if Team.current_transaction.open?
-
+    refuse_transaction
     start_clock
-    stop_charges(checkouts, @rows.map(&:stripe_subscription_id) + customer_subscription_ids)
+    stop_charges(checkouts, known_subscription_ids)
+  end
+
+  # For when nobody asked to cancel anything. Raises StillCharging if there's a
+  # subscription that can charge, and otherwise makes sure none can start.
+  def close_checkouts(deadline: self.class.now + WEB_TIME_LIMIT)
+    return unless needed?
+    refuse_transaction
+    @deadline = deadline
+    found = checkouts
+    find_subscriptions(found, known_subscription_ids).each do |id, subscription|
+      report_missing(id) if subscription.nil?
+      raise StillCharging, "#{id} is #{subscription.status}" if subscription && ENDED.exclude?(subscription.status)
+    end
+    found.each { |row, session| close(session, row) if session.status == "open" }
   end
 
   # Run again once the rows are gone: someone may have opened a checkout while
@@ -57,14 +87,31 @@ class Billing::CancelTeamSubscriptions
 
   private
 
+  def current_state
+    Billing::Stripe::Subscription.where({team_id: @team_id, id: @row_id}.compact)
+      .pluck(:id, :stripe_subscription_id, :checkout_session_ids).to_h { |id, *state| [id, state] }
+  end
+
   def stop_charges(checkouts, subscription_ids)
-    ids = (subscription_ids + checkouts.map { |_row, session| session.subscription }).compact_blank.uniq
-    subscriptions = ids.index_with { |id| find_subscription(id) }
+    subscriptions = find_subscriptions(checkouts, subscription_ids)
     refuse_shared_billing(subscriptions)
 
     # Checkouts first, so nobody can pay for one after we looked.
     checkouts.each { |row, session| (session.status == "open") ? close(session, row) : link(session, row) }
     subscriptions.each { |id, subscription| cancel(id, subscription) }
+  end
+
+  def known_subscription_ids
+    @rows.map(&:stripe_subscription_id) + customer_subscription_ids
+  end
+
+  def find_subscriptions(checkouts, ids)
+    (ids + checkouts.map { |_row, session| session.subscription }).compact_blank.uniq.index_with { |id| find_subscription(id) }
+  end
+
+  # Stripe can take seconds, and SQLite has one writer.
+  def refuse_transaction
+    raise "Can't call Stripe inside a transaction" if Team.current_transaction.open?
   end
 
   def refuse_shared_billing(subscriptions)
@@ -87,8 +134,25 @@ class Billing::CancelTeamSubscriptions
   # reports it (see Billing::ChecksUnknownSubscriptions).
   def checkout_sessions(row)
     (row.checkout_session_ids - @closed_session_ids).filter_map do |id|
-      unless_missing(id) { ::Stripe::Checkout::Session.retrieve(id) }
+      next if other_mode?(id)
+      session = unless_missing(id) { ::Stripe::Checkout::Session.retrieve(id) }
+      next session unless session.nil? || session.status == "expired"
+      # Right away, so a long list gets shorter even if we run out of time.
+      forget(id, row)
     end
+  end
+
+  def forget(session_id, row)
+    row.forget_checkout_session(session_id) unless @rows_deleted
+    nil
+  end
+
+  # A test checkout when our key is live, or the reverse. Our key can't open or
+  # close it, so Stripe would only answer with an error.
+  def other_mode?(session_id)
+    session_mode = session_id[/\Acs_(test|live)_/, 1]
+    key_mode = ::Stripe.api_key.to_s[/\A[rs]k_(test|live)_/, 1]
+    session_mode && key_mode && session_mode != key_mode
   end
 
   # Includes subscriptions we have no row for.
@@ -102,9 +166,7 @@ class Billing::CancelTeamSubscriptions
   def close(session, row)
     in_time { ::Stripe::Checkout::Session.expire(session.id) }
     @closed_session_ids << session.id
-    # Checkout builds its Stripe idempotency key from updated_at. With the same
-    # key, Stripe would answer with the session we just closed.
-    row.touch unless @rows_deleted
+    forget(session.id, row)
   rescue ::Stripe::InvalidRequestError => error
     # Only open sessions can be closed, so this one was just paid.
     raise StillCharging, "couldn't close checkout #{session.id}: #{error.message}"
@@ -167,13 +229,11 @@ class Billing::CancelTeamSubscriptions
   end
 
   def start_clock
-    @deadline = now + TIME_LIMIT
+    @deadline = self.class.now + TIME_LIMIT
   end
 
   def in_time
-    raise TookTooLong, "Stripe took more than #{TIME_LIMIT.to_i} seconds" if now > @deadline
+    raise TookTooLong, "Stripe took too long to answer" if self.class.now > @deadline
     yield
   end
-
-  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 end
