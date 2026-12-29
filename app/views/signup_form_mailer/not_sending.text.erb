@@ -1,0 +1,11 @@
+Your form can't send its confirmation email
+
+Somebody signed up on "<%= @form.name %>", and we can't send them the email that asks them to confirm. Fix this first:
+
+<% @problems.each do |problem| -%>
+- <%= problem %>
+<% end -%>
+
+We keep each sign-up for a day and send its email as soon as this is fixed. Your form is still open.
+
+You get this email because you're an admin of <%= @form.team.name %>.

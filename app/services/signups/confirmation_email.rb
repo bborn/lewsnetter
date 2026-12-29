@@ -7,7 +7,8 @@ module Signups
   # nothing to leave yet), and no open or click tracking.
   class ConfirmationEmail
     HEADING = "One click to confirm"
-    IGNORE = "The button works for 7 days. Didn't ask for this? You can ignore this email and you won't be added."
+    IGNORE = "The button works for 7 days. If you ignore this email, you won't be added."
+    REFUSE = "I didn't ask for this"
     # Stands in for the link while the email is built, so it's built once for everybody.
     LINK = "https://link.invalid/confirm"
 
@@ -20,7 +21,7 @@ module Signups
     def html(url) = EmailBlocks.compile_doc(doc, team: @form.team, subject: subject).html.gsub(LINK, ERB::Util.html_escape(url))
 
     def text(url)
-      [HEADING, @form.confirmation_message, "#{@form.confirmation_button}:\n#{url}", IGNORE, sender_line].compact.join("\n\n")
+      [HEADING, @form.confirmation_message, "#{@form.confirmation_button}:\n#{url}", IGNORE, "#{REFUSE}:\n#{url}/stop", sender_line].compact.join("\n\n")
     end
 
     private
@@ -36,7 +37,7 @@ module Signups
         block("heading", {"text" => HEADING, "level" => 2}, {"padTop" => 12}),
         block("text", {"text" => words}, {"padBottom" => 10}),
         block("button", {"text" => @form.confirmation_button, "href" => LINK}),
-        block("text", {"text" => "<p>#{ERB::Util.html_escape(IGNORE)}</p>"}, {"size" => 13, "color" => "muted", "padTop" => 0, "padBottom" => 34})
+        block("text", {"text" => "<p>#{ERB::Util.html_escape(IGNORE)}<br><a href=\"#{LINK}/stop\">#{ERB::Util.html_escape(REFUSE)}</a></p>"}, {"size" => 13, "color" => "muted", "padTop" => 0, "padBottom" => 34})
       ]
       blocks << block("text", {"text" => "<p>#{ERB::Util.html_escape(sender_line)}</p>"}, {"size" => 12, "color" => "muted", "align" => "center", "bg" => "canvas", "padTop" => 16, "padBottom" => 28}) if sender_line
       {"v" => 1, "blocks" => blocks.each_with_index.map { |one, index| {"id" => "part#{index}", **one} }}

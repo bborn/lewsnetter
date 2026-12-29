@@ -8,6 +8,15 @@ class SignupFormMailer < ApplicationMailer
 
   def closed_for_bounces(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
 
+  def closed_for_complaints(form, user) = tell(form, user, "Your form \"#{form.name}\" is closed")
+
+  def not_sending(form, user, problems)
+    @problems = problems
+    tell(form, user, "Your form \"#{form.name}\" can't send its confirmation email")
+  end
+
+  def many_refusals(form, user) = tell(form, user, "People say they didn't sign up on \"#{form.name}\"")
+
   private
 
   def tell(form, user, subject)

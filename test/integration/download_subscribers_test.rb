@@ -199,7 +199,7 @@ class DownloadSubscribersTest < ActionDispatch::IntegrationTest
   end
 
   test "nobody we refuse to email is called subscribed" do
-    reasons = {hard_bounce: "bounced", repeated_soft_bounce: "bounced", complaint: "complained", manual: "unsubscribed", gdpr_request: "unsubscribed"}
+    reasons = {hard_bounce: "bounced", repeated_soft_bounce: "bounced", complaint: "complained", manual: "unsubscribed", gdpr_request: "unsubscribed", not_requested: "unsubscribed"}
     assert_equal Suppression::REASONS.sort, reasons.keys.map(&:to_s).sort
     reasons.each_key do |reason|
       add(reason)

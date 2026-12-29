@@ -8,7 +8,7 @@ class Signups::PagesController < Signups::BaseController
   # An office or an event is one visitor, so there is room for a few people.
   TRIES = 20
   TRIES_WITHIN = 10.minutes
-  TRIES_A_DAY = 30
+  TRIES_A_DAY = 150
   # Nobody reads a form and fills it in faster. A page left open gets a new stamp.
   TOO_FAST = 2.seconds
   STAMP_LASTS = 1.day
@@ -80,7 +80,7 @@ class Signups::PagesController < Signups::BaseController
   # team has one of its own. A post still works there, for forms already pasted.
   def belongs_on_own_host?
     AllowedHosts.on? && request.get_header(AllowedHosts::LINK_HOST_TEAMS).nil? &&
-      UnsubscribeUrlHelper.host_for(team: @form.team, default_host: request.host) != request.host
+      ![request.host, UnsubscribeUrlHelper.host_for(team: nil)].include?(@form.host)
   end
 
   def typed

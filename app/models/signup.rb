@@ -5,7 +5,7 @@
 #   waiting    The confirmation email went out, or may have.
 #   confirmed  They pressed the button, and `subscriber` is theirs.
 #   added      Added at once, on a form without a confirmation email.
-#   blocked    Nothing will be sent. `block_reason` says why.
+#   blocked    Nothing more will be sent. `block_reason` says why.
 #
 # The web request saves the same row for every address. Whatever depends on the
 # address happens in SignupJob, so a stranger can't find out who is on a list.
@@ -19,6 +19,7 @@ class Signup < ApplicationRecord
     "hard_bounce" => "Their address bounced before",
     "repeated_soft_bounce" => "Their mailbox keeps bouncing, and one confirmation email has already been sent",
     "manual" => "The address is on your suppression list",
+    "not_requested" => "They told us they didn't ask for your email",
     "gdpr_request" => "They asked to have their data erased",
     "no_mail" => "The address's domain can't receive email",
     "too_many_emails" => "The address was sent too many confirmation emails",
