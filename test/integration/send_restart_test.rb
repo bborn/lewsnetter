@@ -98,6 +98,9 @@ class SendRestartTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: SendCampaignJob, args: [c.id]) { SendCampaignJob.deserialize(job.serialize).perform_now }
     assert_equal [%w[a b], "sending"], [@calls.map { it[0] }, c.reload.status]
 
+    # Another copy of the job took it between the look and the claim.
+    assert_not SendCampaignJob.deserialize(job.serialize).send(:claim_campaign, c, resume: true, from_scheduler: true)
+
     travel(2.minutes) { perform_enqueued_jobs(only: SendCampaignJob) }
     assert_equal [%w[a b b c], "sent"], [@calls.map { it[0] }, c.reload.status]
   end
@@ -141,22 +144,22 @@ class SendRestartTest < ActionDispatch::IntegrationTest
 
   test "a changed template, sender or segment, or a send from before this, waits for a person" do
     segment = @team.segments.create!(name: "All", definition: {"predicate" => "subscribed = 1"})
-    [
-      -> { @sender.update!(name: "Other") },
-      ->(c) { c.update_columns(segment_id: segment.id) },
-      ->(c) { c.update_columns(sending_version: nil) }
-    ].each do |change|
+    {
+      ->(_) { @sender.update!(name: "Other") } => SendCampaignJob::CHANGED,
+      ->(c) { c.update_columns(segment_id: segment.id) } => SendCampaignJob::CHANGED,
+      ->(c) { c.update_columns(sending_version: nil) } => SendCampaignJob::CUT_OFF
+    }.each do |change, reason|
       [true, false].each do |started_again|
         @calls.clear
         job = SendCampaignJob.new
         c = cut_off(job: job, after: 20.minutes)
-        change.arity.zero? ? change.call : change.call(c)
+        change.call(c)
         if started_again
           SendCampaignJob.deserialize(job.serialize).perform_now
         else
           perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now }
         end
-        assert_equal [%w[a b], "failed", nil, SendCampaignJob::CHANGED],
+        assert_equal [%w[a b], "failed", nil, reason],
           [@calls.map { it[0] }, c.reload.status, c.resume_at, c.stats["blocked_reason"]]
 
         SendCampaignJob.perform_now(c.id, resume: true)
@@ -186,6 +189,131 @@ class SendRestartTest < ActionDispatch::IntegrationTest
     ses
     SendCampaignJob.perform_now(c.id, resume: true)
     assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
+  end
+
+  test "the email compiler being down doesn't let an old or changed send start by itself" do
+    [->(c) { c.update_columns(sending_version: nil, created_at: 1.year.ago, updated_at: 1.year.ago) }, ->(_) { @sender.update!(name: "Other") }].each do |change|
+      @calls.clear
+      c = cut_off(after: 20.minutes)
+      change.call(c)
+      with_compiler_down { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
+      assert_equal ["failed", nil], [c.reload.status, c.resume_at]
+      travel(6.minutes) { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
+      assert_equal [%w[a b], "failed"], [@calls.map { it[0] }, c.reload.status]
+    end
+  end
+
+  test "the email compiler being down only delays an unchanged send" do
+    c = cut_off(after: 20.minutes)
+    with_compiler_down { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
+    assert_equal ["failed", true], [c.reload.status, c.resume_at.present?]
+    travel(6.minutes) { perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now } }
+    assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
+  end
+
+  test "a worker that dies while SES has the email doesn't use up the whole list" do
+    30.times { |n| @team.subscribers.create!(email: "y#{n}@example.com", external_id: "y#{n}", subscribed: true) }
+    c = cut_off(after: 20.minutes)
+    @calls.clear
+    ses { raise SystemExit }
+    10.times do
+      break if c.reload.failed?
+      begin
+        perform_enqueued_jobs { ScheduledCampaignDispatchJob.perform_now }
+      rescue SystemExit
+        c.reload.update_columns(updated_at: 20.minutes.ago)
+        c.deliveries.update_all(created_at: 20.minutes.ago)
+      end
+    end
+    assert_equal ["failed", SendCampaignJob::KEEPS_STOPPING], [c.status, c.stats["blocked_reason"]]
+    assert_equal SendCampaignJob::RESUME_WAITS.size, @calls.size
+
+    # A fresh start counts from the beginning.
+    c.update!(status: "draft")
+    ses
+    SendCampaignJob.perform_now(c.id)
+    assert_equal ["sent", [false, false]], [c.reload.status, %w[automatic_resumes handled_at_resume].map { c.stats.key?(it) }]
+  end
+
+  test "a handed-over job doesn't send a campaign its author took back" do
+    c = campaign
+    ses
+    stopping_after(1) { SendCampaignJob.perform_now(c.id) }
+    @sender.update!(name: "Other")
+    # The app is down for a while, and then the scheduler is first.
+    c.reload.update_columns(updated_at: 16.minutes.ago)
+    c.deliveries.update_all(created_at: 16.minutes.ago)
+    SendCampaignJob.perform_now(c.id, resume: true, from_scheduler: true)
+    assert_equal ["failed", SendCampaignJob::CHANGED], [c.reload.status, c.stats["blocked_reason"]]
+
+    c.update!(status: "draft", subject: "Half fin")
+    perform_enqueued_jobs(only: SendCampaignJob)
+    assert_equal [%w[a], "draft"], [@calls.map { it[0] }, c.reload.status]
+  end
+
+  test "after a person's Resume, the next restart compares with what they resumed" do
+    job = SendCampaignJob.new
+    c = cut_off(job: job, after: 20.minutes)
+    @sender.update!(name: "Other")
+    SendCampaignJob.deserialize(job.serialize).perform_now
+    ses { |email, _| raise SystemExit if email == "c@example.com" }
+    resumed = SendCampaignJob.new(c.id, resume: true)
+    assert_raises(SystemExit) { resumed.perform_now }
+    c.reload.update_columns(updated_at: 2.minutes.ago)
+    c.deliveries.where(status: "sending").update_all(status: "preparing")
+    c.deliveries.update_all(created_at: 2.minutes.ago)
+    ses
+    SendCampaignJob.deserialize(resumed.serialize).perform_now
+    assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
+  end
+
+  test "a worker that starts while the app says it's stopping sends anyway" do
+    c = campaign
+    ses
+    stopping_after(0) { SendCampaignJob.perform_now(c.id) }
+    assert_equal ["sent", 3], [c.reload.status, c.stats["sent"]]
+    assert_no_enqueued_jobs only: SendCampaignJob
+  end
+
+  test "someone a woken-up run was turned away for after the campaign finished is shown as failed" do
+    c = campaign
+    ses do |email, _|
+      next unless email == "a@example.com"
+      c.class.where(id: c.id).update_all(status: "sent", sending_job_id: "another")
+      TOO_FAST
+    end
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [["a", "failed", "refused"]], rows(c)
+    assert_equal Delivery::NOT_REACHED, c.deliveries.first.error_message
+  end
+
+  test "someone left preparing by a run that died after the campaign finished is shown as failed" do
+    c = campaign
+    ses
+    SendCampaignJob.perform_now(c.id)
+    row = c.deliveries.first
+    row.update_columns(status: "preparing", ses_message_id: nil)
+    ScheduledCampaignDispatchJob.perform_now
+    assert row.reload.status == "preparing", "the run that has it may still be alive"
+    travel 2.hours do
+      row.update_columns(created_at: 5.minutes.ago)
+      ScheduledCampaignDispatchJob.perform_now
+      assert row.reload.status == "preparing", "the run that has it may still be alive"
+      row.update_columns(created_at: 2.hours.ago)
+      ScheduledCampaignDispatchJob.perform_now
+    end
+    assert_equal %w[failed refused], row.reload.values_at(:status, :failure_kind)
+    assert_equal 2, c.deliveries.sent.count
+  end
+
+  test "people another run mailed at the same time are counted" do
+    c = campaign
+    ses do |email, _|
+      c.deliveries.create!(subscriber: @c, status: "sent", ses_message_id: "other", sent_at: Time.current) if email == "a@example.com"
+      nil
+    end
+    SendCampaignJob.perform_now(c.id)
+    assert_equal [%w[a b], 3], [@calls.map { it[0] }, c.reload.stats["sent"]]
   end
 
   test "a send that gets a little further each time isn't given up on" do
@@ -227,7 +355,8 @@ class SendRestartTest < ActionDispatch::IntegrationTest
 
   test "two runs that each reach the same address mail it once" do
     twin = @team.subscribers.create!(email: "x@example.com", external_id: "twin", subscribed: true)
-    twin.update_columns(email: "c@example.com")
+    # Saved before addresses were lowercased.
+    Subscriber.where(id: twin.id).update_all(["email = ?", Subscriber.type_for_attribute("email").cast_type.serialize("C@example.com")])
     c = campaign
     ses do |email, _|
       # The other run has just started on the twin.
@@ -251,6 +380,14 @@ class SendRestartTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def with_compiler_down
+    original = CampaignSendCheck.instance_method(:problem)
+    CampaignSendCheck.define_method(:problem) { CampaignSendCheck::COMPILER_DOWN }
+    yield
+  ensure
+    CampaignSendCheck.define_method(:problem, original)
+  end
 
   def with_batch_size(size)
     original = SendCampaignJob::BATCH_SIZE

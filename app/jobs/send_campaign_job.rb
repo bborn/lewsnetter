@@ -54,6 +54,7 @@ class SendCampaignJob < ApplicationJob
   RESUME_WAITS = [5.minutes, 15.minutes, 1.hour, 3.hours].freeze
   QUIET_FOR = 1.minute
   KEEPS_STOPPING = "This send kept stopping partway without mailing anyone, so it waits for you to press Resume."
+  CUT_OFF = "The app stopped in the middle of this send, so it waits for you to press Resume."
   CHANGED = "Its template, sender or segment changed while it was sending, so it waits for you to press Resume."
 
   queue_as :campaigns
@@ -94,16 +95,21 @@ class SendCampaignJob < ApplicationJob
   def cut_off?(campaign) = campaign.sending? && campaign.sending_job_id.to_s.start_with?("#{job_id}:")
 
   def carry_on(campaign)
-    quiet = campaign.sending_job_id == handed_to(job_id) || campaign.last_send_activity_at <= QUIET_FOR.ago
-    return retry_job(wait: QUIET_FOR) unless quiet
+    return retry_job(wait: QUIET_FOR) unless quiet?(campaign)
 
     send_claimed_campaign(campaign) if claim_campaign(campaign, resume: true, from_scheduler: true)
   end
 
+  # Is the copy of this job that had it before gone?
+  def quiet?(campaign)
+    campaign.sending_job_id == handed_to(job_id) || campaign.last_send_activity_at <= QUIET_FOR.ago
+  end
+
   # The app is stopping. The rest of the list goes to a job that starts when
-  # it's back.
+  # it's back. Queued as a resume: if a person has put the campaign back to
+  # draft by then, it mustn't go out.
   def hand_over(campaign)
-    successor = self.class.new(campaign.id)
+    successor = self.class.new(campaign.id, resume: true, from_scheduler: true)
     successor.enqueue if still_ours(campaign) { campaign.update_columns(sending_job_id: handed_to(successor.job_id), updated_at: Time.current) }
   end
 
@@ -123,6 +129,9 @@ class SendCampaignJob < ApplicationJob
     sent_before = sent_count
     # Loads them too, so the whole run uses these versions.
     made_of = campaign.made_of
+    # A worker thread that is replaced while the app runs on leaves this set
+    # for good. Handing over again and again would mail nobody.
+    ignore_stopping = queue_adapter.stopping?
     gap = MarketingSendGap.new(campaign.team)
 
     # One address, one send. A person can exist as multiple subscriber rows
@@ -157,7 +166,7 @@ class SendCampaignJob < ApplicationJob
         gap_skipped_count += record_gap_skips(campaign, too_soon)
 
         result = begin
-          SesSender.send_bulk(campaign: campaign, subscribers: sendable, stopping: -> { queue_adapter.stopping? })
+          SesSender.send_bulk(campaign: campaign, subscribers: sendable, stopping: -> { !ignore_stopping && queue_adapter.stopping? })
         rescue
           # Give back the slot of everyone this batch never reached, or the
           # resume would skip them as emailed too recently.
@@ -235,7 +244,8 @@ class SendCampaignJob < ApplicationJob
     stats = campaign.stats
     still_ours(campaign) do
       settled = campaign.deliveries.where(status: "sending").settle_interrupted!
-      counts = settled.zero? ? {} : {"sent" => campaign.deliveries.sent.count, "failed" => campaign.deliveries.failed.count}
+      # A run that overlapped with this one mailed people it didn't count.
+      counts = recovered_counts(campaign, settled: settled).slice("sent", "failed")
       campaign.update!(status: "sent", sent_at: Time.current, stats: stats.merge(counts))
     end
   end
@@ -273,8 +283,7 @@ class SendCampaignJob < ApplicationJob
       by_itself = campaign.sending? && from_scheduler
       tries = (by_itself && !cut_off?(campaign)) ? tries_without_progress(campaign) : {}
       if by_itself && (reason = reason_to_wait(campaign, tries))
-        campaign.update_columns(status: "failed", resume_at: nil, updated_at: Time.current,
-          stats: campaign.stats.merge("blocked_reason" => reason))
+        wait_for_person(campaign, reason)
         next false
       end
 
@@ -294,23 +303,32 @@ class SendCampaignJob < ApplicationJob
 
   def claimable?(campaign, resume:, from_scheduler:)
     return false unless campaign.audience_confirmed?
-    return true if cut_off?(campaign)
+    return quiet?(campaign) if cut_off?(campaign)
     return campaign.resumable? && (!from_scheduler || campaign.resume_due? || campaign.abandoned?) if resume
 
     from_scheduler ? scheduler_sendable?(campaign) : campaign.sendable?
   end
 
-  # An email that brings down its worker would do so again on every try.
+  # An email that brings down its worker would do so again on every try. If it
+  # does while SES has it, that person becomes "not confirmed", which is no
+  # progress either.
   def tries_without_progress(campaign)
-    handled = campaign.deliveries.where.not(status: %w[preparing sending]).count
+    handled = campaign.deliveries.where.not(status: %w[preparing sending]).where("failure_kind IS NOT 'unknown'").count
     earlier = (handled > campaign.stats["handled_at_resume"].to_i) ? 0 : campaign.stats["automatic_resumes"].to_i
     {"automatic_resumes" => earlier + 1, "handled_at_resume" => handled}
   end
 
   # Why a send that was cut off can't carry on without a person.
-  def reason_to_wait(campaign, tries)
+  def reason_to_wait(campaign, tries = {})
+    # It was already going before the app kept track of this.
+    return CUT_OFF if campaign.sending_version.nil?
     return CHANGED if campaign.sending_version != campaign.made_of_version
     KEEPS_STOPPING if tries["automatic_resumes"].to_i > RESUME_WAITS.size
+  end
+
+  def wait_for_person(campaign, reason)
+    campaign.update_columns(status: "failed", resume_at: nil, updated_at: Time.current,
+      stats: campaign.stats.merge("blocked_reason" => reason))
   end
 
   # Nobody has been mailed by this run, so the campaign goes back to a state
@@ -321,6 +339,10 @@ class SendCampaignJob < ApplicationJob
       made_of = campaign.made_of
       return campaign.with_lock do
         next unless claimable?(campaign, resume: resume, from_scheduler: from_scheduler)
+
+        # From here on it's "failed", and nothing asks this again.
+        reason = reason_to_wait(campaign) if campaign.sending?
+        next wait_for_person(campaign, reason) if reason
 
         campaign.stats = campaign.stats.merge("blocked_reason" => problem)
         carry_on_later(campaign, retry_later: true, progress: false, made_of: made_of)

@@ -486,20 +486,26 @@ class SesSender
     # them, but it knows only its own run's, and a stalled run may be sending
     # to the other right now. Of two that start together, the older row goes.
     def address_taken?(delivery, subscriber)
-      Delivery.where(campaign_id: delivery.campaign_id)
-        .where(subscriber_id: Subscriber.where(team_id: subscriber.team_id, email: subscriber.email).where.not(id: subscriber.id).select(:id))
+      twins = Subscriber.where(team_id: subscriber.team_id).with_email(subscriber.email).where.not(id: subscriber.id).ids
+      return false if twins.empty?
+      Delivery.where(campaign_id: delivery.campaign_id, subscriber_id: twins)
         .where("status != 'preparing' OR id < ?", delivery.id).exists?
     end
 
     # For someone who wasn't mailed and still should be. A row that can't be
     # removed goes back to "preparing", which the next run mails. If that fails
-    # too, they count as "not confirmed". A row that another run has closed in
-    # the meantime stays: the campaign may be finished, and then it's the only
-    # sign of this person.
+    # too, they count as "not confirmed".
+    #
+    # If another run has finished the campaign meanwhile, no next run comes. The
+    # row stays, as the only sign of this person.
     def discard_delivery(delivery)
       return if delivery.nil?
       with_database_retries do
-        Delivery.transaction { delivery.destroy! if Delivery.in_progress.exists?(delivery.id) }
+        Delivery.transaction do
+          next unless Delivery.in_progress.exists?(delivery.id)
+          next delivery.destroy! unless Campaign.where(id: delivery.campaign_id, status: "sent").exists?
+          Delivery.where(id: delivery.id).close_unsent!
+        end
       end
     rescue => e
       Rails.logger.error("[SesSender] couldn't remove Delivery id=#{delivery.id}: #{e.class}: #{e.message}")

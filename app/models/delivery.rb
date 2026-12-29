@@ -23,10 +23,12 @@ class Delivery < ApplicationRecord
   # `sending` doesn't, so the next run marks it failed and unknown.
   STATUSES = %w[preparing sending sent delivered bounced complained failed suppressed skipped].freeze
 
-  # Why a `failed` row failed. `refused`: SES said no to this email.
+  # Why a `failed` row failed. `refused`: not sent, usually because SES said no
+  # to this email.
   # `not_rendered`: it couldn't be built. `unknown`: SES never said, so the
   # person may have it and is never mailed again. Nil on older rows.
   FAILURE_KINDS = %w[refused not_rendered unknown].freeze
+  NOT_REACHED = "The send ended before this email could go out."
   INTERRUPTED = "The send was interrupted, so we can't tell whether this email went out."
 
   # 🚅 add attribute accessors above.
@@ -86,6 +88,11 @@ class Delivery < ApplicationRecord
     preparing.delete_all
     where(status: "sending").update_all(status: "failed", failure_kind: "unknown",
       error_message: INTERRUPTED, updated_at: Time.current)
+  end
+
+  # For people a finished campaign never got to: nothing mails them any more.
+  def self.close_unsent!
+    update_all(status: "failed", failure_kind: "refused", error_message: NOT_REACHED, updated_at: Time.current)
   end
 
   # Takes the row from `preparing` to `sending`. False when another run has
