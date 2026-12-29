@@ -178,11 +178,78 @@ class CustomerHostsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "two teams with the same own host can both use it" do
-    @acme.create_ses_configuration!(region: "us-east-1", unsubscribe_host: OWN_HOST)
-    [@acme, @brand].each do |team|
+  test "a host in the list is only for the teams it has there" do
+    third = create(:team, name: "Third")
+    third.create_ses_configuration!(region: "us-east-1")
+    @acme.create_ses_configuration!(region: "us-east-1")
+    Team::SesConfiguration.where(team: [@acme, third]).update_all(["unsubscribe_host = ?", OWN_HOST])
+    # From before a host had one team.
+    LinkHost.create!(team: @acme, host: OWN_HOST, duplicate: true)
+
+    {@brand => :found, @acme => :found, third => :not_found}.each do |team, status|
       ask :get, image_path(team), OWN_HOST
-      assert_response :found
+      assert_response status, team.name
+    end
+    ask :post, unsubscribe_link(@acme), OWN_HOST
+    assert_response :success
+    assert_equal 0, @acme.subscribers.subscribed.count
+  end
+
+  test "a host opens however it was written in the email" do
+    @brand.ses_configuration.update_columns(status: "verified")
+    Team::SesConfiguration.where(team: @brand).update_all(["unsubscribe_host = ?", "Email.Brand.example."])
+    assert_equal "Email.Brand.example.", host_for(Team.find(@brand.id)), "saved like that by an older release"
+    [host_for(Team.find(@brand.id)), OWN_HOST].each do |host|
+      ask :get, image_path(@brand), host
+      assert_response :found, host
+    end
+    LinkHost.delete_all
+    ask :get, image_path(@brand), "EMAIL.brand.example."
+    assert_response :found, "not in the list yet"
+  end
+
+  test "a deleted team's links keep opening on a host that has gone to another team" do
+    links = [unsubscribe_link(@brand), image_path(@brand)]
+    @brand.destroy!
+    @acme.create_ses_configuration!(region: "us-east-1", pending_unsubscribe_host: OWN_HOST)
+    assert_equal "acme-post.example.net", host_for(Team.find(@acme.id))
+    ask :get, image_path(@acme), OWN_HOST
+    assert_response :not_found, "not before the proof"
+
+    assert @acme.ses_configuration.prove_link_host(OWN_HOST)
+    assert_equal OWN_HOST, host_for(Team.find(@acme.id))
+    ask :get, image_path(@acme), OWN_HOST
+    assert_response :found
+    ask :get, links.first, OWN_HOST
+    assert_response :success
+    ask :get, links.last, OWN_HOST
+    assert_response :found
+  end
+
+  test "a name under the domain can't be typed, and doesn't become a pending host" do
+    @acme.create_ses_configuration!(region: "us-east-1")
+    [host_for(@acme), "new.example.net", BASE_HOST].each do |host|
+      config = Team::SesConfiguration.find_by!(team: @acme)
+      refute config.update(link_host: host), host
+      assert_match(/Use a host on a domain of your own/, config.errors[:unsubscribe_host].sole)
+    end
+  end
+
+  test "an email uses the host that is proven while another waits" do
+    @brand.ses_configuration.update!(link_host: "news.brand.example")
+    campaign = campaign_for(@brand)
+    subscriber = person(@brand)
+    html = CampaignRenderer.new(campaign: campaign, subscriber: subscriber, delivery: delivery_for(campaign, subscriber)).call.html
+    assert_includes html, "https://#{OWN_HOST}/unsubscribe/"
+    refute_includes html, "news.brand.example"
+  end
+
+  test "a host of only dots is nobody's" do
+    @acme.create_ses_configuration!(region: "us-east-1", unsubscribe_host: "")
+    %w[. .. ...].each do |host|
+      ask :get, image_path(@acme), host
+      assert_response :not_found
+      assert_equal "Not Found\n", response.body
     end
   end
 

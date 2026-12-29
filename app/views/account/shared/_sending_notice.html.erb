@@ -4,7 +4,7 @@
   return unless billing_enabled? && team&.persisted?
   stops_at = team.sending_stops_at
   return unless stops_at || (team.ses_configuration&.configured? && !team.sending_paid_for?)
-  scope = stops_at ? "account.sending_notice.declined" : "account.sending_notice.stopped"
+  scope = "account.sending_notice.#{stops_at ? (team.subscribe_again? ? "ended" : "declined") : "stopped"}"
 %>
 <div class="mb-6 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-5 flex items-center justify-between gap-4 flex-wrap" role="status">
   <div class="min-w-0">

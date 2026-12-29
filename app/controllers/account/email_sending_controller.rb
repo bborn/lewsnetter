@@ -23,6 +23,14 @@ class Account::EmailSendingController < Account::ApplicationController
   # Paywall must run AFTER load_and_authorize_resource so @team is set.
   before_action :require_active_subscription_for_ses_if_credentials_present, only: :update
 
+  # Each of them can ask DNS. Per team. Saving still works past the limit.
+  rate_limit to: 10, within: 1.minute, by: -> { @team.id }, only: %i[update check_link_host], with: -> {
+    @too_many_checks = true
+    unless action_name == "update"
+      redirect_to [:account, @team, :email_sending], alert: I18n.t("email_sending.notifications.too_many_checks")
+    end
+  }
+
   # GET /account/teams/:team_id/email_sending
   def show
     authorize! :read, @ses_configuration
@@ -40,8 +48,13 @@ class Account::EmailSendingController < Account::ApplicationController
     authorize! :manage, @ses_configuration
 
     if @ses_configuration.update(ses_configuration_params)
+      verify = creds_changed?
+      if @ses_configuration.saved_change_to_pending_unsubscribe_host? && @ses_configuration.pending_unsubscribe_host.present?
+        return render :show, status: :unprocessable_entity unless look_for_link_host_record(just_saved: true)
+      end
+
       # If credentials changed, run a fresh verification automatically.
-      if creds_changed?
+      if verify
         @verifier_result = Ses::Verifier.new(team: @team).call
         write_verifier_result(@verifier_result)
         target = if @verifier_result.status == "verified"
@@ -75,6 +88,17 @@ class Account::EmailSendingController < Account::ApplicationController
       url_for([:account, @team, :email_sending])
     end
     redirect_to target, notice: verification_notice(@verifier_result)
+  end
+
+  # POST /account/teams/:team_id/email_sending/check_link_host
+  def check_link_host
+    authorize! :manage, @ses_configuration
+
+    if @ses_configuration.pending_unsubscribe_host.blank? || look_for_link_host_record
+      redirect_to [:account, @team, :email_sending]
+    else
+      render :show, status: :unprocessable_entity
+    end
   end
 
   # POST /account/teams/:team_id/email_sending/verify_sns
@@ -136,6 +160,23 @@ class Account::EmailSendingController < Account::ApplicationController
 
   private
 
+  # Asks DNS for the pending host's record, and uses the host when it's there.
+  # False when the host turns out to be another team's.
+  def look_for_link_host_record(just_saved: false)
+    host = @ses_configuration.pending_unsubscribe_host
+    result = LinkHostProof.check(@team, host) unless @too_many_checks
+    if result&.status == "found"
+      proven = @ses_configuration.prove_link_host(host)
+      return false if proven == false
+      return true if proven.nil?
+    end
+
+    # Nobody can have added the record already, so no word about that.
+    status = result&.status unless just_saved && result&.status == "missing"
+    flash[:link_host] = {"status" => status, "value" => result&.value}
+    true
+  end
+
   # The webhook URL we register with SNS must be the public, AWS-reachable
   # one. In prod, BASE_URL is set; in dev/test, fall back to request.base_url
   # (won't actually receive AWS POSTs but lets the wire-up succeed against
@@ -175,6 +216,8 @@ class Account::EmailSendingController < Account::ApplicationController
     # null out the stored credentials.
     permitted.delete(:encrypted_access_key_id) if permitted[:encrypted_access_key_id].blank?
     permitted.delete(:encrypted_secret_access_key) if permitted[:encrypted_secret_access_key].blank?
+    # Not used before the team has shown it is theirs.
+    permitted[:link_host] = permitted.delete(:unsubscribe_host) if permitted.key?(:unsubscribe_host)
     permitted
   end
 

@@ -286,15 +286,27 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     begin
       patch account_team_email_sending_path(@team), params: {
         team_ses_configuration: {
-          # No encrypted_* fields — just an unsubscribe_host change.
-          unsubscribe_host: "email.example.com"
+          # No encrypted_* fields — just a postal address change.
+          physical_postal_address: "1 Main St"
         }
       }
       assert_redirected_to account_team_email_sending_path(@team)
-      assert_equal "email.example.com", @team.reload.ses_configuration.unsubscribe_host
+      assert_equal "1 Main St", @team.reload.ses_configuration.physical_postal_address
     ensure
       ENV["BILLING_EXEMPT_EMAILS"] = original
     end
+  end
+
+  test "another team's link host: the page says so and keeps what was typed" do
+    create(:team, name: "Acme Post").create_ses_configuration!(region: "us-east-1", unsubscribe_host: "email.brand.example")
+    @team.create_ses_configuration!(region: "us-east-1")
+    patch account_team_email_sending_path(@team), params: {team_ses_configuration: {unsubscribe_host: "Email.Brand.example", physical_postal_address: "1 Main St"}}
+    assert_response :unprocessable_entity
+    assert_select "input[name='team_ses_configuration[unsubscribe_host]'][value='Email.Brand.example']"
+    assert_select "textarea", /1 Main St/
+    assert_select "p.text-red-500", /\A\s*Unsubscribe Host is another team's link host\. Use another one, or contact support if this one is yours\.\s*\z/
+    assert_no_match(/Acme Post/, response.body)
+    assert_nil @team.reload.ses_configuration.unsubscribe_host
   end
 
   test "verify_sns calls Ses::SnsAutoWire and redirects with a notice" do

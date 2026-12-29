@@ -11,9 +11,11 @@ module Billing::RemembersCheckoutSessions
 
   # For one that can't be paid any more. A new updated_at gives the next
   # checkout a new Stripe idempotency key. With the old one, Stripe would answer
-  # with this one again.
+  # with this one again. Only once: the second click of a double click must get
+  # the same key as the first.
   def forget_checkout_session(session_id)
     with_lock do
+      next unless checkout_session_ids.include?(session_id)
       update_columns(checkout_session_ids: checkout_session_ids - [session_id], updated_at: Time.current)
     end
   end
