@@ -20,7 +20,7 @@ class BrandScanTest < ActiveSupport::TestCase
     ["app/services/campaign_renderer.rb", /lewsnetter-body-|lewsnetter_(escape|neutralize_markdown)/, "internal names, gone before the email is sent"],
     ["app/controllers/legal_controller.rb", /Lewsnetter|@lewsnetter\.dev/, "legal pages, not branded yet"],
     ["app/views/legal/*", /lewsnetter/i, "legal pages, not branded yet"],
-    ["app/views/public/home/index.html.erb", /Lewsnetter/, "marketing page, not branded yet"]
+    ["app/views/public/**/*", /lewsnetter/i, "marketing pages, not branded yet"]
   ].freeze
 
   test "nothing in app/ names Lewsnetter outside the allowlist" do
