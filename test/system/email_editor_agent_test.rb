@@ -60,7 +60,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     stub_replies edit("Wrote a shorter heading", write(@heading, "Blue again"), write(@text, "<p>Two sizes, made here.</p>")), "The heading is **shorter** now."
     open_editor
     js("E.select(arguments[0])", @heading)
-    assert_text "About the heading"
+    within(".chat .tags") { assert_text "Heading" }
     fill_in "Message to the agent", with: "Shorter please"
     click_on "Send"
 
@@ -83,6 +83,102 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_selector ".you", text: "Shorter please"
     assert_selector ".step", text: "Wrote a shorter heading"
     assert_empty errors_in_page
+  end
+
+  def id_of(type) = @campaign.body_blocks["blocks"].find { |b| b["type"] == type }["id"]
+
+  # Clicks inside the email, the way a person does.
+  def click_in(id, inside, shift: false, right: 8)
+    page.execute_script("const E = document.getElementById('email-editor').editor; document.querySelector('.stage').scrollTop += E.canvas.rectOf(arguments[0]).y + E.canvas.frame.getBoundingClientRect().top - 250", id)
+    x, y = js("(() => { const f = E.canvas.frame.getBoundingClientRect(), r = E.canvas.node(arguments[0]).querySelector(arguments[1]).getBoundingClientRect(); return [f.x + r.left + arguments[2], f.y + r.top + 10] })()", id, inside, right)
+    keys = page.driver.browser.action
+    keys.key_down(:shift).perform if shift
+    keys.move_to_location(x.round, y.round).click.perform
+    keys.key_up(:shift).perform if shift
+  end
+
+  # What the model got with a request.
+  def sent(nth = -1) = JSON.parse(@campaign.chats.last.messages.where(role: "user").order(:id)[nth].content.split(EmailBlocks::EditorChat::CONTEXT).last)
+
+  test "a click on words keeps the caret there, and the box under them asks in the same conversation" do
+    open_editor
+    assert_selector ".chat .hello", text: "What should this email do?"
+    assert_selector ".chat .ideas button", count: 3
+    click_in(@heading, "h1")
+    assert_selector ".ask-box"
+    wait_until { js("E.canvas.text?.isFocused") }
+    page.driver.browser.action.send_keys("Now: ").perform
+    wait_until { shown(@heading).include?("Now: ") }
+    gap = js("(() => { const b = document.querySelector('.ask-box').getBoundingClientRect(), f = E.canvas.frame.getBoundingClientRect(), r = E.canvas.rectOf(arguments[0]); return b.top - (f.top + r.y + r.h) })()", @heading)
+    assert_operator gap, :>=, 0, "the box doesn't cover the words"
+
+    # Control J goes to the box, Escape back to the email.
+    page.driver.browser.action.key_down(:control).send_keys("j").key_up(:control).perform
+    wait_until { js("document.activeElement.id") == "ask-here" }
+    saved(@heading)
+    stub_replies edit("Wrote a shorter heading", write(@heading, "Blue again")), "Done."
+    page.driver.browser.action.send_keys("Shorter", :enter).perform
+    within(".chat .talk") { assert_selector ".you", text: "Shorter" }
+    assert_selector ".chat .says", text: "Done."
+    wait_until { shown(@heading) == "Blue again" }
+    assert_equal [@heading], sent["selected_blocks"]
+    assert_empty errors_in_page
+  end
+
+  test "shift-click asks about more than one part, and each can be taken out again" do
+    stub_replies "Fine as they are."
+    open_editor
+    click_in(@heading, "h1")
+    wait_until { js("E.state.selected") == @heading }
+    click_in(@text, "p", shift: true, right: 420) # right of the box
+    click_in(id_of("button"), "a", shift: true)
+    assert_selector ".chat .tags li", count: 3
+    click_on "Remove button from the message"
+    assert_selector ".chat .tags li", count: 2
+    fill_in "Message to the agent", with: "Do these match?"
+    within(".chat") { click_on "Send" }
+    assert_selector ".chat .says", text: "Fine as they are."
+    assert_equal [@heading, @text], sent["selected_blocks"]
+    assert_empty errors_in_page
+  end
+
+  test "the subject can be asked about, and undone work is told to the agent" do
+    stub_replies tool_call(:emails_edit, label: "Wrote a new subject", revision: EmailBlocks::Autosave.revision(@campaign), ops: [{"op" => "meta", "patch" => {"subject" => "Bowls, again"}}]), "Changed it."
+    open_editor
+    find_field("Subject", exact: true).click
+    find_field("Ask the agent about the subject").set("Shorter").send_keys(:enter)
+    wait_until { js("E.doc.meta.subject") == "Bowls, again" }
+    assert_equal ["subject", []], sent.values_at("selected_line", "selected_blocks")
+    refute sent.key?("undone_by_the_person")
+
+    click_on "Undo these changes"
+    wait_until { js("E.doc.meta.subject") == "The blue bowls are back" }
+    stub_replies "Sure."
+    fill_in "Message to the agent", with: "And now?"
+    within(".chat") { click_on "Send" }
+    assert_selector ".chat .says", text: "Sure."
+    assert_equal ["Wrote a new subject"], sent["undone_by_the_person"]
+    assert_equal "The blue bowls are back", sent["email"]["subject"]
+    assert_empty errors_in_page
+  end
+
+  test "undo and redo of the agent's work keep what it hears right" do
+    open_editor
+    outside_agent("Rewrote the text", write(@text, "<p>From the agent</p>"))
+    wait_until { shown(@text) == "<p>From the agent</p>" }
+    assert_equal [["Rewrote the text"], [], ["Rewrote the text"]], [js("(E.step('undo'), [...E.agent.undone])"), js("(E.step('redo'), [...E.agent.undone])"), js("(E.restore(0), [...E.agent.undone])")]
+  end
+
+  test "the agent can be closed, stays closed, and opens again" do
+    open_editor
+    click_on "Close the agent"
+    assert_no_selector ".chat"
+    page.refresh
+    wait_until { js("!!E.canvas.host") }
+    assert_no_selector ".chat"
+    within(".top") { click_on "Agent" }
+    assert_field "Message to the agent"
+    wait_until { js("document.activeElement.id") == "agent-message" }
   end
 
   test "someone typing while an agent works keeps their words, and gets the agent's" do
@@ -217,13 +313,23 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     open_editor(width: 390, height: 844)
     within(".dock-row") { click_on "Agent" }
     assert_field "Message to the agent"
-    click_on "Done"
+    click_on "Close the agent"
     assert_no_field "Message to the agent"
+
+    # A tap on a button brings its box, which covers neither it nor asks for the keyboard.
+    button = id_of("button")
+    click_in(button, "a")
+    within ".box-sheet" do
+      assert_field "Links to"
+      assert_field "Ask the agent about the button"
+    end
+    refute js("['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)")
+    wait_until { js("E.canvas.rectOf(arguments[0]).y + E.canvas.rectOf(arguments[0]).h + E.canvas.frame.getBoundingClientRect().top <= document.querySelector('.box-sheet').getBoundingClientRect().top", button) }
+
     js("E.select(arguments[0])", @heading)
-    within(".dock") { click_on "Ask agent" }
-    fill_in "Message to the agent", with: "Shorter"
-    click_on "Send"
-    assert_selector ".says", text: "Done."
+    within(".dock") { click_on "Edit" }
+    find_field("Ask the agent about the heading").set("Shorter").send_keys(:enter)
+    assert_selector ".chat .says", text: "Done."
     wait_until { shown(@heading) == "Blue again" }
     assert_equal 0, js("document.documentElement.scrollWidth - innerWidth")
   end

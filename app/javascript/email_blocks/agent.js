@@ -2,7 +2,7 @@
 // with friendlier positions and stricter limits, and gets told exactly what was
 // wrong when one is refused. No model and no network in here: the MCP tools and
 // the in-app agent both come through this file.
-import {apply, find, merge, walk, InvalidEdit} from "./document.js"
+import {apply, find, merge, same, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
 import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
@@ -33,6 +33,7 @@ export function edit(doc, ops, kit) {
     touched.add(op.block?.id || op.id || op.op)
   })
   if (hasFooter(doc) && !hasFooter(next)) throw bad("footer", "must stay. It holds the address and the unsubscribe link, which the law requires")
+  if (same(doc, next)) throw bad("ops", "change nothing: the email already is like this. Make the change that was asked for, or say why the email is fine as it is")
   return {doc: next, touched: [...touched], removed: removed(doc, next)}
 }
 
