@@ -2,8 +2,8 @@
 
 # Masks signed addresses in what Sentry is about to be sent, like
 # config/initializers/filter_parameter_logging.rb does for the log, and leaves
-# out form fields, queries of our own addresses and values in SQL. Called from
-# before_send and before_send_transaction in config/initializers/sentry.rb.
+# out form fields, queries of our own addresses, values in SQL and the text in a
+# failed job's arguments. Called from before_send and before_send_transaction in config/initializers/sentry.rb.
 #
 # A part that can't be masked is left out. The rest of the event still goes.
 module SentryMasking
@@ -13,6 +13,7 @@ module SentryMasking
   STORAGE_PARAMETER = /(X-Amz-(?:Signature|Credential)(?:=|%3D))(?:(?!%26)[^&\s"'#<>])+/i
   STORAGE_NAME = /\AX-Amz-(Signature|Credential)\z/i
   SQL_VALUE = /'(?:[^']|'')*'/
+  RECORD = %r{\Agid://[\w-]+/[\w:]+/\d+\z}
   MAX_DEPTH = 12
 
   EVENT_PARTS = %i[message transaction transaction_info contexts tags extra user fingerprint dynamic_sampling_context].freeze
@@ -21,6 +22,7 @@ module SentryMasking
   class << self
     def mask(event)
       whole(event, :contexts) { |contexts| event.contexts = filter_request(contexts) }
+      whole(event, :extra) { |extra| event.extra = extra.to_h { |name, value| [name, (name.to_s == "arguments") ? without_text(value) : value] } }
       parts(event, *EVENT_PARTS)
       whole(event, :request) do |request|
         whole(request, :headers) { |headers| request.headers = headers.to_h { |name, value| [name, (name == "Referer") ? without_query(value) : value] } }
@@ -62,6 +64,19 @@ module SentryMasking
     end
 
     def without_query(address) = address.to_s.split("?").first
+
+    # The arguments of a failed job: numbers and records say which one it was.
+    def without_text(value, depth = 0)
+      return MASK if depth > MAX_DEPTH
+
+      case value
+      when nil, true, false, Numeric then value
+      when Hash then value.to_h { |key, item| [key.is_a?(Symbol) ? key : MASK, without_text(item, depth + 1)] }
+      when Array then value.map { |item| without_text(item, depth + 1) }
+      when RECORD then value
+      else MASK
+      end
+    end
 
     # Rails notes the parameters and the SQL of a request as it goes.
     def without_fields(span)

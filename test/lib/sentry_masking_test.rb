@@ -72,6 +72,23 @@ class SentryMaskingUnitTest < ActiveSupport::TestCase
     assert_equal({path: "/x", method: "GET"}, spans[1][:data])
   end
 
+  test "a failed job's arguments keep numbers and records, and no text" do
+    gid = "gid://acme/Team::SesConfiguration/7"
+    deep = 20.times.inject("typed") { |inner, _| [inner] }
+    @event.extra = {
+      active_job: "ActionMailer::MailDeliveryJob",
+      arguments: ["typed", :typed, 5, 1.5, true, false, nil, gid, {:args => ["typed", {team: gid, note: "typed"}], "typed@acme.example" => 3},
+        "#{gid}?note=typed", "typed #{gid}", "#{gid}\ntyped", "gid://acme/Team/typed", Struct.new(:to_s).new("typed"), deep]
+    }
+    extra = SentryMasking.mask(@event).to_json_compatible["extra"]
+
+    refute_includes extra.to_json, "typed"
+    assert_equal "ActionMailer::MailDeliveryJob", extra["active_job"]
+    masked = "[FILTERED]"
+    assert_equal [masked, masked, 5, 1.5, true, false, nil, gid, {"args" => [masked, {"team" => gid, "note" => masked}], masked => 3}, *[masked] * 5],
+      extra["arguments"][0..-2]
+  end
+
   test "odd values never get through raw" do
     unreadable = Object.new.tap { |object| def object.to_s = raise("no") }
     loops = []

@@ -62,6 +62,16 @@ class SentryMaskingTest < ActiveSupport::TestCase
       ask.call(Rack::MockRequest.env_for("https://post.acme.example/#{path}", options.merge("HTTP_REFERER" => "https://post.acme.example/search?q=typed")))
       puts "FORM #{path.split("?").first} #{sent.to_json}"
     end
+
+    # An invitation's code, in the job that mails it.
+    UserMailer.define_method(:invited) { |_code| raise "no mail" }
+    sent.clear
+    begin
+      ActionMailer::MailDeliveryJob.new("UserMailer", "invited", "deliver_now", args: ["typed-code"]).perform_now
+    rescue RuntimeError
+      nil
+    end
+    puts "JOB #{sent.to_json}"
   RUBY
 
   test "errors and sampled requests carry no signed address and nothing people type" do
@@ -85,6 +95,12 @@ class SentryMaskingTest < ActiveSupport::TestCase
     end
     assert_equal({"url" => "https://post.acme.example/users/sign_in", "controller" => "sessions", "action" => "create"},
       JSON.parse(forms.first.last).first.dig("contexts", "request"))
+
+    job = out[/^JOB (.*)$/, 1]
+    refute_includes job, "typed"
+    error = JSON.parse(job).find { it["type"] == "event" }
+    assert_equal ["ActionMailer::MailDeliveryJob", ["[FILTERED]", "[FILTERED]", "[FILTERED]", {"args" => ["[FILTERED]"]}]],
+      error["extra"].values_at("active_job", "arguments")
 
     sent.each do |request|
       name, events = request.values_at("name", "events")
