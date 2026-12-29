@@ -232,7 +232,7 @@ class EmailEditorTest < ApplicationSystemTestCase
       assert_text "to fix first"
       click_on "No subject"
     end
-    assert_equal "Subject", js("document.activeElement.getAttribute('aria-label')")
+    wait_until { js("document.activeElement.getAttribute('aria-label')") == "Subject" }
     press("Hello")
     saved
     click_on "Review"
