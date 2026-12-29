@@ -34,8 +34,12 @@ class PersonTime
     time.in_time_zone(zone).strftime(far ? "%b %-d, %Y, %-l:%M %p" : "%b %-d, %-l:%M %p")
   end
 
-  # For lists, where the zone's full name doesn't fit.
-  def short(time) = "#{long(time)} #{time.in_time_zone(zone).zone}"
+  # For lists, where the zone's full name doesn't fit. Many zones have no
+  # letters of their own, only "+08", which reads as part of the time.
+  def short(time)
+    name = time.in_time_zone(zone).zone
+    "#{long(time)} #{name.sub(/\A(?=[+-])/, "GMT")}"
+  end
 
   # Which of the two it is, for a time that happens twice that day.
   def twice_note(time)

@@ -65,7 +65,7 @@
             <% if @campaign.sendable? && !@campaign.send_due? && can?(:update, @campaign) %>
               <% if send_disabled %>
                 <button type="button"
-                        class="btn-editorial btn-editorial--primary"
+                        class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
                         title="<%= zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
                   <%= schedulable ? "Schedule for #{scheduled_label}" : send_label %>
@@ -77,7 +77,7 @@
                         schedule_account_campaign_path(@campaign),
                         method: :post,
                         params: { at: @campaign.scheduled_for.utc.iso8601, segment_id: @campaign.segment_id.to_s },
-                        class: "btn-editorial btn-editorial--primary",
+                        class: "btn-editorial btn-editorial--primary max-md:whitespace-normal",
                         form: { class: "inline" },
                         data: { turbo_confirm: "This campaign goes out on #{scheduled_label}, #{person_time.zone.name}, to #{confirm_count} as of now. Schedule it?" } %>
                   <span class="text-[13px] text-zinc-500 dark:text-zinc-400" data-note="time-zone">

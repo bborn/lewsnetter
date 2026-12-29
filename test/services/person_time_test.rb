@@ -54,6 +54,7 @@ class PersonTimeTest < ActiveSupport::TestCase
       assert_equal "Jan 5, 9:00 AM", ny.long(Time.utc(2027, 1, 5, 14))
       assert_equal "Jan 5, 2028, 9:00 AM", ny.long(Time.utc(2028, 1, 5, 14))
       assert_equal "Jan 5, 9:00 AM EST", ny.short(Time.utc(2027, 1, 5, 14))
+      assert_equal "Jan 5, 10:00 PM GMT+08", times("Singapore").short(Time.utc(2027, 1, 5, 14))
     end
   end
 end
