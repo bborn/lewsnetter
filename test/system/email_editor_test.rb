@@ -170,6 +170,20 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_empty errors_in_page
   end
 
+  test "changing a scheduled email says that it is a draft again" do
+    @campaign.update!(status: "scheduled", scheduled_for: 2.days.from_now)
+    open_editor
+    assert_selector ".pill", text: /goes out/i
+    assert_no_text "a draft again"
+    fill_in "Subject", with: "Changed"
+    assert_text "You changed it, so it’s a draft again and won’t go out by itself."
+    assert_selector ".pill", text: /draft/i
+    assert_equal ["Changed", "draft"], [saved.subject, @campaign.status]
+    click_on "Schedule it again"
+    assert_current_path edit_account_campaign_path(@campaign)
+    assert_empty errors_in_page
+  end
+
   test "an email changed somewhere else asks which one to keep" do
     open_editor
     @campaign.update!(subject: "From somewhere else")

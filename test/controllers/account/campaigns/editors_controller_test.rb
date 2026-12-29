@@ -139,6 +139,21 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal ["you", true], [body["by"], body["editable"]]
   end
 
+  test "changing a scheduled email makes it a draft, and the editor hears of it" do
+    @campaign.update!(status: "scheduled", scheduled_for: 1.day.from_now)
+    get editor_account_campaign_url(@campaign)
+    assert_equal ["scheduled", @campaign.scheduled_for.iso8601], page_data.values_at("status", "scheduledFor")
+
+    save(subject: "Changed")
+    assert_response :ok
+    assert_equal ["draft", nil], response.parsed_body.values_at("status", "scheduledFor")
+    assert_equal "draft", @campaign.reload.status
+
+    save(subject: "Late", revision: "old")
+    assert_response :conflict
+    assert_equal "draft", response.parsed_body["status"]
+  end
+
   test "looking at the email as someone fills in the tags that start with subscriber, like the sent email" do
     person = @team.subscribers.create!(email: "alice@example.com", name: "Alice Smith", external_id: "a-1", subscribed: true, custom_attributes: {"town" => "Duluth"})
     names = %w[name first_name last_name email external_id attributes.town].map { |name| "subscriber.#{name}" }
