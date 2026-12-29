@@ -2,7 +2,7 @@ class Account::CampaignsController < Account::ApplicationController
   account_load_and_authorize_resource :campaign,
     through: :team,
     through_association: :campaigns,
-    member_actions: [:send_now, :resume_send, :cancel_resume, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
+    member_actions: [:send_now, :resume_send, :cancel_resume, :schedule, :unschedule, :test_send, :preview_as, :preview_frame, :destroy_asset, :upload_asset]
 
   # GET /account/teams/:team_id/campaigns
   # GET /account/teams/:team_id/campaigns.json
@@ -33,6 +33,8 @@ class Account::CampaignsController < Account::ApplicationController
   # POST /account/teams/:team_id/campaigns
   # POST /account/teams/:team_id/campaigns.json
   def create
+    @campaign.date_picked_by_person = true
+
     respond_to do |format|
       if @campaign.save
         format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.created") }
@@ -47,9 +49,23 @@ class Account::CampaignsController < Account::ApplicationController
   # PATCH/PUT /account/campaigns/:id
   # PATCH/PUT /account/campaigns/:id.json
   def update
+    was_scheduled = nil
+    # Read again under the lock, because the campaign can start or be moved by
+    # someone else in the meantime.
+    saved = @campaign.reload.with_lock do
+      was_scheduled = @campaign.scheduled?
+      @campaign.date_picked_by_person = true
+      @campaign.update(changed_params)
+    end
+
     respond_to do |format|
-      if @campaign.update(campaign_params)
-        format.html { redirect_to [:account, @campaign], notice: I18n.t("campaigns.notifications.updated") }
+      if saved
+        notice = if was_scheduled && @campaign.draft?
+          "Saved. This campaign is a draft again, so it won't go out until you schedule or send it."
+        else
+          I18n.t("campaigns.notifications.updated")
+        end
+        format.html { redirect_to [:account, @campaign], notice: notice }
         format.json { render :show, status: :ok, location: [:account, @campaign] }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -182,6 +198,23 @@ class Account::CampaignsController < Account::ApplicationController
     else
       redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
     end
+  end
+
+  # POST /account/campaigns/:id/schedule
+  #
+  # The form sends the date and segment that were on the page, because those
+  # are what the person confirmed.
+  def schedule
+    at = Time.iso8601(params[:at].to_s)
+    segment_id = params[:segment_id].presence&.to_i
+    @campaign.schedule!(at: at, all_subscribers: segment_id.nil?, seen: {segment_id: segment_id, scheduled_for: at.to_i})
+    redirect_to [:account, @campaign], notice: "Scheduled for #{person_time.long(at)}, #{person_time.zone.name}."
+  rescue Campaign::NotScheduled => e
+    redirect_to [:account, @campaign], alert: "Not scheduled. #{e.message}"
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to [:account, @campaign], alert: "Not scheduled. #{e.record.errors.full_messages.to_sentence}"
+  rescue ArgumentError
+    head :bad_request
   end
 
   # POST /account/campaigns/:id/unschedule
@@ -366,8 +399,22 @@ class Account::CampaignsController < Account::ApplicationController
   end
 
   def process_params(strong_params)
-    assign_date_and_time(strong_params, :scheduled_for)
+    if strong_params.key?(:scheduled_for)
+      strong_params[:scheduled_for] = person_time.parse(strong_params[:scheduled_for].to_s)
+    end
     # 🚅 super scaffolding will insert processing for new fields above this line.
+  rescue ArgumentError
+    raise ActionController::BadRequest, "scheduled_for isn't a date"
+  end
+
+  def person_time = PersonTime.new(user: current_user, team: @campaign&.team || @team || current_team)
+
+  # The form always sends the date along, without its seconds. Left alone, it
+  # stays exactly what it was.
+  def changed_params
+    typed = params.require(:campaign)[:scheduled_for].to_s
+    left_alone = typed == person_time.input_value(@campaign.scheduled_for).to_s
+    left_alone ? campaign_params.except(:scheduled_for) : campaign_params
   end
 
   # Renders the campaign with the in-memory form values applied, without

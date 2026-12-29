@@ -14,7 +14,9 @@
     sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
   end
   # Once its time has come, the page says "Starting" or "Waiting its turn".
-  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p") unless @campaign.send_due?
+  scheduled_label = person_time.long(@campaign.scheduled_for) if @campaign.scheduled_for && !@campaign.send_due?
+  schedulable = @campaign.draft? && @campaign.scheduled_for&.future?
+  date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
   sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
@@ -52,7 +54,7 @@
           <% if @campaign.sent? %>
             <%= sent_label %>
           <% elsif @campaign.scheduled? && scheduled_label %>
-            Scheduled for <%= scheduled_label %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
+            Scheduled for <%= scheduled_label %>, <%= person_time.zone.name %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
             <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %> · using <%= template_label %>
           <% end %>
@@ -66,16 +68,38 @@
                         class="btn-editorial btn-editorial--primary"
                         disabled
                         title="<%= zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
-                  <%= send_label %>
+                  <%= schedulable ? "Schedule for #{scheduled_label}" : send_label %>
                 </button>
               <% else %>
-                <% confirm_count = recipient_count || "all subscribed team" %>
-                <%= button_to "#{send_label} →".html_safe,
-                      send_now_account_campaign_path(@campaign),
-                      method: :post,
-                      class: "btn-editorial btn-editorial--primary",
-                      form: { class: "inline" },
-                      data: { turbo_confirm: "About to send to #{confirm_count} subscriber#{"s" unless recipient_count == 1}. Cannot be undone. Continue?" } %>
+                <% confirm_count = "#{recipient_count || "all subscribed team"} subscriber#{"s" unless recipient_count == 1}" %>
+                <% if schedulable %>
+                  <%= button_to "Schedule for #{scheduled_label}",
+                        schedule_account_campaign_path(@campaign),
+                        method: :post,
+                        params: { at: @campaign.scheduled_for.utc.iso8601, segment_id: @campaign.segment_id.to_s },
+                        class: "btn-editorial btn-editorial--primary",
+                        form: { class: "inline" },
+                        data: { turbo_confirm: "This campaign goes out on #{scheduled_label}, #{person_time.zone.name}, to #{confirm_count} as of now. Schedule it?" } %>
+                  <span class="text-[13px] text-zinc-500 dark:text-zinc-400" data-note="time-zone">
+                    <%= person_time.zone.name %>
+                    <%= link_to "Set your time zone", edit_account_user_path(current_user), class: "underline" unless person_time.source == :person %>
+                  </span>
+                <% end %>
+                <% if schedulable || @campaign.scheduled? %>
+                  <%= button_to "Send now",
+                        send_now_account_campaign_path(@campaign),
+                        method: :post,
+                        class: "btn-editorial btn-editorial--secondary",
+                        form: { class: "inline" },
+                        data: { turbo_confirm: "This sends to #{confirm_count} right away and ignores the date, #{scheduled_label}. Cannot be undone. Continue?" } %>
+                <% else %>
+                  <%= button_to "#{send_label} →".html_safe,
+                        send_now_account_campaign_path(@campaign),
+                        method: :post,
+                        class: "btn-editorial btn-editorial--primary",
+                        form: { class: "inline" },
+                        data: { turbo_confirm: "About to send to #{confirm_count}. Cannot be undone. Continue?" } %>
+                <% end %>
               <% end %>
             <% end %>
 
@@ -89,7 +113,7 @@
             <% end %>
 
             <% if @campaign.scheduled? && can?(:update, @campaign) %>
-              <%= button_to "Back to draft",
+              <%= button_to (@campaign.send_due? ? "Back to draft" : "Unschedule"),
                     unschedule_account_campaign_path(@campaign),
                     method: :post,
                     class: "btn-editorial btn-editorial--secondary",
@@ -196,6 +220,19 @@
         <% end %>
       <% end %>
 
+      <% if date_passed %>
+        <aside class="campaign-show-callout campaign-show-callout--warn" data-note="date-passed">
+          <strong>The date you set has passed.</strong>
+          It was <%= scheduled_label %>, <%= person_time.zone.name %>. Send now, or edit the campaign and pick a later date to schedule it.
+        </aside>
+      <% end %>
+
+      <% if scheduled_label && (twice = person_time.twice_note(@campaign.scheduled_for)) %>
+        <aside class="campaign-show-callout campaign-show-callout--neutral" data-note="twice">
+          <%= twice %>
+        </aside>
+      <% end %>
+
       <% if @campaign.draft? %>
         <% if zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -204,6 +241,11 @@
         <% elsif recipient_count.nil? %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>Recipient count unavailable.</strong> The segment's predicate is invalid. Edit the segment to fix.
+          </aside>
+        <% elsif schedulable %>
+          <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
+            <strong>Not scheduled yet.</strong>
+            Nothing goes out until you press Schedule. It would go to <%= recipient_count %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.
           </aside>
         <% elsif recipient_count > 0 %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
@@ -383,6 +425,7 @@
             <dd>
               <% if scheduled_label %>
                 <span class="campaign-show-meta__mono"><%= scheduled_label %></span>
+                <span class="campaign-show-meta__hint">· <%= person_time.zone.name %></span>
               <% else %>
                 <span class="campaign-show-meta__empty">—</span>
               <% end %>

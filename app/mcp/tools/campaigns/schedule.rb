@@ -16,8 +16,8 @@ module Mcp
         description <<~DESC
           Schedules a campaign for future delivery by setting status to "scheduled" and
           recording the scheduled_for datetime. The scheduled_for argument must be an
-          ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, or
-          if the campaign has no sender address, the email has no unsubscribe link or postal
+          ISO8601 datetime string. Raises ArgumentError if the string cannot be parsed, if
+          the time has already passed (use campaigns_send_now to send right away), or if the campaign has no sender address, the email has no unsubscribe link or postal
           address, its template is still the untouched sample, or the team has no SES.
           warnings names a problem with the campaign's template, such as a missing {{body}}.
         DESC
@@ -42,16 +42,11 @@ module Mcp
             raise Mcp::Tool::ArgumentError, "scheduled_for must be ISO8601"
           end
 
-          problem = send_problem(campaign)
-          raise Mcp::Tool::ArgumentError, "Not scheduled. #{problem}" if problem
-
-          # Recorded so the dispatcher knows a segment-less schedule was
-          # confirmed for everyone (see ScheduledCampaignDispatchJob).
-          campaign.update!(
-            status: "scheduled",
-            scheduled_for: parsed_time,
-            all_subscribers_confirmed: arguments["all_subscribers"] == true
-          )
+          begin
+            campaign.schedule!(at: parsed_time, all_subscribers: arguments["all_subscribers"] == true)
+          rescue ::Campaign::NotScheduled => e
+            raise Mcp::Tool::ArgumentError, "Not scheduled. #{send_problem(campaign, e.problems)}"
+          end
 
           {
             scheduled: true,

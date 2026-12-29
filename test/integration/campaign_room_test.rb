@@ -108,7 +108,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     c, moved, resent = Array.new(3) { campaign }
     [c, moved, resent].each { SendCampaignJob.perform_now(it.id) }
     # The form sends the time along, without its seconds.
-    patch account_campaign_url(c), params: {campaign: {subject: "Half", scheduled_for: c.reload.scheduled_for.strftime("%Y-%m-%dT%H:%M")}}
+    patch account_campaign_url(c), params: {campaign: {subject: "Half", scheduled_for: PersonTime.new(user: @user, team: @team).input_value(c.reload.scheduled_for)}}
     assert_equal ["draft", nil, Campaign::EDITED_WHILE_WAITING], c.reload.values_at(:status, :scheduled_for, :unscheduled_reason)
 
     moved.reload.update!(subject: "Tomorrow", scheduled_for: 1.day.from_now)
@@ -139,11 +139,12 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     c = campaign
     c.update!(status: "scheduled", scheduled_for: 1.day.from_now)
     get account_campaign_url(c)
-    assert_select "form[action='#{unschedule_account_campaign_path(c)}'] button", "Back to draft"
+    assert_select "form[action='#{unschedule_account_campaign_path(c)}'] button", "Unschedule"
     assert_select ".campaign-show-hero .badge", "Scheduled"
     assert_select ".campaign-show-hero__subhead", /Scheduled for/
+    date = c.reload.scheduled_for
     post unschedule_account_campaign_url(c)
-    assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
+    assert_equal ["draft", date], c.reload.values_at(:status, :scheduled_for)
     get account_campaign_url(c)
     assert_select "form[action='#{unschedule_account_campaign_path(c)}']", 0
 
@@ -160,6 +161,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     get account_campaign_url(c)
     assert_select "[data-note=starting]"
     assert_select ".campaign-show-hero .badge", "Starting"
+    assert_select "form[action='#{unschedule_account_campaign_path(c)}'] button", "Back to draft"
     assert_select "body", {text: /Scheduled for \w{3} \d/, count: 0}
     get account_team_campaigns_url(@team)
     assert_select "tr[data-id='#{c.id}'] .badge", "Starting"
