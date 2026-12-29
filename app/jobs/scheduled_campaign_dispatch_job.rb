@@ -60,7 +60,5 @@ class ScheduledCampaignDispatchJob < ApplicationJob
       campaign.unschedule!(UNCONFIRMED_REASON)
     end
     Rails.logger.warn("[ScheduledCampaignDispatchJob] Campaign #{campaign.id} had no segment and no all-subscribers confirmation; moved back to draft.")
-  rescue ActiveRecord::RecordInvalid => e
-    Rails.logger.error("[ScheduledCampaignDispatchJob] Couldn't move campaign #{campaign.id} back to draft: #{e.message}")
   end
 end

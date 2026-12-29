@@ -60,6 +60,13 @@ module StatusPillHelper
     content_tag(:span, display, class: "badge badge-#{color}")
   end
 
+  # A scheduled campaign whose time has come is starting, or waiting for the
+  # ones that are going out now.
+  def campaign_status_pill(campaign)
+    return status_pill(campaign.status) unless campaign.send_due?
+    status_pill(campaign.status, label: campaign.waiting_for_room? ? "Waiting" : "Starting")
+  end
+
   # Convenience: render a status pill for a SenderAddress using the humane
   # ses_status labels. Falls back to "Unknown" when the column is blank.
   def sender_address_status_pill(sender_address)

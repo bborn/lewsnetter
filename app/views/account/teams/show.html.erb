@@ -5,7 +5,7 @@
   subscribers_count = team.subscribers.subscribed.where(bounced_at: nil).count
   campaigns_count = team.campaigns.visible.count
   last_sent = team.campaigns.where.not(sent_at: nil).order(sent_at: :desc).first
-  next_scheduled = team.campaigns.where(status: "scheduled").order(:scheduled_for).first
+  next_scheduled = team.campaigns.scheduled.where(scheduled_for: Time.current..).order(:scheduled_for).first
   recent_campaigns = team.campaigns.visible.order(created_at: :desc).limit(5)
 %>
 <%= render 'account/shared/page' do |p| %>
@@ -94,7 +94,7 @@
                 <td class="px-6 py-4">
                   <%= link_to (c.display_subject.presence || "(untitled)"), [:account, c], class: "record-link text-zinc-900 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400 font-medium" %>
                 </td>
-                <td class="px-6 py-4"><%= status_pill(c.status) %></td>
+                <td class="px-6 py-4"><%= campaign_status_pill(c) %></td>
                 <td class="px-6 py-4 font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
                   <%= c.recipient_count ? number_with_delimiter(c.recipient_count) : "—" %>
                 </td>

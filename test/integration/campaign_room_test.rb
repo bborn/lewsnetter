@@ -38,6 +38,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     assert_equal "scheduled", c.reload.status
     get account_campaign_url(c)
     assert_select "[data-note=waiting-for-room]", /starts by itself/
+    assert_select ".campaign-show-hero .badge", "Waiting"
     assert_select "form[action='#{send_now_account_campaign_path(c)}']", 0
 
     busy.update_columns(status: "sent")
@@ -139,6 +140,8 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     c.update!(status: "scheduled", scheduled_for: 1.day.from_now)
     get account_campaign_url(c)
     assert_select "form[action='#{unschedule_account_campaign_path(c)}'] button", "Back to draft"
+    assert_select ".campaign-show-hero .badge", "Scheduled"
+    assert_select ".campaign-show-hero__subhead", /Scheduled for/
     post unschedule_account_campaign_url(c)
     assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
     get account_campaign_url(c)
@@ -156,6 +159,14 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     assert c.reload.send_due?
     get account_campaign_url(c)
     assert_select "[data-note=starting]"
+    assert_select ".campaign-show-hero .badge", "Starting"
+    assert_select "body", {text: /Scheduled for \w{3} \d/, count: 0}
+    get account_team_campaigns_url(@team)
+    assert_select "tr[data-id='#{c.id}'] .badge", "Starting"
+    assert_select "tr[data-id='#{c.id}']", {text: /Scheduled/, count: 0}
+    get account_team_url(@team)
+    assert_select "body", /Nothing scheduled/
+    assert_select "td .badge", "Starting"
     post unschedule_account_campaign_url(c)
     perform_enqueued_jobs(only: SendCampaignJob)
     assert_equal ["draft", nil, []], [c.reload.status, c.unscheduled_reason, @calls]

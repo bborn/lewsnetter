@@ -22,7 +22,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
     <span>Editing</span>
     <% if campaign.persisted? %>
       <span class="campaign-edit-header__id">· <%= campaign.to_param %></span>
-      <%= status_pill(campaign.status) %>
+      <%= campaign_status_pill(campaign) %>
     <% else %>
       <span class="campaign-edit-header__id">· New campaign</span>
     <% end %>

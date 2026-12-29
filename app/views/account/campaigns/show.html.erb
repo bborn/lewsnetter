@@ -13,7 +13,8 @@
     sent_label += " to #{pluralize(sent_count, "recipient")}" if sent_count.is_a?(Integer) && sent_count >= stats[:sent]
     sent_label += " on #{@campaign.sent_at.strftime("%b %-d, %-l:%M %p")}" if @campaign.sent_at
   end
-  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p")
+  # Once its time has come, the page says "Starting" or "Waiting its turn".
+  scheduled_label = @campaign.scheduled_for&.strftime("%b %-d, %-l:%M %p") unless @campaign.send_due?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
   send_disabled = !@campaign.sendable? || zero_recipients
   sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
@@ -40,7 +41,7 @@
         <div class="campaign-show-hero__eyebrow">
           <span>Campaign</span>
           <span class="campaign-show-hero__id">· <%= @campaign.to_param %></span>
-          <%= status_pill(@campaign.status) %>
+          <%= campaign_status_pill(@campaign) %>
         </div>
 
         <h2 id="campaign-subject" class="campaign-show-hero__title">
