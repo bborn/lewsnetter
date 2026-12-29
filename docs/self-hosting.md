@@ -183,15 +183,25 @@ These settings put your name and logo on the signed-in app, the sign-in pages, s
 | Setting | What it does | Default |
 |---|---|---|
 | `BRAND_NAME` | The name of the app | `LEWSNETTER_COMPANY` if set, else Lewsnetter |
-| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text |
+| `BRAND_LOGO` | Logo in the navbar, sign-in pages, emails and error pages | The name as text. Emails show the stock logo until a name or logo is set |
 | `BRAND_LOGO_DARK` | Logo for dark mode | `BRAND_LOGO` |
-| `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once `BRAND_NAME` is set |
+| `BRAND_ICON` | Browser tab icon. Use a square PNG or SVG | The Lewsnetter icon, or none once the app has another name |
 | `SUPPORT_EMAIL` | From address of system emails, and the address they tell people to write to | `system_mail.from` in your credentials |
-| `BRAND_SENDER_NAME` | Name beside that address | `BRAND_NAME`; no name if that isn't set |
-| `BRAND_MCP_NAME` | Name AI clients see | `BRAND_NAME` in lowercase with dashes, else `lewsnetter` |
+| `BRAND_SENDER_NAME` | Name beside that address | The name of the app; no name if that is still Lewsnetter |
+| `BRAND_MCP_NAME` | Name AI clients see | The name of the app in lowercase with dashes |
 | `BRAND_SESSION_COOKIE` | Name of the session cookie. Changing it signs everyone out once | `_lewsnetter_session` |
 | `BRAND_SOURCE_LINKS` | `false` hides links to the source code in the footer and on the Sync setup page | `true` |
 | `SOURCE_REPO_URL` | Where those links go | This repo |
+
+**If you already set `LEWSNETTER_COMPANY`**, it now names the whole app, not only the legal pages. With just that set:
+
+- the name shows on signed-in and sign-in pages, emails, error pages and the API docs, and signed-in pages get a row at the top with it
+- system emails are sent from that name, not only the bare address
+- emails show the name as text instead of the stock logo
+- the browser tab shows no icon until you set `BRAND_ICON`
+- AI clients see the name over MCP
+
+Set `BRAND_NAME` to use a different name in the app. A `LEWSNETTER_COMPANY` over 60 characters, or with any of `< > { } " \`, still works on the legal pages, but the app keeps the name Lewsnetter.
 
 A logo or icon is either an `https://` URL or an image file (SVG, PNG, JPG, GIF, WebP or ICO) you mount into the container's `public/` folder. To mount files, put them on the server and add the folder to `volumes` in `config/deploy.yml`:
 
@@ -206,7 +216,7 @@ env:
     BRAND_ICON: "/brand/icon.png"
 ```
 
-The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead.
+The container runs as user 1000, so the files must be readable by everyone (`chmod 644`). The app refuses to start if a setting can't work, for example when the logo file is missing, and the error says which one. Use a PNG or JPG logo if you want it in emails: Gmail and Outlook don't show SVG, so emails use your name instead. They also do that if the logo file goes missing later.
 
 Not covered yet: colours, billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 

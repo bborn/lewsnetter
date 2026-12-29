@@ -105,6 +105,18 @@ class BrandTest < ActionDispatch::IntegrationTest
     ENV["BILLING_EXEMPT_EMAILS"] = original if original
   end
 
+  test "API docs stay readable whatever punctuation the name has" do
+    ["Acme: Post", "- Acme", "*Acme", "@Acme", "&Acme", "!Acme", "%Acme", "Acme #1 Post", "Tom's & Co", "'Acme'", "Acme:", "? Acme", "[Acme]", "Café 日本 📮"].each do |name|
+      use_brand("BRAND_NAME" => name)
+      get "/api/v1/openapi.yaml"
+      assert_equal "#{name} API", YAML.safe_load(response.body, aliases: true).dig("info", "title")
+    end
+
+    use_brand({})
+    get "/api/v1/openapi.yaml"
+    assert_includes response.body, "\n  title: Lewsnetter API\n"
+  end
+
   test "operator dashboard" do
     original = ENV["DEVELOPER_EMAILS"]
     ENV["DEVELOPER_EMAILS"] = @user.email
@@ -213,6 +225,18 @@ class BrandTest < ActionDispatch::IntegrationTest
     attachment = mail.attachments.sole
     assert_equal File.binread(Rails.public_path.join("icon.png")), attachment.body.decoded
     assert_includes html(mail), "cid:#{attachment.cid}"
+  end
+
+  test "emails show the name as text when the logo can't be shown" do
+    use_brand("BRAND_LOGO" => "/icon.svg")
+    assert_masthead_text "Lewsnetter", UserMailer.welcome(@user)
+
+    Dir.mktmpdir("brand-test", Rails.public_path) do |dir|
+      FileUtils.cp(Rails.public_path.join("icon.png"), "#{dir}/logo.png")
+      use_brand("BRAND_NAME" => "Acme Post", "BRAND_LOGO" => "/#{File.basename(dir)}/logo.png")
+      FileUtils.rm("#{dir}/logo.png")
+      assert_masthead_text "Acme Post", UserMailer.welcome(@user)
+    end
   end
 
   test "SES test email" do
@@ -337,6 +361,13 @@ class BrandTest < ActionDispatch::IntegrationTest
 
   def error_page(status)
     Rails.application.config.exceptions_app.call("PATH_INFO" => "/#{status}", "REQUEST_METHOD" => "GET", "HTTP_ACCEPT" => "text/html")
+  end
+
+  def assert_masthead_text(name, mail)
+    masthead = Nokogiri::HTML(html(mail)).at_css(".email-masthead_name")
+    assert_equal name, masthead.text.strip
+    assert_empty masthead.css("img")
+    assert_empty mail.attachments
   end
 
   def html(mail)

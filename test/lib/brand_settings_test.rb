@@ -63,6 +63,27 @@ class BrandSettingsTest < ActiveSupport::TestCase
     assert_equal "Acme Post", Brand.name
   end
 
+  test "LEWSNETTER_COMPANY never stops the boot, and is passed over when it can't be a name" do
+    ['Acme "Labs" LLC', "Acme #{"and Sons " * 10}", "%{team_name}", "<Acme>", "Acme\nPost"].each do |company|
+      set "LEWSNETTER_COMPANY" => company
+      Brand.validate!
+      assert_equal "Lewsnetter", Brand.name, company
+      refute Brand.custom_name?
+      assert_nil Brand.sender_name
+    end
+  end
+
+  test "names outside ASCII work without a UTF-8 locale" do
+    set "LEWSNETTER_COMPANY" => "Café".dup.force_encoding("US-ASCII")
+    Brand.validate!
+    assert_equal "Café", Brand.name
+  end
+
+  test "a support address that can't take a sender name is used as it is" do
+    set "LEWSNETTER_COMPANY" => "Acme", "SUPPORT_EMAIL" => "Acme (Help <help@acme.example>"
+    assert_equal "Acme (Help <help@acme.example>", Brand.email_from
+  end
+
   test "a mounted file's address changes with the file, and emails get its path" do
     set "BRAND_LOGO" => "/icon.png"
     Brand.validate!
@@ -91,7 +112,7 @@ class BrandSettingsTest < ActiveSupport::TestCase
   test "refuses other settings that can't work" do
     {
       "BRAND_NAME" => "<b>Acme</b>", "BRAND_SENDER_NAME" => "Acme\r\nBcc: x@example.com",
-      "LEWSNETTER_COMPANY" => "%{team_name}", "BRAND_MCP_NAME" => "acme post",
+      "BRAND_MCP_NAME" => "acme post",
       "BRAND_SESSION_COOKIE" => "acme;session", "BRAND_SOURCE_LINKS" => "no",
       "BRAND_LOGO_DARK" => "/icon.png"
     }.each do |key, value|

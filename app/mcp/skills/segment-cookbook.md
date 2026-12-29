@@ -73,7 +73,7 @@ Referencing `companies.*` auto-joins. The team's primary use case for this: segm
 subscribers.subscribed = 1 AND subscribers.id NOT IN (SELECT subscriber_id FROM events WHERE name = 'campaign_sent' AND occurred_at >= datetime('now', '-7 days'))
 ```
 
-Useful for "give people a break between sends." Requires events to be tracking `campaign_sent` (<%= Brand.name %> doesn't auto-track this; the IK push pipeline would need to.)
+Useful for "give people a break between sends." Requires events to be tracking `campaign_sent` (<%= Brand.name %> doesn't auto-track this; whatever sends events from your app would need to.)
 
 ## Anti-patterns (these will fail)
 

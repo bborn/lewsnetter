@@ -32,9 +32,10 @@ module Brand
 
   class << self
     # LEWSNETTER_COMPANY already named the brand on the legal pages, so it
-    # counts here too when BRAND_NAME isn't set.
+    # counts here too when BRAND_NAME isn't set. It never had any limits, so a
+    # value that can't be the app's name is passed over, not refused.
     def name
-      setting("BRAND_NAME") || setting("LEWSNETTER_COMPANY") || DEFAULT_NAME
+      setting("BRAND_NAME") || setting("LEWSNETTER_COMPANY")&.then { |company| company[NAME_FORMAT] } || DEFAULT_NAME
     end
 
     def custom_name?
@@ -84,6 +85,8 @@ module Brand
       return support_email unless sender_name
 
       Mail::Address.new(support_email).tap { |from| from.display_name = sender_name }.format
+    rescue Mail::Field::ParseError
+      support_email
     end
 
     def mcp_server_name
@@ -106,10 +109,11 @@ module Brand
     end
 
     # Called at boot, so a typo stops a deploy with a clear message instead of
-    # putting a broken logo on every page.
+    # putting a broken logo on every page. Only checks the BRAND_ settings:
+    # installs already run with whatever the older ones hold.
     def validate!
       errors = image_errors
-      %w[BRAND_NAME LEWSNETTER_COMPANY BRAND_SENDER_NAME].each do |key|
+      %w[BRAND_NAME BRAND_SENDER_NAME].each do |key|
         next if setting(key).nil? || setting(key).match?(NAME_FORMAT)
         errors << "#{key} must be at most 60 characters, without < > { } \" or \\"
       end
@@ -125,8 +129,10 @@ module Brand
 
     private
 
+    # Without a UTF-8 locale, Ruby reads the environment as ASCII and "Café"
+    # can't be matched.
     def setting(key)
-      ENV[key].to_s.strip.presence
+      ENV[key].to_s.dup.force_encoding(Encoding::UTF_8).scrub("").strip.presence
     end
 
     # Files in public/ are cached for a year, so a mounted file's address
