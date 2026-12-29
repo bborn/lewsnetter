@@ -45,6 +45,48 @@ class ImportSubscribersJobTest < ActiveJob::TestCase
     assert_operator worker[:threads], :>, ImportSubscribersJob.concurrency_limit + ReadBrandJob.concurrency_limit
   end
 
+  test "an import that a deploy stops carries on where it was, with the right counts" do
+    rows = (1..6).map { |n| "p#{n}@example.com,Person #{n},#{n.even? ? "odd" : "subscribed"}" }
+    rows[1] = ",Nobody,odd"
+    import = import_csv(["email,name,status", *rows].join("\n"))
+    whole = import_csv(["email,name,status", *rows].join("\n"), team: create(:team))
+    ImportSubscribersJob.perform_now(whole.id)
+
+    # The app is stopping from the third row on, and the worker goes in the fifth.
+    seen = 0
+    job = ImportSubscribersJob.new(import.id)
+    original = job.method(:upsert_row)
+    job.define_singleton_method(:upsert_row) { |*arguments| ((seen += 1) == 5) ? raise(SystemExit) : original.call(*arguments) }
+    queue_adapter.stopping = -> { seen >= 3 }
+    assert_raises(SystemExit) { job.perform_now }
+    assert_equal ["processing", 4], import.reload.slice(:status, :processed).values
+    started_at = import.started_at
+
+    queue_adapter.stopping = nil
+    travel 1.minute
+    ImportSubscribersJob.deserialize(job.serialize).perform_now
+    counts = %w[status processed total_rows created_count updated_count error_count not_subscribed_count errors_log unknown_statuses]
+    assert_equal whole.reload.slice(counts), import.reload.slice(counts)
+    assert_equal [5, 1, started_at], [import.created_count, import.error_count, import.started_at]
+  end
+
+  test "an import whose worker was killed says so, and a running or finished one is left alone" do
+    queue = ActiveJob::QueueAdapters::SolidQueueAdapter.new
+    killed, finished, running = Array.new(3) { import_csv("email\njane@example.com\n") }
+    [killed, finished].each do |import|
+      ImportSubscribersJob.new(import.id).tap { |job| queue.enqueue(job) }
+      SolidQueue::Job.last.failed_with(SolidQueue::Processes::ProcessPrunedError.new(1.hour.ago))
+    end
+    killed.update_columns(status: "processing", processed: 4200)
+    finished.update_columns(status: "completed")
+    running.update_columns(status: "processing")
+
+    2.times { InterruptedImportsJob.perform_now }
+    assert_equal %w[failed completed processing], [killed, finished, running].map { it.reload.status }
+    assert_includes killed.notes, "after 4200 rows. Import the same file again"
+    assert killed.finished_at
+  end
+
   test "upsert by external_id updates existing subscriber" do
     @team.subscribers.create!(external_id: "ext-001", email: "old@example.com", name: "Old Name")
 

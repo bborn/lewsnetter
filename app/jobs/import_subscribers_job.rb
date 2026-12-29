@@ -3,7 +3,9 @@
 # when present, otherwise by email. Per-row validation errors are captured
 # in the import's errors_log rather than aborting the run. Progress is
 # flushed to the import record every PROGRESS_INTERVAL rows so the UI can
-# show live counts.
+# show live counts, and after every row once the app is stopping: Solid Queue
+# then runs this job again, and it carries on from there. An import whose worker
+# was killed doesn't run again (InterruptedImportsJob).
 #
 # Subscribers::ImportFormat knows the columns and statuses, of our own files
 # and of other tools' exports. Any other column is folded into the
@@ -39,17 +41,20 @@ class ImportSubscribersJob < ApplicationJob
       return
     end
 
-    import.update_columns(status: "processing", started_at: Time.current,
-      processed: 0, created_count: 0, updated_count: 0, error_count: 0,
-      not_subscribed_count: 0, errors_log: [], unknown_statuses: {})
+    unless import.processing?
+      import.update_columns(status: "processing", started_at: Time.current,
+        processed: 0, created_count: 0, updated_count: 0, error_count: 0,
+        not_subscribed_count: 0, errors_log: [], unknown_statuses: {})
+    end
 
-    created = 0
-    updated = 0
-    errors = 0
+    already_done = import.processed
     processed = 0
-    not_subscribed = 0
-    errors_log = []
-    unknown_statuses = Hash.new(0)
+    created = import.created_count
+    updated = import.updated_count
+    errors = import.error_count
+    not_subscribed = import.not_subscribed_count
+    errors_log = import.errors_log
+    unknown_statuses = Hash.new(0).merge(import.unknown_statuses)
     problem = nil
 
     import.csv.open do |tempfile|
@@ -60,6 +65,8 @@ class ImportSubscribersJob < ApplicationJob
       format.each_chunk(tempfile.path, CHUNK_SIZE) do |chunk|
         chunk.each do |row|
           processed += 1
+          next if processed <= already_done
+
           result = upsert_row(import.team, row, format)
           not_subscribed += 1 if result[:not_subscribed]
           result[:unknown].to_a.each do |value|
@@ -77,14 +84,15 @@ class ImportSubscribersJob < ApplicationJob
             end
           end
 
-          if (processed % PROGRESS_INTERVAL).zero?
+          if (processed % PROGRESS_INTERVAL).zero? || queue_adapter.stopping?
             import.update_columns(
               processed: processed,
               created_count: created,
               updated_count: updated,
               error_count: errors,
               not_subscribed_count: not_subscribed,
-              errors_log: errors_log
+              errors_log: errors_log,
+              unknown_statuses: unknown_statuses
             )
           end
         end
