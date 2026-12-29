@@ -23,9 +23,10 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
 
   # GET /account/campaigns/:id/editor/email (JSON)
   #
-  # The email and the brand as saved, for an editor told that an agent changed them.
+  # The email and the brand as saved, for an editor told that an agent changed
+  # them. `since` is the version it has.
   def email
-    render json: {email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team))}
+    render json: {**changed_since(params[:since]), email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team))}
   end
 
   # GET /account/campaigns/:id/editor/chat (JSON)
@@ -68,7 +69,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     when :saved
       render json: {revision: EmailBlocks::Autosave.revision(@campaign)}
     when :conflict
-      render json: {email: EmailBlocks::EditorPage.email(@campaign), by: last_editor, agent: last_editor_id.blank?, editable: @campaign.content_editable?}, status: :conflict
+      render json: {email: EmailBlocks::EditorPage.email(@campaign), **changed_since(params[:revision]), editable: @campaign.content_editable?}, status: :conflict
     else
       render json: {errors: result.messages, locked: !@campaign.content_editable?}, status: :unprocessable_entity
     end
@@ -102,12 +103,13 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.running?}
   end
 
-  # Blank when an agent saved it last (Mcp::Tools::Emails::Edit).
-  def last_editor_id = @campaign.versions.last&.whodunnit
-
-  def last_editor
-    id = last_editor_id
-    return if id.blank?
-    (id.to_s == current_user.id.to_s) ? "you" : User.find_by(id: id)&.name
+  # Who changed the email since the version an editor has. `agent` only when
+  # nobody but agents did: a person's work is never replaced without asking.
+  def changed_since(revision)
+    ids = EmailBlocks::Autosave.changed_by(@campaign, since: revision.to_s)
+    people = (ids || @campaign.versions.reorder(id: :desc).limit(1).pluck(:whodunnit)).compact_blank.map(&:to_s)
+    # A colleague is named before the same person in another tab.
+    id = people.find { |person| person != current_user.id.to_s } || people.first
+    {agent: ids.present? && people.empty?, by: (id == current_user.id.to_s) ? "you" : User.find_by(id: id)&.name}
   end
 end

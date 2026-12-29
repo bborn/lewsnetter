@@ -297,15 +297,48 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_difference("Chat.count", -3) { @campaign.destroy! }
   end
 
-  test "a save that meets an agent's edit says an agent made it" do
-    @campaign.update!(subject: "By an agent")
-    save(subject: "Mine", revision: "old")
-    assert_response :conflict
-    assert_equal [true, nil], response.parsed_body.values_at("agent", "by")
+  test "a save that meets newer versions says who made them, and an agent only when no person did" do
+    ruth = FactoryBot.create(:user, first_name: "Ruth", last_name: "Okafor")
+    mine = EmailBlocks::Autosave.revision(@campaign)
+    since = lambda do |revision|
+      save(subject: "Mine", revision: revision)
+      assert_response :conflict
+      answer = response.parsed_body.values_at("agent", "by")
+      get editor_email_account_campaign_url(@campaign, since: revision)
+      assert_equal answer, response.parsed_body.values_at("agent", "by")
+      answer
+    end
+
+    @campaign.update!(body_blocks: blocks("By an agent"))
+    assert_equal [true, nil], since.call(mine)
+
+    ruths = EmailBlocks::Autosave.revision(@campaign.reload)
+    PaperTrail.request(whodunnit: ruth.id) { @campaign.update!(body_blocks: blocks("By Ruth"), preheader: "Ruth's") }
+    assert_equal [false, "Ruth Okafor"], since.call(mine)
+
+    agents = EmailBlocks::Autosave.revision(@campaign.reload)
+    @campaign.update!(body_blocks: blocks("By an agent again"))
+    assert_equal [false, "Ruth Okafor"], since.call(mine), "an agent's save after hers doesn't hide it"
+    assert_equal [false, "Ruth Okafor"], since.call(ruths)
+    assert_equal [true, nil], since.call(agents)
 
     save(subject: "By me")
-    save(subject: "Mine", revision: "old")
-    assert_equal [false, "you"], response.parsed_body.values_at("agent", "by")
+    assert_equal [false, "Ruth Okafor"], since.call(mine), "a colleague is named before me"
+    assert_equal [false, "you"], since.call(agents)
+  end
+
+  test "changes that can't be traced count as a person's" do
+    @campaign.update!(subject: "By an agent")
+    save(subject: "Mine", revision: "unknown")
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
+
+    mine = EmailBlocks::Autosave.revision(@campaign.reload)
+    @campaign.update!(subject: "By an agent, on a date", scheduled_for: 1.day.from_now)
+    save(subject: "Mine", revision: mine)
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
+
+    get editor_email_account_campaign_url(@campaign)
+    assert_equal [false, nil], response.parsed_body.values_at("agent", "by")
   end
 
   private

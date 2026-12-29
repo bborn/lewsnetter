@@ -113,6 +113,51 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_no_selector "dialog[open]"
   end
 
+  # The connection comes back before the page has saved: `change` runs while
+  # saving is held, then the page looks for what it missed.
+  def reconnect_after
+    js("(E.autosave.later = () => {}, E.newer = () => {}, true)")
+    yield
+    js("(delete E.autosave.later, delete E.newer, E.agent.missed(), true)")
+  end
+
+  def ruth_writes(id, text)
+    ruth = FactoryBot.create(:user, first_name: "Ruth", last_name: "Okafor")
+    doc = @campaign.reload.body_blocks.deep_dup
+    doc["blocks"].find { |b| b["id"] == id }["props"]["text"] = text
+    PaperTrail.request(whodunnit: ruth.id) { @campaign.update!(body_blocks: doc) }
+  end
+
+  test "after a lost connection, a colleague's change to the same block is asked about, even with an agent's on top" do
+    open_editor
+    reconnect_after do
+      js("E.edit([{op: 'update', id: arguments[0], props: {text: 'Mine'}}])", @heading)
+      ruth_writes(@heading, "Ruth's heading")
+      outside_agent("Rewrote the text", write(@text, "<p>From the agent</p>"))
+    end
+
+    assert_text "Ruth Okafor changed this email"
+    assert_equal "Mine", shown(@heading)
+    assert_equal "Ruth's heading", @campaign.reload.body_blocks["blocks"].find { |b| b["id"] == @heading }["props"]["text"]
+    click_on "Load the newer version"
+    wait_until { shown(@heading) == "Ruth's heading" }
+    assert_equal ["Ruth's heading", "<p>From the agent</p>"], [saved(@heading), saved(@text)]
+    assert_empty errors_in_page
+  end
+
+  test "after a lost connection, a colleague's change to another block comes in under their name" do
+    open_editor
+    reconnect_after do
+      js("E.edit([{op: 'update', id: arguments[0], props: {text: 'Mine'}}])", @heading)
+      ruth_writes(@text, "<p>From Ruth</p>")
+    end
+
+    assert_text "Ruth Okafor changed this email somewhere else. The changes are in."
+    wait_until { shown(@text) == "<p>From Ruth</p>" }
+    assert_equal ["Mine", "<p>From Ruth</p>"], [saved(@heading), saved(@text)]
+    assert_no_selector "dialog[open]"
+  end
+
   test "a brand change asks first, and the email shows it after a yes" do
     stub_replies tool_call(:brand_update, colors: {"primary" => "#112233"}), "Your brand is blue."
     open_editor

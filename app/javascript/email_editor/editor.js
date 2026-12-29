@@ -139,15 +139,20 @@ export class Editor {
     this.autosave.adopt(email, !same(saveable(this.doc), saveable(to)))
     return true
   }
-  // An agent saved a new version.
+  // There is a newer version: an agent said so, or the connection was gone for a
+  // while. A person may have changed it too since the version on this page. Then
+  // it isn't undone as the agent's turn, and where both changed the same thing
+  // this asks, like a save does.
   newer({revision, label, turn}) {
     return this.autosave.alone(async () => {
       if (revision === this.autosave.revision) return
       const reply = await this.saved(); if (!reply || reply.email.revision === this.autosave.revision) return
-      if (this.takeIn({email: reply.email, agent: true}, {label, run: turn})) this.autosave.say(this.autosave.dirty ? "saving" : "saved")
+      const {email, agent, by} = reply
+      if (this.takeIn({email, agent, by}, agent ? {label, run: turn} : {})) return this.autosave.say(this.autosave.dirty ? "saving" : "saved")
+      this.autosave.dirty = true; this.autosave.say("conflict", {email, by})
     })
   }
-  saved() { return fetch(this.urls.email, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
+  saved() { return fetch(`${this.urls.email}?since=${this.autosave.revision}`, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
   async refreshBrand() {
     const reply = await this.saved(); if (!reply) return
     this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
