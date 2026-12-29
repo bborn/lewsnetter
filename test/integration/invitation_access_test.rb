@@ -63,4 +63,29 @@ class InvitationAccessTest < ActionDispatch::IntegrationTest
     assert invitee.reload.memberships.exists?(team_id: @team.id)
     assert_not Invitation.exists?(@invitation.id)
   end
+
+  test "someone signed in with another address is told which address the invitation is for and gets no accept form" do
+    sign_in @outsider
+    get account_invitation_path(@invitation.uuid)
+
+    assert_response :success
+    assert_includes response.body, "future-admin@example.com"
+    assert_includes response.body, destroy_user_session_path
+    assert_not_includes response.body, accept_account_invitation_path(@invitation.uuid)
+  end
+
+  test "the person the invitation is for sees the accept button" do
+    sign_in create(:onboarded_user, email: "future-admin@example.com")
+    get account_invitation_path(@invitation.uuid)
+
+    assert_response :success
+    assert_includes response.body, accept_account_invitation_path(@invitation.uuid)
+  end
+
+  test "a signed-out visitor is still sent to sign in rather than shown the page" do
+    get account_invitation_path(@invitation.uuid)
+
+    assert_response :redirect
+    assert_not_includes response.body, accept_account_invitation_path(@invitation.uuid)
+  end
 end

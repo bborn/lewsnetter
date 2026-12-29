@@ -1,0 +1,6 @@
+en:
+  account:
+    invitations:
+      show:
+        wrong_account: "This invitation was sent to %{invitation_email}, and you're signed in as %{user_email}."
+        sign_in_as_invited: "Sign out, then sign in with %{invitation_email} (or create an account with that address) and open the link in your email again."
