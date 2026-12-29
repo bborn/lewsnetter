@@ -69,6 +69,11 @@ Up to 10, in the owner's order, in `signup_forms.extra_fields`. The rules are in
 | `choose_several` | A list | Only the form's choices, at least one if it's required |
 | `checkbox` | true or false | Must be ticked if it's required |
 
+Whoever fills in the form chooses the answers. Don't give a question a key that
+decides who gets what, like `plan` or `vip`: a visitor could put themselves in
+that segment. An answer only fills an attribute that is empty, and never
+replaces what the team knows.
+
 The first name can be required too. The server checks all of this. A page or a
 pasted form that doesn't send a question at all leaves the attribute alone.
 

@@ -41,6 +41,7 @@ class Signup < ApplicationRecord
   JOB_LOST_AFTER = 10.minutes
 
   MAX_TEXT = 100
+  MOST_READ = 5000
   # Can't start with =, + or -: a spreadsheet would read it as a formula.
   EMAIL = /\A(?![=+-])[a-z0-9.!\#$%&'*+\/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]\z/
   # Anything a mail app could turn into a link. What a stranger types here can
@@ -67,13 +68,15 @@ class Signup < ApplicationRecord
   validate :answers_must_fit, on: :typed
 
   class << self
-    # Spaces and characters nobody can see are taken out, not refused.
-    def tidy(text) = text.is_a?(String) ? text.scrub("").gsub(UNSEEN, " ").squish : ""
+    # Spaces and characters nobody can see are taken out, not refused. What is
+    # past MOST_READ isn't looked at: a huge text must cost no work, and what is
+    # left is still too long for any answer.
+    def tidy(text) = text.is_a?(String) ? text.first(MOST_READ).scrub("").gsub(UNSEEN, " ").squish : ""
 
     # The same, but a longer text keeps its lines.
     def tidy_lines(text)
       return "" unless text.is_a?(String)
-      text.scrub("").split(/\r?\n|\r/).map { tidy(it) }.join("\n").gsub(/\n{3,}/, "\n\n").strip
+      text.first(MOST_READ).scrub("").split(/\r?\n|\r/).map { tidy(it) }.join("\n").gsub(/\n{3,}/, "\n\n").strip
     end
 
     def text_mistake(text, max_length)

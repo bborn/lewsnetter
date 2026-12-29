@@ -305,6 +305,15 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     assert_equal 0, Signup.count
   end
 
+  test "a huge post costs little" do
+    @form.update!(extra_fields: QUESTIONS)
+    sign_up "new@list.example", first_name: "a" * 200_000, fields: ANSWERS.merge(story: "b\n" * 100_000, topics: Array.new(1000) { "x" * 200 })
+    assert_response :unprocessable_content
+    assert_operator response.body.size, :<, 40_000
+    assert_equal ["", "Signup"], [Signup.tidy(nil), Signup.tidy("Signup")]
+    assert_equal Signup::MOST_READ, Signup.tidy("a" * 9999).size
+  end
+
   test "a mistake keeps every answer on the page" do
     @form.update!(extra_fields: QUESTIONS)
     sign_up "new@list.example", first_name: "www.x", fields: ANSWERS.merge(colour: "c")

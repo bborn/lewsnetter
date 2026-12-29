@@ -87,6 +87,7 @@
             <%# NEW becomes a number of its own. %>
             <template data-signup-form-target="questionTemplate"><%= render "account/signup_forms/question", input: input, question: SignupForm::Question.new({}), id: "NEW" %></template>
             <button type="button" data-signup-form-target="addQuestion" data-action="signup-form#addQuestion" class="button-light button-smaller -ml-2">+ Add a question</button>
+            <p class="<%= help %>">Each answer is saved on the subscriber. Visitors choose what they answer, so don't use it to decide who gets a discount or access.</p>
           </fieldset>
           <div><%= f.label :button_label, "Button", class: lbl %><%= f.text_field :button_label, maxlength: 40, class: input %></div>
           <div>

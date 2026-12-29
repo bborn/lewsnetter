@@ -19,7 +19,8 @@ module Mcp
         extra_fields: {
           type: "array", maxItems: ::SignupForm::MAX_QUESTIONS,
           description: "More questions, in this order. Each answer is saved as the custom attribute `key`: choose_several as a list, " \
-            "checkbox as true or false, the others as text. Sending this replaces all the questions, so start from what signup_forms_get says.",
+            "checkbox as true or false, the others as text. Sending this replaces all the questions, so start from what signup_forms_get says. " \
+            "Visitors choose the answers, so never use a key that decides who gets what, like plan or vip.",
           items: {
             type: "object", additionalProperties: false, required: %w[key label],
             properties: {
