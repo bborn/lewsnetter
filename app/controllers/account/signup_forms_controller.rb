@@ -10,15 +10,9 @@ class Account::SignupFormsController < Account::ApplicationController
 
   # GET /account/teams/:team_id/signup_forms
   def index
-    @signup_forms = @team.signup_forms.order(updated_at: :desc, id: :desc).to_a
-    signups = Signup.where(signup_form: @signup_forms).group(:signup_form_id)
-    @last_signups = signups.maximum(:created_at)
-    # People, not tries. Those who are blocked never got onto the list.
-    @on_the_list = signups.where(state: %w[confirmed added]).distinct.count(:email)
-    @waiting = signups.where(state: %w[received waiting]).where(<<~SQL.squish).distinct.count(:email)
-      NOT EXISTS (SELECT 1 FROM signups AS done WHERE done.team_id = signups.team_id AND done.email = signups.email
-        AND done.signup_form_id = signups.signup_form_id AND done.state IN ('confirmed', 'added'))
-    SQL
+    @signup_forms = @team.signup_forms.includes(:sequence).order(updated_at: :desc, id: :desc).to_a
+    @last_signups = Signup.where(signup_form: @signup_forms).group(:signup_form_id).maximum(:created_at)
+    @numbers = Signups::Numbers.new(@signup_forms)
   end
 
   # GET /account/teams/:team_id/signup_forms/new

@@ -28,6 +28,14 @@ class Signups::PagesController < Signups::BaseController
   def show
     return redirect_to(@form.url, allow_other_host: true) if belongs_on_own_host?
     @signup = @form.signups.new
+    count_view
+  end
+
+  # The picture in pasted code, which counts how often the form is seen there.
+  # The same answer whether it counted or not.
+  def seen
+    count_view if @form.open?
+    send_data Tracking::OpensController::TRANSPARENT_GIF, type: "image/gif", disposition: "inline"
   end
 
   def create
@@ -81,6 +89,13 @@ class Signups::PagesController < Signups::BaseController
   end
 
   private
+
+  # Browsers also load pages nobody has asked for yet.
+  def count_view
+    return if request.head? || "#{request.headers["Sec-Purpose"]} #{request.headers["Purpose"]}".include?("prefetch")
+
+    SignupFormDay.saw(@form, visitor: client_ip_bucket, user_agent: request.user_agent.to_s.scrub(""))
+  end
 
   # A draft was never on the web, so it doesn't exist for anybody else.
   def find_form

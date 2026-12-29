@@ -1,5 +1,10 @@
 <% content_for :page_title, "Sign-up forms" %>
-<% th = "px-4 sm:px-6 py-3 font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 font-normal whitespace-nowrap" %>
+<% th = "px-3 sm:px-6 py-3 font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 font-normal whitespace-nowrap" %>
+
+<% eyebrow = "font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400" %>
+<% td = "px-3 sm:px-6 py-3.5 align-top font-mono text-[13px] tabular-nums text-right text-zinc-900 dark:text-zinc-100" %>
+<% sub = "mt-1 font-mono text-[12px] text-zinc-500 dark:text-zinc-400" %>
+<% percent = ->(rate) { number_to_percentage(rate * 100, precision: (rate.positive? && rate < 0.1) ? 1 : 0) } %>
 
 <div class="max-w-[1120px] mx-auto px-4 sm:px-8 pt-14 pb-24">
   <header class="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -13,36 +18,62 @@
   <%= render "account/shared/notices" %>
 
   <% if @signup_forms.any? %>
+    <% total = @numbers.total %>
+    <% change = total.views - total.views_before %>
+    <dl class="mb-6 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-200 dark:bg-zinc-800">
+      <% [["Views · #{Signups::Numbers::DAYS} days", total.views, ("#{"+" if change.positive?}#{number_with_delimiter(change)} on the #{Signups::Numbers::DAYS} before" if total.views_before.positive?)],
+          ["Sign-ups", total.signups, ("#{percent.(total.signup_rate)} of views" if total.signup_rate)],
+          ["Confirmed", total.confirmed, ("#{percent.(total.confirmed_rate)} of sign-ups" if total.confirmed_rate)],
+          ["Not confirmed yet", total.not_confirmed, "removed after 30 days"]].each do |name, number, note| %>
+        <div class="bg-white dark:bg-zinc-900 px-4 sm:px-6 py-5">
+          <dt class="<%= eyebrow %>"><%= name %></dt>
+          <dd class="mt-2 font-mono text-[28px] leading-tight tabular-nums text-zinc-900 dark:text-zinc-50"><%= number_with_delimiter(number) %></dd>
+          <dd class="<%= sub %>"><%= note %></dd>
+        </div>
+      <% end %>
+    </dl>
     <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-x-auto bg-white dark:bg-zinc-900">
       <table class="w-full text-left">
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
             <th class="<%= th %>">Form</th>
-            <th class="<%= th %>">Status</th>
+            <th class="<%= th %> hidden sm:table-cell">Status</th>
+            <th class="<%= th %> text-right hidden sm:table-cell">Views</th>
             <th class="<%= th %> text-right">Sign-ups</th>
-            <th class="<%= th %> text-right hidden sm:table-cell">Last sign-up</th>
+            <th class="<%= th %> text-right">Confirmed</th>
+            <% if @team.sequences_enabled? %><th class="<%= th %> hidden lg:table-cell">Sequence</th><% end %>
+            <th class="<%= th %> text-right hidden md:table-cell">Last sign-up</th>
           </tr>
         </thead>
         <tbody>
           <% @signup_forms.each do |form| %>
+            <% status = capture do %>
+              <%= status_pill(form.status) %>
+              <% if form.closed_reason %>
+                <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= {SignupForm::BOUNCES => "Too many bounces", SignupForm::COMPLAINTS => "Reported as spam", SignupForm::NO_LINK_HOST => "No link host"}[form.closed_reason] %></div>
+              <% end %>
+            <% end %>
             <tr class="border-b border-zinc-100 dark:border-zinc-800/70 last:border-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-950/40">
-              <td class="px-4 sm:px-6 py-3.5">
+              <td class="px-3 sm:px-6 py-3.5">
                 <%= link_to form.name, edit_account_signup_form_path(form), class: "text-[14px] font-medium text-zinc-900 dark:text-zinc-100 hover:text-orange-600 dark:hover:text-orange-400" %>
                 <div class="mt-0.5 font-mono text-[12px] text-zinc-500 dark:text-zinc-400 break-words">/f/<%= form.slug %></div>
+                <div class="mt-1.5 sm:hidden"><%= status %></div>
               </td>
-              <td class="px-4 sm:px-6 py-3.5 align-top">
-                <%= status_pill(form.status) %>
-                <% if form.closed_reason %>
-                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= {SignupForm::BOUNCES => "Too many bounces", SignupForm::COMPLAINTS => "Reported as spam", SignupForm::NO_LINK_HOST => "No link host"}[form.closed_reason] %></div>
-                <% end %>
+              <td class="px-3 sm:px-6 py-3.5 align-top hidden sm:table-cell">
+                <%= status %>
               </td>
-              <td class="px-4 sm:px-6 py-3.5 align-top font-mono text-[13px] tabular-nums text-right text-zinc-900 dark:text-zinc-100">
-                <%= number_with_delimiter(@on_the_list[form.id].to_i) %>
-                <% if (waiting = @waiting[form.id]) %>
-                  <div class="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400"><%= number_with_delimiter(waiting) %> not confirmed</div>
-                <% end %>
+              <% row = @numbers[form] %>
+              <td class="<%= td %> hidden sm:table-cell"><%= form.draft? ? "–" : number_with_delimiter(row.views) %></td>
+              <td class="<%= td %>">
+                <%= form.draft? ? "–" : number_with_delimiter(row.signups) %>
+                <% if row.signup_rate && !form.draft? %><div class="<%= sub %>"><%= percent.(row.signup_rate) %></div><% end %>
               </td>
-              <td class="px-4 sm:px-6 py-3.5 hidden sm:table-cell align-top font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+              <td class="<%= td %>">
+                <%= form.draft? ? "–" : number_with_delimiter(row.confirmed) %>
+                <% if row.confirmed_rate && !form.draft? %><div class="<%= sub %>"><%= percent.(row.confirmed_rate) %></div><% end %>
+              </td>
+              <% if @team.sequences_enabled? %><td class="px-3 sm:px-6 py-3.5 align-top hidden lg:table-cell text-[14px] text-zinc-700 dark:text-zinc-300"><%= form.welcome&.name || "None" %></td><% end %>
+              <td class="px-3 sm:px-6 py-3.5 hidden md:table-cell align-top font-mono text-[13px] tabular-nums text-right text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
                 <% if (at = @last_signups[form.id]) %>
                   <time datetime="<%= at.iso8601 %>"><%= time_ago_in_words(at) %> ago</time>
                 <% else %>
@@ -54,6 +85,7 @@
         </tbody>
       </table>
     </section>
+    <p class="mt-4 max-w-[760px] text-[13px] text-zinc-500 dark:text-zinc-400">Everything here is from the last <%= Signups::Numbers::DAYS %> days, except the last sign-up. Views count page loads on the form's page and on sites with its code, without cookies, so the same person can count twice. Sign-ups count each address once per form.</p>
   <% else %>
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center py-16 px-6">
       <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">No forms yet</h2>

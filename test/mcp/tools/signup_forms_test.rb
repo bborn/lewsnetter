@@ -7,7 +7,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
   include SignupForms
 
   Tools = Mcp::Tools::SignupForms
-  ALL = [Tools::List, Tools::Get, Tools::Create, Tools::Update, Tools::SendTest, Tools::Publish, Tools::Unpublish].freeze
+  ALL = [Tools::List, Tools::Get, Tools::Stats, Tools::Create, Tools::Update, Tools::SendTest, Tools::Publish, Tools::Unpublish].freeze
 
   setup { @ctx = Mcp::Tool::Context.new(user: @user, team: @team) }
 
@@ -49,7 +49,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
 
   test "no tool says who signed up or what they typed" do
     @form.signups.create!(team: @team, email: "waiting@list.example", first_name: "Zanzibarus", state: "waiting")
-    assert_no_match(/waiting@|Zanzibarus/, [run_tool(Tools::List), run_tool(Tools::Get, id: @form.id)].to_json)
+    assert_no_match(/waiting@|Zanzibarus/, [run_tool(Tools::List), run_tool(Tools::Get, id: @form.id), run_tool(Tools::Stats)].to_json)
   end
 
   test "the test email goes to the caller and its button leads nowhere" do
@@ -70,7 +70,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
       assert asks.call(Tools::Update, :id => 1, setting => "x"), setting
     end
     assert_not asks.call(Tools::Update, id: 1, headline: "x")
-    [Tools::List, Tools::Get, Tools::Create, Tools::SendTest].each { assert_not asks.call(it) }
+    [Tools::List, Tools::Get, Tools::Stats, Tools::Create, Tools::SendTest].each { assert_not asks.call(it) }
 
     summary = Tools::Update.new.approval_summary(arguments: {"id" => @form.id, "redirect_url" => "https://x.example", "sender_address_id" => @sender.id}, context: @ctx)
     assert_includes summary, "Sunday notes"
@@ -93,7 +93,7 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
     assert_raises(StandardError) { run_tool(Tools::Update, id: @form.id, sender_address_id: create(:sender_address, team: other.team).id) }
 
     names = -> { Chats::ToolAdapter.adapt_all(context: @ctx).map { |t| t.new.name }.grep(/signup_forms/) }
-    assert_equal 7, names.call.size
+    assert_equal ALL.size, names.call.size
     @team.update!(signup_forms_enabled: false)
     assert_empty names.call
     ALL.each { |tool| assert_raises(Mcp::Tool::NotAvailable, tool.name) { run_tool(tool, id: @form.id) } }
