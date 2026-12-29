@@ -306,7 +306,9 @@ Add it to `env.clear` in `config/deploy.yml`, next to `BASE_URL`, which it needs
 
 A team's links also keep opening on every link host it has had since you installed this version, so changing the host doesn't break emails already sent. Keep the old host in DNS and in the proxy for as long as you want them to work. Those hosts set no cookie and run no script, and an image or a tracked click opens only on a host of the team that sent it. A team can't take one of the app's own hosts as its link host.
 
-A link host belongs to the first team that saves it, also after the team is deleted. To give it to another team, delete its rows in the `link_hosts` table and have the new team save it; links the first team sent on that host then stop working.
+A link host belongs to one team. When a team types a new one, the Email Sending page shows a DNS record to add, `_link-host.<host>`. Once the app finds it, the team's links use the host; until then they stay as they were. The app asks the name servers that its own server uses. Hosts that teams had before this version count as shown. After a team is deleted, another team can have its host in the same way.
+
+Whoever runs the install can also set a team's link host in the admin area, without the record. The app never gives a team's host to another team that exists. Do that by hand, and only after you have looked at the domain's DNS: delete the host's rows in the `link_hosts` table and set it for the new team. Links that the first team sent on that host then stop working.
 
 ### Links for customers without a domain
 

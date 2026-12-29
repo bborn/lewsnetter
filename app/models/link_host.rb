@@ -24,19 +24,26 @@ class LinkHost < ApplicationRecord
   class << self
     # Puts a team's own host in the list. False when it is another team's. Two
     # teams can save one at the same moment: the unique index lets one through.
-    def remember(team_id, host)
+    # A deleted team's host goes to the team that has `proven` it is theirs. The
+    # old row stays as a duplicate, for the links in that team's emails.
+    def remember(team_id, host, proven: false)
       return true if exists?(team_id: team_id, host: host)
-      return false if taken?(team_id, host)
+      return false if taken?(team_id, host, proven: proven)
 
-      transaction(requires_new: true) { create!(team_id: team_id, host: host) }
+      transaction(requires_new: true) do
+        where(host: host, team_id: nil).update_all(duplicate: true) if proven
+        create!(team_id: team_id, host: host)
+      end
       true
     rescue ActiveRecord::RecordNotUnique
       exists?(team_id: team_id, host: host)
     end
 
-    # In the list, and not as this team's. A deleted team's host stays taken.
-    def taken?(team_id, host)
+    # In the list, and not as this team's. A deleted team's host stays taken
+    # until someone proves it is theirs.
+    def taken?(team_id, host, proven: false)
       teams = where(host: host).pluck(:team_id)
+      teams.compact! if proven
       !teams.empty? && teams.compact.exclude?(team_id)
     end
 
