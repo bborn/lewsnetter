@@ -143,13 +143,35 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     assert_empty subscription.generic_subscription.included_prices
   end
 
-  test "a completed checkout is reported when its price isn't in the catalog" do
-    subscription, session = first_checkout(price: "price_other")
+  test "a checkout is only linked when its price is in the catalog" do
+    %w[paid unpaid].each do |payment_status|
+      subscription, session = first_checkout(payment_status: payment_status, price: "price_other")
+      subscription.update_column(:updated_at, 1.hour.ago)
 
-    assert_unknown_price { complete_checkout(session) }
+      assert_changes(-> { subscription.reload.updated_at.to_i }) do
+        assert_unknown_price { complete_checkout(session) }
+      end
+      assert_nil subscription.reload.stripe_subscription_id
+      assert_nil subscription.team.stripe_customer_id
+      assert_status "initiated", subscription
 
+      next_session = checkout_session_for(subscription, id: "cs_next", subscription: "sub_next_#{subscription.id}")
+      stub_stripe(stripe_subscription(next_session.subscription))
+      complete_checkout(next_session)
+      assert_first_checkout_done subscription, next_session
+    end
+  end
+
+  test "a checkout stays linked when Stripe can't be reached" do
+    subscription, session = first_checkout
+    replace_singleton_method(Stripe::Subscription, :retrieve) { |_id| raise Stripe::APIConnectionError, "timed out" }
+
+    assert_job_raises(Stripe::APIConnectionError) { complete_checkout(session) }
+    assert_equal session.subscription, subscription.reload.stripe_subscription_id
     assert_status "initiated", subscription
-    assert_nil subscription.team.reload.stripe_customer_id
+
+    deliver_subscription(session.subscription, status: "active")
+    assert_status "active", subscription
   end
 
   test "a running subscription still winds down at a price outside the catalog" do

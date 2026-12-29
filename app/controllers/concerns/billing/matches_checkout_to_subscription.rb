@@ -12,7 +12,7 @@ module Billing::MatchesCheckoutToSubscription
     result = @subscription.refresh_from_checkout_session(retrieve_checkout_session)
 
     case result
-    when :not_matched
+    when :not_matched, :unknown_price
       redirect_to [:account, @team, :billing_subscriptions], alert: t("billing/stripe/subscriptions.notifications.checkout_not_matched")
     when :waiting
       redirect_to [:account, @team], notice: t("billing/stripe/subscriptions.notifications.checkout_waiting")

@@ -25,27 +25,46 @@ module Billing::SyncsCheckoutSession
     end
   end
 
-  # Links the Stripe subscription a finished checkout created. Returns false
-  # when the session isn't for this subscription.
-  def link_checkout_session(checkout_session)
-    return false unless checkout_session_matches?(checkout_session)
+  # Both methods below return what happened:
+  #   :not_matched    the session isn't for this subscription; nothing is saved
+  #   :unknown_price  its price isn't in the catalog; nothing is saved
+  #   :waiting        the payment isn't finished, so the webhooks will tell us
+  #   :updated        something was saved
+  #   :unchanged      everything was already up to date
 
-    update!(stripe_subscription_id: checkout_session.subscription)
-    true
-  end
-
-  # Copies a finished checkout onto this subscription without waiting for
-  # Stripe's subscription events. Returns what happened:
-  #   :not_matched  the session isn't for this subscription; nothing is saved
-  #   :waiting      the payment isn't finished, so the webhooks will tell us
-  #   :updated      something was saved
-  #   :unchanged    everything was already up to date
+  # For the return page: copies a finished checkout onto this subscription
+  # without waiting for Stripe's events.
   def refresh_from_checkout_session(checkout_session)
     return :not_matched unless checkout_session_matches?(checkout_session)
     return (generic_subscription.active? ? :unchanged : :waiting) if checkout_session.payment_status == "unpaid"
 
-    stripe_subscription = ::Stripe::Subscription.retrieve(checkout_session.subscription)
-    return :not_matched unless Billing::SyncsCheckoutSession.catalog_prices?(stripe_subscription.items.data.map { |item| item.price.id })
+    copy_from_stripe(checkout_session, ::Stripe::Subscription.retrieve(checkout_session.subscription))
+  end
+
+  # For the webhook: the same, and an unfinished payment is linked too, so its
+  # later events find this record.
+  def link_checkout_session(checkout_session)
+    return :not_matched unless checkout_session_matches?(checkout_session)
+
+    begin
+      stripe_subscription = ::Stripe::Subscription.retrieve(checkout_session.subscription)
+    rescue ::Stripe::StripeError
+      # The job isn't retried. Keep the link so later events can catch up.
+      update!(stripe_subscription_id: checkout_session.subscription)
+      raise
+    end
+
+    return copy_from_stripe(checkout_session, stripe_subscription) unless checkout_session.payment_status == "unpaid"
+    return :unknown_price unless catalog_subscription?(stripe_subscription)
+
+    update!(stripe_subscription_id: stripe_subscription.id)
+    :waiting
+  end
+
+  private
+
+  def copy_from_stripe(checkout_session, stripe_subscription)
+    return :unknown_price unless catalog_subscription?(stripe_subscription)
 
     status = Billing::SyncsCheckoutSession.status_for(stripe_subscription.status, stripe_subscription.cancel_at_period_end)
     self.stripe_subscription_id = stripe_subscription.id
@@ -63,7 +82,9 @@ module Billing::SyncsCheckoutSession
     :updated
   end
 
-  private
+  def catalog_subscription?(stripe_subscription)
+    Billing::SyncsCheckoutSession.catalog_prices?(stripe_subscription.items.data.map { |item| item.price.id })
+  end
 
   # Our checkout puts this record's id on the session, and reuses the team's
   # Stripe customer when it has one. One record follows one Stripe subscription.

@@ -39,12 +39,15 @@ module Billing::ProcessesStripeWebhook
     checkout_session = ::Stripe::Checkout::Session.construct_from(object)
     subscription = Billing::Stripe::Subscription.find_by(id: checkout_session.client_reference_id)
 
-    unless subscription&.link_checkout_session(checkout_session)
+    case subscription&.link_checkout_session(checkout_session)
+    when nil, :not_matched
       Rails.logger.warn("[stripe] checkout session #{checkout_session.id} doesn't match a subscription here")
-      return
+    when :unknown_price
+      # The gem's Stripe idempotency key is built from updated_at. A new one
+      # lets the customer open a new checkout.
+      subscription.touch
+      raise_unknown_price
     end
-
-    raise_unknown_price if subscription.refresh_from_checkout_session(checkout_session) == :not_matched
   end
 
   def catalog_prices?
