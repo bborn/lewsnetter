@@ -1,6 +1,29 @@
 {
   "ignored_warnings": [
     {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "aac6bce99963f0e53f65d729c683b5fc7d54f0ba120aafe0db7883ede9185e9c",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/account/ai_packs_controller.rb",
+      "line": 18,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(AI::Purchase.checkout(current_user.teams.find(params[:team_id]), :email => current_user.email, :back_to => account_team_ai_url(current_user.teams.find(params[:team_id])), :return_to => (lambda do\n account_team_ai_pack_url(current_user.teams.find(params[:team_id]), purchase.id)\n end)), :allow_other_host => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Account::AIPacksController",
+        "method": "create"
+      },
+      "user_input": "AI::Purchase.checkout(current_user.teams.find(params[:team_id]), :email => current_user.email, :back_to => account_team_ai_url(current_user.teams.find(params[:team_id])), :return_to => (lambda do\n account_team_ai_pack_url(current_user.teams.find(params[:team_id]), purchase.id)\n end))",
+      "confidence": "Weak",
+      "cwe_id": [
+        601
+      ],
+      "note": "The address is the url of the Stripe checkout this action just opened or reused (AI::Purchase.checkout), as Stripe returned it. Nothing from the request goes into it."
+    },
+    {
       "warning_type": "Mass Assignment",
       "warning_code": 70,
       "fingerprint": "b27120218e7d1f7b50fd56e70c5d01a924ce70ca19568d70b853df7faa4418ef",
