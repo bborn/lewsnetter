@@ -16,6 +16,8 @@ class Mcp::SamplePeopleTest < ActiveSupport::TestCase
     growth = @team.segments.create!(name: "Growth", predicate: "json_extract(subscribers.custom_attributes, '$.plan') = 'growth'")
     counted = call(Mcp::Tools::Segments::CountMatching, "id" => growth.id)
     assert_equal [1, 2, 1], counted.values_at(:count, :sample_people, :total_team_subscribers)
+    seen = call(Mcp::Tools::Segments::SampleMatching, "id" => growth.id)
+    assert_equal [1, 2, [true, true, false]], [*seen.values_at(:total_matching, :sample_people), seen[:sample].pluck(:sample)]
     assert_equal 1, call(Mcp::Tools::Segments::Get, "id" => growth.id).to_s[/estimated_count: (\d+)/, 1].to_i
   end
 

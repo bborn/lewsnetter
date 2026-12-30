@@ -19,6 +19,8 @@
     rescue ActiveRecord::StatementInvalid
       nil
     end
+  # The sample people are in the table, but no campaign goes to them.
+  real_count = match_count && match_count - matching_scope.samples.count
   sample_subscribers =
     begin
       matching_scope ? matching_scope.limit(5).to_a : []
@@ -126,8 +128,8 @@
         <div class="px-1 -mb-2 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
           <p class="text-sm text-zinc-700 dark:text-zinc-300 segment-show-audience-count">
-            <strong><%= number_with_delimiter(match_count) %></strong>
-            <%= "subscriber".pluralize(match_count) %> match this segment.
+            <strong><%= number_with_delimiter(real_count) %></strong>
+            <%= "subscriber".pluralize(real_count) %> match this segment.
           </p>
           <% if match_count.positive? %>
             <%= render "account/subscribers/downloads/button", team: @team, segment: @segment %>

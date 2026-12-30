@@ -356,7 +356,8 @@ class Campaign < ApplicationRecord
   # The sample people it would have gone to if they were real, for the page to
   # say that they are left out.
   def samples_left_out
-    in_segment(team.subscribers.subscribed.samples).order(:id).to_a
+    # Not `subscribed` in SQL: that index is the slow way to five rows.
+    in_segment(team.subscribers.samples).order(:id).select { it[:subscribed] }
   rescue Segment::InvalidPredicate, ActiveRecord::StatementInvalid
     []
   end
@@ -399,8 +400,11 @@ class Campaign < ApplicationRecord
   #   - The sample people a new team starts with are never in it.
   # If the segment's predicate is invalid we surface nil; callers should treat
   # that as "we don't know" rather than a real zero.
+  #
+  # The same number as audience.count, which has to read every row to tell the
+  # samples apart. The campaigns list asks this for each campaign.
   def recipient_count
-    audience.count
+    in_segment(team.subscribers.subscribed).count - samples_left_out.size
   rescue Segment::InvalidPredicate
     nil
   end

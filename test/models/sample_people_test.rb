@@ -20,6 +20,10 @@ class SamplePeopleTest < ActiveSupport::TestCase
     people = [real(email: "ann@example.com", external_id: nil), real(email: "bo@example.com", external_id: "demo-6")]
     assert_equal people, @campaign.audience.order(:id).to_a
     assert_equal people, @campaign.unsent_audience.order(:id).to_a
+
+    # One who isn't subscribed was never in the number.
+    @alice.update!(subscribed: false)
+    assert_equal [2, 4], [@campaign.recipient_count, @campaign.samples_left_out.size]
   end
 
   test "a sample somebody made their own is a real person" do
@@ -45,6 +49,7 @@ class SamplePeopleTest < ActiveSupport::TestCase
     [growth, "#{growth} AND companies.id IS NULL"].each do |predicate|
       @campaign.update!(segment: create(:segment, team: @team, predicate: predicate))
       assert_equal [ann], @campaign.audience.to_a
+      assert_equal 1, @campaign.recipient_count
       assert_equal %w[demo-1 demo-5], @campaign.samples_left_out.pluck(:external_id)
     end
   end

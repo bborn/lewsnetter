@@ -27,6 +27,7 @@ class Account::SamplePeopleTest < ActionDispatch::IntegrationTest
       get page
       assert_select "[data-note=samples]", count: 1, text: "Bob Demo is a sample to try things with. We never email this person or count them as a subscriber."
     end
+    assert_select ".segment-show-audience-count", /\A\s*0\s+subscribers match/
   end
 
   test "a team that removed them reads nothing about them" do
