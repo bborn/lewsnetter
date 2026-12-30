@@ -137,12 +137,17 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
     end
   end
 
-  test "both places show the same permissions" do
+  test "both places show the same permissions, and only ones the app uses" do
     shown = ->(file) { Rails.root.join(file).read[/"Action": \[.*?\]/m].scan(/"(s[en]s:\w+)"/).flatten }
     docs = shown.call("docs/setup-ses.md")
     assert_includes docs, "ses:PutEmailIdentityFeedbackAttributes"
     assert_includes docs, "ses:GetConfigurationSetEventDestinations"
     assert_equal docs, shown.call("app/views/account/email_sending_setup/_step_credentials.html.erb")
+
+    code = Dir[Rails.root.join("app/{jobs,models,services}/**/*.rb")].map { File.read(it) }.join
+    # Sending an email can need this one too.
+    unused = docs.without("ses:SendRawEmail").reject { code.match?(/\.#{it.split(":").last.underscore}\b/) }
+    assert_empty unused
   end
 
   private
