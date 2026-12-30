@@ -36,8 +36,10 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_response :not_found
     get new_editor_account_team_campaigns_url(@team)
     assert_response :not_found
-    get editor_template_account_team_campaigns_url(@team, "festival")
-    assert_response :not_found
+    [editor_template_account_team_campaigns_url(@team, "festival"), editor_template_email_account_team_campaigns_url(@team, "festival")].each do |url|
+      get url
+      assert_response :not_found
+    end
   end
 
   # Every way in, by someone who may not. A refused request also signs them out.
@@ -52,7 +54,8 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
       save: -> { save(campaign, subject: "Taken over", preheader: "Taken over") },
       create: -> { post editor_account_team_campaigns_url(campaign.team) },
       gallery: -> { get new_editor_account_team_campaigns_url(campaign.team) },
-      template: -> { get editor_template_account_team_campaigns_url(campaign.team, "festival") }
+      template: -> { get editor_template_account_team_campaigns_url(campaign.team, "festival") },
+      template_email: -> { get editor_template_email_account_team_campaigns_url(campaign.team, "festival") }
     }
     requests.each do |name, request|
       sign_in @user
@@ -74,7 +77,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
   test "another team's email can't be opened or saved" do
     other = FactoryBot.create(:onboarded_user).current_team
     other.update!(email_builder_enabled: true)
-    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404, gallery: 404, template: 404}
+    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404, gallery: 404, template: 404, template_email: 404}
   end
 
   test "someone who may only read campaigns can't open, save or create" do
@@ -83,7 +86,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     get account_campaign_url(@campaign)
     assert_response :ok
 
-    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302, gallery: 302, template: 302}
+    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302, gallery: 302, template: 302, template_email: 302}
   end
 
   test "a new email opens in the editor without a subject" do
@@ -106,7 +109,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     get new_editor_account_team_campaigns_url(@team)
     assert_response :ok
     assert_select "iframe", EmailBlocks::Library.all.size
-    assert_select "p", text: "Bowls"
+    assert_select "button[aria-label=?]", "Start from a copy of your last email, Bowls"
 
     get new_editor_account_team_campaigns_url(@team, purpose: "sale", for: "shop")
     assert_equal ["Sale", "Sale, in words"], css_select("iframe").pluck("title")
@@ -134,12 +137,17 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
   end
 
   test "a template's preview is a page of its own that can't run scripts" do
-    get editor_template_account_team_campaigns_url(@team, "festival")
+    get editor_template_email_account_team_campaigns_url(@team, "festival")
     assert_response :ok
-    assert_equal "sandbox; frame-ancestors 'self'", response.headers["Content-Security-Policy"]
+    assert_equal "sandbox allow-same-origin; frame-ancestors 'self'", response.headers["Content-Security-Policy"]
     assert_includes response.body, "The Apple Fair is back"
-    get editor_template_account_team_campaigns_url(@team, "festival"), headers: {"If-None-Match" => response.headers["ETag"]}
+    get editor_template_email_account_team_campaigns_url(@team, "festival"), headers: {"If-None-Match" => response.headers["ETag"]}
     assert_response :not_modified
+
+    get editor_template_account_team_campaigns_url(@team, "festival")
+    assert_select "iframe", 2
+    assert_select "iframe[sandbox=allow-same-origin]", 2
+    assert_select "form input[name=template][value=festival]"
   end
 
   test "the page carries people to view the email as, without their unsubscribe links" do

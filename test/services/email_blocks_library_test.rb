@@ -43,6 +43,12 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
     refute_includes reply["drawings"]["festival"], "#e4002b"
   end
 
+  test "a band in a main color neither light nor dark gives way to the accent" do
+    band = ->(look) { brand(BRANDS[look]) && LIBRARY.in_brand(LIBRARY.find("festival"), @team)["doc"]["blocks"].first(3).map { |b| b["style"]["bg"] } }
+    assert_equal %w[accent] * 3, band.call("pale")
+    assert_equal %w[primary] * 3, band.call("loud")
+  end
+
   test "the new email's pictures are the team's own" do
     content = LIBRARY.start(LIBRARY.find("class"), @team)
     images = @team.email_images.order(:id).to_a

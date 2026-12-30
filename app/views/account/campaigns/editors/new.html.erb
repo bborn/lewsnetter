@@ -1,68 +1,48 @@
 <%= render "account/shared/page" do |page| %>
   <% page.title "New email" %>
   <% page.body do %>
-    <% here = ->(**changes) { new_editor_account_team_campaigns_path(@team, {purpose: @purpose, for: @sender}.merge(changes).compact) } %>
-    <% chip = ->(label, path, on) { link_to label, path, "aria-current": ("true" if on), class: "inline-block rounded border px-2.5 py-1.5 text-[13px] #{on ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900" : "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400"}" } %>
     <% start = ->(label, name, **params) { button_to label, editor_account_team_campaigns_path(@team), params: params, class: "button-secondary", form: {data: {turbo: false}}, "aria-label": name } %>
+    <% all = new_editor_account_team_campaigns_path(@team) %>
 
-    <div class="grid gap-4 sm:grid-cols-2 mb-12">
-      <% if @last %>
-        <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 flex items-center justify-between gap-4">
-          <div class="min-w-0">
-            <h2 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">Your last email</h2>
-            <p class="truncate text-[13px] text-zinc-600 dark:text-zinc-400"><%= @last.display_subject.presence || "Untitled email" %></p>
-          </div>
-          <div class="shrink-0"><%= start.call("Copy it", "Start from a copy of your last email", from: @last.id) %></div>
+    <div>
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <%= form_with url: all, method: :get, class: "grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center" do |form| %>
+          <% pick = {onchange: "this.form.requestSubmit()", class: "min-w-0 rounded-md border-zinc-300 bg-white text-[14px] text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"} %>
+          <%= form.select :purpose, options_for_select([["Any kind", ""]] + EmailBlocks::Library.purposes.map { |p| [p.capitalize, p] }, @purpose), {}, "aria-label": "Kind of email", **pick %>
+          <%= form.select :for, options_for_select([["For anyone", ""]] + EmailBlocks::Library.senders.map { |s| ["For a #{s}".sub("a agency", "an agency").sub("a tourism", "tourism"), s] }, @sender), {}, "aria-label": "Kind of sender", **pick %>
+          <noscript><%= form.submit "Show", name: nil, class: "button-secondary" %></noscript>
+        <% end %>
+        <div class="flex flex-wrap items-center gap-2">
+          <%= start.call("Copy last email", "Start from a copy of your last email, #{@last.display_subject.presence || "untitled"}", from: @last.id) if @last %>
+          <%= start.call("Start blank", "Start from a blank email") %>
         </div>
-      <% end %>
-      <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 flex items-center justify-between gap-4">
-        <div>
-          <h2 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">Blank</h2>
-          <p class="text-[13px] text-zinc-600 dark:text-zinc-400">Your logo, a heading, some text and a button.</p>
-        </div>
-        <div class="shrink-0"><%= start.call("Start blank", "Start from a blank email") %></div>
       </div>
+
+      <% unless @branded %>
+        <p class="mt-3 text-[13px] text-zinc-600 dark:text-zinc-400">
+          Shown in their own colors, because you haven't picked yours.
+          <% if can?(:update, BrandKit.for(@team)) %><%= link_to "Set up your brand", account_team_brand_path(@team), class: "underline underline-offset-4" %><% end %>
+        </p>
+      <% end %>
+
+      <% if @templates.empty? %>
+        <p class="py-12 text-center text-[15px] text-zinc-600 dark:text-zinc-400">No template is both. <%= link_to "Show them all", all, class: "underline underline-offset-4" %></p>
+      <% end %>
+      <ul class="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <% @templates.each do |template| %>
+          <li>
+            <div data-controller="email-frame" class="relative h-[440px] overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800">
+              <iframe src="<%= editor_template_email_account_team_campaigns_path(@team, template.id) %>" title="<%= template.title %>" loading="lazy" sandbox="allow-same-origin" tabindex="-1" scrolling="no" class="pointer-events-none absolute left-0 top-0 origin-top-left border-0"></iframe>
+              <%= link_to editor_template_account_team_campaigns_path(@team, template.id), class: "absolute inset-0" do %><span class="sr-only">See all of <%= template.title %></span><% end %>
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-3">
+              <h2 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= template.title %></h2>
+              <div class="shrink-0"><%= start.call("Use this", "Use the template #{template.title}", template: template.id) %></div>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+      <p class="mt-12 text-[13px] text-zinc-600 dark:text-zinc-400"><%= link_to "Write in Markdown instead", [:new, :account, @team, :campaign], class: "underline underline-offset-4" %></p>
     </div>
-
-    <h2 class="text-[24px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Templates</h2>
-    <p class="mt-1 text-[15px] text-zinc-600 dark:text-zinc-400">
-      <% if @branded %>
-        Shown in your brand. The words are examples for you to replace.
-      <% else %>
-        Shown in their own colors, because you haven't picked yours.
-        <% if can?(:update, BrandKit.for(@team)) %><%= link_to "Set up your brand", account_team_brand_path(@team), class: "underline underline-offset-4" %><% end %>
-      <% end %>
-    </p>
-
-    <nav aria-label="Filter templates" class="mt-6 mb-8 space-y-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <%= chip.call("Any kind", here.call(purpose: nil), @purpose.nil?) %>
-        <% EmailBlocks::Library.purposes.each do |purpose| %><%= chip.call(purpose.capitalize, here.call(purpose: purpose), @purpose == purpose) %><% end %>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <%= chip.call("Anyone", here.call(for: nil), @sender.nil?) %>
-        <% EmailBlocks::Library.senders.each do |sender| %><%= chip.call(sender.capitalize, here.call(for: sender), @sender == sender) %><% end %>
-      </div>
-    </nav>
-
-    <% if @templates.empty? %>
-      <p class="py-12 text-center text-[15px] text-zinc-600 dark:text-zinc-400">No template is both. <%= link_to "Show them all", new_editor_account_team_campaigns_path(@team), class: "underline underline-offset-4" %></p>
-    <% end %>
-    <ul class="grid gap-x-6 gap-y-10 md:grid-cols-2">
-      <% @templates.each do |template| %>
-        <% preview = editor_template_account_team_campaigns_path(@team, template.id) %>
-        <li>
-          <div data-controller="email-frame" class="relative h-[480px] sm:h-[600px] overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800">
-            <iframe src="<%= preview %>" title="<%= template.title %>" loading="lazy" sandbox tabindex="-1" scrolling="no" class="absolute left-0 top-0 origin-top-left border-0"></iframe>
-            <%= link_to preview, target: "_blank", rel: "noopener", class: "absolute inset-0" do %><span class="sr-only">See all of <%= template.title %></span><% end %>
-          </div>
-          <div class="mt-3 flex items-center justify-between gap-4">
-            <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100"><%= template.title %></h3>
-            <div class="shrink-0"><%= start.call("Use this", "Use the template #{template.title}", template: template.id) %></div>
-          </div>
-        </li>
-      <% end %>
-    </ul>
-    <p class="mt-12 text-[13px] text-zinc-600 dark:text-zinc-400"><%= link_to "Write in Markdown instead", [:new, :account, @team, :campaign], class: "underline underline-offset-4" %></p>
   <% end %>
 <% end %>

@@ -126,7 +126,7 @@
    "props": {},
    "style": {
     "bg": "tint",
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 16,
     "stack": "keep",
     "padTop": 40,
@@ -184,7 +184,7 @@
    "props": {},
    "style": {
     "bg": "tint",
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 16,
     "stack": "keep",
     "padTop": 10,
@@ -242,7 +242,7 @@
    "props": {},
    "style": {
     "bg": "tint",
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 16,
     "stack": "keep",
     "padTop": 10,

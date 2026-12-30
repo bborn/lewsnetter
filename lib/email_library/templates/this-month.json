@@ -128,7 +128,7 @@
    "type": "columns",
    "props": {},
    "style": {
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 24,
     "stack": "keep",
     "padTop": 28,
@@ -149,14 +149,14 @@
        "size": 56
       },
       "mobile": {
-       "size": 44
+       "size": 36
       }
      },
      {
       "id": "text7",
       "type": "text",
       "props": {
-       "text": "<p>October</p>"
+       "text": "<p>Oct</p>"
       },
       "style": {
        "size": 14,
@@ -215,7 +215,7 @@
    "type": "columns",
    "props": {},
    "style": {
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 24,
     "stack": "keep",
     "padTop": 28,
@@ -236,14 +236,14 @@
        "size": 56
       },
       "mobile": {
-       "size": 44
+       "size": 36
       }
      },
      {
       "id": "text14",
       "type": "text",
       "props": {
-       "text": "<p>October</p>"
+       "text": "<p>Oct</p>"
       },
       "style": {
        "size": 14,
@@ -302,7 +302,7 @@
    "type": "columns",
    "props": {},
    "style": {
-    "ratio": "wide-right",
+    "ratio": "narrow-left",
     "gap": 24,
     "stack": "keep",
     "padTop": 28,
@@ -323,14 +323,14 @@
        "size": 56
       },
       "mobile": {
-       "size": 44
+       "size": 36
       }
      },
      {
       "id": "text21",
       "type": "text",
       "props": {
-       "text": "<p>October</p>"
+       "text": "<p>Oct</p>"
       },
       "style": {
        "size": 14,

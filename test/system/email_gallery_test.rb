@@ -22,9 +22,18 @@ class EmailGalleryTest < ApplicationSystemTestCase
       assert page.evaluate_script(fits), "wider than #{width}"
       box, frame = page.evaluate_script("(() => { const f = document.querySelector('iframe'); return [f.parentElement.clientWidth, f.getBoundingClientRect().width] })()")
       assert_in_delta box, frame, 1
+      top = page.evaluate_script("document.querySelector('iframe').getBoundingClientRect().top")
+      assert_operator top, :<, height * 0.5, "the first template starts too far down at #{width}"
     end
     visit new_editor_account_team_campaigns_path(@team, purpose: "event")
-    click_button "Use the template Festival weekend"
+    click_link "See all of Festival weekend"
+    assert_selector "iframe", count: 2
+    assert_button "Use this"
+    page.current_window.resize_to(1280, 900)
+    # Each frame grows to show the whole email.
+    grown = "[...document.querySelectorAll('iframe')].every((f) => f.contentDocument.body && f.contentDocument.body.scrollHeight > 800 && Math.abs(f.parentElement.clientHeight - f.getBoundingClientRect().height) < 3 && f.parentElement.clientHeight > 700)"
+    Timeout.timeout(10) { sleep 0.1 until page.evaluate_script(grown) }
+    click_button "Use this"
     assert_current_path %r{/editor\z}
     assert_field with: EmailBlocks::Library.find("festival").subject
   end

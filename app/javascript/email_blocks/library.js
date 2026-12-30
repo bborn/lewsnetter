@@ -3,6 +3,7 @@
 import {validateTheme, merge, walk} from "./document.js"
 import {kitFrom, toHtml} from "./compile.js"
 import {check} from "./checks.js"
+import {BLOCKS} from "./registry.js"
 
 // Where a picture is while the email is still a template: this and its name.
 export const PICTURES = "https://templates.invalid/"
@@ -57,10 +58,30 @@ const themeOf = ({look, shape}, branded) => Object.fromEntries(Object.entries(br
 // A color too light to read as words gives way to the ink.
 const settle = (blocks, ids) => blocks.map((b) => ids.has(b.id) ? {...b, style: {...b.style, ...(b.type === "button" ? {variant: "solid"} : {color: "ink"})}} : b.columns ? {...b, columns: b.columns.map((c) => settle(c, ids))} : b)
 
+// Rules from before the narrow column get the wide one.
+const RATIOS = BLOCKS.columns.style.ratio.options.map((o) => Array.isArray(o) ? o[0] : o)
+const known = (blocks) => blocks.map((b) => b.style.ratio === "narrow-left" && !RATIOS.includes("narrow-left") ? {...b, style: {...b.style, ratio: "wide-right"}} : b)
+
+// On a middling main color neither of the brand's own text colors reads, and
+// black type on it looks heavy. Such a band takes the accent, or the ink where
+// it would run into an accent band.
+const lighter = (blocks, {ink, paper, primary}) => {
+  if (Math.max(contrast(ink, primary), contrast(paper, primary)) >= 4.5) return blocks
+  const bg = (i) => blocks[i]?.style.bg, out = [...blocks]
+  for (let i = 0; i < blocks.length; i++) {
+    if (bg(i) !== "primary") continue
+    let end = i
+    while (bg(end + 1) === "primary") end++
+    const to = [bg(i - 1), bg(end + 1)].includes("accent") ? "ink" : "accent"
+    for (; i <= end; i++) out[i] = {...blocks[i], style: {...blocks[i].style, bg: to}}
+  }
+  return out
+}
+
 // `drawings` are the SVGs by name. Answers with the email and those it uses, painted.
 export async function startFrom(mjml, template, brand, drawings) {
   const kit = kitFrom(brand), branded = !!brand?.colors && Object.keys(brand.colors).length > 0
-  const doc = {v: 1, theme: themeOf(template, branded), blocks: template.blocks}
+  const doc = {v: 1, theme: themeOf(template, branded), blocks: lighter(known(template.blocks), merge(kit, themeOf(template, branded)).colors)}
   const full = {...doc, meta: {subject: template.subject || ""}}, {html} = await toHtml(mjml, full, kit)
   const ids = new Set(check(full, kit, html).filter((c) => c.title.startsWith("Hard to read")).map((c) => c.id))
   if (ids.size) doc.blocks = settle(doc.blocks, ids)

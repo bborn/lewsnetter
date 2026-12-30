@@ -5,7 +5,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
   before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :update]
-  before_action :load_team, only: [:new, :template, :create]
+  before_action :load_team, only: [:new, :template, :template_email, :create]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -60,11 +60,19 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
 
   # GET /account/teams/:team_id/campaigns/editor/templates/:template
   #
-  # One template as an email from this team, for the frames on the page above.
+  # One template, whole: on a computer and on a phone.
   def template
-    template = EmailBlocks::Library.find(params[:template]) or raise ActionController::RoutingError, "Not Found"
+    @template = find_template
+    render layout: "account"
+  end
+
+  # GET /account/teams/:team_id/campaigns/editor/templates/:template/email
+  #
+  # The template as an email from this team, for the frames on both pages.
+  def template_email
+    template = find_template
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'"
+    response.headers["Content-Security-Policy"] = "sandbox allow-same-origin; frame-ancestors 'self'"
     return unless stale?(etag: [template.id, EmailBlocks::Library.look_key(template, @team)], public: false)
     render html: EmailBlocks::Library.preview(template, @team).html_safe, layout: false
   end
@@ -107,14 +115,15 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     authorize! :create, @team.campaigns.new
   end
 
+  def find_template = EmailBlocks::Library.find(params[:template]) || raise(ActionController::RoutingError, "Not Found")
+
   def last_emails = @team.campaigns.visible.where.not(body_blocks: nil).order(updated_at: :desc)
 
   def starting_point
     if params[:from]
       last_emails.find_by!(id: params[:from]).slice(:subject, :preheader, :body_blocks, :sender_address_id)
     elsif params[:template]
-      template = EmailBlocks::Library.find(params[:template]) or raise ActionController::RoutingError, "Not Found"
-      EmailBlocks::Library.start(template, @team)
+      EmailBlocks::Library.start(find_template, @team)
     else
       {body_blocks: EmailBlocks.starter}
     end
