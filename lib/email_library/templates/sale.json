@@ -1,0 +1,308 @@
+{
+ "order": 2,
+ "title": "Sale",
+ "family": "Kiln",
+ "purpose": "sale",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Field & Kiln",
+  "address": "14 Orchard Lane, Marlow Falls, VT 05000"
+ },
+ "subject": "30% off the seconds shelf",
+ "preheader": "Small flaws, lower prices. Until Sunday night.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Helvetica"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 30
+  },
+  "colors": {
+   "primary": "#1d5f78",
+   "accent": "#f2c84b",
+   "ink": "#1b2f38",
+   "muted": "#56666c",
+   "paper": "#ffffff",
+   "tint": "#ecd9d2",
+   "canvas": "#f6eeea",
+   "line": "#e2cfc8"
+  },
+  "dark": {
+   "paper": "#16211f",
+   "tint": "#22302f",
+   "canvas": "#0e1615",
+   "ink": "#e8eaeb",
+   "primary": "#779fae",
+   "accent": "#f2c84b",
+   "muted": "#919c9f",
+   "line": "#e2cfc8"
+  },
+  "darkFill": {
+   "ink": "#263942",
+   "primary": "#1d5f78",
+   "accent": "#796426",
+   "muted": "#56666c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 30,
+   "h3": 20,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 22,
+    "padTop": 32,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "30% off",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 80,
+    "lineHeight": 1,
+    "padTop": 20,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "everything with a small flaw",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "mobile": {
+    "size": 26
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>A drip in the glaze, a rim that isn’t quite round. They hold soup like all the others.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Shop the seconds shelf",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image6",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/shelf",
+    "alt": "Drawing of two shelves of handmade jugs, bowls, cups and vases",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "Three to look at first",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 14,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image9",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/pot-vase",
+       "alt": "A tall round vase with two wavy lines",
+       "href": ""
+      },
+      "style": {
+       "radius": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Tall vase</strong><br>$44, was $63</p>"
+      },
+      "style": {
+       "size": 15,
+       "lineHeight": 1.45
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image11",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/pot-bowl",
+       "alt": "A small bowl with a row of dots",
+       "href": ""
+      },
+      "style": {
+       "radius": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Rice bowl</strong><br>$17, was $24</p>"
+      },
+      "style": {
+       "size": 15,
+       "lineHeight": 1.45
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image13",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/pot-cup",
+       "alt": "A cup with two stripes",
+       "href": ""
+      },
+      "style": {
+       "radius": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Morning cup</strong><br>$20, was $28</p>"
+      },
+      "style": {
+       "size": 15,
+       "lineHeight": 1.45
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading15",
+   "type": "heading",
+   "props": {
+    "text": "Ends Sunday at midnight",
+    "level": 3
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "size": 24,
+    "padTop": 36,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text16",
+   "type": "text",
+   "props": {
+    "text": "<p>The price is already taken off, so there’s no code to type. Orders go out on Tuesday. <a href=\"\">Shipping and returns</a></p>"
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer17",
+   "type": "footer",
+   "props": {
+    "reason": "You bought from us or asked for our news."
+   },
+   "style": {
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

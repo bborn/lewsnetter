@@ -1,0 +1,222 @@
+{
+ "order": 5,
+ "title": "Welcome",
+ "family": "Letter",
+ "purpose": "welcome",
+ "for": [
+  "writer",
+  "creator"
+ ],
+ "sender": {
+  "name": "Slow Hands",
+  "address": "PO Box 118, Astoria, OR 97103"
+ },
+ "subject": "Hello. Here’s what you signed up for",
+ "preheader": "One letter, every Sunday. Start with these three.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Georgia"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#9a3b1f",
+   "accent": "#e9c98f",
+   "ink": "#26221d",
+   "muted": "#6a6155",
+   "paper": "#fdfaf3",
+   "tint": "#f3ebdc",
+   "canvas": "#fdfaf3",
+   "line": "#26221d"
+  },
+  "dark": {
+   "paper": "#1b1916",
+   "tint": "#272420",
+   "canvas": "#1b1916",
+   "ink": "#dededd",
+   "primary": "#c28979",
+   "accent": "#e9c98f",
+   "muted": "#979088",
+   "line": "#93918e"
+  },
+  "darkFill": {
+   "ink": "#312d28",
+   "primary": "#9a3b1f",
+   "accent": "#695a40",
+   "muted": "#6a6155"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 44,
+   "h2": 27,
+   "h3": 21,
+   "body": 18
+  },
+  "button": {
+   "size": 16,
+   "padV": 14,
+   "padH": 26
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "center",
+    "size": 24,
+    "padTop": 40,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/desk",
+    "alt": "Drawing of a desk at night with a typewriter, a cup of tea and a cat in the window",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Come in, sit down",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>I’m Nora. I make pots in a small town by the sea, and on Sundays I write one letter about making things slowly.</p><p>It arrives around breakfast. It takes five minutes to read. There is never more than one a week.</p>"
+   },
+   "style": {
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Start with one of these",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 36,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text6",
+   "type": "text",
+   "props": {
+    "text": "<p><strong><a href=\"\">The tenth pot</a></strong><br>Why my teacher made me throw away the good ones.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 16,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider7",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text8",
+   "type": "text",
+   "props": {
+    "text": "<p><strong><a href=\"\">A winter without a phone</a></strong><br>What I heard when the kitchen got quiet.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 16,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider9",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text10",
+   "type": "text",
+   "props": {
+    "text": "<p><strong><a href=\"\">Letters from my grandfather</a></strong><br>He wrote to the council about a tree for nineteen years.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 16,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text11",
+   "type": "text",
+   "props": {
+    "text": "<p>One favor before you go. Press reply and tell me what you’re making at the moment. A quilt, a garden, a mess, anything. I answer slowly, but I do answer.</p><p>Nora</p>"
+   },
+   "style": {
+    "padTop": 36,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer12",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up for the Sunday letter."
+   },
+   "style": {
+    "padTop": 8
+   },
+   "mobile": {}
+  }
+ ]
+}

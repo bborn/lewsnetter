@@ -57,6 +57,15 @@ class ChatReplyChannelTest < ActionCable::Channel::TestCase
     @chat.reload.pending_questions.sole
   end
 
+  test "a message sets a timer, which stops with the test" do
+    say
+    timer = NoTimersLeft::TIMERS.sole
+    assert_equal ChatChannel::PATIENCE, timer.initial_delay
+    assert timer.pending?
+    NoTimersLeft.stop
+    refute timer.pending?
+  end
+
   test "the job holds the reply's id and nothing else, and the row no words" do
     say "A secret message"
     assert_equal [[ChatReply.sole.id]], waiting.map { |job| job["arguments"] }

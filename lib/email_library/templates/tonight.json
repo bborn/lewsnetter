@@ -1,0 +1,493 @@
+{
+ "order": 14,
+ "title": "Tonight",
+ "family": "Night",
+ "purpose": "event",
+ "for": [
+  "restaurant",
+  "creator",
+  "tourism"
+ ],
+ "sender": {
+  "name": "The Lamp Room",
+  "address": "Under 212 Vine Street, Baltimore, MD 21201"
+ },
+ "subject": "Tonight: doors at 8, first song at 9",
+ "preheader": "Three people, one drum kit and a very tall bass.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#ff5a36",
+   "accent": "#ffc14d",
+   "ink": "#f7efe2",
+   "muted": "#b0a6b8",
+   "paper": "#17112a",
+   "tint": "#241a3f",
+   "canvas": "#0e0a1b",
+   "line": "#43366a"
+  },
+  "dark": {
+   "paper": "#17112a",
+   "tint": "#241a3f",
+   "canvas": "#0e0a1b",
+   "ink": "#f7efe2",
+   "primary": "#ff5a36",
+   "accent": "#ffc14d",
+   "muted": "#b0a6b8",
+   "line": "#9890ad"
+  },
+  "darkFill": {
+   "ink": "#f7efe2",
+   "primary": "#ff5a36",
+   "accent": "#ffc14d",
+   "muted": "#b0a6b8"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 60,
+   "h2": 28,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 20,
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/tonight",
+    "alt": "Drawing of a trio on a small stage with a double bass, drums and a guitar, seen over the crowd",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Tonight",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "size": 80,
+    "lineHeight": 1,
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "The Vera Lindqvist Trio",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "color": "primary",
+    "padTop": 0,
+    "padBottom": 14
+   },
+   "mobile": {
+    "size": 24
+   }
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Old songs, played like they were written on the bus here. Two sets, one break, and the kitchen stays open.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 26
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button6",
+   "type": "button",
+   "props": {
+    "text": "Get a ticket, $18",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 8,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "8:00",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Doors</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "9:00",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>First set</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "10:30",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>Second set</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "Later this week",
+    "level": 2
+   },
+   "style": {
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 18,
+    "padBottom": 18
+   },
+   "columns": [
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Thu",
+       "level": 2
+      },
+      "style": {
+       "color": "primary"
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Open mic",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Three songs each. Sign up at the bar by seven.</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider19",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns20",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 18,
+    "padBottom": 18
+   },
+   "columns": [
+    [
+     {
+      "id": "heading21",
+      "type": "heading",
+      "props": {
+       "text": "Fri",
+       "level": 2
+      },
+      "style": {
+       "color": "primary"
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Night of slow records",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text23",
+      "type": "text",
+      "props": {
+       "text": "<p>Bring one you love. We’ll play side A.</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider24",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns25",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 18,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading26",
+      "type": "heading",
+      "props": {
+       "text": "Sat",
+       "level": 2
+      },
+      "style": {
+       "color": "primary"
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "Sold out",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text28",
+      "type": "text",
+      "props": {
+       "text": "<p>We’re sorry. There’s a waiting list at the door.</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "social29",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Instagram",
+      "https://"
+     ],
+     [
+      "All dates",
+      "https://"
+     ],
+     [
+      "Find us",
+      "https://"
+     ]
+    ]
+   },
+   "style": {
+    "padTop": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer30",
+   "type": "footer",
+   "props": {
+    "reason": "You’ve been to the Lamp Room."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

@@ -14,7 +14,7 @@ module Mcp
       brand_get
       campaigns_get campaigns_list campaigns_postmortem
       email_templates_get email_templates_list email_templates_render_preview
-      emails_block_guide emails_preview emails_read
+      emails_block_guide emails_preview emails_read emails_templates
       events_list_for_subscriber
       llm_analyze_send llm_draft_campaign
       segments_count_matching segments_get segments_list segments_sample_matching

@@ -1,0 +1,449 @@
+{
+ "order": 6,
+ "title": "This month",
+ "family": "Harbor",
+ "purpose": "newsletter",
+ "for": [
+  "tourism",
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "Visit Port Ellery",
+  "address": "1 Harbor Street, Port Ellery, ME 04000"
+ },
+ "subject": "October in Port Ellery",
+ "preheader": "Oysters, a walk to Gull Island and a night of lanterns.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#b8431f",
+   "accent": "#f6c98f",
+   "ink": "#12343b",
+   "muted": "#4a6268",
+   "paper": "#fff9ee",
+   "tint": "#fbe5c2",
+   "canvas": "#efe3cc",
+   "line": "#d9c9a8"
+  },
+  "dark": {
+   "paper": "#12262b",
+   "tint": "#1b363d",
+   "canvas": "#0b181c",
+   "ink": "#e7ebeb",
+   "primary": "#d48e79",
+   "accent": "#f6c98f",
+   "muted": "#92a1a4",
+   "line": "#d9c9a8"
+  },
+  "darkFill": {
+   "ink": "#1e3e45",
+   "primary": "#b8431f",
+   "accent": "#7b6548",
+   "muted": "#4a6268"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 30,
+   "h3": 20,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 14,
+   "padH": 26
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "ink",
+    "size": 18,
+    "padTop": 22,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/harbor",
+    "alt": "Drawing of Port Ellery in the evening, with sailing boats and the lighthouse",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "October in Port Ellery",
+    "level": 1
+   },
+   "style": {
+    "bg": "ink",
+    "padTop": 36,
+    "padBottom": 8,
+    "lineHeight": 1.05
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>The summer crowds have gone home and the boats are still out. Here are three good reasons to come this month.</p>"
+   },
+   "style": {
+    "bg": "ink",
+    "padBottom": 36,
+    "size": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "4",
+       "level": 1
+      },
+      "style": {
+       "color": "primary",
+       "lineHeight": 1,
+       "size": 56
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>Oct</p>"
+      },
+      "style": {
+       "size": 14,
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Oyster Saturday",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Twelve boats sell straight from the dock. Bring a knife, or borrow one.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Free, from 10</strong></p>"
+      },
+      "style": {
+       "size": 14
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider11",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "11",
+       "level": 1
+      },
+      "style": {
+       "color": "primary",
+       "lineHeight": 1,
+       "size": 56
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>Oct</p>"
+      },
+      "style": {
+       "size": 14,
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "The long tide walk",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Three miles over the sand to Gull Island with a ranger, and back before the water.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>$12, book ahead</strong></p>"
+      },
+      "style": {
+       "size": 14
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider18",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns19",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "18",
+       "level": 1
+      },
+      "style": {
+       "color": "primary",
+       "lineHeight": 1,
+       "size": 56
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>Oct</p>"
+      },
+      "style": {
+       "size": 14,
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Lantern night",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text23",
+      "type": "text",
+      "props": {
+       "text": "<p>Every window on Harbor Street is lit, and the shops stay open until ten.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Free, from dusk</strong></p>"
+      },
+      "style": {
+       "size": 14
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading25",
+   "type": "heading",
+   "props": {
+    "text": "Stay two nights, pay for one",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text26",
+   "type": "text",
+   "props": {
+    "text": "<p>Nine inns by the harbor, Sunday to Thursday, all month.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center"
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button27",
+   "type": "button",
+   "props": {
+    "text": "See the nine inns",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "social28",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Instagram",
+      "https://"
+     ],
+     [
+      "Facebook",
+      "https://"
+     ],
+     [
+      "Plan a trip",
+      "https://"
+     ]
+    ]
+   },
+   "style": {},
+   "mobile": {}
+  },
+  {
+   "id": "footer29",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for news from Port Ellery."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

@@ -96,8 +96,7 @@ module Account
       markdown = h.new_account_team_campaign_path(team)
       return [action_row("Create new campaign", "Create", markdown)] unless team.email_builder_enabled?
 
-      # The editor makes the draft first, so that one is posted.
-      [action_row("New email", "Create", h.editor_account_team_campaigns_path(team)).merge(method: "post"),
+      [action_row("New email", "Create", h.new_editor_account_team_campaigns_path(team)),
         action_row("Write a campaign in Markdown", "Create", markdown)]
     end
 

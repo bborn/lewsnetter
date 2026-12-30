@@ -93,7 +93,7 @@ module Mcp
       assert_includes response.body, "switched on for this team"
 
       @team.update!(email_builder_enabled: true)
-      assert_equal %w[brand_get brand_update emails_block_guide emails_create emails_edit emails_preview emails_read], (names.call - off).sort
+      assert_equal %w[brand_get brand_update emails_block_guide emails_create emails_edit emails_preview emails_read emails_templates], (names.call - off).sort
       post_mcp(jsonrpc: "2.0", id: 4, method: "tools/call", params: {name: "emails_create", arguments: {
         subject: "Hi", blocks: [{type: "columns", columns: [[{type: "heading", props: {text: "A", level: 2}}], [{type: "text", props: {text: "<p>B</p>"}}]]}]
       }})
