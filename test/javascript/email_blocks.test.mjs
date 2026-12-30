@@ -407,5 +407,6 @@ test("a word is measured in the font Gmail shows, and in its weight", () => {
   assert.equal(wide("Congrátulátions", "Georgia", 400, 65), false)
   assert.equal(wide("Congratulations <strong>all</strong>", "Literata", 400, 65), false, "only the bold word is bold")
   assert.equal(wide("<strong>Hi</strong> Congratulations", "Literata", 400, 65), false)
+  assert.equal(wide("</strong>Hi <strong>Congratulations</strong>", "Literata", 400, 65), true, "a stray closing tag doesn't undo the next bold")
   assert.equal(wide("새로운컬렉션출시새로운컬렉션출시", "Helvetica", 700, 65), false, "these break after any letter")
 })
