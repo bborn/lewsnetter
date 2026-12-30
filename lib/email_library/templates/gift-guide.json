@@ -1,0 +1,458 @@
+{
+ "order": 34,
+ "title": "Gift guide",
+ "family": "Studio",
+ "purpose": "guide",
+ "for": [
+  "shop",
+  "creator"
+ ],
+ "sender": {
+  "name": "Pip & Parcel",
+  "address": "208 Church Street, Charleston, SC 29401"
+ },
+ "subject": "For people who say “don’t get me anything”",
+ "preheader": "They don’t mean it. Four ideas, all under $70.",
+ "look": {
+  "fonts": {
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#23408e",
+   "accent": "#f4b6a6",
+   "ink": "#1d2547",
+   "muted": "#5f6689",
+   "paper": "#fffaf5",
+   "tint": "#fbe6dd",
+   "canvas": "#f4b6a6",
+   "line": "#eccabd"
+  },
+  "dark": {
+   "paper": "#171c36",
+   "tint": "#22294b",
+   "canvas": "#0f1326",
+   "ink": "#e8e9ed",
+   "primary": "#8696c1",
+   "accent": "#f4b6a6",
+   "muted": "#8f94ac",
+   "line": "#eccabd"
+  },
+  "darkFill": {
+   "ink": "#283050",
+   "primary": "#23408e",
+   "accent": "#7a5b53",
+   "muted": "#5f6689"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 54,
+   "h2": 32,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 30,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/gift-pug",
+    "alt": "A small pug wrapped up to the nose in a pink blanket",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "For people who say “don’t get me anything”",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 34
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>They don’t mean it. Here are four ideas, all under $70.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 20,
+    "stack": "keep",
+    "padTop": 40,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "image6",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/gift-scarves",
+       "alt": "A stack of folded wool scarves in white, green and gray",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Always cold",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Wool scarf <strong>$45</strong></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image9",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/gift-tea",
+       "alt": "A dark blue iron teapot seen from above",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Up before you",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Iron teapot <strong>$68</strong></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 20,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image13",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/gift-soap",
+       "alt": "Bars of soap wrapped in paper and string",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Has everything",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Three good soaps <strong>$24</strong></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image16",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/gift-vase",
+       "alt": "Pink flowers in a green vase on a wooden table",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Killed the fern",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Small vase <strong>$39</strong></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "Still stuck?",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>Press reply and tell us three things about them. We’ve been doing this for nineteen years and we’ve only been wrong about one uncle.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button21",
+   "type": "button",
+   "props": {
+    "text": "See all the gifts",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns22",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "padTop": 40,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "We wrap it",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p>Brown paper, real string, no price inside. It’s free.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading25",
+      "type": "heading",
+      "props": {
+       "text": "It gets there",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>Order by December 18. After that, come in and we’ll run.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "footer27",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for ideas."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

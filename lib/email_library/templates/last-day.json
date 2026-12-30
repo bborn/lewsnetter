@@ -1,0 +1,597 @@
+{
+ "order": 37,
+ "title": "Last day",
+ "family": "Poster",
+ "purpose": "sale",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Tidewell",
+  "address": "77 Canal Street, Providence, RI 02903"
+ },
+ "subject": "It ends at midnight",
+ "preheader": "30% off everything, for a few more hours.",
+ "look": {
+  "fonts": {
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#2a2ac4",
+   "accent": "#ffb8d2",
+   "ink": "#17174a",
+   "muted": "#5b5b8a",
+   "paper": "#fff9fb",
+   "tint": "#ffe4ee",
+   "canvas": "#ffb8d2",
+   "line": "#f0c6d6"
+  },
+  "dark": {
+   "paper": "#15153a",
+   "tint": "#20204f",
+   "canvas": "#0d0d28",
+   "ink": "#e8e8ed",
+   "primary": "#8a8adf",
+   "accent": "#ffb8d2",
+   "muted": "#9494b3",
+   "line": "#f0c6d6"
+  },
+  "darkFill": {
+   "ink": "#2e2e5c",
+   "primary": "#2a2ac4",
+   "accent": "#805c69",
+   "muted": "#5b5b8a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 80,
+   "h2": 40,
+   "h3": 24,
+   "body": 17
+  },
+  "button": {
+   "size": 19,
+   "padV": 18,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "left",
+    "size": 24,
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Ends at<br>midnight",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "size": 120,
+    "lineHeight": 0.9,
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>Everything is 30% off. Tomorrow it isn’t.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 21,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "button4",
+   "type": "button",
+   "props": {
+    "text": "Shop while it’s on",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "padBottom": 52
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "How today will go",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 44,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "9 am",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 26
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Every size is here",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Coffee first. You have time.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider10",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns11",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "3 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 26
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "The mediums are going",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>They always go first. We don’t know why.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider15",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "9 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 26
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "You remember the email",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>It’s this one. The button is below.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider20",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns21",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "11:59",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 26
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "You type very fast",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p>We’ve all been there.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading25",
+   "type": "heading",
+   "props": {
+    "text": "Going fastest",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns26",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "tint",
+    "bg2": "tint",
+    "bg3": "tint",
+    "padTop": 0,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "$41",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 30
+      }
+     },
+     {
+      "id": "text28",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>The rain hat</strong><br>was $59</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.4,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading29",
+      "type": "heading",
+      "props": {
+       "text": "$66",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 30
+      }
+     },
+     {
+      "id": "text30",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>The deck bag</strong><br>was $95</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.4,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading31",
+      "type": "heading",
+      "props": {
+       "text": "$27",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 30
+      }
+     },
+     {
+      "id": "text32",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>The thick socks</strong><br>was $39</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.4,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "button33",
+   "type": "button",
+   "props": {
+    "text": "See what’s left",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text34",
+   "type": "text",
+   "props": {
+    "text": "<p>The price drops when you pay. Send it back within 30 days if it isn’t right.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 15,
+    "color": "muted",
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer35",
+   "type": "footer",
+   "props": {
+    "reason": "You asked to hear about sales."
+   },
+   "style": {
+    "bg": "accent",
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

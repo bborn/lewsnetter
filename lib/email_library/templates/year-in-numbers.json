@@ -1,0 +1,556 @@
+{
+ "order": 41,
+ "title": "The year in numbers",
+ "family": "Papercut",
+ "purpose": "thank you",
+ "for": [
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "The Corner Pantry",
+  "address": "310 Willow Street, Dayton, OH 45402"
+ },
+ "subject": "What we did with your $64,210",
+ "preheader": "One year, four numbers, and one old van.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#0d5a43",
+   "accent": "#ff9f7a",
+   "ink": "#12332a",
+   "muted": "#4f6b62",
+   "paper": "#fdfaf1",
+   "tint": "#dcefe0",
+   "canvas": "#dcefe0",
+   "line": "#c3dbc9"
+  },
+  "dark": {
+   "paper": "#0f2620",
+   "tint": "#17352c",
+   "canvas": "#091a15",
+   "ink": "#e7ebea",
+   "primary": "#7aa498",
+   "accent": "#ff9f7a",
+   "muted": "#8d9f99",
+   "line": "#c3dbc9"
+  },
+  "darkFill": {
+   "ink": "#1e3d35",
+   "primary": "#0d5a43",
+   "accent": "#8c5743",
+   "muted": "#4f6b62"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "left",
+    "size": 21,
+    "padTop": 32,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Our year in&nbsp;numbers",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "lineHeight": 1,
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "columns3",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "valign": "middle",
+    "gap": 20,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading4",
+      "type": "heading",
+      "props": {
+       "text": "21,300",
+       "level": 1
+      },
+      "style": {
+       "size": 76,
+       "lineHeight": 0.95,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     }
+    ],
+    [
+     {
+      "id": "text5",
+      "type": "text",
+      "props": {
+       "text": "<p>bags of food. That’s one every six minutes we were open.</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 6,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "valign": "middle",
+    "gap": 20,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "146",
+       "level": 1
+      },
+      "style": {
+       "size": 76,
+       "lineHeight": 0.95,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     }
+    ],
+    [
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>volunteers. Eleven of them came every single week.</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 6,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns9",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "valign": "middle",
+    "gap": 20,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "1",
+       "level": 1
+      },
+      "style": {
+       "size": 76,
+       "lineHeight": 0.95,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     }
+    ],
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>van. It’s 19 years old and it’s called Denise.</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 6,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "Where each dollar went",
+    "level": 2
+   },
+   "style": {
+    "padTop": 48,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "78¢",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 32,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "Food",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Mostly rice, eggs, milk and fruit.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider17",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "14¢",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 32,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "Getting it here",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>Diesel, and new brakes for Denise.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider22",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns23",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "8¢",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 32,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading25",
+      "type": "heading",
+      "props": {
+       "text": "Keeping the lights on",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>Rent, power, and one accountant who gives us a discount.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading27",
+   "type": "heading",
+   "props": {
+    "text": "“I came for the bread. Now I&nbsp;hand it&nbsp;out.”",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "size": 32,
+    "lineHeight": 1.15,
+    "padTop": 48,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 26
+   }
+  },
+  {
+   "id": "text28",
+   "type": "text",
+   "props": {
+    "text": "<p>Teresa, Thursdays</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "size": 15,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading29",
+   "type": "heading",
+   "props": {
+    "text": "Thank you for all of it",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text30",
+   "type": "text",
+   "props": {
+    "text": "<p>Next year we’d like to open on Sundays too. $10 a month fills four&nbsp;bags.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button31",
+   "type": "button",
+   "props": {
+    "text": "Give each month",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text32",
+   "type": "text",
+   "props": {
+    "text": "<a href=\"\">Read the full report</a>"
+   },
+   "style": {
+    "align": "center",
+    "size": 15,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer33",
+   "type": "footer",
+   "props": {
+    "reason": "You gave to the pantry this year."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

@@ -1,0 +1,381 @@
+{
+ "order": 36,
+ "title": "How it’s made",
+ "family": "Studio",
+ "purpose": "newsletter",
+ "for": [
+  "shop",
+  "creator",
+  "business"
+ ],
+ "sender": {
+  "name": "Loom House",
+  "address": "3 Mill Yard, Asheville, NC 28801"
+ },
+ "subject": "Eleven days, one blanket",
+ "preheader": "What happens between the sheep and your sofa.",
+ "look": {
+  "fonts": {
+   "heading": "Zilla Slab",
+   "body": "Literata"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#b8233c",
+   "accent": "#f0a72a",
+   "ink": "#13262e",
+   "muted": "#56686f",
+   "paper": "#fbfaf6",
+   "tint": "#e3ecec",
+   "canvas": "#13262e",
+   "line": "#cbd9d9"
+  },
+  "dark": {
+   "paper": "#11222a",
+   "tint": "#1a313b",
+   "canvas": "#0a161b",
+   "ink": "#e7e9ea",
+   "primary": "#d88694",
+   "accent": "#f0a72a",
+   "muted": "#919da1",
+   "line": "#cbd9d9"
+  },
+  "darkFill": {
+   "ink": "#1f3138",
+   "primary": "#b8233c",
+   "accent": "#845c17",
+   "muted": "#56686f"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 60,
+   "h2": 34,
+   "h3": 24,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "ink",
+    "align": "left",
+    "size": 22,
+    "padTop": 30,
+    "padBottom": 26
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/made-hands",
+    "alt": "Two hands working at a loom, with a red and yellow pattern growing",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Eleven days, one&nbsp;blanket",
+    "level": 1
+   },
+   "style": {
+    "bg": "ink",
+    "lineHeight": 1,
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 42
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>You asked why they cost what they cost. So we wrote down everything we did to number 306.</p>"
+   },
+   "style": {
+    "bg": "ink",
+    "size": 19,
+    "padBottom": 44
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Day 1</p>"
+   },
+   "style": {
+    "kind": "label",
+    "color": "primary",
+    "padTop": 44,
+    "padBottom": 2
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "Dina picks the colors",
+    "level": 2
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text7",
+   "type": "text",
+   "props": {
+    "text": "<p>She knits a small square of each one and leaves them on the windowsill overnight. In the morning she throws half of them out.</p>"
+   },
+   "style": {
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image8",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/made-yarn",
+    "alt": "Hands knitting with bright pink wool",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text9",
+   "type": "text",
+   "props": {
+    "text": "<p>Day 3</p>"
+   },
+   "style": {
+    "kind": "label",
+    "color": "primary",
+    "padTop": 40,
+    "padBottom": 2
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading10",
+   "type": "heading",
+   "props": {
+    "text": "Two people, 1,240 threads",
+    "level": 2
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text11",
+   "type": "text",
+   "props": {
+    "text": "<p>Every thread goes on the loom by hand. If one is wrong, you find out on day nine. We don’t talk on day three.</p>"
+   },
+   "style": {
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image12",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/made-threads",
+    "alt": "Red, yellow and blue threads tied across a dark cloth",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 36,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Day 4",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Weaving, for a week. Ten inches a day, and the radio.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Day 11",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Washed, dried on the line, and slept under once. Somebody has to.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "Number 306 is $290",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>If one ever comes apart, send it back. We’ll remember it.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button21",
+   "type": "button",
+   "props": {
+    "text": "See the ones we have",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer22",
+   "type": "footer",
+   "props": {
+    "reason": "You asked how we make things."
+   },
+   "style": {
+    "bg": "tint",
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}
