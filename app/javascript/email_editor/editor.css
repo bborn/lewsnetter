@@ -146,7 +146,7 @@ h1,h2,p,ol,ul{margin:0}
 .color-row input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
 .checks{list-style:none;padding:0;display:grid;gap:8px;margin-bottom:12px}
 .check{border:1px solid var(--border);border-left:3px solid #f59e0b;border-radius:6px;padding:9px 11px;display:block;width:100%;color:inherit;text-decoration:none}.check.stop{border-left-color:var(--danger)}.check:hover{background:#fafafa}
-.check b{display:block;font-weight:600;font-size:13px}.check span{color:var(--muted);font-size:13px}
+.check b{display:block;font-weight:600;font-size:13px}.check span{color:var(--muted);font-size:13px}.check .go{color:var(--text);text-decoration:underline;text-underline-offset:2px}
 .versions{list-style:none;margin:16px 0 0;padding:0;border-left:1px solid var(--strong)}.versions li{padding:0 0 16px 14px;position:relative}
 .versions li::before{content:"";position:absolute;left:-4px;top:6px;width:7px;height:7px;border-radius:2px;background:var(--strong)}.versions .now::before{background:var(--accent)}.versions .ahead .v-label{color:var(--faint)}
 .v-label{display:block;font-weight:500;overflow-wrap:anywhere}.v-meta{font:400 12px var(--mono);color:var(--faint);margin-right:10px}.versions .link{font-size:13px}
