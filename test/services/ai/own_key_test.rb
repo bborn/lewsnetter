@@ -169,24 +169,29 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
 
   # SQLite leaves a deleted row's bytes in its file, and so in new backups.
   test "a key that is removed or replaced is wiped from the database file" do
-    stored = lambda {
-      own_key(@team, "sk-ant-api03-#{SecureRandom.hex(20)}")
-      JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys"))["p"]
+    # Long keys, and short ones after them that can't cover all of what was there.
+    # Returns the first part of the encrypted key.
+    stored = lambda { |length|
+      own_key(@team, "sk-ant-api03-#{SecureRandom.alphanumeric(length)}")
+      JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys WHERE team_id = #{@team.id}"))["p"].first(24)
     }
     in_file = ->(text) { AI::Key.connection.select_value("SELECT COUNT(*) FROM sqlite_dbpage WHERE instr(data, CAST(#{AI::Key.connection.quote(text)} AS BLOB)) > 0").positive? }
 
-    first = stored.call
-    assert in_file.call(first)
-    # Noting a problem makes the row longer, so SQLite moves it.
-    @team.reload.ai_key.failed(RubyLLM::UnauthorizedError.new(nil))
-    @team.reload.ai_key.worked
-    second = stored.call
-    refute in_file.call(first)
+    replaced = stored.call(280)
+    assert in_file.call(replaced)
+    removed = stored.call(10)
+    refute in_file.call(replaced)
     @team.reload.ai_key.destroy!
-    refute in_file.call(second)
-    third = stored.call
+    refute in_file.call(removed)
+
+    # A problem makes the row longer, so SQLite moves it past the other team's.
+    noted = stored.call(280)
+    own_key(@other)
+    @team.reload.ai_key.failed(RubyLLM::UnauthorizedError.new(nil))
+    left = stored.call(10)
+    refute in_file.call(noted)
     @team.reload.destroy!
-    refute in_file.call(third)
+    refute in_file.call(left)
     assert_equal 0, AI::Key.connection.select_value("PRAGMA secure_delete")
   end
 
