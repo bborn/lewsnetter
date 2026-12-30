@@ -63,6 +63,8 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
         socket.close
       end
     end
+    # Only the send counts, not the lookup before a team's first one.
+    @team.ses_configuration.update_column(:configuration_set_checked_at, Time.current)
     Aws.config[:sesv2] = {endpoint: "http://127.0.0.1:#{server.addr[1]}"}
 
     result = SesSender.send_bulk(campaign: campaign, subscribers: [@a])
