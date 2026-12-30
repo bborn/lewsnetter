@@ -1,0 +1,617 @@
+{
+ "order": 42,
+ "title": "The week at school",
+ "family": "Papercut",
+ "purpose": "newsletter",
+ "for": [
+  "school"
+ ],
+ "sender": {
+  "name": "Maple Street School",
+  "address": "1200 Maple Street, Northfield, MN 55057"
+ },
+ "subject": "This week: boots, a bake sale, and no school Friday",
+ "preheader": "Everything you need to know, in two minutes.",
+ "look": {
+  "fonts": {
+   "heading": "Gabarito",
+   "body": "Nunito"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 12
+  },
+  "colors": {
+   "primary": "#d2342d",
+   "accent": "#ffc72e",
+   "ink": "#1d2b53",
+   "muted": "#56618a",
+   "paper": "#fffefa",
+   "tint": "#e6eefb",
+   "canvas": "#ffc72e",
+   "line": "#cfdbf0"
+  },
+  "dark": {
+   "paper": "#141d3a",
+   "tint": "#1e2a50",
+   "canvas": "#0c1228",
+   "ink": "#e8eaee",
+   "primary": "#e27b77",
+   "accent": "#ffc72e",
+   "muted": "#9198b3",
+   "line": "#cfdbf0"
+  },
+  "darkFill": {
+   "ink": "#1d2b53",
+   "primary": "#d2342d",
+   "accent": "#806417",
+   "muted": "#56618a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/bus",
+    "alt": "Drawing of a school bus full of children, with books, a globe and an apple on the roof",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Week of March&nbsp;9",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "lineHeight": 1,
+    "padTop": 36,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Two things to sign, one thing to bake, and no school on Friday.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 18,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Day by day",
+    "level": 2
+   },
+   "style": {
+    "padTop": 40,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Mon",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 21
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Library books go back",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Look under the bed first.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider10",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns11",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Tue",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 21
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "Third grade visits the fire station",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>Pick up at 3:30, not 3:00.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider15",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Wed",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 21
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Puddle day",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Boots, a coat, and clothes you don’t love.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider20",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns21",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Thu",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 21
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "Bake sale after school",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p>Everything is $1. Please write down what has nuts in it.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider25",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns26",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "Fri",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 21
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading28",
+      "type": "heading",
+      "props": {
+       "text": "No school",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text29",
+      "type": "text",
+      "props": {
+       "text": "<p>The teachers are learning things today.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading30",
+   "type": "heading",
+   "props": {
+    "text": "Please sign by Tuesday",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns31",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 16,
+    "bg1": "paper",
+    "bg2": "paper",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading32",
+      "type": "heading",
+      "props": {
+       "text": "The museum trip",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text33",
+      "type": "text",
+      "props": {
+       "text": "<p>Fourth and fifth grade. $8, or nothing if that’s easier.</p><p><a href=\"\">Sign it here</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading34",
+      "type": "heading",
+      "props": {
+       "text": "Photos",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text35",
+      "type": "text",
+      "props": {
+       "text": "<p>Tell us if you’d rather your child isn’t in the school’s pictures.</p><p><a href=\"\">Sign it here</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading36",
+   "type": "heading",
+   "props": {
+    "text": "Found this week",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text37",
+   "type": "text",
+   "props": {
+    "text": "<p>One left boot, four water bottles, a very small trumpet. They’re in the box by the front door until Thursday.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 18,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text38",
+   "type": "text",
+   "props": {
+    "text": "<p>Questions? Press reply and Mrs. Alvarez will read it. To say your child is sick, <a href=\"\">use this form</a> before 8:30.</p>"
+   },
+   "style": {
+    "padTop": 36,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer39",
+   "type": "footer",
+   "props": {
+    "reason": "You have a child at Maple Street."
+   },
+   "style": {
+    "bg": "tint",
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

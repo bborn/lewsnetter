@@ -1,0 +1,664 @@
+{
+ "order": 46,
+ "title": "Holiday hours",
+ "family": "Papercut",
+ "purpose": "update",
+ "for": [
+  "shop",
+  "business",
+  "restaurant"
+ ],
+ "sender": {
+  "name": "Field & Daughter",
+  "address": "6 Bridge Street, Galena, IL 61036"
+ },
+ "subject": "When we’re open over the holidays",
+ "preheader": "And the last day to order if it has to be there on time.",
+ "look": {
+  "fonts": {
+   "heading": "Zilla Slab",
+   "body": "Literata"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#8f1d2c",
+   "accent": "#f2c879",
+   "ink": "#1f3a33",
+   "muted": "#566d64",
+   "paper": "#fffaf0",
+   "tint": "#f6e9d3",
+   "canvas": "#1f3a33",
+   "line": "#e2d0b1"
+  },
+  "dark": {
+   "paper": "#15261f",
+   "tint": "#20372e",
+   "canvas": "#0d1a15",
+   "ink": "#e9ebeb",
+   "primary": "#c78e96",
+   "accent": "#f2c879",
+   "muted": "#91a09a",
+   "line": "#e2d0b1"
+  },
+  "darkFill": {
+   "ink": "#1f3a33",
+   "primary": "#8f1d2c",
+   "accent": "#79643d",
+   "muted": "#566d64"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 54,
+   "h2": 32,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 24,
+    "padTop": 30,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/shopwindow",
+    "alt": "Drawing of a shop window on a snowy evening, with a tree, presents and a bear",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "The lights are on until the&nbsp;24th",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1.02,
+    "padTop": 44,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Then we go home and eat too much. Here’s when to find us.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Our hours",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>Until December 23</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "9 to 8",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider9",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns10",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>December 24</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "9 to 2",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider13",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>December 25 to 27</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Closed",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0,
+       "color": "primary"
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider17",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>December 28 to 30</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "10 to 5",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider21",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns22",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text23",
+      "type": "text",
+      "props": {
+       "text": "<p>January 1</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "Closed",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0,
+       "color": "primary"
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider25",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns26",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "text27",
+      "type": "text",
+      "props": {
+       "text": "<p>From January 2</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading28",
+      "type": "heading",
+      "props": {
+       "text": "As always",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading29",
+   "type": "heading",
+   "props": {
+    "text": "In time for the 24th",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns30",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "paper",
+    "bg2": "paper",
+    "bg3": "paper",
+    "padTop": 0,
+    "padBottom": 24
+   },
+   "columns": [
+    [
+     {
+      "id": "heading31",
+      "type": "heading",
+      "props": {
+       "text": "16",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 48,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text32",
+      "type": "text",
+      "props": {
+       "text": "<p>By mail</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading33",
+      "type": "heading",
+      "props": {
+       "text": "20",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 48,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text34",
+      "type": "text",
+      "props": {
+       "text": "<p>By van</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading35",
+      "type": "heading",
+      "props": {
+       "text": "24",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 48,
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text36",
+      "type": "text",
+      "props": {
+       "text": "<p>On foot</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "button37",
+   "type": "button",
+   "props": {
+    "text": "Order now",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text38",
+   "type": "text",
+   "props": {
+    "text": "<p>Thank you for this year. You kept a small shop open, and you laughed at the sign in the window. We noticed.</p><p>Anna and June Field</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 18,
+    "padTop": 44,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer39",
+   "type": "footer",
+   "props": {
+    "reason": "You’ve shopped with us."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

@@ -92,7 +92,7 @@
     "lineHeight": 1,
     "padTop": 22,
     "padBottom": 24,
-    "size": 100
+    "size": 92
    },
    "mobile": {
     "size": 48
@@ -110,7 +110,7 @@
     "lineHeight": 1,
     "padTop": 22,
     "padBottom": 24,
-    "size": 100
+    "size": 92
    },
    "mobile": {
     "size": 48
@@ -128,7 +128,7 @@
     "lineHeight": 1,
     "padTop": 22,
     "padBottom": 24,
-    "size": 100
+    "size": 92
    },
    "mobile": {
     "size": 48
@@ -146,7 +146,7 @@
     "lineHeight": 1,
     "padTop": 22,
     "padBottom": 24,
-    "size": 100
+    "size": 92
    },
    "mobile": {
     "size": 48

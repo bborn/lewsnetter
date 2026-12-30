@@ -112,7 +112,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_select "button[aria-label=?]", "Start from a copy of your last email, Bowls"
 
     get new_editor_account_team_campaigns_url(@team, purpose: "sale", for: "shop")
-    assert_equal ["Sale", "Sale, in words"], css_select("iframe").pluck("title")
+    assert_equal ["Sale", "Sale, in words", "Last day"], css_select("iframe").pluck("title")
     get new_editor_account_team_campaigns_url(@team, purpose: "welcome", for: "tourism")
     assert_select "iframe", 0
     assert_select "a", text: "Show them all"

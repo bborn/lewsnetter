@@ -1,0 +1,534 @@
+{
+ "order": 38,
+ "title": "Find them a home",
+ "family": "Studio",
+ "purpose": "newsletter",
+ "for": [
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "Second Street Animal Rescue",
+  "address": "1412 Second Street, Tulsa, OK 74120"
+ },
+ "subject": "Biscuit would like a word",
+ "preheader": "She’s four months old and she has already picked you.",
+ "look": {
+  "fonts": {
+   "heading": "Gabarito",
+   "body": "Nunito"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#5a3ea6",
+   "accent": "#ffcb57",
+   "ink": "#2a1f4d",
+   "muted": "#695f88",
+   "paper": "#fffdfa",
+   "tint": "#eee8fb",
+   "canvas": "#eee8fb",
+   "line": "#d9cff2"
+  },
+  "dark": {
+   "paper": "#1d1634",
+   "tint": "#2a214a",
+   "canvas": "#130e24",
+   "ink": "#eae9ed",
+   "primary": "#9c8bca",
+   "accent": "#ffcb57",
+   "muted": "#968fac",
+   "line": "#d9cff2"
+  },
+  "darkFill": {
+   "ink": "#352a56",
+   "primary": "#5a3ea6",
+   "accent": "#80662c",
+   "muted": "#695f88"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 21,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/home-biscuit",
+    "alt": "A small brown puppy looking straight up at you",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Biscuit would like a&nbsp;word",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1,
+    "padTop": 40,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>She’s four months old. She came in with a cold and a sock, and she’s over the cold.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Meet Biscuit",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "accent",
+    "bg2": "accent",
+    "bg3": "accent",
+    "padTop": 40,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>Will be</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 20,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Big",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Likes</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 20,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Socks",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Needs</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 20,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "A yard",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading13",
+   "type": "heading",
+   "props": {
+    "text": "Also by the door",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 4,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "image15",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/home-moses",
+       "alt": "An old black dog with a gray chin, smiling",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Moses, 9",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24
+      },
+      "mobile": {
+       "size": 21
+      }
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>He’s done with running. He’d like a sofa, and somebody to share it with.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "Pickle, 2",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24
+      },
+      "mobile": {
+       "size": 21
+      }
+     },
+     {
+      "id": "text20",
+      "type": "text",
+      "props": {
+       "text": "<p>She learned to open our fridge in a day. Bring a lock and a sense of humor.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image21",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/home-pickle",
+       "alt": "A small white and brown dog looking up from a wooden floor",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns22",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image23",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/home-duke",
+       "alt": "A happy brown boxer dog in tall grass",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "Duke, 5",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 24
+      },
+      "mobile": {
+       "size": 21
+      }
+     },
+     {
+      "id": "text25",
+      "type": "text",
+      "props": {
+       "text": "<p>Good with cats and children, scared of the toaster.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading26",
+   "type": "heading",
+   "props": {
+    "text": "No room at home?",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text27",
+   "type": "text",
+   "props": {
+    "text": "<p>$25 feeds Moses for two weeks. Or <a href=\"\">walk him on Sundays</a>, which he’d like even more.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button28",
+   "type": "button",
+   "props": {
+    "text": "Feed Moses",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text29",
+   "type": "text",
+   "props": {
+    "text": "<p>Come by any day from 11 to 5. You don’t need to call first.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padTop": 32,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer30",
+   "type": "footer",
+   "props": {
+    "reason": "You asked who’s looking for a home."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

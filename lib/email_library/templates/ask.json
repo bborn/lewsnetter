@@ -1,0 +1,348 @@
+{
+ "order": 39,
+ "title": "Asking for a gift",
+ "family": "Letter",
+ "purpose": "fundraising",
+ "for": [
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "The Night Kitchen",
+  "address": "61 Harbor Road, Baltimore, MD 21230"
+ },
+ "subject": "The van goes out at six",
+ "preheader": "$4 is one hot supper. We need 900 of them before March.",
+ "look": {
+  "fonts": {
+   "heading": "Literata",
+   "body": "Literata"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 6
+  },
+  "colors": {
+   "primary": "#b92b27",
+   "accent": "#ffc56b",
+   "ink": "#22282d",
+   "muted": "#656c70",
+   "paper": "#fdfaf4",
+   "tint": "#f3ebdd",
+   "canvas": "#e8decb",
+   "line": "#dccfb8"
+  },
+  "dark": {
+   "paper": "#1c2125",
+   "tint": "#282f34",
+   "canvas": "#121619",
+   "ink": "#e9eaea",
+   "primary": "#d5807d",
+   "accent": "#ffc56b",
+   "muted": "#93989b",
+   "line": "#dccfb8"
+  },
+  "darkFill": {
+   "ink": "#2d3338",
+   "primary": "#b92b27",
+   "accent": "#806336",
+   "muted": "#656c70"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 50,
+   "h2": 30,
+   "h3": 22,
+   "body": 18
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 22,
+    "padTop": 30,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/ask-mug",
+    "alt": "Someone in a red coat and wool gloves holding a hot mug",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "The van goes out at&nbsp;six",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 1.05,
+    "padTop": 40,
+    "padBottom": 14
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>Every night at six, two people fill a van with soup and drive it to the harbor. On Tuesday it was nine below, and 71 people were waiting.</p><p>Nobody has to say why they’re there. We ask one question: lentil or pumpkin?</p>"
+   },
+   "style": {
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "$4 is one hot supper",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 38,
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 30
+   }
+  },
+  {
+   "id": "text6",
+   "type": "text",
+   "props": {
+    "text": "<p>We need 900 more before March.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button7",
+   "type": "button",
+   "props": {
+    "text": "Give supper",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "accent",
+    "bg2": "accent",
+    "bg3": "accent",
+    "padTop": 40,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "$20",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 36,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 22
+      }
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Five suppers</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "$60",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 36,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 22
+      }
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>Gas for a week</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "$280",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 36,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 6
+      },
+      "mobile": {
+       "size": 22
+      }
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>One night</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image15",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/ask-soup",
+    "alt": "A bowl of orange pumpkin soup with seeds and white cheese",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text16",
+   "type": "text",
+   "props": {
+    "text": "<p>If this isn’t a good month for it, that’s all right. We also need somebody to wash the pots on Thursdays.</p><p>Thank you for reading this far.</p><p>Marta, who drives the van</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text17",
+   "type": "text",
+   "props": {
+    "text": "<p><a href=\"\">Wash pots on Thursdays</a></p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer18",
+   "type": "footer",
+   "props": {
+    "reason": "You’ve helped us before, or asked how to."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

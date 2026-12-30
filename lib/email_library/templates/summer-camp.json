@@ -1,0 +1,340 @@
+{
+ "order": 44,
+ "title": "Summer camp",
+ "family": "Night",
+ "purpose": "event",
+ "for": [
+  "school",
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "Camp Little Loon",
+  "address": "Lake Road 9, Ely, MN 55731"
+ },
+ "subject": "Camp opens for sign-ups today",
+ "preheader": "Four weeks, one lake, no phones. Ages 8 to 14.",
+ "look": {
+  "fonts": {
+   "heading": "Young Serif",
+   "body": "Nunito"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#ffb347",
+   "accent": "#f0643c",
+   "ink": "#fdf3df",
+   "muted": "#a9bdbf",
+   "paper": "#0f2a35",
+   "tint": "#17394a",
+   "canvas": "#0a1f28",
+   "line": "#2b5162"
+  },
+  "dark": {
+   "paper": "#0f2a35",
+   "tint": "#17394a",
+   "canvas": "#0a1f28",
+   "ink": "#fdf3df",
+   "primary": "#ffb347",
+   "accent": "#f27b59",
+   "muted": "#a9bdbf",
+   "line": "#95a8b1"
+  },
+  "darkFill": {
+   "ink": "#fdf3df",
+   "primary": "#ffb347",
+   "accent": "#f0643c",
+   "muted": "#a9bdbf"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 23,
+    "padTop": 30,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/camp",
+    "alt": "Drawing of children around a campfire by a lake, with tents and a big moon",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Two weeks without a&nbsp;charger",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>A lake, a fire, and 60 children who’ll know each other’s names by Tuesday. For ages 8 to 14.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 18,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Save a bunk",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "Pick your weeks",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 16,
+    "bg1": "paper",
+    "bg2": "paper",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>June 21 to July 3</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "Water weeks",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "size": 25,
+       "padTop": 0,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Canoes, swimming, and one raft you build yourselves.</p><p><strong>$680, 22 bunks left</strong></p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>July 5 to 17</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Woods weeks",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "size": 25,
+       "padTop": 0,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>Maps, fires, and a night out under a tarp.</p><p><strong>$680, 9 bunks left</strong></p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "They’ll come home with",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>A friend in another state. A song you’ll hear 400 times. Somebody else’s towel.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 19,
+    "padBottom": 44
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "heading16",
+   "type": "heading",
+   "props": {
+    "text": "What parents ask",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text17",
+   "type": "text",
+   "props": {
+    "text": "<p><strong>What if my child gets homesick?</strong><br>Most do, on night two. We make cocoa, and by breakfast it’s mostly gone. If it isn’t, we call you.</p><p><strong>Can we help with the price?</strong><br>Yes. One bunk in five is paid for by people who came here once. Ask us, and nobody else will know.</p>"
+   },
+   "style": {
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button18",
+   "type": "button",
+   "props": {
+    "text": "Ask us something",
+    "href": ""
+   },
+   "style": {
+    "variant": "outline",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer19",
+   "type": "footer",
+   "props": {
+    "reason": "You asked about camp."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

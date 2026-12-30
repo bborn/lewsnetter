@@ -1,0 +1,314 @@
+{
+ "order": 33,
+ "title": "Back in stock",
+ "family": "Studio",
+ "purpose": "launch",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Hale & Oak",
+  "address": "15 Tannery Row, Portland, ME 04101"
+ },
+ "subject": "The weekend bag is back",
+ "preheader": "You asked 214 times. We counted.",
+ "look": {
+  "fonts": {
+   "heading": "Gloock",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#7d2f1e",
+   "accent": "#e6bd8c",
+   "ink": "#2b1812",
+   "muted": "#77605a",
+   "paper": "#fdf8f1",
+   "tint": "#f3e6d6",
+   "canvas": "#e9dac6",
+   "line": "#dcc7ae"
+  },
+  "dark": {
+   "paper": "#221511",
+   "tint": "#33211b",
+   "canvas": "#160d0a",
+   "ink": "#dfdcdb",
+   "primary": "#b88d83",
+   "accent": "#e6bd8c",
+   "muted": "#a0908c",
+   "line": "#dcc7ae"
+  },
+  "darkFill": {
+   "ink": "#36241e",
+   "primary": "#7d2f1e",
+   "accent": "#68553f",
+   "muted": "#77605a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 64,
+   "h2": 34,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 17,
+   "padH": 38
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 24,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "It’s back",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "size": 104,
+    "lineHeight": 0.95,
+    "padTop": 0,
+    "padBottom": 32
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/back-bag",
+    "alt": "A dark red leather travel bag standing in dry leaves",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>You asked for the weekend bag 214 times. We counted. Then we called the tannery.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 21,
+    "lineHeight": 1.45,
+    "padTop": 40,
+    "padBottom": 22
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Get it, $240",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text6",
+   "type": "text",
+   "props": {
+    "text": "<p>There are 60. The last 60 went in nine days.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 15,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "Two things we changed",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "tint",
+    "bg2": "tint",
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "The strap",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "padTop": 28,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>It’s an inch wider. Your shoulder won’t know it’s Sunday.</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 28
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "The pocket",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "padTop": 28,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>There’s one inside now, for the keys you always end up looking for.</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 28
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading13",
+   "type": "heading",
+   "props": {
+    "text": "And one we didn’t",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 28,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text14",
+   "type": "text",
+   "props": {
+    "text": "<p>The leather still gets better every year. People send us photos of old ones, and we’re always a little jealous.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "quote15",
+   "type": "quote",
+   "props": {
+    "text": "<p>Four years, eleven countries, one&nbsp;new&nbsp;zipper.</p>",
+    "by": "Ola, who has the first one"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 27,
+    "padTop": 44,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text16",
+   "type": "text",
+   "props": {
+    "text": "<p>20 inches long. Fits under the seat. Free returns for 60 days.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 15,
+    "color": "muted",
+    "padTop": 32,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer17",
+   "type": "footer",
+   "props": {
+    "reason": "You asked us to tell you."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}
