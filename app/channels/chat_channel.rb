@@ -111,12 +111,13 @@ class ChatChannel < ApplicationCable::Channel
     false
   end
 
-  # Read fresh each time: what a team may use can change while a chat is open.
+  # Read fresh each time: what a team may use, and on whose key, can change
+  # while a chat is open.
   def access = AI::Access.new(Team.find_by!(id: @chat.team_id))
 
   # A turn that stops for an approval carries on as the same request.
   def spend(&)
-    access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
+    @access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
   end
 
   # What the page says about what is left. Empty when there is no limit.
@@ -133,13 +134,15 @@ class ChatChannel < ApplicationCable::Channel
 
   def take_turn(content, selected:, line: nil, undone: nil)
     start_turn
+    # One for the whole turn, so it can't be checked on one key and run on another.
+    @access = access
 
-    if (why = access.refusal)
+    if (why = @access.refusal)
       refuse(why, content)
       return transmit({type: "allowance", **allowance_shown})
     end
 
-    unless access.usable?
+    unless @access.usable?
       user_msg = @chat.messages.create!(role: "user", content: content)
       broadcast_full_message(user_msg)
       not_configured = @chat.messages.create!(
@@ -184,6 +187,13 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   def carry_on(question, approved)
+    @access = access
+    # A key of their own that can't be read runs nothing, so they can answer again.
+    if @access.key == :team && (why = @access.refusal)
+      refuse(why)
+      return transmit(approval_request(question))
+    end
+
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
     run_turn(new_message: false) do |on_chunk|
@@ -192,7 +202,7 @@ class ChatChannel < ApplicationCable::Channel
       @answering = true
       @chat.run_tools
       @answering = false
-      raise RubyLLM::CancelledError if pending_approvals.empty? && (many_steps? || access.refusal)
+      raise RubyLLM::CancelledError if pending_approvals.empty? && (many_steps? || @access.refusal)
 
       @chat.complete(&on_chunk)
     end
@@ -209,7 +219,7 @@ class ChatChannel < ApplicationCable::Channel
     Rails.logger.error("[chat] turn failed: #{error.class}: #{error.message}\n#{Array(error.backtrace).first(8).join("\n")}")
     err = @chat.messages.create!(
       role: "assistant",
-      content: "Sorry, that turn errored."
+      content: @access&.explain(error) || "Sorry, that turn errored."
     )
     broadcast_full_message(err)
   end
@@ -231,6 +241,9 @@ class ChatChannel < ApplicationCable::Channel
   def run_turn(new_message:)
     @steps = new_message ? 0 : steps_so_far
     @answering = false
+    # First, because the rest builds the chat, which needs a key. The chat keeps
+    # its settings from turn to turn, so they are set, or cleared, every time.
+    @chat.with_context(@access.context)
     ctx = tool_context
     tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
 
@@ -374,7 +387,7 @@ class ChatChannel < ApplicationCable::Channel
       @steps += 1
       @request&.reply_done
       # A turn can go on for many calls after the team's last cent.
-      @chat.cancel if !@answering && (many_steps? || access.overrun?)
+      @chat.cancel if !@answering && (many_steps? || @access.overrun?)
       broadcast(
         type: "tool_call",
         tool_call_id: tool_call.id,

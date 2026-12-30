@@ -26,12 +26,15 @@ module AI
       @campaign = campaign
     end
 
+    # Why there is no analysis, in words for the person. Nil when there is one.
+    attr_reader :problem
+
     # Returns a markdown String.
     def call
       return stub_markdown if stub_mode?
       return stub_markdown unless @campaign
-      if (why = access.refusal)
-        return why
+      if (@problem = access.refusal)
+        return @problem
       end
 
       parsed = ask_llm(system: system_prompt, user: user_prompt, schema: AnalysisSchema)
@@ -41,6 +44,8 @@ module AI
       return stub_markdown if sections.any? { |_, text| text.blank? }
 
       sections.map { |heading, text| "## #{heading}\n\n#{text}\n" }.join("\n")
+    rescue Access::Failed => e
+      @problem = e.message
     rescue => e
       Rails.logger.warn("[AI::PostSendAnalyst] #{e.class}: #{e.message}")
       stub_markdown

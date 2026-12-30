@@ -62,6 +62,11 @@
     Requests pass through Cloudflare AI Gateway, which records the time, model, size and cost of each one. We tell it not to store the content.
   <% end %>
 </p>
+<% if @own_ai_key %>
+<p>
+  If your team saves its own Anthropic key, these requests go<%= ", without Cloudflare AI Gateway," if @ai_gateway %> straight to Anthropic on your account, and your team's agreement with Anthropic applies to them. We store the key encrypted, use it only for your team's AI, and never show it again. It is deleted when you remove it or delete the team.
+</p>
+<% end %>
 <p>
   Agent conversations, including what the agent looked up, are stored with your team until you delete the conversation or the team.
 </p>

@@ -35,11 +35,11 @@ module AI
 
     # Build a chat client. Subclasses can override `#model_id`.
     def chat
-      @chat ||= RubyLLM.chat(model: model_id)
+      @chat ||= access.chat(model: model_id)
     end
 
     def model_id
-      Llm::Configuration.current.default_model
+      access.default_model
     end
 
     # The team it works for, whose use of the AI this is.
@@ -47,13 +47,15 @@ module AI
       raise NotImplementedError, "#{self.class} must implement #team"
     end
 
-    def access = Access.new(team)
+    # One for the whole request: whose key it is can change meanwhile.
+    def access = @access ||= Access.new(team)
 
     # Issue a single-shot prompt. Returns the response text, or, given a
     # schema (a Schematist::Schema class or a JSON Schema Hash), the Hash the
     # model answered in that shape: the provider constrains the output to
     # the schema, so there is no JSON to dig out of prose. Returns nil on any
-    # error so callers can degrade to stub output.
+    # error so callers can degrade to stub output, unless it was the team's own
+    # key that failed: then it raises Access::Failed with what to tell them.
     def ask_llm(system:, user:, schema: nil)
       client = chat.with_instructions(system)
       client = client.with_schema(schema) if schema
@@ -61,6 +63,8 @@ module AI
       schema ? result.parsed : result.content
     rescue => e
       Rails.logger.warn("[AI::#{self.class.name}] LLM call failed: #{e.class}: #{e.message}") if defined?(Rails)
+      why = access.explain(e)
+      raise Access::Failed, why if why
       nil
     end
 

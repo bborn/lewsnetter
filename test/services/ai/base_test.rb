@@ -13,6 +13,8 @@ module AI
     class PinnedModel < AI::Base
       private
 
+      def team = @team ||= FactoryBot.create(:team)
+
       def model_id
         "claude-opus-4-1"
       end

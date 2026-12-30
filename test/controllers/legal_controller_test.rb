@@ -24,6 +24,20 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "privacy says what happens with a team's own AI key, where a team can have one" do
+    [[{api_key: "sk-ant-test"}, false], [{api_key: "sk-ant-test", monthly_limit_per_team: "2"}, true]].each do |llm, there|
+      configure_llm(llm)
+      get "/privacy"
+      assert_equal there, response.body.include?("saves its own Anthropic key")
+    end
+
+    # An app with no key of its own, and a team that brings one.
+    configure_llm({})
+    AI::Key.create!(team: create(:team), api_key: "sk-ant-api03-example-key", saved_at: Time.current)
+    get "/privacy"
+    assert_match "saves its own Anthropic key", response.body
+  end
+
   test "privacy and DPA name no AI provider or error tracker when neither is configured" do
     configure_llm({})
     ENV.delete("SENTRY_DSN")

@@ -152,7 +152,7 @@ module AI
     # link.
     def more_url = nil
 
-    def own_key_url = nil
+    def own_key_url = Rails.application.routes.url_helpers.account_team_ai_path(@team)
 
     # For the admin page.
     def summary

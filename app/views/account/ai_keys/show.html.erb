@@ -1,0 +1,72 @@
+<%# locals from the controller: @team, @access, @refused (why the key wasn't saved).
+    The key itself is never on this page, no part of it either. %>
+<% key = @team.ai_key %>
+<% after = "Your team's AI stops working." unless @access.app_key? %>
+<% after ||= "Your team goes back to the AI included here#{", with its limit" if @access.allowance.limited?}." %>
+<% manages = can?(:manage, key || AI::Key.new(team: @team)) %>
+<%= render 'account/shared/page' do |page| %>
+  <% page.title "AI" %>
+  <% page.body do %>
+    <% if key&.problem %>
+      <aside class="campaign-show-callout campaign-show-callout--warn" data-note="key-problem">
+        <strong><%= AI::Key::PROBLEMS.fetch(key.problem) %></strong>
+        <%= {
+              "refused" => "Replace it or remove it. Until then your team's AI doesn't work.",
+              "no_credit" => "Add credit in the Claude Console. Until then your team's AI doesn't work.",
+              "spending_limit" => "Raise it in the Claude Console, or wait until it starts again.",
+              "not_allowed" => "Check the key's workspace in the Claude Console, or replace the key."
+            }.fetch(key.problem) %>
+        <span class="whitespace-nowrap">Last seen <%= person_time.short(key.problem_at) %>.</span>
+      </aside>
+    <% end %>
+
+    <%= render 'account/shared/box', divider: true do |box| %>
+      <% box.title "Your own Anthropic key" %>
+      <% box.description do %>
+        <% if key %>
+          Your team's AI runs on this key. There is no limit here, and Anthropic bills your account for what you use.
+        <% else %>
+          With a key of your own, your team's AI has no limit here. Anthropic bills your account for what you use.
+        <% end %>
+      <% end %>
+
+      <% box.body do %>
+        <% if key %>
+          <p class="text-sm text-zinc-900 dark:text-zinc-100 mb-6" data-note="key-saved">
+            A key was saved on <%= person_time.short(key.saved_at) %>.
+          </p>
+        <% end %>
+
+        <% if manages %>
+          <%= form_with url: account_team_ai_path(@team), method: :patch, scope: :ai_key, id: "ai-key" do |form| %>
+            <label for="ai_key_api_key" class="block text-[13px] font-medium text-zinc-900 dark:text-zinc-100 mb-1.5"><%= key ? "Replace it with another key" : "Anthropic API key" %></label>
+            <%# Always empty: what somebody typed doesn't come back either. %>
+            <input type="password" name="ai_key[api_key]" id="ai_key_api_key" required placeholder="sk-ant-…"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true"
+                   aria-describedby="<%= "ai-key-refused " if @refused %>ai-key-help"<%= " aria-invalid=true" if @refused %>
+                   class="block w-full rounded-md text-sm bg-white dark:bg-zinc-800 dark:text-zinc-100 <%= @refused ? "border-rose-600 dark:border-rose-400" : "border-zinc-300 dark:border-zinc-700" %> focus:ring-primary-500 focus:border-primary-500">
+            <% if @refused %>
+              <p id="ai-key-refused" role="alert" class="mt-2 text-sm text-rose-600 dark:text-rose-400"><%= @refused %><%= " Your old key is still in use." if key %></p>
+            <% end %>
+            <p id="ai-key-help" class="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Make one in the <%= link_to "Claude Console", "https://platform.claude.com/settings/keys", target: "_blank", rel: "noopener", class: "underline" %>.
+              We check it with Anthropic before saving it, which costs nothing. After that nobody can read it here, you included.
+            </p>
+          <% end %>
+        <% else %>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400">Only a team admin can <%= key ? "replace or remove it" : "add one" %>.</p>
+        <% end %>
+      <% end %>
+
+      <% if manages %>
+        <% box.actions do %>
+          <button type="submit" form="ai-key" class="button" data-turbo-submits-with="Checking…"><%= key ? "Replace key" : "Save key" %></button>
+          <% if key %>
+            <%= button_to "Remove key", account_team_ai_path(@team), method: :delete, class: "button-secondary button-danger",
+                  data: {turbo_confirm: "Remove the key? #{after}"} %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -30,6 +30,8 @@ end
 
 Rails.application.config.filter_parameters += [
   /\AX-Amz-(Signature|Credential)\z/i,
+  # Anthropic's keys, whatever the field is called.
+  ->(_name, value) { value.replace(SignedAddresses::MASK) if value.is_a?(String) && value.include?("sk-ant-") },
   ->(_name, value) { value.replace(SignedAddresses::MASK) if value.is_a?(String) && value.match?(SignedAddresses::SIGNED) }
 ]
 

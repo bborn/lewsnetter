@@ -47,6 +47,8 @@ class Team < ApplicationRecord
   has_one :ses_domain, class_name: "Team::SesDomain", dependent: :destroy
   # How its block emails look. Nil until someone saves one.
   has_one :brand_kit, dependent: :destroy
+  # Its own key for the AI, if it saved one.
+  has_one :ai_key, class_name: "AI::Key", dependent: :destroy
   # 🚅 add has_one associations above.
 
   # 🚅 add scopes above.

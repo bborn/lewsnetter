@@ -87,7 +87,7 @@ module AI
       used 0.01
       allowance.settle
       # 1.60 over two requests, and five at two cents.
-      assert_equal({state: "low", message: "About 1 AI request left this month. More on January 1.", more: nil, own_key: nil}, access.notice)
+      assert_equal({state: "low", message: "About 1 AI request left this month. More on January 1.", more: nil, own_key: "/account/teams/#{@team.to_param}/ai"}, access.notice)
 
       @team.ai_spends.delete_all
       80.times { |n| Spend.create!(team: @team, usage_id: 9000 + n, request: "r#{n}", month: Date.new(2026, 12, 1), monthly_micros: 20_000) }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -93,6 +93,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
     t.index ["reference"], name: "index_ai_credits_on_reference", unique: true
     t.index ["team_id"], name: "index_ai_credits_on_team_id"
     t.check_constraint "amount_micros >= 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
+  end
+
+  create_table "ai_keys", force: :cascade do |t|
+    t.integer "team_id", null: false
+    t.text "api_key", null: false
+    t.datetime "saved_at", null: false
+    t.string "problem"
+    t.datetime "problem_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id"], name: "index_ai_keys_on_team_id", unique: true
   end
 
   create_table "ai_spends", force: :cascade do |t|
@@ -1149,6 +1160,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_credits", "teams", on_delete: :nullify
+  add_foreign_key "ai_keys", "teams", on_delete: :cascade
   add_foreign_key "ai_spends", "teams", on_delete: :nullify
   add_foreign_key "billing_external_subscriptions", "teams"
   add_foreign_key "billing_stripe_subscriptions", "teams"

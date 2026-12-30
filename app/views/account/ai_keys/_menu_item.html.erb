@@ -1,0 +1,3 @@
+<% if can?(:manage, AI::Key.new(team: current_team)) && AI::Access.new(current_team).own_key_page? %>
+  <%= render 'account/shared/menu/item', url: main_app.account_team_ai_path(current_team), label: "AI" %>
+<% end %>

@@ -331,6 +331,9 @@ Rails.application.routes.draw do
           resources :readings, only: [:create, :show], controller: "brand_readings", shallow: false
         end
 
+        # The team's own key for the AI.
+        resource :ai, only: [:show, :update, :destroy], controller: "ai_keys"
+
         # Singleton "Email Sending" page — there's at most one
         # Team::SesConfiguration per team. We use member routes rather than
         # a `resource :email_sending` so the URLs read naturally
