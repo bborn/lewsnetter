@@ -26,6 +26,8 @@
       </aside>
     <% end %>
 
+    <%= render 'account/ai_keys/packs', access: @access %>
+
     <%= render 'account/shared/box', divider: true do |box| %>
       <% box.title "Your own Anthropic key" %>
       <% box.description do %>

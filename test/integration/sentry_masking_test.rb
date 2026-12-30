@@ -57,7 +57,9 @@ class SentryMaskingTest < ActiveSupport::TestCase
       "users/password/edit?reset_password_token=typed-token" => {},
       "users/password" => {method: "PUT", params: {user: {reset_password_token: "typed-token", password: "typed-password"}}},
       "users/password?locale=en" => {method: "POST", params: {user: {first_name: "typed name"}, campaign: {subject: "typed subject", body_markdown: "typed text"}}},
-      "privacy?q=typed" => {}
+      "privacy?q=typed" => {},
+      "webhooks/incoming/stripe_webhooks" => {method: "POST", "CONTENT_TYPE" => "application/json",
+        :input => {id: "evt_1", type: "charge.refunded", data: {object: {billing_details: {name: "typed name"}}, previous_attributes: {name: "typed name"}}}.to_json}
     }.each do |path, options|
       ask.call(Rack::MockRequest.env_for("https://post.acme.example/#{path}", options.merge("HTTP_REFERER" => "https://post.acme.example/search?q=typed")))
       puts "FORM #{path.split("?").first} #{sent.to_json}"
@@ -75,14 +77,14 @@ class SentryMaskingTest < ActiveSupport::TestCase
   RUBY
 
   test "errors and sampled requests carry no signed address and nothing people type" do
-    out, status = Open3.capture2e({"SENTRY_DSN" => "https://key@sentry.example/1", "RAILS_ENV" => "test"},
+    out, status = Open3.capture2e({"SENTRY_DSN" => "https://key@sentry.example/1", "RAILS_ENV" => "test", "STRIPE_WEBHOOKS_ENDPOINT_SECRET" => "whsec_made_up"},
       "bin/rails", "runner", SCRIPT, chdir: Rails.root.to_s)
     assert status.success?, out
     sent = out.scan(/^SENT (.*)$/).flatten.map { JSON.parse(it) }
     assert_equal 7, sent.size, out
 
     forms = out.scan(/^FORM (\S+) (.*)$/)
-    assert_equal 5, forms.size, out
+    assert_equal 6, forms.size, out
     forms.each do |path, json|
       refute_includes json, "typed"
       events = JSON.parse(json)

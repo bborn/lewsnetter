@@ -35,6 +35,7 @@ class Team < ApplicationRecord
   has_many :brand_readings, dependent: :delete_all
   # Kept when the team goes (AI::Allowance).
   has_many :ai_credits, class_name: "AI::Credit", dependent: :nullify
+  has_many :ai_purchases, class_name: "AI::Purchase", dependent: :nullify
   has_many :ai_spends, class_name: "AI::Spend", dependent: :nullify
   # 🚅 add has_many associations above.
 

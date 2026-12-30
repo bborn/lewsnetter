@@ -18,6 +18,7 @@ module Teams::Deletion
   def destroy
     @billing = Billing::CancelTeamSubscriptions.new(self)
     return false unless cancel_stripe_subscriptions
+    close_ai_checkout
     super.tap { |deleted| close_late_checkouts if deleted }
   end
 
@@ -59,6 +60,13 @@ module Teams::Deletion
     permanent = Billing::CancelTeamSubscriptions::PERMANENT_ERRORS.any? { |type| error.is_a?(type) }
     errors.add(:base, permanent ? :subscription_cancel_refused : :subscription_not_cancelled)
     false
+  end
+
+  # Not a reason to stop: whoever still pays gets the money back (AI::Purchase).
+  def close_ai_checkout
+    AI::Purchase.close_for(self)
+  rescue => error
+    report_billing_error("a checkout for AI may still be open", error)
   end
 
   # The team is gone, so all we can do about an error is tell ourselves.
