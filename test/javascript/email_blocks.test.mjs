@@ -266,7 +266,7 @@ test("a coupon is its code in a frame, with nothing to click, readable in the da
   assert.ok(html.split("prefers-color-scheme:dark")[1].includes(`.btn.k-ink p{color:${roleHex(PLAIN, "ink", {dark: true})}!important}`))
   assert.match(wrong(block("coupon", {text: "x".repeat(31)})), /text/)
   const titles = (text) => check({meta: {subject: "Hi"}, ...block("coupon", {text})}, kit, "").map((c) => c.title)
-  assert.ok(titles("").includes("Empty text")); assert.ok(titles("YOURCODE").includes("The coupon still has the sample code")); assert.ok(!titles("BOWLS20").some((t) => /coupon|Empty/.test(t)))
+  assert.ok(titles("").includes("The coupon has no code")); for (const same of ["YOURCODE", " yourcode "]) assert.ok(titles(same).includes("The coupon still has the sample code")); assert.ok(!titles("BOWLS20").some((t) => /coupon|Empty/.test(t)))
 })
 
 test("a label shows in capitals and keeps the words as written", async () => {
@@ -308,4 +308,14 @@ test("headings are light or bold, in the kit or in one email", async () => {
   const h = {...block("heading", {text: "Sale", level: 1}), theme: {headingWeight: 400}}
   assert.deepEqual(validate(h), []); assert.match((await render(h)).html, /<h1[^>]*font-weight:400/)
   for (const headingWeight of [500, "400", {}, null]) assert.match(wrong({...h, theme: {headingWeight}}), /400 or 700/)
+})
+
+test("a word that would break in the middle is pointed out, on a computer or a phone", async () => {
+  const wide = (doc) => check({meta: {subject: "Hi"}, ...doc}, kit, "").map((c) => c.title).filter((t) => t.includes("too wide"))
+  const big = (text, size = 44) => [make("heading", {text, level: 1}, {size})]
+  assert.deepEqual(wide(two({ratio: "narrow-left"}, big("14"))), []); assert.deepEqual(wide(two({ratio: "narrow-left", bg1: "primary"}, big("$250", 56))), ["“$250” is too wide"])
+  assert.deepEqual(wide(two({}, big("Workshop", 40))), []); assert.deepEqual(wide(two({stack: "keep"}, big("Workshop", 40))), ["“Workshop” is too wide on phones"])
+  const code = (text, mobile) => wide(block("coupon", {text}, {}, mobile))
+  assert.deepEqual([code("BOWLS20"), code("{{ coupon_code_of_this_person }}"), code("WELCOMESPRING2027XY"), code("WELCOMESPRING2027XY", {size: 14})], [[], [], ["“WELCOMESPRING2027XY” is too wide on phones"], []])
+  assert.ok((await render(block("coupon", {text: "A"}, {}, {size: 14}))).html.match(/\.cpn\.m-\w+ p\{font-size:14px!important\}/))
 })

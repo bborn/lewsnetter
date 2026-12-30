@@ -182,7 +182,7 @@ export const BLOCKS = {
     content: {text: {type: "text", label: "Code", required: true, max: 30}},
     style: {
       align: {...ALIGN, label: "Align", mobile: true},
-      size: n("Text size", 14, 40),
+      size: n("Text size", 14, 40, "px", {mobile: true}),
       color: {type: "color", label: "Color"},
       full: {type: "toggle", label: "Full width", mobile: true}
     },

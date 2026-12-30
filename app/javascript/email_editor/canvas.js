@@ -100,7 +100,7 @@ export class Canvas {
     const label = `${BLOCKS[block.type].label} text`, onChange = (text) => { this.textNow = text; editor.type(block.id, text) }
     this.textNow = block.props.text
     if (kind === "plain") {
-      const fd = this.doc, a = root.querySelector("a, p"); a.textContent = a.textContent.trim(); a.contentEditable = "plaintext-only"
+      const fd = this.doc, a = root.querySelector("a, p"); a.textContent = block.props.text; a.contentEditable = "plaintext-only"
       a.setAttribute("role", "textbox"); a.setAttribute("aria-label", label)
       a.oninput = () => onChange(a.textContent.trim())
       a.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); this.leaveText() } }

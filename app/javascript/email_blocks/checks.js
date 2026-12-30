@@ -1,11 +1,20 @@
 // The checks run on every change in the editor and again before a send.
 // "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
 // Rails judges `legal` ones on the finished email instead, by its own rules.
-import {brandFor, resolve, behind, CLIP, bytes} from "./compile.js"
+import {brandFor, resolve, behind, roomFor, CLIP, bytes} from "./compile.js"
 import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {BLOCKS} from "./registry.js"
 import {clean, plain, TAG} from "./markup.js"
+
+// The first word that is wider than its place. An estimate: letters differ, and
+// so do the fonts people have. A detail filled in for each reader isn't counted.
+function tooLong(b, brand, size, width) {
+  const mono = b.type === "coupon" || brand.fonts.heading === "Courier New", gap = b.type === "coupon" ? 2 : 0
+  const wide = (letter) => mono ? 0.6 : /[A-Z@%&mwMW]/.test(letter) ? 0.72 : /[iljtfrI.,:;'’!|()\-]/.test(letter) ? 0.32 : 0.54
+  const words = plain((b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ")).split(" ")
+  return words.find((word) => [...word].reduce((sum, letter) => sum + wide(letter) * size + gap, 0) > width)
+}
 
 export function check(doc, baseBrand, html = "") {
   const brand = brandFor(baseBrand, doc), out = []
@@ -17,6 +26,12 @@ export function check(doc, baseBrand, html = "") {
     if (!parent) bg = row = s.bg && s.bg !== "none" ? s.bg : "paper"
     else bg = behind(resolve(parent.block, brand), parent.column, row)
     if (b.type === "heading" && s.size > 48 && !(b.mobile?.size <= 48) && !b.mobile?.hidden) add("fix", b.id, "This heading is too big for a phone", "Switch to Phone and give it a smaller size there, up to 48.")
+    if (["heading", "coupon"].includes(b.type)) {
+      const room = roomFor(parent, brand), frame = b.type === "coupon" ? 60 : 0
+      const [there, word] = [["", s.size, room.computer], [" on phones", b.mobile?.size || s.size, room.phone]]
+        .map(([where, size, width]) => [where, tooLong(b, brand, size, width - frame)]).find(([, long]) => long) || []
+      if (word) add("fix", b.id, `“${word}” is too wide${there}`, "It breaks in the middle. Make it smaller, or give it more room.")
+    }
     if (b.type === "footer") footer = true
     if (b.type === "image") {
       if (!b.props.src) add("stop", b.id, "Image block is empty", "Pick an image or delete the block.")
@@ -33,8 +48,10 @@ export function check(doc, baseBrand, html = "") {
     if (b.columns?.some((c) => !c.length)) add("fix", b.id, "A column is empty", "It leaves a hole. Fill it, or use fewer columns.")
     const nowhere = (url) => !url || /^(https?:\/\/|mailto:|tel:|sms:)$/i.test(url)
     if (b.type === "button" && nowhere(b.props.href)) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
-    if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
-    if (b.type === "coupon" && b.props.text === BLOCKS.coupon.defaults.props.text) add("stop", b.id, "The coupon still has the sample code", "Type your own code, or delete the block.")
+    const empty = b.props.text !== undefined && !plain(b.props.text)
+    if (empty && b.type === "coupon") add("stop", b.id, "The coupon has no code", "Type your code, or delete the block.")
+    else if (empty) add("fix", b.id, "Empty text", "Write something or delete the block.")
+    if (b.type === "coupon" && b.props.text.trim().toUpperCase() === BLOCKS.coupon.defaults.props.text) add("stop", b.id, "The coupon still has the sample code", "Type your own code, or delete the block.")
     for (const [label, url] of b.props.links || []) if (nowhere(url)) add("stop", b.id, `“${label}” goes nowhere`, "Add an address to the link.")
     if (b.type === "social" && !b.props.links?.length) add("fix", b.id, "No social links yet", "Add one or delete the block.")
     if (/<a href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
