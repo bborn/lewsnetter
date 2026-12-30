@@ -2,7 +2,7 @@ default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
-  # JOB_CONCURRENCY starts that many of both workers, so memory grows by two
+  # JOB_CONCURRENCY starts that many of the first two workers, so memory grows by two
   # processes for each. It doesn't let more campaigns go out at once.
   workers:
     # solid_queue_recurring: the "command" entries in config/recurring.yml.
@@ -18,6 +18,13 @@ default: &default
     - queues: [campaigns, sequences]
       threads: 8
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
+      polling_interval: 0.1
+
+    # The agent's replies (ChatReplyJob). Each holds a thread until the model is
+    # done, and a send must never wait for that. One process, with as many
+    # threads as replies may run at once (ChatReply::AT_ONCE).
+    - queues: [replies]
+      threads: 12
       polling_interval: 0.1
 
 development:

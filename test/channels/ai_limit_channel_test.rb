@@ -153,7 +153,9 @@ class AILimitChannelTest < ActionCable::Channel::TestCase
     original = AI::Allowance.instance_method(:settle)
     AI::Allowance.define_method(:settle) { raise ActiveRecord::StatementInvalid, "locked" }
     perform :send_message, content: "Hello"
-    assert_equal ["Sorry, that turn errored."], @chat.messages.pluck(:content)
+    assert_equal ["error", "Hello", ChatChannel::NOT_STARTED], transmissions.last.values_at("type", "content", "message")
+    assert_empty @chat.messages
+    assert_empty ChatReply.all
   ensure
     AI::Allowance.define_method(:settle, original)
   end

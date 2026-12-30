@@ -30,10 +30,10 @@ class JobWatchTest < ActiveSupport::TestCase
     assert_empty @told, "still just in time"
 
     travel 1.second
-    every_minute("ScheduledCampaignDispatchJob")
+    every_minute("ScheduledCampaignDispatchJob", "UnfinishedRepliesJob")
     3.times { check }
     travel 1.hour
-    every_minute("ScheduledCampaignDispatchJob")
+    every_minute("ScheduledCampaignDispatchJob", "UnfinishedRepliesJob")
     check
     assert_equal [["Background jobs are stuck or far behind", :error, "SequenceDispatchJob hasn't finished in the last 5 minutes. Running now: nothing"]], @told.map { it.first(3) }
 
@@ -49,16 +49,16 @@ class JobWatchTest < ActiveSupport::TestCase
 
   test "says it again when something else stops too, and that it's over when all of it runs" do
     travel 6.minutes
-    every_minute("ScheduledCampaignDispatchJob")
+    every_minute("ScheduledCampaignDispatchJob", "UnfinishedRepliesJob")
     2.times { check }
     assert_equal 1, @told.size
 
     travel 3.days
     3.times { check }
     assert_equal 2, @told.size
-    assert_match(/ScheduledCampaignDispatchJob hasn't.* and SequenceDispatchJob hasn't/, @told.last.third)
+    assert_match(/ScheduledCampaignDispatchJob hasn't.* SequenceDispatchJob hasn't/, @told.last.third)
 
-    every_minute("ScheduledCampaignDispatchJob")
+    every_minute("ScheduledCampaignDispatchJob", "UnfinishedRepliesJob")
     check
     travel 6.minutes
     check
@@ -80,7 +80,7 @@ class JobWatchTest < ActiveSupport::TestCase
     travel 6.minutes
     JobWatch::EVERY_MINUTE.each { job(it) }
     check
-    assert_match(/ScheduledCampaignDispatchJob hasn't finished.* and SequenceDispatchJob/, @told.sole.third)
+    assert_match(/ScheduledCampaignDispatchJob hasn't finished.* SequenceDispatchJob/, @told.sole.third)
   end
 
   test "a new process waits for the worker, and doesn't call an old problem solved" do
