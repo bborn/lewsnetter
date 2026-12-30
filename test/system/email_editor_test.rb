@@ -433,6 +433,25 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal "name", js("E.hit.block.props.show")
   end
 
+  test "a coupon is typed in place, and columns take a background and a narrow side" do
+    open_editor
+    click_block(block("heading"))
+    find("[role=tab]", text: "Add").click
+    within(".blocks") { click_on "Coupon" }
+    wait_until { js("F.activeElement.getAttribute('aria-label')") == "Coupon text" }
+    press("BOWLS20")
+    wait_until { doc["blocks"].find { |b| b["type"] == "coupon" }&.dig("props", "text") == "BOWLS20" }
+
+    pair = block("columns", 1)
+    choose(pair)
+    click_on "1 : 4", match: :first
+    fill_in "Column 1 background, your own color", with: "#23408e\t"
+    wait_until { js("[...E.canvas.node(arguments[0]).querySelectorAll('table')].some((el) => F.defaultView.getComputedStyle(el).backgroundColor === 'rgb(35, 64, 142)')", pair) }
+    style = saved.body_blocks["blocks"].find { |b| b["id"] == pair }["style"]
+    assert_equal ["narrow-left", "#23408e"], style.values_at("ratio", "bg1")
+    assert_empty errors_in_page
+  end
+
   test "the footer stays last, and there is only one" do
     open_editor
     footer = block("footer")

@@ -2,7 +2,7 @@
 // operations through `apply`, so both get the same validation and the same undo.
 import {BLOCKS, FRAME, fieldsOf, newId} from "./registry.js"
 import {clean, inlineMarkup, plain, withoutTags} from "./markup.js"
-import {FONTS} from "./brand.js"
+import {FONTS, HEADING_WEIGHTS} from "./brand.js"
 
 export const VERSION = 1
 const MAX_BYTES = 500_000, MAX_BLOCKS = 300, MAX_TEXT = 50_000
@@ -83,15 +83,17 @@ const THEME = {
   colors: [ROLES, hexFor, "a hex color like #23408e"], dark: [ROLES, hexFor, "a hex color like #23408e"], darkFill: [ROLES, hexFor, "a hex color like #23408e"],
   fonts: [["heading", "body"], (v) => Object.hasOwn(FONTS, v), `one of ${Object.keys(FONTS).join(", ")}`],
   sizes: [["h1", "h2", "h3", "body"], within(12, 80), "12 to 80"],
-  button: [["radius", "size", "padV", "padH"], within(0, 80), "0 to 80"]
+  button: [["radius", "size", "padV", "padH"], within(0, 80), "0 to 80"],
+  headingWeight: [null, (v) => HEADING_WEIGHTS.some(([w]) => w === v), "400 or 700"]
 }
 export function validateTheme(theme, at = "theme") {
   if (theme === undefined) return []
   if (!isMap(theme)) return [{path: at, message: "must be an object"}]
   return Object.entries(theme).flatMap(([group, values]) => {
     if (!Object.hasOwn(THEME, group)) return [{path: `${at}.${group}`, message: `is not a brand setting. Settings: ${Object.keys(THEME).join(", ")}`}]
-    if (!isMap(values)) return [{path: `${at}.${group}`, message: "must be an object"}]
     const [keys, ok, takes] = THEME[group]
+    if (!keys) return ok(values) ? [] : [{path: `${at}.${group}`, message: `must be ${takes}, got ${JSON.stringify(values)}`}]
+    if (!isMap(values)) return [{path: `${at}.${group}`, message: "must be an object"}]
     return Object.entries(values).flatMap(([k, v]) => !keys.includes(k) ? [{path: `${at}.${group}.${k}`, message: `must be one of ${keys.join(", ")}`}] : ok(v) ? [] : [{path: `${at}.${group}.${k}`, message: `must be ${takes}, got ${JSON.stringify(v)}`}])
   })
 }

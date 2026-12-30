@@ -5,7 +5,7 @@
 import {apply, find, merge, same, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
-import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
+import {COLOR_ROLES, FONTS, HEADING_WEIGHTS, recolor} from "./brand.js"
 import {clean, plain, undash} from "./markup.js"
 
 export const AGENT_OPS = ["insert", "update", "remove", "move", "theme", "meta"]
@@ -156,7 +156,8 @@ const LOOK = {
   colors: [ROLES, (v) => typeof v === "string" && HEX.test(v), "a hex color like #23408e"],
   fonts: [["heading", "body"], (v) => Object.hasOwn(FONTS, v), `one of ${list(Object.keys(FONTS))}`],
   sizes: [["h1", "h2", "h3", "body"], (v) => v >= 12 && v <= 80, "12 to 80"],
-  button: [["radius", "size", "padV", "padH"], (v) => v >= 0 && v <= 80, "0 to 80"]
+  button: [["radius", "size", "padV", "padH"], (v) => v >= 0 && v <= 80, "0 to 80"],
+  headingWeight: [null, (v) => HEADING_WEIGHTS.some(([w]) => w === v), "400 or 700"]
 }
 // A change to colors, fonts, sizes or buttons, as a change to a look. A color
 // brings its dark-mode values along, as in the brand panel. null goes back.
@@ -165,8 +166,9 @@ export function restyle(patch, brand, at = "look") {
   const {colors = {}, ...out} = patch
   for (const [group, values] of Object.entries(patch)) {
     if (!Object.hasOwn(LOOK, group)) throw bad(`${at}.${group}`, `is not a brand setting. Settings: ${list(Object.keys(LOOK))}`)
-    if (!isMap(values)) throw bad(`${at}.${group}`, "must be an object")
     const [keys, ok, takes] = LOOK[group]
+    if (!keys) { if (values !== null && !ok(values)) throw bad(`${at}.${group}`, `must be ${takes}, got ${JSON.stringify(values)}`); continue }
+    if (!isMap(values)) throw bad(`${at}.${group}`, "must be an object")
     for (const [k, v] of Object.entries(values)) {
       if (!keys.includes(k)) throw bad(`${at}.${group}.${k}`, `must be one of ${list(keys)}`)
       if (v !== null && !ok(v)) throw bad(`${at}.${group}.${k}`, `must be ${takes}, got ${JSON.stringify(v)}`)
@@ -186,12 +188,13 @@ export function restyle(patch, brand, at = "look") {
 
 const ADVICE = {
   logo: "One at the top. It shows the logo from the brand kit, or the brand's name.",
-  heading: "One level 1 heading per email, under about eight words, saying the news itself. Level 2 opens a section. Level 3 is for columns.",
-  text: "Two or three short paragraphs at most between other blocks. Write <p>…</p>. Allowed tags: p strong em u a ul ol li br.",
+  heading: "One level 1 heading per email, under about eight words, saying the news itself. Over 48 px, set a smaller size in mobile. Level 2 opens a section. Level 3 is for columns.",
+  text: "Two or three short paragraphs at most between other blocks. Write <p>…</p>. Allowed tags: p strong em u a ul ol li br. Style kind label is for two or three words above a heading: they show in small capitals, so write them in normal case.",
   image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image. src is a whole address without merge tags. If a picture's address in the email has one, leave it, and don't set the name in it with assign, capture or for.",
   button: "The label says what happens next. One main button per email; use variant outline for a second. href must be an address the person gave or one already in the email. If you don't know it, leave it \"\" and tell the person.",
-  columns: "Holds other blocks, one level deep. The number of columns is fixed once made: to change it, insert a new columns block and remove the old one. Never leave a column empty. stack keep holds columns side by side on phones, right for a pair of small photos. Form: {type: 'columns', columns: [[block, …], [block, …]]}. Give the columns block the space above and below; the first and last block of a column sit flush. Three photos want gap 16; a photo beside words wants gap 32 and valign middle.",
+  columns: "Holds other blocks, one level deep. The number of columns is fixed once made: to change it, insert a new columns block and remove the old one. Never leave a column empty. stack keep holds columns side by side on phones, right for a pair of small photos. Form: {type: 'columns', columns: [[block, …], [block, …]]}. Give the columns block the space above and below; the first and last block of a column sit flush. Three photos want gap 16; a photo beside words wants gap 32 and valign middle. narrow-left fits a number or a date beside words. bg1 to bg4 give one column a background of its own, as a card: only when the columns hold about the same amount, because each card is as tall as what is in it.",
   quote: "Only words a real person said. Never invent one. On a primary background give it 48 above and below.",
+  coupon: "text is the code itself, one the person gave. Never make one up. Say what it is worth and until when in the text around it.",
   divider: "Use rarely. Space and background color separate sections better.",
   social: "Links as [[label, address], …].",
   footer: "Always last. It carries the postal address and unsubscribe link, required by law. It can't be removed."

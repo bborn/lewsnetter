@@ -22,6 +22,7 @@ const GLYPH = {
   button: <rect x="11" y="7" width="26" height="12" rx="2" fill="currentColor" stroke="none" />,
   columns: <><rect x="5" y="3" width="17" height="20" rx="1.5" /><rect x="26" y="3" width="17" height="20" rx="1.5" /></>,
   quote: <><path d="M8 4v18" strokeWidth="2.5" />{line(14, 8, 26)}{line(14, 14, 26)}{line(14, 20, 12)}</>,
+  coupon: <><rect x="8" y="5" width="32" height="16" rx="1.5" strokeDasharray="3 2.5" />{line(15, 13, 18, 3)}</>,
   divider: line(5, 13, 38, 1.5), social: [line(5, 13, 10), line(19, 13, 10), line(33, 13, 10)],
   footer: [line(12, 8, 24, 1.5), line(8, 13, 32, 1.5), line(18, 18, 12, 1.5)]
 }

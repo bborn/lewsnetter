@@ -15,6 +15,8 @@ export const PLAIN = {
   padX: 40
 }
 
+export const HEADING_WEIGHTS = [[400, "Regular"], [700, "Bold"]]
+
 export const COLOR_ROLES = [["primary", "Primary"], ["accent", "Accent"], ["ink", "Text"], ["muted", "Quiet text"], ["paper", "Paper"], ["tint", "Tint"], ["canvas", "Behind the email"], ["line", "Lines"]]
 
 // Only fonts that are already on the reader's device. Loading one from Google

@@ -1,19 +1,22 @@
 // The checks run on every change in the editor and again before a send.
 // "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
 // Rails judges `legal` ones on the finished email instead, by its own rules.
-import {brandFor, resolve, CLIP, bytes} from "./compile.js"
+import {brandFor, resolve, behind, CLIP, bytes} from "./compile.js"
 import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
+import {BLOCKS} from "./registry.js"
 import {clean, plain, TAG} from "./markup.js"
 
 export function check(doc, baseBrand, html = "") {
   const brand = brandFor(baseBrand, doc), out = []
   const add = (level, id, title, detail, more) => out.push({level, id, title, detail, ...more})
-  let footer = false, bg = "paper"
+  let footer = false, bg = "paper", row = "paper"
 
   for (const {block: b, parent} of walk(doc.blocks)) {
     const s = resolve(b, brand)
-    if (!parent) bg = s.bg && s.bg !== "none" ? s.bg : "paper"
+    if (!parent) bg = row = s.bg && s.bg !== "none" ? s.bg : "paper"
+    else bg = behind(resolve(parent.block, brand), parent.column, row)
+    if (b.type === "heading" && s.size > 48 && !(b.mobile?.size <= 48) && !b.mobile?.hidden) add("fix", b.id, "This heading is too big for a phone", "Switch to Phone and give it a smaller size there, up to 48.")
     if (b.type === "footer") footer = true
     if (b.type === "image") {
       if (!b.props.src) add("stop", b.id, "Image block is empty", "Pick an image or delete the block.")
@@ -31,6 +34,7 @@ export function check(doc, baseBrand, html = "") {
     const nowhere = (url) => !url || /^(https?:\/\/|mailto:|tel:|sms:)$/i.test(url)
     if (b.type === "button" && nowhere(b.props.href)) add("stop", b.id, `“${b.props.text}” goes nowhere`, "Add a link to the button.")
     if (b.props.text !== undefined && !plain(b.props.text)) add("fix", b.id, "Empty text", "Write something or delete the block.")
+    if (b.type === "coupon" && b.props.text === BLOCKS.coupon.defaults.props.text) add("stop", b.id, "The coupon still has the sample code", "Type your own code, or delete the block.")
     for (const [label, url] of b.props.links || []) if (nowhere(url)) add("stop", b.id, `“${label}” goes nowhere`, "Add an address to the link.")
     if (b.type === "social" && !b.props.links?.length) add("fix", b.id, "No social links yet", "Add one or delete the block.")
     if (/<a href="(#|)"/.test(clean(b.props.text))) add("stop", b.id, "A link in the text goes nowhere", "Add an address to it.")
@@ -62,7 +66,7 @@ export function check(doc, baseBrand, html = "") {
 
 function pairFor(b, s, brand, dark, bg) {
   const text = (c) => roleHex(brand, c, {dark}), fill = (c) => roleHex(brand, c, {dark, fill: true})
-  if (["heading", "text", "quote"].includes(b.type)) return [text(s.color || textOn(brand, bg)), fill(bg), s.size]
+  if (["heading", "text", "quote", "coupon"].includes(b.type)) return [text(s.color || textOn(brand, bg)), fill(bg), s.size]
   if (b.type === "button") {
     const {fill: f, label} = buttonOn(brand, bg, s)
     return [text(label), fill(s.variant === "outline" ? bg : f), s.size]

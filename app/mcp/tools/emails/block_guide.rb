@@ -6,7 +6,7 @@ module Mcp
       class BlockGuide < Mcp::Tool::Base
         include Mcp::Tool::BlockEmails
 
-        TYPES = %w[logo heading text image button columns quote divider social footer].freeze
+        TYPES = %w[logo heading text image button columns quote coupon divider social footer].freeze
         # What makes these emails good, for agents that only see our tools.
         HOUSE_RULES = [
           "Follow the brand: use color roles such as primary and tint, and leave out every setting that should match the brand.",
