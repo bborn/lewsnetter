@@ -246,7 +246,10 @@ Rails.application.routes.draw do
         # Sign-up forms. teams.signup_forms_enabled turns them off for one team, see
         # Account::SignupFormsController. Their public pages are at the top.
         resources :signup_forms do
-          post :preview, on: :member
+          member do
+            post :preview
+            post :download
+          end
         end
 
         resources :email_templates do

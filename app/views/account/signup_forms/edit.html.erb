@@ -274,6 +274,13 @@
         </div>
       </section>
       <section class="<%= card %>" data-signup-form-target="checklist"><%= render "account/signup_forms/checklist", signup_form: form %></section>
+      <% if form.signups.on_list.exists? && can?(:download, Subscriber.new(team: @team)) %>
+        <section class="<%= card %>">
+          <div class="<%= head %>"><h2 class="<%= h2 %>">Records</h2>
+            <%= button_to "Download CSV", download_account_signup_form_path(form), class: "button-secondary button-smaller", form: {data: {turbo: false}} %></div>
+          <p class="p-4 text-[14px] text-zinc-600 dark:text-zinc-400">Everybody on your list through this form: when they signed up and confirmed, from where, and the exact words they agreed to.</p>
+        </section>
+      <% end %>
       <% if form.deletable? %>
         <%= button_to "Delete form", account_signup_form_path(form), method: :delete, class: "button-secondary button-danger button-smaller", data: {turbo_confirm: "Delete this form? You can't undo this."} %>
       <% end %>

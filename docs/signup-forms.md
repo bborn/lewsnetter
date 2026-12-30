@@ -177,6 +177,18 @@ Without them people are added unchecked, `signups.checked_at` stays empty, and t
 page warns about it. The limits above still count. Where the app takes payments, it adds nobody
 unchecked: the switch isn't there, and forms that have it off send the email.
 
+## Records
+
+Each row in `signups` is also the record of what somebody agreed to: the wording
+they read, the time, the site the form was on, their IP address and browser, and when and
+from which address they confirmed. A subscriber's page shows it ("Signed up with a form"),
+with the IP address only for people who may change subscribers.
+
+"Download CSV" on the form's setup page (`Signups::Download`) has everybody the
+form put on the list. It is for admins, like the file with all subscribers. Somebody who hasn't
+confirmed isn't in it, so that nobody imports them as subscribers. No tool returns
+any of this.
+
 ## Questions
 
 Up to 10, in the owner's order, in `signup_forms.extra_fields`. The rules are in

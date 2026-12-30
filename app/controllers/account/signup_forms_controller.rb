@@ -4,6 +4,8 @@
 #
 # What strangers see is Signups::PagesController.
 class Account::SignupFormsController < Account::ApplicationController
+  include SendsCsv
+
   before_action :load_team_and_form
   before_action { authorize! :manage, @team }
   before_action { raise ActionController::RoutingError, "Not Found" unless @team.signup_forms_enabled? }
@@ -59,6 +61,16 @@ class Account::SignupFormsController < Account::ApplicationController
     @signup_form.assign_attributes(form_params)
     @signup_form.valid? # fills in the words that were left empty
     render json: {**Signups::Preview.new(@signup_form).to_h, checklist: render_to_string(partial: "account/signup_forms/checklist", formats: [:html], locals: {signup_form: @signup_form})}
+  end
+
+  # Who is on the list through this form, with what they agreed to.
+  # POST /account/signup_forms/:id/download
+  def download
+    authorize! :download, @team.subscribers.new
+    download = Signups::Download.new(@signup_form)
+    file = download.to_file
+    logger.info("[signups download] user=#{current_user.id} team=#{@team.id} form=#{@signup_form.id} rows=#{download.rows}")
+    send_csv(file, "#{@signup_form.slug}-#{Date.current.iso8601}")
   end
 
   # DELETE /account/signup_forms/:id
