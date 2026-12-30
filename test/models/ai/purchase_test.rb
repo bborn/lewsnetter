@@ -347,6 +347,20 @@ class AI::PurchaseTest < ActiveSupport::TestCase
     end
   end
 
+  test "a team deleted right before the payment is written down gets its money back" do
+    FakeStripe.run do |stripe|
+      _, payment = buy(stripe)
+      team_id = @team.id
+      purchase = AI::Purchase.first
+      purchase.define_singleton_method(:transaction) do |**options, &block|
+        Team.where(id: team_id).delete_all
+        super(**options, &block)
+      end
+      assert_equal :paid, purchase.sync
+      assert_equal [[payment], 0, 500], [stripe.refunds, AI::Credit.count, purchase.reload.refunded_cents]
+    end
+  end
+
   test "a disputed payment for a deleted team is refunded once the bank gives the money back" do
     FakeStripe.run do |stripe|
       purchase, payment = buy(stripe)

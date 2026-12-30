@@ -121,6 +121,7 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
       assert_no_match(/extra AI/i, response.body)
     end
 
+    ENV["STRIPE_SECRET_KEY"] = "sk_test_unused"
     sell AI_MONTHLY_LIMIT_PER_TEAM: nil
     get account_team_ai_path(@team)
     assert_response :not_found
