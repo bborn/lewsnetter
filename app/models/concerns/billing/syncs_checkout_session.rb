@@ -12,10 +12,13 @@ module Billing::SyncsCheckoutSession
     "canceled" => "canceled"
   }.freeze
 
-  # Overdue wins over canceling: that month isn't paid either.
-  def self.status_for(stripe_status, cancel_at_period_end)
-    status = STATUSES[stripe_status]
-    (cancel_at_period_end && %w[canceled overdue].exclude?(status)) ? "canceling" : status
+  # Of a Stripe subscription, or the hash of one. Overdue wins over canceling:
+  # that month isn't paid either.
+  def self.status_of(stripe_subscription)
+    status = STATUSES[stripe_subscription["status"]]
+    # Stripe's customer portal sets the date and leaves the other one false.
+    ends = stripe_subscription["cancel_at_period_end"] || stripe_subscription["cancel_at"]
+    (ends && %w[canceled overdue].exclude?(status)) ? "canceling" : status
   end
 
   # Every price in config/models/billing/products.yml counts, including retired
@@ -69,7 +72,7 @@ module Billing::SyncsCheckoutSession
     generic_subscription.with_lock do
       # An event came in meanwhile, and it knows better.
       next unless generic_subscription.updated_at == before
-      generic_subscription.update!(status: Billing::SyncsCheckoutSession.status_for(current.status, current.cancel_at_period_end))
+      generic_subscription.update!(status: Billing::SyncsCheckoutSession.status_of(current))
     end
   rescue ::Stripe::InvalidRequestError => error
     raise unless error.code == "resource_missing"
@@ -80,7 +83,7 @@ module Billing::SyncsCheckoutSession
   def copy_from_stripe(checkout_session, stripe_subscription)
     return :unknown_price unless catalog_subscription?(stripe_subscription)
 
-    status = Billing::SyncsCheckoutSession.status_for(stripe_subscription.status, stripe_subscription.cancel_at_period_end)
+    status = Billing::SyncsCheckoutSession.status_of(stripe_subscription)
     self.stripe_subscription_id = stripe_subscription.id
     generic_subscription.assign_attributes({status: status, cycle_ends_at: cycle_end(stripe_subscription)}.compact)
     team.stripe_customer_id = checkout_session.customer

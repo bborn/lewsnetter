@@ -248,11 +248,13 @@ module AI
       2.times { allowance.take_back(reference: "stripe:pi_1", total: 2) }
       assert_equal 3_000_000, allowance.balance
       allowance.take_back(reference: "stripe:pi_1", total: 1)
-      assert_equal 3_000_000, allowance.balance, "an older message, late"
+      assert_equal 4_000_000, allowance.balance, "a dispute that was won gives AI back"
       used 2.5
       allowance.take_back(reference: "stripe:pi_1", total: 4)
       assert_equal [0, 2_500_000], [allowance.balance, Credit.last.taken_back_micros]
-      assert_raises(ArgumentError) { allowance.take_back(reference: "stripe:pi_1", total: 0) }
+      allowance.take_back(reference: "stripe:pi_1", total: 0)
+      assert_equal 2_500_000, allowance.balance, "what wasn't used"
+      assert_raises(ArgumentError) { allowance.take_back(reference: "stripe:pi_1", total: -1) }
     end
 
     test "a stopped reply counts for the text that arrived" do

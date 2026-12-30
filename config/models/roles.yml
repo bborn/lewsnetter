@@ -35,6 +35,7 @@ admin:
     EmailTemplate: manage
     BrandKit: manage
     AI::Key: manage
+    AI::Purchase: create
     Segment: manage
     Event: manage
     Subscriber: manage

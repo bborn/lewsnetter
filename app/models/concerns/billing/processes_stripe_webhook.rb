@@ -16,7 +16,7 @@ module Billing::ProcessesStripeWebhook
 
       use_current_state
       subscription = topic.generic_subscription
-      status = Billing::SyncsCheckoutSession.status_for(subscription_status, object["cancel_at_period_end"])
+      status = Billing::SyncsCheckoutSession.status_of(object)
 
       if status == "canceled"
         subscription.update!(status: status)
@@ -26,8 +26,8 @@ module Billing::ProcessesStripeWebhook
         # The first payment came through, so this event is late.
       elsif !catalog_prices?
         apply_status_without_catalog_price(subscription, status)
-      elsif status == "overdue"
-        # The gem would say "canceling" if it's also set to cancel.
+      elsif %w[overdue canceling].include?(status)
+        # The gem only looks at cancel_at_period_end, and before the status.
         subscription.update!(status: status)
         topic.update_included_prices(object.dig("items", "data"))
       else

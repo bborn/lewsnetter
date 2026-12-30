@@ -12,6 +12,9 @@ module Llm
   class Configuration
     DEFAULT_MODEL = "claude-sonnet-4-6"
     DEFAULT_PROVIDER = :anthropic
+    # Stripe counts these in whole units, or in thousandths.
+    # https://docs.stripe.com/currencies#zero-decimal
+    WITHOUT_CENTS = %w[bif clp djf gnf jpy kmf krw mga pyg rwf ugx vnd vuv xaf xof xpf bhd jod kwd omr tnd isk huf twd].freeze
     DEFAULT_MAX_STEPS = 40
 
     def self.current
@@ -106,7 +109,26 @@ module Llm
       @env["AI_LIMIT_NOTES_TO"].presence || llm_namespace[:limit_notes_to].presence
     end
 
+    # The extra AI teams can buy (AI::Pack). Nil, the default, is none.
+    def ai_pack
+      settings = {
+        price: dollars("AI_PACK_PRICE", :pack_price),
+        ai: dollars("AI_PACK_AI", :pack_ai),
+        currency: setting("AI_PACK_CURRENCY", :pack_currency)&.downcase,
+        refund_days: setting("AI_PACK_REFUND_DAYS", :pack_refund_days)
+      }
+      return if settings.values.none?
+      raise ArgumentError, "Set all of AI_PACK_PRICE, AI_PACK_AI, AI_PACK_CURRENCY and AI_PACK_REFUND_DAYS, or none" unless settings.values.all?
+      raise ArgumentError, "AI_PACK_PRICE and AI_PACK_AI must be more than 0, with at most two decimals" unless settings.values_at(:price, :ai).all? { |n| n.positive? && n == n.round(2) }
+      raise ArgumentError, "AI_PACK_CURRENCY must be a currency with cents, like usd" unless settings[:currency].match?(/\A[a-z]{3}\z/) && WITHOUT_CENTS.exclude?(settings[:currency])
+      raise ArgumentError, "AI_PACK_REFUND_DAYS must be a number of days, like 30" unless settings[:refund_days].match?(/\A\d{1,3}\z/)
+
+      AI::Pack.new(**settings, refund_days: settings[:refund_days].to_i, monthly_max: dollars("AI_PACK_MONTHLY_MAX", :pack_monthly_max))
+    end
+
     private
+
+    def setting(name, key) = (@env[name].presence || llm_namespace[key]).to_s.strip.presence
 
     def dollars(name, key)
       raw = @env[name].presence || llm_namespace[key].to_s.presence
