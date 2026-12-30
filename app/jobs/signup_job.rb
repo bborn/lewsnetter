@@ -40,7 +40,8 @@ class SignupJob < ApplicationJob
       signup.lock!
       # Read again: whoever turns this off, or the form, means now.
       form = SignupForm.find(signup.signup_form_id)
-      next false unless signup.received? && signup.checked_at && form.open? && form.adds_at_once?
+      next false if Signups::BotCheck.on? && signup.checked_at.nil?
+      next false unless signup.received? && form.open? && form.adds_at_once?
       next false if added_too_often?(signup) || !Signups::Address.new(signup.team, signup.email).new?
 
       Signups::List.add(signup, state: "added")
@@ -58,7 +59,7 @@ class SignupJob < ApplicationJob
     most = Signup::MAIL_SERVICES.include?(signup.domain) ? Signup::ADDED_PER_MAIL_SERVICE_HOUR : Signup::ADDED_PER_DOMAIN_HOUR
     mailbox.exists?(team_id: signup.team_id) ||
       mailbox.where(created_at: 1.day.ago..).count >= Signup::ADDED_PER_DAY ||
-      added.where(team_id: signup.team_id, domain_digest: signup.domain_digest, created_at: 1.hour.ago..).where.not(checked_at: nil).count >= most
+      added.where(team_id: signup.team_id, domain_digest: signup.domain_digest, created_at: 1.hour.ago..).count >= most
   end
 
   # Before the email goes out, so two jobs can't both send one, and the limits

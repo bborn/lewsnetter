@@ -5,7 +5,8 @@
 #   waiting    The confirmation email went out, or may have.
 #   confirmed  They pressed the button, and `subscriber` is theirs.
 #   added      Added at once, on a form without a confirmation email.
-#              `checked_at` says that the check for bots was passed.
+#              `checked_at` says that the check for bots was passed. It's
+#              empty on an install that has none.
 #   blocked    Nothing more will be sent. `block_reason` says why.
 #
 # The web request saves the same row for every address. Whatever depends on the

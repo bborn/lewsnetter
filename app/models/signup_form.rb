@@ -17,8 +17,8 @@ class SignupForm < ApplicationRecord
   REFUSALS_WORTH_TELLING = 10
   # Its last confirmation emails.
   COUNTED_IN = 100
-  # Without a confirmation email, for a team we don't know yet. Above it people
-  # get the email after all.
+  # Without a confirmation email, for a team we don't know yet, over all its
+  # forms. Above it people get the email after all.
   NEW_TEAM = 7.days
   NEW_TEAM_ADDED_PER_DAY = 30
   NO_SENDER = "The form has no sender address. Choose who the confirmation email is from."
@@ -107,7 +107,7 @@ class SignupForm < ApplicationRecord
   def adds_at_once?
     return false if confirmation_required? || Signups::BotCheck.missing?
 
-    !new_team? || signups.where(state: "added", created_at: 1.day.ago..).count < NEW_TEAM_ADDED_PER_DAY
+    !new_team? || team.signups.where(state: "added", created_at: 1.day.ago..).count < NEW_TEAM_ADDED_PER_DAY
   end
 
   # Who the pages and the email are from.

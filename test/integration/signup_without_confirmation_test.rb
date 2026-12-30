@@ -45,6 +45,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     assert_select ".small", /been on this list before/
     assert_empty @calls
     assert last_signup.added?
+    assert_nil last_signup.checked_at, "nothing was checked"
     assert_equal [true, "Sam", ["from-form"]], person("new@list.example").values_at(:subscribed, :name, :tags)
   end
 
@@ -66,6 +67,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     assert_match %r{\A/f/#{@form.slug}/welcome\?go=}, response.location
     assert_equal [{"secret" => "own-secret", "response" => "token"}], @asked
     assert last_signup.added?
+    assert last_signup.checked_at
     assert person("new@list.example").subscribed
     assert_empty @calls
 
@@ -254,6 +256,11 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     SignupJob.perform_now(signup.id)
     assert signup.reload.waiting?
     assert_not form.confirmation_can_be_off?
+    sign_in @user
+    get edit_account_signup_form_url(form)
+    assert_response :ok
+    assert_no_match "a script can add", response.body
+    sign_out @user
     assert_raises(ActiveRecord::RecordInvalid) { SignupForm.find(form.id).confirm!(false) }
 
     turnstile { sure }
@@ -263,7 +270,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     Signups::BotCheck.singleton_class.remove_method(:billing_enabled?)
   end
 
-  test "a new team adds 30 a day per form like this, and then people have to confirm" do
+  test "a new team adds 30 a day like this, and then people have to confirm" do
     [-> { @team.update_columns(created_at: 6.days.ago) }, -> { @team.update_columns(created_at: 1.year.ago) && Delivery.update_all(delivered_at: nil, status: "sent") }].each do |make_new|
       make_new.call
       assert @form.reload.adds_at_once?
@@ -277,13 +284,38 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a new team's forms share the 30 a day, and another team's don't count" do
+    @team.update_columns(created_at: 1.day.ago)
+    second = signup_form
+    second.publish!
+    second.update_columns(confirmation_required: false)
+    add = ->(form, count, name) do
+      count.times { |n| form.signups.create!(team: form.team, email: "#{name}#{n}@#{name}.example", state: "added") }
+    end
+    other = create(:team)
+    add.call(other.signup_forms.create!(name: "F", headline: "F"), 40, "other")
+    add.call(@form, 15, "first")
+    add.call(second, 14, "second")
+
+    sign_up "last@list.example", form: second
+    assert last_signup.added?
+    [@form, second].each_with_index do |form, n|
+      sign_up "late#{n}@late.example", form: form
+      assert_redirected_to "/f/#{form.slug}/sent"
+      assert last_signup.waiting?
+    end
+    travel 25.hours
+    sign_up "tomorrow@list.example"
+    assert last_signup.added?
+  end
+
   test "one mailbox, and many of one domain, are asked to confirm" do
     sign_up "sam@list.example"
     sign_up "sam+2@list.example"
     assert_equal ["sam+2@list.example"], @calls
     assert last_signup.waiting?
 
-    19.times { |n| @form.signups.create!(team: @team, email: "p#{n}@list.example", state: "added", checked_at: Time.current) }
+    19.times { |n| @form.signups.create!(team: @team, email: "p#{n}@list.example", state: "added") }
     sign_up "one-more@list.example"
     assert last_signup.waiting?
     sign_up "one-more@other.example"
@@ -296,6 +328,14 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     3.times { |n| other.signup_forms.create!(name: "F", headline: "F").signups.create!(team: other, email: "everywhere@list.example", state: "added") }
     sign_up "everywhere@list.example"
     assert last_signup.waiting?
+  end
+
+  test "with keys, one that hasn't passed the check is never added at once" do
+    turnstile { sure }
+    signup = @form.signups.create!(team: @team, email: "new@list.example")
+    SignupJob.perform_now(signup.id)
+    assert signup.reload.waiting?
+    assert_equal ["new@list.example"], @calls
   end
 
   test "turning the confirmation on again counts for sign-ups that are on their way" do

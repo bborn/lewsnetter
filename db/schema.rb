@@ -840,7 +840,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_235000) do
     t.datetime "checked_at"
     t.string "domain_digest"
     t.index ["created_at"], name: "index_signups_on_created_at"
-    t.index ["domain_digest", "created_at"], name: "index_signups_on_domain_digest_and_created_at", where: "checked_at IS NOT NULL"
+    t.index ["domain_digest", "created_at"], name: "index_signups_on_domain_digest_and_created_at", where: "state = 'added'"
     t.index ["mailbox_digest", "confirmation_sent_at"], name: "index_signups_on_mailbox_digest_and_confirmation_sent_at"
     t.index ["next_try_at"], name: "index_signups_on_next_try_at", where: "next_try_at IS NOT NULL"
     t.index ["ses_message_id"], name: "index_signups_on_ses_message_id"

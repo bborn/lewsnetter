@@ -52,7 +52,6 @@ class Signups::PagesController < Signups::BaseController
     # Decided from the form alone, never from who it is.
     at_once = @form.adds_at_once?
     checked_first = at_once && Signups::BotCheck.on?
-    @signup.checked_at = Time.current if at_once && !checked_first
     @signup.save!
     return go_to("/f/#{@form.slug}/check?for=#{@signup.generate_token_for(:check)}") if checked_first
 

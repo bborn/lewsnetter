@@ -71,7 +71,7 @@ class SignupFormSetupTest < ApplicationSystemTestCase
     find("button[value=confirmation_off]").click
     within("#turbo-confirm") do
       assert_text "people can sign up somebody else"
-      click_on "Yes, continue"
+      click_on "Turn it off"
     end
     assert_text "The confirmation email is off."
     assert_not @form.reload.confirmation_required

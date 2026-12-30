@@ -160,7 +160,7 @@ on the list before should check their email.
 
 | Limit for adding people | |
 |---|---|
-| A new team: under 7 days old, or none of its emails has arrived yet | 30 a day per form |
+| A new team: under 7 days old, or none of its emails has arrived yet | 30 a day over all its forms |
 | One mailbox | Once per team, 3 a day across the app |
 | One domain | 20 an hour per team, 100 for big mail services like Gmail |
 
@@ -173,7 +173,8 @@ stays open. The confirmation can't be turned off while the last 100 emails are o
 also not by closing the form and publishing it again.
 
 The two keys are in [self-hosting.md](self-hosting.md#sign-up-forms-without-a-confirmation-email).
-Without them people are added unchecked. Where the app takes payments, it adds nobody
+Without them people are added unchecked, `signups.checked_at` stays empty, and the setup
+page warns about it. The limits above still count. Where the app takes payments, it adds nobody
 unchecked: the switch isn't there, and forms that have it off send the email.
 
 ## Questions

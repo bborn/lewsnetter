@@ -149,6 +149,25 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     assert_match "has to stay on", flash[:alert]
   end
 
+  test "without a bot check the warnings say so, and it can still be turned off" do
+    warning = "No bot check is set up on this install, so a script can add hundreds of addresses to your list. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY first."
+    pages = -> do
+      @form.update_columns(confirmation_required: true)
+      get edit_account_signup_form_url(@form)
+      asked = css_select("button[value=confirmation_off]").sole
+      assert_equal "Turn it off", asked["data-confirm-label"]
+      patch account_signup_form_url(@form), params: {signup_form: {headline: "H"}, then: "confirmation_off"}
+      assert_not @form.reload.confirmation_required
+      follow_redirect!
+      [asked["data-turbo-confirm"], css_select("#signup_form").text.squish]
+    end
+    pages.call.each { assert_includes it, warning }
+    ENV.update("TURNSTILE_SITE_KEY" => "site", "TURNSTILE_SECRET_KEY" => "secret")
+    pages.call.each { assert_not_includes it, "bot check" }
+  ensure
+    %w[TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY].each { ENV.delete(it) }
+  end
+
   test "saving keeps everything on the page, and never touches the confirmation" do
     save public_name: "the Sunday notes", headline: "H", intro: "I", ask_first_name: "0", button_label: "B", consent_line: "C",
       confirmation_subject: "S", confirmation_message: "M", confirmation_button: "Yes", thanks_heading: "T", thanks_message: "TM",

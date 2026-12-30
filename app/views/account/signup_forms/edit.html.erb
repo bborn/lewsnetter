@@ -14,6 +14,8 @@
   seg = "inline-flex rounded-md border border-zinc-300 dark:border-zinc-700 overflow-hidden"
   segment = "px-3 py-1.5 text-[13px] font-medium text-zinc-600 dark:text-zinc-400 cursor-pointer aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-950 dark:aria-pressed:text-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700 dark:has-[:checked]:bg-orange-950 dark:has-[:checked]:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-orange-600"
   afterwards = form.confirmation_required ? "After they confirm" : "After they sign up"
+  # Where the app takes payments, nobody is added without the check.
+  no_bot_check = "No bot check is set up on this install, so a script can add hundreds of addresses to your list. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY first." unless Signups::BotCheck.on? || Signups::BotCheck.missing?
   after = params[:after].presence_in(%w[message url]) || (form.redirect_url ? "url" : "message")
 %>
 <div class="max-w-[1120px] mx-auto px-4 sm:px-8 pt-14 pb-24"
@@ -110,7 +112,7 @@
               <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">People are added when they press the button in this email. It keeps fake and mistyped addresses off your list.<%= " #{SignupForm::CONFIRMATION_STAYS}" if form.came_back_too_often? %></p>
               <% if form.confirmation_can_be_off? %>
                 <%= button_tag "Turn off", form: "signup_form", name: "then", value: "confirmation_off", class: "button-secondary button-smaller shrink-0", aria: {label: "Turn off the confirmation email"},
-                      data: {turbo_confirm: "Turn off the confirmation email? Mistyped and fake addresses will get on your list, and people can sign up somebody else. If too many of your emails bounce or are marked as spam, Amazon can stop all of your email."} %>
+                      data: {confirm_label: "Turn it off", turbo_confirm: "Turn off the confirmation email? #{"#{no_bot_check} " if no_bot_check}Mistyped and fake addresses will get on your list, and people can sign up somebody else. If too many of your emails bounce or are marked as spam, Amazon can stop all of your email."} %>
               <% end %>
             <% else %>
               <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">New people are added right away. This email only goes to people who unsubscribed before, and to the ones we aren't sure about.</p>
@@ -119,6 +121,7 @@
           </div>
           <% unless form.confirmation_required %>
             <div class="px-4 py-3 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-[14px] text-amber-800 dark:text-amber-200">
+              <% if no_bot_check %><p class="mb-2 font-medium"><%= no_bot_check %></p><% end %>
               <p>Nobody checks that an address belongs to the person who typed it. If too many emails bounce or are marked as spam, we turn this email back on and tell you.</p>
             </div>
           <% end %>
