@@ -50,6 +50,14 @@ class Subscribers::SyncTest < ActiveSupport::TestCase
     assert_equal [false, "new@example.com"], [reader.reload[:subscribed], reader.email]
   end
 
+  test "nor when they left on another row with the old address" do
+    reader = @team.subscribers.create!(email: "reader@example.com", subscribed: false)
+    @team.subscribers.create!(email: "reader@example.com", subscribed: false, complained_at: 1.day.ago)
+
+    assert sync(reader, email: "new@example.com", subscribed: true)
+    refute reader.reload[:subscribed]
+  end
+
   test "another team's unsubscribe doesn't count" do
     create(:team).subscribers.create!(email: "reader@example.com", subscribed: false, unsubscribed_at: 1.day.ago)
     reader = @team.subscribers.create!(email: "reader@example.com", subscribed: false)

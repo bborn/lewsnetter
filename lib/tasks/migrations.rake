@@ -32,6 +32,7 @@ namespace :migrations do
     processed = 0
     created = 0
     updated = 0
+    left_unsubscribed = 0
     skipped_no_email = 0
     errors = []
     starting_after = nil
@@ -91,12 +92,13 @@ namespace :migrations do
             team.subscribers.find_by_email(email)
 
           if existing
-            existing.update!(attrs)
+            left = Subscribers::Sync.save!(existing, attrs)
             updated += 1
           else
-            team.subscribers.create!(attrs)
+            left = Subscribers::Sync.save!(team.subscribers.new, attrs)
             created += 1
           end
+          left_unsubscribed += 1 if left
         rescue ActiveRecord::RecordInvalid => e
           errors << {contact_id: c["id"], email: email, error: e.message}
         rescue => e
@@ -118,6 +120,7 @@ namespace :migrations do
     puts "Contacts processed: #{processed}"
     puts "Created: #{created}"
     puts "Updated: #{updated}"
+    puts "Left unsubscribed (they left here): #{left_unsubscribed}"
     puts "Skipped (no email): #{skipped_no_email}"
     puts "Errors: #{errors.size}"
     if errors.any?

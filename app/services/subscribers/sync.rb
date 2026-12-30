@@ -21,14 +21,16 @@ module Subscribers::Sync
     new_address = !subscriber.email.casecmp?(subscriber.email_in_database.to_s)
     return unless was_off || new_address
 
-    rows = Subscriber.where(team_id: subscriber.team_id).with_email(subscriber.email).unsubscribed
-    rows = rows.who_left unless new_address
-    left = (was_off && subscriber.left?) || rows.exists? ||
-      Suppression.for_team_emails(subscriber.team, [subscriber.email]).any?
-    return unless left
+    # Who left under the old address is still gone under the new one.
+    addresses = [subscriber.email, (subscriber.email_in_database if was_off)].compact
+    rows = Subscriber.where(team_id: subscriber.team_id).unsubscribed
+    left = rows.with_email(addresses).who_left
+    left = left.or(rows.with_email(subscriber.email)) if new_address
+    gone = (was_off && subscriber.left?) || left.exists? || Suppression.for_team_emails(subscriber.team, addresses).any?
+    return unless gone
 
     subscriber.subscribed = false
-    subscriber.unsubscribed_at ||= rows.minimum(:unsubscribed_at)
+    subscriber.unsubscribed_at ||= left.minimum(:unsubscribed_at)
   end
   private_class_method :keep_off
 end
