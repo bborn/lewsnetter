@@ -121,7 +121,7 @@
   <li>Agent conversations: until you delete the conversation or the team. Deleting a subscriber does not remove them from a past conversation.</li>
 <% end %>
 <% if billing_enabled? %>
-  <li>Messages from Stripe about a payment: 30 days. After that we keep only their number, kind and date.</li>
+  <li>Stripe payment notifications: contents deleted after 30 days.</li>
 <% end %>
   <li>Backup snapshots: 7 days of WAL history on R2.</li>
   <li>Subscriber import files: until you delete the team. Deleting a subscriber does not remove them from an import file.</li>

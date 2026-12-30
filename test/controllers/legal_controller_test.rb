@@ -108,7 +108,7 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
     assert_match "The hosted Service is a paid service", response.body
     assert_no_match(/free during a public beta|free beta/, response.body)
     get "/privacy"
-    assert_match "Messages from Stripe about a payment: #{Billing::ClearsStripeMessages::KEPT_FOR.in_days.to_i} days", response.body
+    assert_match "Stripe payment notifications: contents deleted after #{Billing::ClearsStripeMessages::KEPT_FOR.in_days.to_i} days.", response.body
   end
 
   test "terms do not claim a charge when billing is off" do
@@ -118,7 +118,7 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
 
     assert_match "This instance does not charge", response.body
     get "/privacy"
-    assert_no_match(/Messages from Stripe/, response.body)
+    assert_no_match(/Stripe payment notifications/, response.body)
   end
 
   private
