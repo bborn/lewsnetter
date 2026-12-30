@@ -43,6 +43,21 @@ class Subscribers::SyncTest < ActiveSupport::TestCase
     assert_equal left_at, reader.unsubscribed_at
   end
 
+  test "so does changing it to an address the source app itself had taken off" do
+    @team.subscribers.create!(email: "off@example.com", subscribed: false)
+    reader = @team.subscribers.create!(email: "reader@example.com")
+
+    assert sync(reader, email: "off@example.com")
+    refute reader.reload[:subscribed]
+  end
+
+  test "somebody who left stays off when their row has an address no lookup finds" do
+    reader = create_legacy_subscriber(@team, "jAnE@example.com", subscribed: false, unsubscribed_at: 1.day.ago)
+
+    assert sync(reader, subscribed: true)
+    refute reader.reload[:subscribed]
+  end
+
   test "somebody who left stays off under a new address" do
     reader = @team.subscribers.create!(email: "reader@example.com", subscribed: false, unsubscribed_at: 1.day.ago)
 
