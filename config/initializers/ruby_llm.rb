@@ -15,6 +15,7 @@ Rails.application.config.after_initialize do
   config.ai_monthly_limit_per_team
   config.ai_monthly_limit_all_teams
   config.agent_max_steps
+  config.ai_pack
 
   RubyLLM.configure do |c|
     c.anthropic_api_key = config.api_key if config.api_key.present?

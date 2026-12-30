@@ -337,6 +337,8 @@ Rails.application.routes.draw do
 
         # The team's own key for the AI.
         resource :ai, only: [:show, :update, :destroy], controller: "ai_keys"
+        # Extra AI it can buy.
+        resources :ai_packs, only: [:create, :show], shallow: false
 
         # Singleton "Email Sending" page — there's at most one
         # Team::SesConfiguration per team. We use member routes rather than

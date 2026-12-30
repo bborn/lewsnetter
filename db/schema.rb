@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_143000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -104,6 +104,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_143000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["team_id"], name: "index_ai_keys_on_team_id", unique: true
+  end
+
+  create_table "ai_purchases", force: :cascade do |t|
+    t.integer "team_id"
+    t.integer "price_cents", null: false
+    t.string "currency", null: false
+    t.bigint "ai_micros", null: false
+    t.string "checkout_session_id"
+    t.string "payment_intent_id"
+    t.datetime "paid_at"
+    t.integer "refunded_cents", default: 0, null: false
+    t.boolean "disputed", default: false, null: false
+    t.datetime "check_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["check_at"], name: "index_ai_purchases_on_check_at"
+    t.index ["checkout_session_id"], name: "index_ai_purchases_on_checkout_session_id", unique: true
+    t.index ["payment_intent_id"], name: "index_ai_purchases_on_payment_intent_id", unique: true
+    t.index ["team_id"], name: "index_ai_purchases_on_team_id"
+    t.index ["team_id"], name: "index_ai_purchases_one_unpaid_per_team", unique: true, where: "paid_at IS NULL"
   end
 
   create_table "ai_spends", force: :cascade do |t|
@@ -1181,6 +1201,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_143000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_credits", "teams", on_delete: :nullify
   add_foreign_key "ai_keys", "teams", on_delete: :cascade
+  add_foreign_key "ai_purchases", "teams", on_delete: :nullify
   add_foreign_key "ai_spends", "teams", on_delete: :nullify
   add_foreign_key "billing_external_subscriptions", "teams"
   add_foreign_key "billing_stripe_subscriptions", "teams"

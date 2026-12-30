@@ -47,12 +47,14 @@ class LegalController < Public::ApplicationController
   # send it something.
   def load_optional_processors
     llm = Llm::Configuration.current
-    @own_ai_key = llm.ai_limited? || AI::Key.exists? || Team.where.not(ai_monthly_limit: nil).exists?
+    limited = llm.ai_limited? || Team.where.not(ai_monthly_limit: nil).exists?
+    @own_ai_key = limited || AI::Key.exists?
     @ai_features = llm.anthropic? || AI::Key.exists?
     @ai_gateway = llm.anthropic? && llm.cloudflare_gateway?
     @error_tracking_location = sentry_location
     @account_mail_location = ses_location
     @bot_check = Signups::BotCheck.on?
+    @ai_pack = (AI::Pack.for_sale if limited)
     @uploads_on_r2 = Rails.application.config.active_storage.service == :amazon
   end
 

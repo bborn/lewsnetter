@@ -50,6 +50,7 @@ class Account::Billing::Stripe::SubscriptionsControllerTest < ActionDispatch::In
       {status: "canceled", cancel_at_period_end: true} => "canceled",
       {status: "past_due"} => "overdue",
       {status: "active", cancel_at_period_end: true} => "canceling",
+      {status: "active", cancel_at: 1.month.from_now.to_i} => "canceling",
       {status: "active"} => "active"
     }.each do |attributes, expected|
       stub_stripe(session, stripe_subscription(session.subscription, **attributes))

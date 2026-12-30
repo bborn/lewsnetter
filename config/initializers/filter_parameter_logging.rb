@@ -7,6 +7,9 @@ Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # What a stranger types into a sign-up form.
   :first_name, /\Afields\z/, :notes_2,
+  # What a message from Stripe is about: a person's name, address and card. Rails
+  # logs the message twice, the second time under "stripe_webhook".
+  /(?:\A|\.)data\.(?:object|previous_attributes)\z/,
   :body_blocks # Not a secret: a whole email on every autosave would fill the log.
 ]
 
