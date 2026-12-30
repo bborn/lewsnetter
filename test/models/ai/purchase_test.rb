@@ -137,12 +137,48 @@ class AI::PurchaseTest < ActiveSupport::TestCase
     end
   end
 
-  test "two clicks at the same moment open one checkout" do
+  test "two clicks at the same moment open one checkout, also from two admins" do
+    [%w[a@example.com a@example.com], %w[a@example.com b@example.com]].each do |emails|
+      FakeStripe.run do |stripe|
+        stripe.slow = {only: %r{POST /v1/checkout/sessions\z}, seconds: 0.4}
+        pages = emails.map { |email| Thread.new { Rails.application.executor.wrap { checkout(Team.find(@team.id), email: email) } } }.map(&:value)
+        assert_equal ["https://checkout.example.test/cs_1"], pages.uniq
+        assert_equal [1, 1, "open"], [stripe.sessions.size, AI::Purchase.count, stripe.sessions["cs_1"][:status]]
+      end
+      AI::Purchase.delete_all
+    end
+  end
+
+  test "a click that finds the checkout closed meanwhile opens another" do
     FakeStripe.run do |stripe|
-      stripe.slow = {only: %r{POST /v1/checkout/sessions\z}, seconds: 0.4}
-      pages = Array.new(2) { Thread.new { Rails.application.executor.wrap { checkout(Team.find(@team.id)) } } }.map(&:value)
-      assert_equal ["https://checkout.example.test/cs_1"], pages.uniq
-      assert_equal [1, 1], [stripe.sessions.size, AI::Purchase.count]
+      checkout
+      sell AI_PACK_PRICE: "6"
+      stripe.meanwhile = {only: /GET/, run: -> { AI::Purchase.delete_all }}
+      assert_equal "https://checkout.example.test/cs_2", checkout
+      assert_equal :gone, AI::Purchase.first.tap(&:delete).sync
+    end
+  end
+
+  test "a checkout Stripe has in the other mode is kept, because somebody may pay it" do
+    FakeStripe.run do |stripe|
+      buy(stripe)
+      stripe.fail_with(404, type: "invalid_request_error", code: "resource_missing", only: /GET/,
+        message: "No such checkout.session: 'cs_1'; a similar object exists in live mode, but a test mode key was used to make this request.")
+      assert_raises(Stripe::InvalidRequestError) { AI::Purchase.first.sync }
+      stripe.failure = nil
+      assert_equal :paid, AI::Purchase.first.sync
+      assert_equal 4, balance
+    end
+  end
+
+  test "a test checkout is forgotten once the key is a live one" do
+    FakeStripe.run do |stripe|
+      checkout
+      AI::Purchase.first.update!(checkout_session_id: "cs_test_1")
+      stripe.fail_with(404, type: "invalid_request_error", code: "resource_missing", only: /GET/,
+        message: "No such checkout.session: 'cs_test_1'; a similar object exists in test mode, but a live mode key was used to make this request.")
+      Stripe.api_key = "sk_live_fake"
+      assert_equal :gone, AI::Purchase.first.sync
     end
   end
 
@@ -301,19 +337,92 @@ class AI::PurchaseTest < ActiveSupport::TestCase
     end
   end
 
-  test "a team deleted while its refund is handled is done too" do
+  test "a team deleted while Stripe answers gets its money back" do
+    FakeStripe.run do |stripe|
+      _, payment = buy(stripe)
+      stripe.meanwhile = {only: /GET/, run: -> { Team.where(id: @team.id).delete_all }}
+      assert_equal :paid, AI::Purchase.first.sync
+      assert_equal [[payment], 0], [stripe.refunds, AI::Credit.count]
+      assert_equal [500, nil], AI::Purchase.first.values_at(:refunded_cents, :check_at)
+    end
+  end
+
+  test "a disputed payment for a deleted team is refunded once the bank gives the money back" do
+    FakeStripe.run do |stripe|
+      purchase, payment = buy(stripe)
+      Team.where(id: @team.id).delete_all
+      stripe.dispute(payment, "needs_response")
+      completed(purchase)
+      assert_equal [[], nil], [stripe.refunds, purchase.reload.paid_at]
+      stripe.dispute(payment, "won")
+      travel(2.days) { AIPurchaseCheckJob.perform_now }
+      assert_equal [payment], stripe.refunds
+      assert_nil purchase.reload.check_at
+    end
+  end
+
+  test "adding the AI and writing the payment down happen together or not at all" do
+    FakeStripe.run do |stripe|
+      buy(stripe)
+      purchase = AI::Purchase.first
+      purchase.define_singleton_method(:update!) { |*| raise "crashed" }
+      assert_raises(RuntimeError) { purchase.sync }
+      assert_equal 0, AI::Credit.count
+      assert_equal :paid, AI::Purchase.first.sync
+      assert_equal 4, balance
+    end
+  end
+
+  test "an old answer doesn't undo a newer one" do
     FakeStripe.run do |stripe|
       purchase, payment = buy(stripe)
       completed(purchase)
-      stripe.refund(payment)
-      take_back = AI::Allowance.instance_method(:take_back)
-      AI::Allowance.define_method(:take_back) do |**options|
-        Team.where(id: @team.id).delete_all
-        take_back.bind_call(self, **options)
+      stripe.dispute(payment, "needs_response")
+      event("charge.dispute.created", {payment_intent: payment})
+      assert_equal 0, balance
+      # The daily check has asked, and the bank decides before it has the answer.
+      stripe.meanwhile = {only: %r{GET /v1/disputes}, run: -> {
+        stripe.dispute(payment, "won")
+        event("charge.dispute.closed", {payment_intent: payment})
+      }}
+      travel(2.days) { AIPurchaseCheckJob.perform_now }
+      assert_nil stripe.meanwhile
+      assert_equal [4, false, nil], [balance, *purchase.reload.values_at(:disputed, :check_at)]
+    end
+  end
+
+  test "a second dispute about one payment, won as well, gives the AI back again" do
+    FakeStripe.run do |stripe|
+      purchase, payment = buy(stripe)
+      completed(purchase)
+      used 3
+      [1, 2].each do |number|
+        {"needs_response" => 0, "appeal_under_review" => 0, "won" => 3}.each do |status, left|
+          stripe.dispute(payment, status, number: number)
+          event("charge.dispute.updated", {payment_intent: payment})
+          assert_equal left, balance, "#{status} #{number}"
+        end
       end
-      assert_nothing_raised { event("charge.refunded", {payment_intent: payment}) }
-    ensure
-      AI::Allowance.define_method(:take_back, take_back)
+    end
+  end
+
+  test "a dispute about part of a payment takes that part" do
+    FakeStripe.run do |stripe|
+      purchase, payment = buy(stripe)
+      completed(purchase)
+      stripe.dispute(payment, "lost", amount: 125)
+      2.times { event("charge.dispute.closed", {payment_intent: payment}) }
+      assert_equal 3, balance
+      stripe.refund(payment, 375)
+      event("charge.refunded", {payment_intent: payment})
+      assert_equal 0, balance
+
+      # The bank's own currency says nothing about how much of ours it is.
+      purchase, payment = buy(stripe)
+      completed(purchase)
+      stripe.dispute(payment, "lost", amount: 100, currency: "eur")
+      event("charge.dispute.closed", {payment_intent: payment})
+      assert_equal 0, balance
     end
   end
 

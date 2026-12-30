@@ -100,13 +100,13 @@ module AI
     end
 
     # Takes back what is left of one payment, after a refund or a dispute. What
-    # was used stays used. `total` is how many dollars of its AI were refunded so
-    # far, all refunds together; leave it out for the whole payment. Calling it
-    # again changes nothing, and it may come before the payment. Returns the
-    # Credit.
+    # was used stays used. `total` is how many dollars of its AI are paid back by
+    # now, all refunds together; leave it out for the whole payment. A lower total
+    # than last time gives AI back, when a dispute was won. Calling it again
+    # changes nothing, and it may come before the payment. Returns the Credit.
     def take_back(reference:, total: nil)
       micros = total ? self.class.micros(total) : WHOLE
-      raise ArgumentError, "The total must be more than 0" unless micros.positive?
+      raise ArgumentError, "The total can't be less than 0" if micros.negative?
       raise ArgumentError, "Say which payment this is" if reference.blank?
 
       # What was used before now is paid from it first.
@@ -115,7 +115,7 @@ module AI
         credit = Credit.find_or_initialize_by(reference: reference) { |new| new.assign_attributes(team: @team, amount_micros: 0) }
         raise Mismatch, "#{reference} is another team's payment" unless credit.team_id == @team.id
 
-        credit.refunded_micros = [credit.refunded_micros, micros].max
+        credit.refunded_micros = micros
         credit.take_back
         credit.save!
         credit

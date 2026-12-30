@@ -25,6 +25,9 @@ class FakeStripe
   attr_accessor :failure
   # {only: /DELETE/, seconds: 1} does the work, then keeps the answer back.
   attr_accessor :slow
+  # {only: /GET/, run: -> {}} runs once, after the answer is made and before it
+  # is sent.
+  attr_accessor :meanwhile
 
   # Points the stripe gem at a fresh fake for the block.
   def self.run
@@ -49,6 +52,8 @@ class FakeStripe
     @sessions = {}
     @payments = {}
     @refunds = []
+    @replays = {}
+    @lock = Mutex.new
   end
 
   # Somebody pays for an open checkout. Returns the payment's id.
@@ -68,11 +73,13 @@ class FakeStripe
     charge[:amount_refunded] = cents ? charge[:amount_refunded] + cents : charge[:amount]
   end
 
-  # Opens a dispute, or changes the one there is.
-  def dispute(payment_id, status)
+  # Opens a dispute, or changes the one with this number.
+  def dispute(payment_id, status, number: 1, amount: nil, currency: "usd")
     payment = payments.fetch(payment_id)
     payment[:latest_charge][:disputed] = true
-    payment[:disputes] = [{id: "dp_#{payment_id}", object: "dispute", payment_intent: payment_id, status:}]
+    id = "dp_#{payment_id}_#{number}"
+    payment[:disputes].reject! { |dispute| dispute[:id] == id }
+    payment[:disputes] << {id:, object: "dispute", payment_intent: payment_id, status:, currency:, amount: amount || payment[:latest_charge][:amount]}
   end
 
   def add_subscription(id, status: "active", customer: "cus_1", **attributes)
@@ -95,11 +102,33 @@ class FakeStripe
   def call(env)
     request = Rack::Request.new(env)
     line = "#{request.request_method} #{request.path}"
-    requests << {line:, params: request.params, idempotency_key: env["HTTP_IDEMPOTENCY_KEY"]}
-    answer(line, request).tap { sleep slow[:seconds] if slow && line.match?(slow[:only]) }
+    key = env["HTTP_IDEMPOTENCY_KEY"]
+    requests << {line:, params: request.params, idempotency_key: key}
+    once(key, request.params) do
+      answer(line, request).tap do
+        sleep slow[:seconds] if slow && line.match?(slow[:only])
+        if meanwhile && line.match?(meanwhile[:only])
+          run, self.meanwhile = meanwhile[:run], nil
+          run.call
+        end
+      end
+    end
   end
 
   private
+
+  # The same key gets the first answer again, for a day, but only with the same
+  # parameters and once the first request is done.
+  def once(key, params)
+    return yield if key.nil?
+
+    first = @lock.synchronize { @replays[key] || (@replays[key] = {params:}) && nil }
+    if first
+      return error(400, type: "idempotency_error", message: "Keys for idempotent requests can only be used with the same parameters") if first[:params] != params
+      return first[:answer] || error(409, type: "invalid_request_error", code: "idempotency_key_in_use", message: "There is currently another in-progress request using this key")
+    end
+    yield.tap { |answer| @replays[key][:answer] = answer }
+  end
 
   def answer(line, request)
     return failure[:response] if failure && line.match?(failure[:only])
@@ -123,9 +152,8 @@ class FakeStripe
       session = session.merge(payment_intent: payments[session[:payment_intent]].except(:disputes)) if session[:payment_intent] && request.params["expand"]
       json(session)
     when "POST /v1/checkout/sessions"
-      # The same key gets the first answer again, for a day.
-      id = replays[requests.last[:idempotency_key]] ||= "cs_#{sessions.size + 1}"
-      sessions[id] || add_session(id, client_reference_id: request.params["client_reference_id"])
+      id = "cs_#{sessions.size + 1}"
+      add_session(id, client_reference_id: request.params["client_reference_id"])
       url = "https://checkout.example.test/#{id}"
       if request.params["mode"] == "payment"
         price = request.params.dig("line_items", 0, "price_data") || request.params.dig("line_items", "0", "price_data")
@@ -149,8 +177,6 @@ class FakeStripe
       raise "FakeStripe doesn't know #{line}"
     end
   end
-
-  def replays = @replays ||= {}
 
   # Newest first, a page at a time, like Stripe.
   def list(items, request)

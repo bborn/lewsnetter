@@ -124,6 +124,10 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
     sell AI_MONTHLY_LIMIT_PER_TEAM: nil
     get account_team_ai_path(@team)
     assert_response :not_found
+    get "/terms"
+    assert_no_match(/extra AI|pack/i, response.body)
+    get "/privacy"
+    assert_no_match(/extra AI/i, response.body)
   end
 
   test "with a key of its own a team sees nothing to buy" do

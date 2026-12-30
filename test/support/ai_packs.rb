@@ -27,8 +27,8 @@ module AIPacks
     Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {}, env: env) }
   end
 
-  def checkout(team = @team)
-    AI::Purchase.checkout(team, email: "a@example.com", return_to: ->(purchase) { "https://app.example.test/#{purchase.id}" }, back_to: "https://app.example.test/ai")
+  def checkout(team = @team, email: "a@example.com")
+    AI::Purchase.checkout(team, email: email, return_to: ->(purchase) { "https://app.example.test/#{purchase.id}" }, back_to: "https://app.example.test/ai")
   end
 
   # Buys a pack and pays for it. Returns the purchase and Stripe's payment id.

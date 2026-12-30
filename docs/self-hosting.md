@@ -342,7 +342,7 @@ In Stripe, add `charge.refunded`, `charge.dispute.created`, `charge.dispute.upda
 - An admin pays once on Stripe's page. No card is saved, and it doesn't start a subscription.
 - The month's own AI is used first. Bought AI doesn't expire and doesn't count toward the limit for all teams.
 - Refund a payment in the Stripe Dashboard, and the app takes back what is left of its AI. The app doesn't check whether the pack was used or how old it is. The team's page in the instance admin shows how much is left.
-- When a payment is disputed, its AI is taken back and the team can't buy until the bank has decided. If you win, the AI comes back.
+- When a payment is disputed, the AI for the disputed amount is taken back and the team can't buy until the bank has decided. If you win, what wasn't used comes back.
 - An hourly job catches payments whose webhook got lost.
 - A payment for a team that was deleted meanwhile is refunded by itself.
 

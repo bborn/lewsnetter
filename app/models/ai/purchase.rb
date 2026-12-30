@@ -23,10 +23,15 @@ module AI
     OPEN_FOR = 1.hour
     # When the hourly job starts to ask about a checkout nobody came back from.
     FIRST_CHECK = 5.minutes
-    # The bank has the money back, for now or for good. An inquiry ("warning_")
-    # takes nothing.
-    MONEY_GONE = %w[needs_response under_review lost].freeze
-    UNSETTLED = %w[needs_response under_review].freeze
+    # A dispute that is over. With any other status, now or in a later version of
+    # Stripe, the bank has the money and may still decide either way.
+    LOST = "lost"
+    SETTLED = %w[won lost prevented].freeze
+    # An inquiry. The bank took nothing.
+    INQUIRY = "warning_"
+    # How long a click waits for another one that is opening the same checkout.
+    WAITS = 20
+    WAIT = 0.25
 
     belongs_to :team, optional: true
 
@@ -76,7 +81,7 @@ module AI
       end
 
       # The row comes first, so that no payment can come in without one. A second
-      # click finds the same row, and Stripe gives it the same checkout.
+      # click finds the same row (#open_checkout).
       def reserve(team, pack)
         transaction do
           current = Team.lock.find_by(id: team.id)
@@ -134,14 +139,25 @@ module AI
 
       ::Stripe::Checkout::Session.expire(session.id)
       raise Refused, "The payment page couldn't be opened. Try again."
-    rescue ::Stripe::StripeError
+    rescue ::Stripe::StripeError => error
+      # Another click used the key first, maybe another admin's.
+      return wait_for_other_click if error.http_status == 409 || error.is_a?(::Stripe::IdempotencyError)
+
       self.class.unpaid.where(id: id, checkout_session_id: nil).delete_all
       raise
     end
 
     # Returns :paid, :open, :waiting (Stripe hasn't got the money yet) or :gone
     # (it was never paid, and can't be any more; the row is deleted).
-    def sync = self.class.uncached { compare_with_stripe }
+    def sync
+      self.class.uncached do
+        # Again when Stripe told us something new meanwhile.
+        3.times { compare_with_stripe&.then { |state| return state } }
+      end
+      :waiting
+    rescue ActiveRecord::RecordNotFound
+      :gone
+    end
 
     # Makes sure it can't be paid any more. Returns what #sync does.
     def close
@@ -156,6 +172,18 @@ module AI
 
     private
 
+    def wait_for_other_click
+      WAITS.times do
+        sleep WAIT
+        reload
+        return checkout_url if checkout_session_id && sync == :open
+      end
+      raise Refused, "Another payment is being opened. Try again in a minute."
+    rescue ActiveRecord::RecordNotFound
+      raise Refused, "The payment page couldn't be opened. Try again."
+    end
+
+    # Returns nil when the answer is already old.
     def compare_with_stripe
       reload
       asked_for = check_at
@@ -171,15 +199,19 @@ module AI
         raise WrongAmount, "#{checkout_session_id} is #{session.amount_total} #{session.currency}, not #{price_cents} #{currency}"
       end
 
-      paid(session.payment_intent)
-      # Unless Stripe told us something new meanwhile.
-      self.class.where(id: id, check_at: asked_for).update_all(check_at: (1.day.from_now if disputed))
-      :paid
+      record(session.payment_intent, asked_for)
     rescue ::Stripe::InvalidRequestError => error
-      raise unless error.code == "resource_missing"
+      raise unless error.code == "resource_missing" && !other_mode?(error)
       # Another Stripe account's, or a test one after the switch to a live key.
       Rails.logger.warn("[ai] Stripe has no #{checkout_session_id} (purchase #{id})")
       paid_at ? update_columns(check_at: nil) && :paid : give_up
+    end
+
+    # Our key is for the wrong mode, and somebody may pay this checkout. A test
+    # one is nobody's money.
+    def other_mode?(error)
+      error.message.include?("similar object exists") &&
+        !(checkout_session_id.start_with?("cs_test_") && ::Stripe.api_key.to_s.match?(/\A[rs]k_live_/))
     end
 
     def give_up
@@ -187,56 +219,46 @@ module AI
       :gone
     end
 
-    def paid(intent)
-      return give_back(intent) if paid_at.nil? && team.nil?
-
-      credit = {reference: "stripe:#{intent.id}"}
-      if paid_at.nil?
-        # First, because adding twice changes nothing, and forgetting to would.
-        allowance.add(dollars(ai_micros), **credit)
-        update!(paid_at: Time.current, payment_intent_id: intent.id)
-      end
-
+    # Writes down where the money is, and makes the team's AI match, all at once.
+    def record(intent, asked_for)
       charge = intent.latest_charge
-      disputes = charge.disputed ? ::Stripe::Dispute.list(payment_intent: intent.id, limit: 100).data.map(&:status) : []
-      update!(refunded_cents: charge.amount_refunded, disputed: disputes.intersect?(UNSETTLED))
-      adjust(credit, disputes) if team
-    rescue Allowance::Mismatch
-      # The team was deleted meanwhile, and its AI with it.
-      raise if Team.exists?(team_id)
-    end
+      disputes = charge.disputed ? ::Stripe::Dispute.list(payment_intent: intent.id, limit: 100).data : []
+      disputes = disputes.reject { |dispute| dispute.status.start_with?(INQUIRY) }
+      unsettled = disputes.any? { |dispute| SETTLED.exclude?(dispute.status) }
+      taken = disputes.select { |dispute| dispute.status == LOST || SETTLED.exclude?(dispute.status) }.sum { |dispute| cents(dispute) }
+      refunded = charge.amount_refunded
 
-    # Takes back the AI for money that went back.
-    def adjust(credit, disputes)
-      won = {reference: "#{credit[:reference]}:won"}
-      if disputes.intersect?(MONEY_GONE)
-        allowance.take_back(**credit)
-        allowance.take_back(**won) if Credit.exists?(won)
-        return
+      if paid_at.nil? && team.nil? && unsettled
+        # Stripe refuses a refund until the bank has decided.
+        self.class.where(id: id, check_at: asked_for).update_all(check_at: 1.day.from_now)
+        return :waiting
+      elsif paid_at.nil? && team.nil? && refunded + taken == 0
+        give_back(intent)
+        refunded = price_cents
       end
 
-      refunded = ai_micros * refunded_cents / price_cents
-      allowance.take_back(**credit, total: dollars(refunded)) if refunded.positive?
+      transaction do
+        lock!
+        # Both can have changed while Stripe answered.
+        next if check_at != asked_for || (paid_at.nil? && team.nil? && refunded + taken == 0)
 
-      # The bank decided for us, so the team gets back what the dispute took.
-      row = Credit.find_by!(credit)
-      unused = row.amount_micros - row.used_micros
-      returned = Credit.find_by(won)
-      if returned
-        rest = refunded - (unused - returned.amount_micros)
-        allowance.take_back(**won, total: dollars(rest)) if rest.positive?
-      elsif disputes.include?("won") && (due = row.taken_back_micros - [refunded, unused].min).positive?
-        allowance.add(dollars(due), **won)
+        allowance.add(dollars(ai_micros), reference: "stripe:#{intent.id}") if paid_at.nil? && team
+        update!(paid_at: paid_at || Time.current, payment_intent_id: intent.id, refunded_cents: refunded,
+          disputed: unsettled, check_at: (1.day.from_now if unsettled))
+        gone = [refunded + taken, price_cents].min
+        allowance.take_back(reference: "stripe:#{intent.id}", total: dollars(ai_micros * gone / price_cents)) if team
+        :paid
       end
     end
+
+    # Usually the whole payment. A bank can dispute part of it, or count in its
+    # own currency.
+    def cents(dispute) = (dispute.currency == currency) ? dispute.amount : price_cents
 
     # Somebody paid for a team that is gone.
     def give_back(intent)
-      if intent.latest_charge.amount_refunded.zero?
-        ::Stripe::Refund.create({payment_intent: intent.id}, idempotency_key: "ai-purchase-refund-#{id}-#{created_at.iso8601(6)}")
-        Rails.logger.info("[ai] refunded #{intent.id}, its team is gone")
-      end
-      update!(paid_at: Time.current, payment_intent_id: intent.id, refunded_cents: price_cents)
+      ::Stripe::Refund.create({payment_intent: intent.id}, idempotency_key: "ai-purchase-refund-#{id}-#{created_at.iso8601(6)}")
+      Rails.logger.info("[ai] refunded #{intent.id}, its team is gone")
     end
 
     def allowance = Allowance.new(team)
