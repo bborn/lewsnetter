@@ -16,8 +16,8 @@
  "preheader": "The road trip is on the blog, with the map.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Helvetica"
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
   },
   "headingWeight": 400,
   "button": {

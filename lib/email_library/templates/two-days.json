@@ -1,0 +1,600 @@
+{
+ "order": 25,
+ "title": "48 hours here",
+ "family": "Harbor",
+ "purpose": "guide",
+ "for": [
+  "tourism"
+ ],
+ "sender": {
+  "name": "Visit Port Ellery",
+  "address": "1 Harbor Street, Port Ellery, ME 04600"
+ },
+ "subject": "48 hours in Port Ellery",
+ "preheader": "Two days, no car, and lunch both times.",
+ "look": {
+  "fonts": {
+   "heading": "Zilla Slab",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#3f4a8a",
+   "accent": "#f7b7a3",
+   "ink": "#23284a",
+   "muted": "#5e6385",
+   "paper": "#fffbf8",
+   "tint": "#e9e8f6",
+   "canvas": "#e9e8f6",
+   "line": "#d2d1e8"
+  },
+  "dark": {
+   "paper": "#191c33",
+   "tint": "#252a4a",
+   "canvas": "#101223",
+   "ink": "#e9eaed",
+   "primary": "#8c92b9",
+   "accent": "#f7b7a3",
+   "muted": "#969ab0",
+   "line": "#d2d1e8"
+  },
+  "darkFill": {
+   "ink": "#2e3353",
+   "primary": "#3f4a8a",
+   "accent": "#7c5c52",
+   "muted": "#5e6385"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 32,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 20,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/harbor-boats",
+    "alt": "Small fishing boats in a calm harbor with stone houses",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns3",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "ratio": "wide-left",
+    "gap": 20,
+    "valign": "middle",
+    "padTop": 28,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading4",
+      "type": "heading",
+      "props": {
+       "text": "48",
+       "level": 1
+      },
+      "style": {
+       "size": 120,
+       "lineHeight": 0.9,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     },
+     {
+      "id": "heading5",
+      "type": "heading",
+      "props": {
+       "text": "hours in Port Ellery",
+       "level": 2
+      },
+      "style": {
+       "padTop": 6,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     }
+    ],
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p>Leave the car at the station. You won’t need it.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0,
+       "lineHeight": 1.45
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "Saturday",
+    "level": 2
+   },
+   "style": {
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "9:00",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Bread at Lowe’s",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>The cardamom buns go first. Take two.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "10:30",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Walk the sea wall",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Forty minutes to the lighthouse, with the wind behind you.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "1:00",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Lunch at the fish shed",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Sit outside. Order what the boat brought in.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading20",
+   "type": "heading",
+   "props": {
+    "text": "Sunday",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns21",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "10:00",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "The map room",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p>Three hundred years of getting lost, on the library’s top floor.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns25",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading26",
+      "type": "heading",
+      "props": {
+       "text": "12:30",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "Soup at the inn",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text28",
+      "type": "text",
+      "props": {
+       "text": "<p>By the fire if it’s cold, in the garden if it isn’t.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns29",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading30",
+      "type": "heading",
+      "props": {
+       "text": "3:00",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 19
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading31",
+      "type": "heading",
+      "props": {
+       "text": "The slow ferry",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text32",
+      "type": "text",
+      "props": {
+       "text": "<p>Twenty minutes across, $4, and the best view of the town.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading33",
+   "type": "heading",
+   "props": {
+    "text": "Stay the night between",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text34",
+   "type": "text",
+   "props": {
+    "text": "<p>Nine inns, all within ten minutes of the harbor. From $90.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button35",
+   "type": "button",
+   "props": {
+    "text": "Find a room",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer36",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for news from Port Ellery."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

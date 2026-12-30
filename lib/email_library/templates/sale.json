@@ -14,10 +14,10 @@
  "preheader": "Small flaws, lower prices. Until Sunday night.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Helvetica"
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
   },
-  "headingWeight": 400,
+  "headingWeight": 700,
   "button": {
    "radius": 30
   },

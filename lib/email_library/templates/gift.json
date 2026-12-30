@@ -10,12 +10,12 @@
   "name": "Mill Lane Garden",
   "address": "Mill Lane, Baltimore, MD 21211"
  },
- "subject": "You fed 640 people this year",
+ "subject": "You fed 640 people",
  "preheader": "Here’s what grew, who ate it and what it cost.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Gabarito",
+   "body": "Nunito"
   },
   "headingWeight": 700,
   "button": {
@@ -95,7 +95,7 @@
    "id": "heading3",
    "type": "heading",
    "props": {
-    "text": "You fed 640 people this year",
+    "text": "You fed 640 people",
     "level": 1
    },
    "style": {

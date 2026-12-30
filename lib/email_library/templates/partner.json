@@ -1,0 +1,290 @@
+{
+ "order": 20,
+ "title": "With a partner",
+ "family": "Studio",
+ "purpose": "launch",
+ "for": [
+  "creator"
+ ],
+ "sender": {
+  "name": "Mara at Home",
+  "address": "PO Box 77, Duluth, MN 55802"
+ },
+ "subject": "The candle I didn’t want to like",
+ "preheader": "Paid partnership. My honest notes, and a code for you.",
+ "look": {
+  "fonts": {
+   "heading": "Gloock",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#0e5560",
+   "accent": "#f3b98a",
+   "ink": "#12303a",
+   "muted": "#546b72",
+   "paper": "#fdfbf7",
+   "tint": "#e3eeec",
+   "canvas": "#dbe8e6",
+   "line": "#c5d8d5"
+  },
+  "dark": {
+   "paper": "#0f2128",
+   "tint": "#17303a",
+   "canvas": "#09161b",
+   "ink": "#e7eaeb",
+   "primary": "#7aa2a8",
+   "accent": "#f3b98a",
+   "muted": "#909fa3",
+   "line": "#c5d8d5"
+  },
+  "darkFill": {
+   "ink": "#1e3a44",
+   "primary": "#0e5560",
+   "accent": "#7a5d45",
+   "muted": "#546b72"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 52,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 24,
+    "padTop": 32,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/partner-candle",
+    "alt": "Two hands holding a lit candle in a glass jar",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>Paid partnership with Wick & Moor</p>"
+   },
+   "style": {
+    "kind": "label",
+    "bg": "primary",
+    "align": "center",
+    "padTop": 36,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "The candle I didn’t want to like",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 4,
+    "padBottom": 44
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>I say no to most candles. They smell like a hotel lift. This one smells like the drawer where my grandmother kept the string.</p><p>I burned it for three weeks before I said yes to this email.</p>"
+   },
+   "style": {
+    "size": 19,
+    "padTop": 40,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "tint",
+    "bg2": "accent",
+    "stack": "stack",
+    "padTop": 8,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "What’s good",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Burns for 60 hours.<br>No black smoke.<br>You keep the jar.</p>"
+      },
+      "style": {
+       "padTop": 4,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "What isn’t",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>It costs $34.<br>One size only.<br>The lid is easy to lose.</p>"
+      },
+      "style": {
+       "padTop": 4,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading11",
+   "type": "heading",
+   "props": {
+    "text": "20% off for you",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text12",
+   "type": "text",
+   "props": {
+    "text": "<p>Type this when you pay. It works until the 30th.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "coupon13",
+   "type": "coupon",
+   "props": {
+    "text": "YOURCODE"
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button14",
+   "type": "button",
+   "props": {
+    "text": "See the candle",
+    "href": ""
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>Wick & Moor paid me for this email, and I earn a little if you buy. They didn’t see the words before you did.</p>"
+   },
+   "style": {
+    "size": 14,
+    "color": "muted",
+    "align": "center",
+    "padTop": 32,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer16",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up on my blog."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

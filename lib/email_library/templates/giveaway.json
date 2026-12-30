@@ -1,0 +1,339 @@
+{
+ "order": 19,
+ "title": "Giveaway",
+ "family": "Papercut",
+ "purpose": "event",
+ "for": [
+  "creator",
+  "shop"
+ ],
+ "sender": {
+  "name": "Odd Socks Club",
+  "address": "52 Tanner Street, Omaha, NE 68102"
+ },
+ "subject": "One of you gets the big box",
+ "preheader": "Four of my favorite things. Enter by Sunday night.",
+ "look": {
+  "fonts": {
+   "heading": "Gabarito",
+   "body": "Nunito"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#c9304f",
+   "accent": "#ffc94d",
+   "ink": "#3a1630",
+   "muted": "#7a5870",
+   "paper": "#fffaf3",
+   "tint": "#ffe3dc",
+   "canvas": "#ffc94d",
+   "line": "#f0c9bd"
+  },
+  "dark": {
+   "paper": "#27131f",
+   "tint": "#3a1d2e",
+   "canvas": "#190b14",
+   "ink": "#ebe8ea",
+   "primary": "#dc788d",
+   "accent": "#ffc94d",
+   "muted": "#a28a9b",
+   "line": "#f0c9bd"
+  },
+  "darkFill": {
+   "ink": "#44223a",
+   "primary": "#c9304f",
+   "accent": "#806527",
+   "muted": "#7a5870"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 58,
+   "h2": 30,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/prize",
+    "alt": "Drawing of a big present with a book, a plant, a mug and headphones flying out of it",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Win the big box",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1,
+    "padTop": 40,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 42
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>A mug, a plant, a book and the headphones I wear all day. One of you gets all four.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Count me in",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "How to enter",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "tint",
+    "bg2": "accent",
+    "bg3": "tint",
+    "padTop": 0,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "1",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 32
+      }
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Press the button</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 32
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Tell me why</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 40,
+       "lineHeight": 1,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 32
+      }
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>Wait for Monday</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "lineHeight": 1.35,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "Closes Sunday at midnight",
+    "level": 3
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 26,
+    "padTop": 32,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 22
+   }
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>I draw the name on Monday, and write to the winner that day.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text16",
+   "type": "text",
+   "props": {
+    "text": "<p>You don’t have to buy anything. One entry each, 18 and over, in the US and Canada. The box is worth about $240. <a href=\"\">All the rules</a></p>"
+   },
+   "style": {
+    "size": 14,
+    "color": "muted",
+    "align": "center",
+    "padTop": 28,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer17",
+   "type": "footer",
+   "props": {
+    "reason": "You joined the Odd Socks Club."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

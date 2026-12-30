@@ -1,0 +1,400 @@
+{
+ "order": 22,
+ "title": "New episode",
+ "family": "Night",
+ "purpose": "newsletter",
+ "for": [
+  "creator",
+  "writer"
+ ],
+ "sender": {
+  "name": "The Long Way Home",
+  "address": "118 Franklin Ave, Detroit, MI 48207"
+ },
+ "subject": "Episode 41: the man who tunes bells",
+ "preheader": "38 minutes. Don’t skip the last one.",
+ "look": {
+  "fonts": {
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#ff6b3d",
+   "accent": "#ff6b3d",
+   "ink": "#f3f1ea",
+   "muted": "#9fb0b5",
+   "paper": "#07151b",
+   "tint": "#10262f",
+   "canvas": "#040d11",
+   "line": "#27424d"
+  },
+  "dark": {
+   "paper": "#07151b",
+   "tint": "#10262f",
+   "canvas": "#040d11",
+   "ink": "#f3f1ea",
+   "primary": "#ff6b3d",
+   "accent": "#ff6b3d",
+   "muted": "#9fb0b5",
+   "line": "#88979d"
+  },
+  "darkFill": {
+   "ink": "#f3f1ea",
+   "primary": "#ff6b3d",
+   "accent": "#ff6b3d",
+   "muted": "#9fb0b5"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 64,
+   "h2": 36,
+   "h3": 24,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 16,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/episode-mic",
+    "alt": "An old steel microphone in the dark",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>Episode 41, 38 minutes</p>"
+   },
+   "style": {
+    "kind": "label",
+    "color": "primary",
+    "padTop": 32,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "The man who tunes&nbsp;bells",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 1,
+    "padTop": 6,
+    "padBottom": 14
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Owen Pryce climbs into church towers with a fork, a file and a flask of tea. He can hear a crack that nobody else can. We went up with him, and then the clock struck twelve.</p>"
+   },
+   "style": {
+    "size": 18,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button6",
+   "type": "button",
+   "props": {
+    "text": "Play the episode",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "If you’re in a hurry",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 14,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "04:10",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Why bells go flat, and who notices first</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider11",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 14,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "17:25",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>The village that asked for the wrong note</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider15",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 14,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "33:00",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Twelve o’clock, from the inside</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "quote19",
+   "type": "quote",
+   "props": {
+    "text": "<p>You don’t fix a bell.<br>You remind it.</p>",
+    "by": "Owen Pryce"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 34,
+    "padTop": 44,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>Last time: <a href=\"\">Forty years of lost umbrellas</a><br>Next time: a woman who names storms</p>"
+   },
+   "style": {
+    "padTop": 32,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "social21",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Apple Podcasts",
+      "https://"
+     ],
+     [
+      "Spotify",
+      "https://"
+     ],
+     [
+      "YouTube",
+      "https://"
+     ]
+    ]
+   },
+   "style": {
+    "align": "left",
+    "padTop": 8,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer22",
+   "type": "footer",
+   "props": {
+    "reason": "You follow the show."
+   },
+   "style": {
+    "align": "left",
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

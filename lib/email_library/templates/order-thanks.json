@@ -14,8 +14,8 @@
  "preheader": "What happens next, and how to look after it.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Helvetica"
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
   },
   "headingWeight": 400,
   "button": {

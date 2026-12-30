@@ -1,0 +1,312 @@
+{
+ "order": 24,
+ "title": "A question for readers",
+ "family": "Letter",
+ "purpose": "newsletter",
+ "for": [
+  "creator",
+  "writer"
+ ],
+ "sender": {
+  "name": "Slow Hands",
+  "address": "PO Box 118, Astoria, OR 97103"
+ },
+ "subject": "What did you almost throw away?",
+ "preheader": "One question. One line back is plenty.",
+ "look": {
+  "fonts": {
+   "heading": "Fraunces",
+   "body": "Literata"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#e2492f",
+   "accent": "#ffc2ad",
+   "ink": "#2b1712",
+   "muted": "#745a52",
+   "paper": "#fff8f1",
+   "tint": "#fde3d6",
+   "canvas": "#e2492f",
+   "line": "#efcbbb"
+  },
+  "dark": {
+   "paper": "#221512",
+   "tint": "#33201b",
+   "canvas": "#170d0b",
+   "ink": "#dfdcdb",
+   "primary": "#e86d59",
+   "accent": "#ffc2ad",
+   "muted": "#9e8c86",
+   "line": "#efcbbb"
+  },
+  "darkFill": {
+   "ink": "#402e2a",
+   "primary": "#e2492f",
+   "accent": "#73574e",
+   "muted": "#745a52"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 76,
+   "h2": 30,
+   "h3": 22,
+   "body": 18
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "left",
+    "size": 22,
+    "padTop": 32,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "What did you almost throw away?",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "lineHeight": 0.98,
+    "padTop": 0,
+    "padBottom": 48
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>Mine is a blue jacket with a broken zip. I had it in the bag for the charity shop three times. I’m wearing it now.</p><p>Tell me yours. One line is plenty, and you don’t have to say why.</p>"
+   },
+   "style": {
+    "padTop": 40,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button4",
+   "type": "button",
+   "props": {
+    "text": "Tell me yours",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Last month I asked what your kitchen sounds like",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 26
+   }
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 16,
+    "bg1": "paper",
+    "bg2": "paper",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "“A fridge that hums in B flat. I checked.”",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 6,
+       "lineHeight": 1.25
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Ines</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "“My son, reading the back of every box.”",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 6,
+       "lineHeight": 1.25
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Tom</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns11",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 16,
+    "bg1": "paper",
+    "bg2": "paper",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "“Rain on the skylight. Then the bucket.”",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 6,
+       "lineHeight": 1.25
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>Aoife</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "“Nothing, since Sunday. The dog’s away.”",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 6,
+       "lineHeight": 1.25
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Marcus</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text16",
+   "type": "text",
+   "props": {
+    "text": "<p>I print the best ones in the next letter, first names only. If you want yours kept private, say so and it is.</p><p>Nora</p>"
+   },
+   "style": {
+    "padTop": 36,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer17",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up for the Sunday letter."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 8
+   },
+   "mobile": {}
+  }
+ ]
+}

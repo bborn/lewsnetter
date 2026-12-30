@@ -16,8 +16,8 @@
  "preheader": "The Apple Fair is back, August 14 to 16. The full program is inside.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Zilla Slab",
+   "body": "Instrument Sans"
   },
   "headingWeight": 700,
   "button": {
@@ -83,7 +83,7 @@
    "id": "heading2",
    "type": "heading",
    "props": {
-    "text": "The Apple Fair is back",
+    "text": "The Apple Fair is&nbsp;back",
     "level": 1
    },
    "style": {

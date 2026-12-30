@@ -16,8 +16,8 @@
  "preheader": "Everything. No code. Then it stops.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
   },
   "headingWeight": 700,
   "button": {
@@ -91,7 +91,8 @@
     "bg": "primary",
     "lineHeight": 1,
     "padTop": 22,
-    "padBottom": 24
+    "padBottom": 24,
+    "size": 100
    },
    "mobile": {
     "size": 48
@@ -108,7 +109,8 @@
     "bg": "accent",
     "lineHeight": 1,
     "padTop": 22,
-    "padBottom": 24
+    "padBottom": 24,
+    "size": 100
    },
    "mobile": {
     "size": 48
@@ -125,7 +127,8 @@
     "bg": "tint",
     "lineHeight": 1,
     "padTop": 22,
-    "padBottom": 24
+    "padBottom": 24,
+    "size": 100
    },
    "mobile": {
     "size": 48
@@ -142,7 +145,8 @@
     "bg": "ink",
     "lineHeight": 1,
     "padTop": 22,
-    "padBottom": 24
+    "padBottom": 24,
+    "size": 100
    },
    "mobile": {
     "size": 48

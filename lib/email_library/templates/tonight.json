@@ -16,8 +16,8 @@
  "preheader": "Three people, one drum kit and a very tall bass.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
   },
   "headingWeight": 700,
   "button": {

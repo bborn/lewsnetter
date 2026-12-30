@@ -1,0 +1,268 @@
+{
+ "order": 32,
+ "title": "Save the date",
+ "family": "Garden",
+ "purpose": "event",
+ "for": [
+  "nonprofit",
+  "agency"
+ ],
+ "sender": {
+  "name": "Iris & Tomas",
+  "address": "22 Willow Court, Hudson, NY 12534"
+ },
+ "subject": "Keep September 12 free",
+ "preheader": "A field, a long table, and everybody we love.",
+ "look": {
+  "fonts": {
+   "heading": "Gloock",
+   "body": "Literata"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#b04a5a",
+   "accent": "#f3c9a5",
+   "ink": "#38243a",
+   "muted": "#75617a",
+   "paper": "#fffaf6",
+   "tint": "#f9e6e0",
+   "canvas": "#f9e6e0",
+   "line": "#ebcfc8"
+  },
+  "dark": {
+   "paper": "#241827",
+   "tint": "#352439",
+   "canvas": "#180f1a",
+   "ink": "#ebe9eb",
+   "primary": "#c8808c",
+   "accent": "#f3c9a5",
+   "muted": "#9e90a2",
+   "line": "#ebcfc8"
+  },
+  "darkFill": {
+   "ink": "#422f44",
+   "primary": "#b04a5a",
+   "accent": "#7a6553",
+   "muted": "#75617a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 62,
+   "h2": 30,
+   "h3": 22,
+   "body": 18
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "image1",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/envelope",
+    "alt": "Drawing of an open envelope with a card inside and flowers around it",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text2",
+   "type": "text",
+   "props": {
+    "text": "<p>Save the date</p>"
+   },
+   "style": {
+    "kind": "label",
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Iris &amp; Tomas",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 1,
+    "padTop": 0,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 0,
+    "stack": "keep",
+    "valign": "middle",
+    "bg1": "tint",
+    "bg2": "primary",
+    "bg3": "tint",
+    "padTop": 0,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading5",
+      "type": "heading",
+      "props": {
+       "text": "Sat",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "padTop": 34,
+       "padBottom": 34
+      },
+      "mobile": {
+       "size": 22
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "12",
+       "level": 1
+      },
+      "style": {
+       "align": "center",
+       "size": 76,
+       "lineHeight": 1,
+       "padTop": 13,
+       "padBottom": 13
+      },
+      "mobile": {
+       "size": 48,
+       "lineHeight": 1.4
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Sept",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "padTop": 34,
+       "padBottom": 34
+      },
+      "mobile": {
+       "size": 22
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text8",
+   "type": "text",
+   "props": {
+    "text": "<p>We’re getting married in a field outside Hudson. There will be one long table, my uncle’s accordion, and a cake we haven’t agreed on yet.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 19,
+    "padBottom": 16
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "text9",
+   "type": "text",
+   "props": {
+    "text": "<p>The real invitation comes in June. For now, keep the day.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button10",
+   "type": "button",
+   "props": {
+    "text": "Put it in my calendar",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading11",
+   "type": "heading",
+   "props": {
+    "text": "Coming from far away?",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text12",
+   "type": "text",
+   "props": {
+    "text": "<p>The inn is small, so book early. Say our names and they’ll keep you a room until May. <a href=\"\">The Willow Inn</a></p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer13",
+   "type": "footer",
+   "props": {
+    "reason": "We’d like you to be there."
+   },
+   "style": {
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

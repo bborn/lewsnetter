@@ -1,0 +1,350 @@
+{
+ "order": 23,
+ "title": "My new guide",
+ "family": "Postcard",
+ "purpose": "launch",
+ "for": [
+  "creator",
+  "writer"
+ ],
+ "sender": {
+  "name": "June Goes Slowly",
+  "address": "PO Box 31, Burlington, VT 05401"
+ },
+ "subject": "I made a small book about slow trains",
+ "preheader": "Seven weekends, 64 pages, and a price just for this list.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 8
+  },
+  "colors": {
+   "primary": "#14604a",
+   "accent": "#ffd166",
+   "ink": "#14302a",
+   "muted": "#4f6a62",
+   "paper": "#fffcf3",
+   "tint": "#dff0e4",
+   "canvas": "#14604a",
+   "line": "#c2dccb"
+  },
+  "dark": {
+   "paper": "#10211c",
+   "tint": "#1a332b",
+   "canvas": "#0a1512",
+   "ink": "#e8eaea",
+   "primary": "#72a092",
+   "accent": "#ffd166",
+   "muted": "#8d9e99",
+   "line": "#c2dccb"
+  },
+  "darkFill": {
+   "ink": "#203a35",
+   "primary": "#14604a",
+   "accent": "#735e2e",
+   "muted": "#4f6a62"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 30,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 20,
+    "padTop": 28,
+    "padBottom": 24,
+    "align": "left"
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "I made a small book about slow&nbsp;trains",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 1,
+    "padTop": 8,
+    "padBottom": 28
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/guide",
+    "alt": "Drawing of a small travel book with a train on the cover, a cup of coffee, a pencil and a ticket",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Seven weekends you can do without a car. Which seat to pick, where to eat when you get off, and what to do if it rains.</p>"
+   },
+   "style": {
+    "size": 20,
+    "lineHeight": 1.5,
+    "padTop": 40,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "tint",
+    "bg2": "tint",
+    "bg3": "tint",
+    "padTop": 0,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "7",
+       "level": 1
+      },
+      "style": {
+       "size": 48,
+       "align": "center",
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 0,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>trips</p>"
+      },
+      "style": {
+       "size": 15,
+       "align": "center",
+       "padTop": 4,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "64",
+       "level": 1
+      },
+      "style": {
+       "size": 48,
+       "align": "center",
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 0,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>pages</p>"
+      },
+      "style": {
+       "size": 15,
+       "align": "center",
+       "padTop": 4,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "21",
+       "level": 1
+      },
+      "style": {
+       "size": 48,
+       "align": "center",
+       "lineHeight": 1,
+       "padTop": 22,
+       "padBottom": 0,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 36
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>lunches</p>"
+      },
+      "style": {
+       "size": 15,
+       "align": "center",
+       "padTop": 4,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 14
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "$12, and $9 for you",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 36,
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 30
+   }
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>You were here before the book was. Use this until Friday.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "coupon14",
+   "type": "coupon",
+   "props": {
+    "text": "YOURCODE"
+   },
+   "style": {
+    "bg": "accent",
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button15",
+   "type": "button",
+   "props": {
+    "text": "Get the guide",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading16",
+   "type": "heading",
+   "props": {
+    "text": "Is it for you?",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text17",
+   "type": "text",
+   "props": {
+    "text": "<p><strong>Yes</strong>, if you like looking out of windows.</p><p><strong>No</strong>, if you want to see six cities in two days. I say that with love.</p><p>It’s a PDF. It works on a phone, and it prints on 32 sheets.</p>"
+   },
+   "style": {
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer18",
+   "type": "footer",
+   "props": {
+    "reason": "You get my travel letters."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

@@ -15,8 +15,8 @@
  "preheader": "A bowl, a cup of tea, and a chair nobody may sit in.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Helvetica"
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
   },
   "headingWeight": 400,
   "button": {

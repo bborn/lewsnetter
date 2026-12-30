@@ -15,8 +15,8 @@
  "preheader": "Oysters, a walk to Gull Island and a night of lanterns.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Zilla Slab",
+   "body": "Instrument Sans"
   },
   "headingWeight": 700,
   "button": {
