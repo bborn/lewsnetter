@@ -39,6 +39,14 @@ class ClearStripeMessagesJobTest < ActiveSupport::TestCase
     assert_equal 0, Message.connection.select_value("PRAGMA secure_delete")
   end
 
+  test "messages that came after don't leave a copy of the old ones" do
+    names = 40.times.map { "Ploughwick#{it.to_s.rjust(3, "0")}" }
+    names.each_with_index { |name, i| arrived("evt_#{i}", 31.days.ago, name: "#{name} " * (i % 3 * 60 + 1)).mark_processed }
+    10.times { arrived("evt_new_#{it}", 1.day.ago, name: "n" * 3000) }
+    ClearStripeMessagesJob.perform_now
+    assert_empty names.select { file.include?(it) }
+  end
+
   private
 
   def file

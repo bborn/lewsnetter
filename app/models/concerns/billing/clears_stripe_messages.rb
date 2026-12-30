@@ -9,6 +9,8 @@ module Billing::ClearsStripeMessages
   def self.prepended(model)
     model.extend WipesOldBytes
     model.extend ClassMethods
+    # A new message can move older ones in the file.
+    model.around_create ->(_, create) { model.wiping(&create) }
   end
 
   module ClassMethods
