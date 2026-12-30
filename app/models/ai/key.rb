@@ -58,9 +58,9 @@ module AI
       end
 
       # SQLite leaves the old bytes of a row in its file when the row is deleted
-      # or moved, and every new backup copies them. Inside this it wipes them, so
-      # a removed key is gone once the backups from before have expired, as the
-      # privacy page says.
+      # or moved, and every new backup copies them. Adding a row can move other
+      # teams' rows. Inside this it wipes them, so a removed key is gone once the
+      # backups from before have expired, as the privacy page says.
       def wiping
         connection.execute("PRAGMA secure_delete = ON")
         yield
@@ -75,8 +75,10 @@ module AI
         # that fails for one that can't be read.
         transaction do
           Team.lock.where(id: team.id).pick(:id)
-          wiping { where(team_id: team.id).delete_all }
-          create!(team: team, api_key: value, saved_at: Time.current)
+          wiping do
+            where(team_id: team.id).delete_all
+            create!(team: team, api_key: value, saved_at: Time.current)
+          end
         end
       end
     end

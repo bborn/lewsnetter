@@ -72,7 +72,9 @@ module AI
     # provider's than the key it goes on with. Nil when it can keep it.
     def model_for(chat)
       claude = chat.provider.to_s == "anthropic"
-      default_model if @own_key ? !claude : claude && !@config.anthropic_model?
+      return (default_model unless claude) if @own_key
+
+      default_model if claude && !@config.anthropic_model? && chat.model_id != default_model
     end
 
     # A new chat with the model, on the right key.
