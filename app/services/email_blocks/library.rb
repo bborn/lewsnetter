@@ -13,7 +13,9 @@ module EmailBlocks
     # PICTURES in library.js, and the picture's name.
     PICTURE = %r{https://templates\.invalid/([\w-]+)}
     # Twice as wide as an email, for sharp screens.
-    WIDTH = 1200
+    PNG = "$stdout.binmode; $stdout.write Vips::Image.thumbnail_buffer($stdin.binmode.read, 1200).pngsave_buffer(palette: true, compression: 9)"
+    PNG_SECONDS = 15
+    STARTS_AN_HOUR = 60
 
     Template = Struct.new(:id, :title, :family, :purpose, :for, :subject, :preheader, :source, keyword_init: true)
 
@@ -31,13 +33,25 @@ module EmailBlocks
 
     def senders = all.flat_map(&:for).uniq
 
-    # The content of a new email. Its pictures become the team's own, so the
-    # email keeps them whatever happens to the template.
-    def start(template, team)
-      reply = in_brand(template, team)
-      urls = {}
-      doc = with_pictures(reply.fetch("doc")) { |name| urls[name] ||= keep_picture(name, reply.fetch("drawings")[name], team) }
-      {subject: template.subject, preheader: template.preheader, body_blocks: doc}
+    # Fills `campaign`, a new one, from the template and saves it. Its pictures
+    # become the team's own, so the email keeps them whatever happens to the
+    # template. They are kept for good, so everything else is checked first.
+    # Without a subject or preview text it gets the template's.
+    def start(campaign, template)
+      if too_many?(campaign.team)
+        campaign.errors.add(:base, "That's #{STARTS_AN_HOUR} emails from templates in an hour. Try again later, or copy one you have.")
+        return false
+      end
+      reply = in_brand(template, campaign.team)
+      campaign.subject = campaign.subject.presence || template.subject
+      campaign.preheader = campaign.preheader.presence || template.preheader
+      campaign.body_blocks = reply.fetch("doc")
+      return false unless campaign.valid?
+
+      urls = Hash.new { |known, name| known[name] = keep_picture(name, reply.fetch("drawings")[name], campaign.team) }
+      campaign.body_blocks = JSON.parse(campaign.body_blocks.to_json.gsub(PICTURE) { urls[$1] })
+      # Before the save opens a transaction, because the rules run in Node.
+      campaign.valid? && campaign.save
     end
 
     # The whole email as this team would send it. A frame shows it.
@@ -56,7 +70,7 @@ module EmailBlocks
 
     # Changes when a preview would.
     def look_key(template, team)
-      Digest::SHA256.hexdigest([template.source, EmailBlocks.brand_for(team), drawings].to_json)
+      Digest::SHA256.hexdigest([template.source, EmailBlocks.brand_for(team), UnsubscribeUrlHelper.host_for(team: team), drawings].to_json)
     end
 
     def in_brand(template, team)
@@ -65,23 +79,50 @@ module EmailBlocks
 
     def drawings = @drawings ||= ROOT.glob("drawings/*.svg").to_h { |file| [file.basename(".svg").to_s, file.read] }.freeze
 
-    def with_pictures(doc) = JSON.parse(doc.to_json.gsub(PICTURE) { yield $1 })
+    # One count for people and agents.
+    def too_many?(team)
+      Rails.cache.increment("email-templates/started/#{team.id}", 1, expires_in: 1.hour).to_i > STARTS_AN_HOUR
+    end
 
+    # The address of the team's copy. The same picture in the same colors is
+    # kept once.
     def keep_picture(name, svg, team)
-      bytes, type, ending = svg ? [png(svg), "image/png", "png"] : [PHOTOS.join("#{name}.jpg").binread, "image/jpeg", "jpg"]
-      image = team.email_images.new(content_type: type, byte_size: bytes.bytesize, original_filename: "#{name}.#{ending}")
+      photo = PHOTOS.join("#{name}.jpg").binread unless svg
+      made_from = "template/#{name}/#{Digest::SHA256.hexdigest(svg || photo)}"
+      kept = team.email_images.find_by(made_from: made_from)
+      return kept.public_url if kept
+
+      bytes, type, ending = svg ? [png(svg), "image/png", "png"] : [photo, "image/jpeg", "jpg"]
+      image = team.email_images.new(content_type: type, byte_size: bytes.bytesize, original_filename: "#{name}.#{ending}", made_from: made_from)
       image.file.attach(io: StringIO.new(bytes), filename: "#{name}.#{ending}", content_type: type)
       image.save!
       image.public_url
+    rescue ActiveRecord::RecordNotUnique
+      team.email_images.find_by!(made_from: made_from).public_url
     end
 
     # In a process of its own, because Active Storage forbids libvips to read
     # SVG in this one. That protects us from people's uploads; these are our files.
-    def png(svg)
-      script = "$stdout.binmode; $stdout.write Vips::Image.thumbnail_buffer($stdin.binmode.read, #{WIDTH}).pngsave_buffer(palette: true, compression: 9)"
-      bytes, error, status = Open3.capture3(RbConfig.ruby, "-rvips", "-e", script, stdin_data: svg, binmode: true)
-      raise Error, "a drawing couldn't be made: #{error.lines.last}" unless status.success? && bytes.start_with?("\x89PNG".b)
+    def png(svg, script: PNG)
+      process = IO.popen([RbConfig.ruby, "-rvips", "-e", script], "r+b")
+      bytes = Timeout.timeout(PNG_SECONDS) do
+        process.write(svg)
+        process.close_write
+        process.read
+      end
+      raise Error, "a drawing couldn't be made" unless bytes.start_with?("\x89PNG".b)
       bytes
+    rescue Timeout::Error, Errno::EPIPE
+      raise Error, "a drawing couldn't be made in time"
+    ensure
+      if process
+        begin
+          Process.kill("KILL", process.pid)
+        rescue Errno::ESRCH
+          # It has finished.
+        end
+        process.close
+      end
     end
   end
 end

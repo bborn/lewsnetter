@@ -86,7 +86,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     authorize! :create, campaign
 
     # Checked before the save opens a transaction, like Autosave does.
-    if campaign.valid? && campaign.save
+    if params[:template] ? EmailBlocks::Library.start(campaign, find_template) : campaign.valid? && campaign.save
       redirect_to editor_account_campaign_path(campaign)
     else
       redirect_to [:account, @team, :campaigns], alert: campaign.errors.full_messages.to_sentence
@@ -123,7 +123,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     if params[:from]
       last_emails.find_by!(id: params[:from]).slice(:subject, :preheader, :body_blocks, :sender_address_id)
     elsif params[:template]
-      EmailBlocks::Library.start(find_template, @team)
+      {}
     else
       {body_blocks: EmailBlocks.starter}
     end

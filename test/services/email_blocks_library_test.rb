@@ -49,13 +49,66 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
     assert_equal %w[primary] * 3, band.call("loud")
   end
 
-  test "the new email's pictures are the team's own" do
-    content = LIBRARY.start(LIBRARY.find("class"), @team)
+  def start(id = "class", team = @team, **attributes) = team.campaigns.new(**attributes).tap { |campaign| @started = LIBRARY.start(campaign, LIBRARY.find(id)) }
+
+  test "the new email's pictures are the team's own, and kept once for the same colors" do
+    campaign = start
     images = @team.email_images.order(:id).to_a
-    assert_equal images.map(&:public_url).sort, EmailBlocks.pictures(content[:body_blocks]).sort
+    assert campaign.persisted? && campaign.draft?
+    assert_equal images.map(&:public_url).sort, EmailBlocks.pictures(campaign.body_blocks).sort
     assert_equal %w[image/jpeg image/png], images.map(&:content_type).sort
     images.each { |image| assert_operator image.byte_size, :<, 400.kilobytes }
-    assert @team.campaigns.create!(content).draft?
+
+    assert_no_difference("EmailImage.count") { start }
+    brand(BRANDS["loud"])
+    # The photo stays, the drawing is another one.
+    assert_difference("EmailImage.count", 1) { start }
+    assert_difference("EmailImage.count", 2) { start("class", create(:team)) }
+  end
+
+  test "an email that is refused leaves no pictures behind" do
+    assert_no_difference(["EmailImage.count", "Campaign.count"]) do
+      theirs = create(:team).sender_addresses.create!(email: "bob@example.com", name: "Bob", verified: true, ses_status: "verified")
+      assert_predicate start(sender_address_id: theirs.id).errors, :any?
+      refute @started
+    end
+  end
+
+  test "a team starts so many an hour, however it does" do
+    Rails.cache.increment("email-templates/started/#{@team.id}", LIBRARY::STARTS_AN_HOUR - 1, expires_in: 1.hour)
+    start
+    assert @started
+    assert_no_difference(["EmailImage.count", "Campaign.count"]) { assert_match(/in an hour/, start.errors.full_messages.to_sentence) }
+    start("class", create(:team))
+    assert @started
+  ensure
+    Rails.cache.delete("email-templates/started/#{@team.id}")
+  end
+
+  test "a drawing that takes too long is given up, and its process is gone" do
+    original = LIBRARY::PNG_SECONDS
+    silence_warnings { LIBRARY.const_set(:PNG_SECONDS, 2) }
+    marker = "drawing_#{SecureRandom.hex(8)}"
+    running = -> { system("pgrep", "-f", marker, out: File::NULL) }
+    seen = false
+    watcher = Thread.new { sleep 0.05 until (seen = running.call) }
+    error = assert_raises(EmailBlocks::Error) { LIBRARY.png("<svg/>", script: "sleep # #{marker}") }
+    assert_match(/in time/, error.message)
+    assert seen, "the process was never there to end"
+    refute running.call
+  ensure
+    watcher&.kill
+    silence_warnings { LIBRARY.const_set(:PNG_SECONDS, original) }
+  end
+
+  test "teams that look the same don't share a preview, because their links differ" do
+    teams = %w[one.example.com two.example.com].map do |host|
+      create(:team, name: "Twins").tap { |team| (team.ses_configuration || team.build_ses_configuration).update!(unsubscribe_host: host) }
+    end
+    pages = teams.map { |team| LIBRARY.preview(LIBRARY.find("letter"), team.reload) }
+    assert_includes pages.first, "one.example.com"
+    assert_includes pages.last, "two.example.com"
+    refute_includes pages.last, "one.example.com"
   end
 
   test "a preview carries its drawings and finds its photos" do

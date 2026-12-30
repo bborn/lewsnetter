@@ -44,26 +44,26 @@ module Mcp
           raise Mcp::Tool::ArgumentError, "Give only one of blocks, copy_from and template, not both." if arguments.values_at("blocks", "copy_from", "template").compact.many?
 
           original = find_email(context, arguments["copy_from"]) if arguments["copy_from"]
-          template = from_template(arguments["template"], context.team) if arguments["template"]
-          doc = original&.body_blocks || template&.fetch(:body_blocks) || (arguments["blocks"] ? by_the_rules { EmailBlocks::Agent.start(arguments["blocks"].map(&:deep_stringify_keys)) } : EmailBlocks.starter)
+          template = find_template(arguments["template"]) if arguments["template"]
+          doc = original&.body_blocks || (arguments["blocks"] ? by_the_rules { EmailBlocks::Agent.start(arguments["blocks"].map(&:deep_stringify_keys)) } : EmailBlocks.starter)
           campaign = context.team.campaigns.new(
             subject: arguments["subject"],
-            preheader: arguments["preheader"] || original&.preheader || template&.fetch(:preheader),
+            preheader: arguments["preheader"] || original&.preheader,
             body_blocks: doc,
             sender_address_id: arguments["sender_address_id"] || original&.sender_address_id,
             segment_id: arguments["segment_id"]
           )
           # Checked before the save opens a transaction, because the rules run in Node.
-          refuse(campaign.errors.full_messages) unless campaign.valid? && campaign.save
+          saved = template ? EmailBlocks::Library.start(campaign, template) : campaign.valid? && campaign.save
+          refuse(campaign.errors.full_messages) unless saved
 
           {email: email(campaign), **checks(campaign), open_in_editor: editor_url(campaign)}
         end
 
         private
 
-        def from_template(id, team)
-          found = EmailBlocks::Library.find(id) or raise Mcp::Tool::ArgumentError, "There is no template “#{id}”. Call emails_templates for the list."
-          EmailBlocks::Library.start(found, team)
+        def find_template(id)
+          EmailBlocks::Library.find(id) or raise Mcp::Tool::ArgumentError, "There is no template “#{id}”. Call emails_templates for the list."
         end
       end
     end

@@ -43,6 +43,8 @@ module Mcp
           made = call(Create, subject: "The Plum Fair", template: "festival")[:email]
           campaign = @team.campaigns.find(made[:id])
           assert_equal ["The Plum Fair", EmailBlocks::Library.find("festival").preheader], [campaign.subject, campaign.preheader]
+          theirs = @stranger.sender_addresses.create!(email: "bob@example.com", name: "Bob", verified: true, ses_status: "verified")
+          assert_no_difference(["EmailImage.count", "Campaign.count"]) { refusal(Create, subject: "Hi", template: "gift", sender_address_id: theirs.id) }
           assert_match(/There is no template “nope”/, refusal(Create, subject: "Hi", template: "nope"))
           assert_match(/not both/, refusal(Create, subject: "Hi", template: "festival", blocks: [{type: "footer"}]))
         end
