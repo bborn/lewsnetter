@@ -112,6 +112,45 @@ class SignupJobTest < ActiveSupport::TestCase
     assert_equal "team-set", email[:configuration_set_name]
   end
 
+  test "the first email creates a missing configuration set, and it is looked up once" do
+    sets = missing_configuration_sets
+    2.times { |i| SignupJob.perform_now(signup("new#{i}@list.example").id) }
+    assert_equal ["lewsnetter-default"], sets
+    assert_equal ["waiting"], Signup.distinct.pluck(:state)
+    assert @team.ses_configuration.reload.configuration_set_checked_at?
+  end
+
+  test "a configuration set the team's keys may not create is looked up again with the next try" do
+    denied = true
+    sets = missing_configuration_sets { denied }
+    row = signup
+    SignupJob.perform_now(row.id)
+    assert_equal "received", row.reload.state
+
+    denied = false
+    travel 61.minutes
+    SignupUpkeepJob.perform_now
+    assert_equal ["lewsnetter-default"], sets
+    assert row.reload.waiting?
+  end
+
+  # Amazon knows only the configuration sets in the list this returns, and adds
+  # to it unless the block says the keys may not.
+  def missing_configuration_sets(&denied)
+    sets = []
+    not_found = Aws::SESV2::Errors::NotFoundException.new(nil, "Configuration set does not exist.")
+    ses { not_found unless sets.include?(@emails.last[:configuration_set_name]) }
+    Aws.config[:sesv2][:stub_responses].merge!(
+      get_configuration_set: ->(context) { sets.include?(context.params[:configuration_set_name]) ? {} : not_found },
+      create_configuration_set: ->(context) {
+        next Aws::SESV2::Errors::AccessDeniedException.new(nil, "not authorized") if denied&.call
+        sets << context.params[:configuration_set_name]
+        {}
+      }
+    )
+    sets
+  end
+
   test "unconfirmed sign-ups go after 30 days, and the record of a consent stays" do
     keep = [signup("a@list.example", state: "confirmed"), signup("b@list.example", state: "added")]
     %w[received waiting blocked].each { |state| signup("#{state}@list.example", state: state) }

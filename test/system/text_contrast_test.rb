@@ -71,18 +71,24 @@ class TextContrastTest < ApplicationSystemTestCase
     test "(optional) can be read on every form in #{scheme} mode" do
       @team.update!(sequences_enabled: true)
       sequence = @team.sequences.create!(name: "Welcome", trigger_event_name: "signed_up")
-      Team::SesConfiguration.create!(team: @team, encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "secret", region: "us-east-1", status: "verified")
       [
         new_account_team_subscriber_path(@team),
         new_account_team_sequence_path(@team),
         new_account_sequence_sequence_step_path(sequence),
-        account_team_suppressions_path(@team),
-        account_team_setup_email_sending_path(@team)
+        account_team_suppressions_path(@team)
       ].each do |path|
         visit path
         use_scheme(scheme)
         assert_readable "label span:not(.text-red-500), legend span", includes: ["(optional)"]
       end
+    end
+
+    test "the sending setup says why it wants a postal address in #{scheme} mode" do
+      Team::SesConfiguration.create!(team: @team, encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "secret", region: "us-east-1", status: "verified")
+      visit account_team_setup_email_sending_path(@team)
+      use_scheme(scheme)
+      assert_readable "label", includes: ["Company postal address"]
+      assert_readable "#postal_address_help", includes: [find("#postal_address_help").text]
     end
 
     test "the campaign editor's labels can be read in #{scheme} mode" do

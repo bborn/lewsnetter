@@ -1,7 +1,7 @@
 <%# Step 2 — Sending domain + company address. Mirrors Loops's domain
     input pattern: clear label, helper info box recommending a subdomain,
-    and an optional postal-address field for CAN-SPAM compliance. Single
-    dark CTA, no choice fork (domain is the only primary path). %>
+    and the postal address marketing emails can't go out without. The setup
+    can still be finished without it. Single dark CTA, no choice fork (domain is the only primary path). %>
 <%
   ses_domain ||= local_assigns[:ses_domain] || team.build_ses_domain
   ses_configuration ||= local_assigns[:ses_configuration]
@@ -38,15 +38,16 @@
 
       <div>
         <label for="team_ses_configuration_physical_postal_address" class="block text-sm font-medium text-zinc-700 dark:text-zinc-200 mb-1">
-          Company postal address <span class="font-normal text-zinc-500 dark:text-zinc-400">(optional)</span>
+          Company postal address
         </label>
         <textarea id="team_ses_configuration_physical_postal_address"
                   name="team_ses_configuration[physical_postal_address]"
                   rows="2"
+                  aria-describedby="postal_address_help"
                   placeholder="123 Sand Hill Road, Menlo Park, CA 94025"
                   class="w-full px-3 py-2 text-sm border border-zinc-300 dark:border-zinc-700 rounded-md bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-500"><%= ses_configuration.physical_postal_address %></textarea>
-        <p class="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-          US law (CAN-SPAM) requires it in marketing emails. We add it to any email that doesn't already show it. You can fill this in later under Email Sending.
+        <p id="postal_address_help" class="mt-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+          US law (CAN-SPAM) requires it in marketing emails, so your campaigns can't go out without one. We put it at the end of each email. A PO box is fine. You can continue without it and add it later under Email Sending.
         </p>
       </div>
 

@@ -1016,6 +1016,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_170000) do
     t.string "aws_account_id"
     t.datetime "quota_checked_at"
     t.string "pending_unsubscribe_host"
+    t.datetime "configuration_set_checked_at"
     t.index ["sns_bounce_topic_arn"], name: "index_team_ses_configurations_on_sns_bounce_topic_arn", where: "sns_bounce_topic_arn IS NOT NULL"
     t.index ["sns_complaint_topic_arn"], name: "index_team_ses_configurations_on_sns_complaint_topic_arn", where: "sns_complaint_topic_arn IS NOT NULL"
     t.index ["sns_delivery_topic_arn"], name: "index_team_ses_configurations_on_sns_delivery_topic_arn", where: "sns_delivery_topic_arn IS NOT NULL"

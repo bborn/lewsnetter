@@ -5,7 +5,7 @@
 #
 # Steps:
 #   1. credentials    — paste AWS access key / secret / region (auto-verify)
-#   2. domain         — enter sending domain + (optional) postal address
+#   2. domain         — enter sending domain + postal address
 #   3. verify_domain  — display 3 DKIM CNAMEs, poll SES until DKIM SUCCESS
 #   4. test           — send a real "you're wired up" email through their SES
 #   done             — terminal state, redirect to the management view
@@ -65,8 +65,8 @@ class Account::EmailSendingSetupController < Account::ApplicationController
     authorize! :manage, @ses_configuration
 
     # Save postal address on the SES configuration regardless of domain
-    # outcome — partial progress should stick. Postal address is optional
-    # so a blank value is fine.
+    # outcome — partial progress should stick. A blank one is fine here, but
+    # marketing emails can't go out without it, so the last page asks again.
     @ses_configuration.update(physical_postal_address: postal_address_param)
 
     domain_attr = params.dig(:team_ses_domain, :domain).to_s.strip

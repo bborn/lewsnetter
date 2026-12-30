@@ -57,6 +57,8 @@ module Signups
     end
 
     def hand_over(client, to, message, pace)
+      configuration_set_name = SesSender.resolve_configuration_set_name(@team)
+      SesSender.ensure_configuration_set(@team, configuration_set_name)
       SesSender.note(pace) { pace.wait_for_slot(longest: LONGEST_TURN) }
       sender = @form.sender_address
       request = {
@@ -64,7 +66,7 @@ module Signups
         destination: {to_addresses: [to]},
         content: {simple: {subject: {data: message[:subject]}, body: {html: {data: message[:html]}, text: {data: message[:text]}}}},
         # Without it, Amazon doesn't tell us about bounces and complaints.
-        configuration_set_name: SesSender.resolve_configuration_set_name(@team)
+        configuration_set_name: configuration_set_name
       }
       request[:reply_to_addresses] = sender.reply_to_addresses if sender.reply_to_addresses.any?
       response = client.send_email(**request)
@@ -76,6 +78,7 @@ module Signups
       error = Ses::SendError.new(e, from: sender.email)
       Rails.logger.warn("[Signups] signup_form=#{@form.id}: #{error.kind}: #{e.class}")
       tell_pace(pace, error)
+      SesSender.forget_configuration_set_check(@team, e)
       case error.kind
       when :wait then Result.new(:later, nil, LATER, error.reason)
       when :stop then Result.new(:later, nil, MUCH_LATER, error.reason)
