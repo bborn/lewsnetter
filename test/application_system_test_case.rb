@@ -109,6 +109,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     ENV["BASE_URL"] = "http://localhost:#{Capybara.server_port}"
     Capybara.use_default_driver
     Capybara.reset_sessions!
+    put_window_back # Some Chromes open smaller than they were asked to.
   end
 
   teardown do
