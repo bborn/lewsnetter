@@ -6,6 +6,9 @@ module Mcp
       class Create < Mcp::Tool::Base
         include Mcp::Tool::BlockEmails
 
+        # Turned off, the switch leaves only the emails a team has.
+        available_to(&:email_builder_enabled?)
+
         tool_name "emails_create"
         requires_ability :create, ::Campaign
         description <<~DESC

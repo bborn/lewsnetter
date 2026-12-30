@@ -71,6 +71,9 @@ export class Editor {
   get body() { return this.doc.blocks.filter((b) => b.type !== "footer") }
   get look() { return brandFor(this.brand, this.doc) }
   get hit() { return this.state.selected ? find(this.doc, this.state.selected) : null }
+  get brandUnset() { return !!this.urls.brand && this.page.kit.lock_version == null }
+  // What was missing may have been done in another tab by now.
+  openReview() { this.update({review: true, pop: null}); if (this.page.setup.steps.length || this.stops.some((i) => i.title === "No postal address")) this.refreshBrand() }
   get stops() { return this.state.issues.filter((i) => i.level === "stop") }
 
   say(text, action = null, run = null) {
@@ -162,7 +165,7 @@ export class Editor {
   saved() { return fetch(`${this.urls.email}?since=${this.autosave.revision}`, {credentials: "same-origin", headers: {Accept: "application/json"}}).then((r) => r.ok ? r.json() : null).catch(() => null) }
   async refreshBrand() {
     const reply = await this.saved(); if (!reply) return
-    this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
+    this.page.setup = reply.setup; this.page.from = reply.from; this.page.kit = reply.kit; this.brand = kitFrom(reply.brand); this.canvas.draw(); this.measure()
   }
 
   // Shows for a moment which blocks changed.
@@ -181,6 +184,7 @@ export class Editor {
   }
 
   openChat({focus = false} = {}) {
+    if (!this.page.agent.ready) return
     if (this.state.small) this.update({sheet: "chat"}); else { this.update({chat: true}); remember("chat", "open") }
     if (focus) setTimeout(() => document.getElementById("agent-message")?.focus())
   }

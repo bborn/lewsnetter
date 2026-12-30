@@ -1,5 +1,6 @@
 # The block email editor (app/javascript/email_editor), a React page of its
-# own. Behind the team's email_builder_enabled switch.
+# own. The team's email_builder_enabled switch is for starting an email. One
+# that exists always opens.
 class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
@@ -11,7 +12,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
       return redirect_to [:account, @campaign], alert: "This email can't be changed in the editor#{" once it's #{@campaign.status}" if @campaign.body_blocks?}."
     end
 
-    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)), user: current_user)
+    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)), user: current_user, setup: setup)
   end
 
   # GET /account/campaigns/:id/editor/people (JSON)
@@ -26,7 +27,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   # The email and the brand as saved, for an editor told that an agent changed
   # them. `since` is the version it has.
   def email
-    render json: {**changed_since(params[:since]), email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team))}
+    render json: {**changed_since(params[:since]), email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team)), setup: EmailBlocks::EditorPage.setup(setup), from: EmailBlocks::EditorPage.from(@campaign)}
   end
 
   # GET /account/campaigns/:id/editor/chat (JSON)
@@ -49,7 +50,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   # Starts a new email and opens it.
   def create
     @team = current_user.teams.find(params[:team_id])
-    require_builder!
+    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
     campaign = @team.campaigns.new(body_blocks: EmailBlocks.starter)
     authorize! :create, campaign
 
@@ -81,12 +82,10 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     @campaign = Campaign.find(params[:id])
     authorize! :update, @campaign
     @team = @campaign.team
-    require_builder!
+    raise ActionController::RoutingError, "Not Found" unless @team.block_emails?
   end
 
-  def require_builder!
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
-  end
+  def setup = CampaignSetup.new(@campaign, routes: self, may: method(:can?))
 
   # `subject` and `preheader` are text; the rules in email_blocks check the rest.
   def content
@@ -101,7 +100,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   def chat_json(chat)
     left = {allowance: AI::Access.new(@team).notice}.compact
     return {id: nil, items: [], running: false, **left} if chat.nil?
-    {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.running?, **left}
+    {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.replying?, **left}
   end
 
   # Who changed the email since the version an editor has. `agent` only when

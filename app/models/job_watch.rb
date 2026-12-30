@@ -15,7 +15,7 @@
 class JobWatch < ApplicationRecord
   # Longer than a deploy leaves us without a worker.
   LATE_AFTER = 5.minutes
-  EVERY_MINUTE = %w[ScheduledCampaignDispatchJob SequenceDispatchJob].freeze
+  EVERY_MINUTE = %w[ScheduledCampaignDispatchJob SequenceDispatchJob UnfinishedRepliesJob].freeze
   STOPPED = "Background jobs are stuck or far behind"
   RUNNING = "Background jobs are running again"
 

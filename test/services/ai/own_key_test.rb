@@ -158,6 +158,63 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
     assert_nil AI::Key.find_by(team: @team).problem
   end
 
+  test "our token stays out of the team's calls when the app's address is Anthropic's own" do
+    app_runs_with(APP.merge("LLM_BASE_URL" => "https://api.anthropic.com"))
+    key = own_key(@team)
+    anthropic { says(draft_json) }
+    draft
+    assert_equal ["https://api.anthropic.com/v1/messages", key], [on_wire.first.url.to_s, on_wire.first.key]
+    assert_no_match(/cfut_app/, on_wire.first.headers.to_s)
+  end
+
+  # SQLite leaves a deleted row's bytes in its file, and so in new backups.
+  test "a key that is removed or replaced is wiped from the database file" do
+    # Long keys, and short ones after them that can't cover all of what was there.
+    # Returns the first part of the encrypted key.
+    stored = lambda { |length|
+      own_key(@team, "sk-ant-api03-#{SecureRandom.alphanumeric(length)}")
+      JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys WHERE team_id = #{@team.id}"))["p"].first(24)
+    }
+    in_file = ->(text) { AI::Key.connection.select_value("SELECT COUNT(*) FROM sqlite_dbpage WHERE instr(data, CAST(#{AI::Key.connection.quote(text)} AS BLOB)) > 0").positive? }
+
+    replaced = stored.call(280)
+    assert in_file.call(replaced)
+    removed = stored.call(10)
+    refute in_file.call(replaced)
+    @team.reload.ai_key.destroy!
+    refute in_file.call(removed)
+
+    # A problem makes the row longer, so SQLite moves it past the other team's.
+    noted = stored.call(280)
+    own_key(@other)
+    @team.reload.ai_key.failed(RubyLLM::UnauthorizedError.new(nil))
+    left = stored.call(10)
+    refute in_file.call(noted)
+    @team.reload.destroy!
+    refute in_file.call(left)
+    assert_equal 0, AI::Key.connection.select_value("PRAGMA secure_delete")
+  end
+
+  test "keys saved and removed among many others leave nothing behind either" do
+    teams = Array.new(40) { create(:team) }
+    first_part = ->(team) { JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys WHERE team_id = #{team.id}"))["p"].first(24) }
+    random = Random.new(1)
+    removed = []
+    160.times do |i|
+      team = teams.sample(random: random)
+      removed << first_part.call(team) if AI::Key.exists?(team_id: team.id)
+      if i % 3 == 2
+        AI::Key.find_by(team_id: team.id)&.destroy!
+      else
+        own_key(team, "sk-ant-api03-#{SecureRandom.alphanumeric(random.rand(10..280))}")
+        AI::Key.find_by(team_id: team.id).failed(RubyLLM::UnauthorizedError.new(nil)) if i.even?
+      end
+    end
+    pages = AI::Key.connection.select_values("SELECT data FROM sqlite_dbpage")
+    assert_operator removed.size, :>, 50
+    assert_empty removed.select { |text| pages.any? { |page| page.b.include?(text.b) } }
+  end
+
   test "a saved key that can't be read stops the AI" do
     own_key(@team)
     AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
