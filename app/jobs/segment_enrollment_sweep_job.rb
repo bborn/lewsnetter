@@ -25,7 +25,7 @@ class SegmentEnrollmentSweepJob < ApplicationJob
     segment = sequence.trigger_segment
     return if segment.nil? || sequence.steps.empty?
 
-    candidates = segment.applies_to(sequence.team.subscribers.subscribed)
+    candidates = segment.applies_to(sequence.team.subscribers.subscribed.real_people)
       .where.not(id: sequence.enrollments.active.select(:subscriber_id))
     # Without re-entry nobody enrolls twice, so skip anyone with history in SQL
     # instead of loading them just to have enroll! turn them away.

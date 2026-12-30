@@ -20,6 +20,7 @@ module Mcp
           name: sub.name,
           external_id: sub.external_id,
           subscribed: sub.subscribed,
+          sample: sub.sample?,
           unsubscribed_at: sub.unsubscribed_at&.iso8601,
           bounced_at: sub.bounced_at&.iso8601,
           complained_at: sub.complained_at&.iso8601,
@@ -34,7 +35,7 @@ module Mcp
         pred = seg.predicate
         count = if pred.present?
           begin
-            seg.applies_to(seg.team.subscribers).count
+            seg.applies_to(seg.team.subscribers.real_people).count
           rescue Segment::InvalidPredicate
             nil
           end

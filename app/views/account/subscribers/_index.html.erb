@@ -5,6 +5,7 @@
 <% hide_actions ||= false %>
 <% hide_back ||= false %>
 
+<% samples = sample_people_line(subscribers.samples.reorder(:id)) %>
 <% pagy ||= nil %>
 <% pagy, subscribers = pagy(subscribers, page_param: :subscribers_page) unless pagy %>
 
@@ -15,6 +16,9 @@
       <% box.description do %>
         <% if subscribers.any? %>
           <%= t(".contexts.#{context.class.name.underscore}.description") %>
+          <% if samples %>
+            <span class="block mt-1" data-note="samples"><%= samples %></span>
+          <% end %>
         <% end %>
         <%= render "shared/limits/index", model: subscribers.model %>
       <% end %>

@@ -13,6 +13,10 @@ module Mcp
       private
 
       def require_audience!(campaign, arguments)
+        if campaign.recipient_count == 0 && campaign.samples_left_out.any?
+          raise Mcp::Tool::ArgumentError,
+            "Only sample people would get this campaign, and they are never mailed. Add the team's own subscribers first."
+        end
         return if campaign.segment.present? || arguments["all_subscribers"] == true
 
         raise Mcp::Tool::ArgumentError,

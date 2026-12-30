@@ -173,8 +173,9 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     get account_campaign_url(@campaign)
 
     assert_response :success
-    # Disabled-state UI: a disabled button + the zero-recipient amber warning.
-    assert_match(/segment matches 0 subscribers|opacity-50 cursor-not-allowed/, response.body)
+    # Disabled-state UI: a disabled button + the note that says what to do.
+    assert_select "button[disabled]", /Send to 0 subscribers/
+    assert_select "[data-note=nobody] a", text: "Add a subscriber"
     # Pivotal: there should NOT be an enabled send_now form when count is 0.
     refute_match(/action="#{Regexp.escape(send_now_account_campaign_path(@campaign))}"/, response.body)
   end

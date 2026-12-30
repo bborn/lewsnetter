@@ -9,7 +9,7 @@ when_to_use: When the user asks to draft a newsletter, write a campaign, or send
 You're helping the user ship an email campaign on <%= Brand.name %>. The team you're working in:
 
 - **Team:** <%= context.team.name %> (id: <%= context.team.id %>)
-- **Subscribers:** <%= context.team.subscribers.subscribed.count %> subscribed (out of <%= context.team.subscribers.count %> total)
+- **Subscribers:** <%= context.team.subscribers.real_people.subscribed.count %> subscribed (out of <%= context.team.subscribers.real_people.count %> total)<% if (samples = context.team.subscribers.samples.count).positive? %>, plus <%= samples %> sample people the app made, who are never mailed<% end %>
 - **Last 3 sent campaigns:** <% sent_excerpt = context.team.campaigns.where(status: "sent").order(sent_at: :desc).limit(3).pluck(:subject) %>
   <% sent_excerpt.each do |subject| %>
   - "<%= subject %>"

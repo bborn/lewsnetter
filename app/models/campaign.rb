@@ -348,14 +348,18 @@ class Campaign < ApplicationRecord
     [deliveries.maximum(:created_at), updated_at].compact.max
   end
 
-  # Everyone this campaign goes to: subscribed team subscribers, narrowed by
-  # the segment predicate when one is attached. Raises
-  # Segment::InvalidPredicate for a bad predicate.
-  def audience
-    base = team.subscribers.subscribed
-    return base if segment.blank?
+  # Everyone this campaign goes to: subscribed team subscribers without the
+  # sample people, narrowed by the segment predicate when one is attached.
+  # Raises Segment::InvalidPredicate for a bad predicate.
+  def audience = in_segment(team.subscribers.subscribed.real_people)
 
-    segment.applies_to(base)
+  # The sample people it would have gone to if they were real, for the page to
+  # say that they are left out.
+  def samples_left_out
+    # Not `subscribed` in SQL: that index is the slow way to five rows.
+    in_segment(team.subscribers.samples).order(:id).select { it[:subscribed] }
+  rescue Segment::InvalidPredicate, ActiveRecord::StatementInvalid
+    []
   end
 
   # The audience minus anyone who already has a Delivery for this campaign
@@ -393,10 +397,14 @@ class Campaign < ApplicationRecord
   # Mirrors the audience resolution in SendCampaignJob:
   #   - If a segment is attached, the segment's predicate narrows the base scope.
   #   - Otherwise, every subscribed team subscriber.
+  #   - The sample people a new team starts with are never in it.
   # If the segment's predicate is invalid we surface nil; callers should treat
   # that as "we don't know" rather than a real zero.
+  #
+  # The same number as audience.count, which has to read every row to tell the
+  # samples apart. The campaigns list asks this for each campaign.
   def recipient_count
-    audience.count
+    in_segment(team.subscribers.subscribed).count - samples_left_out.size
   rescue Segment::InvalidPredicate
     nil
   end
@@ -618,6 +626,8 @@ class Campaign < ApplicationRecord
   # 🚅 add methods above.
 
   private
+
+  def in_segment(people) = segment.blank? ? people : segment.applies_to(people)
 
   def sender_address_belongs_to_team
     return if sender_address_id.blank?

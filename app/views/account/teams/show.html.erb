@@ -2,7 +2,7 @@
   # Real dashboard per DESIGN.md → "Dashboard". KPI strip + recent campaigns.
   # Resources live in the top nav now; we don't dump every index inline.
   team = @team
-  subscribers_count = team.subscribers.subscribed.where(bounced_at: nil).count
+  subscribers_count = team.subscribers.subscribed.real_people.where(bounced_at: nil).count
   campaigns_count = team.campaigns.visible.count
   last_sent = team.campaigns.where.not(sent_at: nil).order(sent_at: :desc).first
   next_scheduled = team.campaigns.scheduled.where(scheduled_for: Time.current..).order(:scheduled_for).first

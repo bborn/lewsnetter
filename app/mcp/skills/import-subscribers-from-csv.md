@@ -8,8 +8,8 @@ when_to_use: When the user wants to import subscribers in bulk from a CSV, sprea
 
 ## Today's state
 
-- **Current subscribers:** <%= context.team.subscribers.count %>
-- **Subscribed (sendable) count:** <%= context.team.subscribers.subscribed.count %>
+- **Current subscribers:** <%= context.team.subscribers.real_people.count %>
+- **Subscribed (sendable) count:** <%= context.team.subscribers.real_people.subscribed.count %>
 
 ## The MCP path (no UI)
 

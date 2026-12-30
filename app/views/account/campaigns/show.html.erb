@@ -97,7 +97,7 @@
                 <button type="button"
                         class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
-                        title="<%= setup_left ? "What is missing is listed below." : zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
+                        title="<%= setup_left ? "What is missing is listed below." : zero_recipients ? (@campaign.segment_id ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'Add a subscriber first.') : 'This campaign is not in a sendable state.' %>">
                   <%= schedulable ? schedule_text : send_label %>
                 </button>
               <% else %>
@@ -320,6 +320,16 @@
           <aside class="campaign-show-callout campaign-show-callout--warn" data-note="setup">
             Before you can send, <%= setup_sentence(setup) %>.
           </aside>
+        <% elsif zero_recipients && @campaign.segment_id.nil? %>
+          <aside class="campaign-show-callout campaign-show-callout--warn" data-note="nobody">
+            <strong>No recipients yet.</strong>
+            <% if can? :create, Subscriber.new(team: @campaign.team) %>
+              <%= link_to "Add a subscriber", [:new, :account, @campaign.team, :subscriber], class: "underline" %> or
+              <%= link_to "import a CSV", new_account_team_subscribers_import_path(@campaign.team), class: "underline" %> before you send.
+            <% else %>
+              Your team needs a subscriber before you can send.
+            <% end %>
+          </aside>
         <% elsif zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>No recipients yet.</strong> This campaign's segment matches 0 subscribers. Pick a different segment, or remove the segment to send to everyone subscribed.
@@ -340,6 +350,10 @@
             <%= audience_label %>. This cannot be undone — bounces and complaints flow through SES + SNS automatically.
           </aside>
         <% end %>
+      <% end %>
+
+      <% if @campaign.sendable? && (samples = sample_people_line(@campaign.samples_left_out)) %>
+        <aside class="campaign-show-callout campaign-show-callout--neutral" data-note="samples"><%= samples %></aside>
       <% end %>
 
       <%# ============================================================
