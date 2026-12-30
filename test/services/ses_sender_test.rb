@@ -346,6 +346,30 @@ class SesSenderTest < ActiveSupport::TestCase
     end
   end
 
+  test "a test of a draft without a sender comes from the address used last" do
+    stand_in = -> { Subscriber.new(team: @team, email: "author@example.com", subscribed: true) }
+    draft = @team.campaigns.create!(email_template: @template, subject: "New", body_markdown: "Hi")
+    from = lambda do |people = [stand_in.call]|
+      client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: {send_email: {message_id: "id"}})
+      result = with_fake_ses_client(client) { SesSender.send_bulk(campaign: draft, subscribers: people) }
+      [client.api_requests.map { it[:params].slice(:from_email_address, :reply_to_addresses).values }.flatten, result.refusal]
+    end
+    assert_equal [[%("Sender" <from@example.com>)], nil], from.call, "the only one"
+
+    newer = @team.sender_addresses.create!(email: "news@example.com", reply_to: "ruth@example.com", verified: true)
+    @team.sender_addresses.create!(email: "waiting@example.com", verified: false)
+    @campaign.update!(sent_at: 2.days.ago)
+    assert_equal [[%("Sender" <from@example.com>)], nil], from.call
+    @team.campaigns.create!(subject: "Later", body_markdown: "Hi", sender_address: newer, sent_at: 1.day.ago)
+    assert_equal [%w[news@example.com ruth@example.com], nil], from.call
+    assert_nil draft.reload.sender_address_id
+
+    assert_equal [[], CampaignSendCheck::NO_SENDER], from.call([@s1]), "a subscriber only hears from the sender someone chose"
+    assert_equal 0, draft.deliveries.count
+    @team.sender_addresses.update_all(verified: false)
+    assert_equal [[], CampaignSendCheck::NO_TEST_SENDER], from.call
+  end
+
   test "the SES client accepts the headers" do
     client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: {send_email: {message_id: "real-shape"}})
     with_fake_ses_client(client) do
@@ -356,7 +380,7 @@ class SesSenderTest < ActiveSupport::TestCase
   end
 
   test "a transactional sequence step has no unsubscribe headers and isn't held to the content rules" do
-    sequence = create(:sequence, team: @team, transactional: true)
+    sequence = create(:sequence, team: @team, transactional: true, sender_address: @sender)
     step = sequence.steps.create!(delay_minutes: 0, subject: "Your receipt", body_markdown: "Thanks")
     @campaign = step.campaign
 

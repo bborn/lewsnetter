@@ -23,6 +23,7 @@ class CampaignSendCheck
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
   NO_SENDER = "This campaign has no sender address. Edit the campaign and choose who it's from, then send again."
+  NO_TEST_SENDER = "Add a sender address and confirm it, then send the test again."
   NO_FOOTER = "This email has no Footer block, which holds the unsubscribe link and your postal address. " \
     "Add one, then send again."
   FOOTER_LOST = "The footer's unsubscribe link and postal address don't show in the finished email. " \

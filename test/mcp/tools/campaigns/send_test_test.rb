@@ -71,6 +71,7 @@ module Mcp
           client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
           Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
           @campaign.update!(plain_text_only: true)
+          @team.sender_addresses.create!(email: "ruth@example.com", verified: true)
           Suppression.suppress(team: @team, email: @user.email, reason: "manual")
 
           result = nil
@@ -84,6 +85,20 @@ module Mcp
           assert_empty result[:message_ids]
           refute result[:sent], "unexpected result #{result.values_at(:sent, :message_ids, :errors).inspect}"
           assert_equal ["Recipient is on this team's suppression list."], result[:errors]
+        ensure
+          Ses::ClientFor.define_singleton_method(:call, original_client_for)
+        end
+
+        test "without a sender it says how to add one, with the link" do
+          original_client_for = Ses::ClientFor.method(:call)
+          client = Aws::SESV2::Client.new(region: "us-east-1", stub_responses: true)
+          Ses::ClientFor.define_singleton_method(:call) { |_team, **| client }
+
+          result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
+          refute result[:sent]
+          assert_equal 1, result[:errors].size
+          assert_match(%r{\AAdd a sender address and confirm it, then send the test again\. That is done at \S*/account/teams/#{@team.to_param}/sender_addresses, }, result[:errors].first)
+          assert_empty client.api_requests
         ensure
           Ses::ClientFor.define_singleton_method(:call, original_client_for)
         end
