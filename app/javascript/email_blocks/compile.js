@@ -7,7 +7,11 @@ import {walk, merge} from "./document.js"
 
 export const WIDTH = 600
 export const CLIP = 102 * 1024
-const RATIOS = {even: null, "wide-left": [2, 1], "wide-right": [1, 2]}
+const RATIOS = {even: null, "wide-left": [2, 1], "wide-right": [1, 2], "narrow-left": [1, 4], "narrow-right": [4, 1]}
+// Space between a column's own background and what is on it. Less in a narrow one.
+const CARD = 20
+// Narrow phones, and the space beside the email on them.
+const PHONE = 375, EDGE = 24
 
 export const brandFor = (brand, doc) => merge(brand, doc.theme || {})
 // A saved brand kit says only what differs from the plain look.
@@ -15,9 +19,28 @@ export const kitFrom = (saved) => merge(PLAIN, saved || {})
 
 // Block default -> brand kit -> what this block overrides.
 export function resolve(block, brand) {
-  const def = BLOCKS[block.type], out = {...def.defaults.style}
+  const def = BLOCKS[block.type], out = {...def.defaults.style, ...def.defaults.kinds?.[block.style?.kind]}
   for (const [k, f] of Object.entries(def.style)) if (f.inherit) out[k] = f.inherit(block, brand)
   return {...out, ...block.style}
+}
+
+// What is behind a block inside a column: the column's own background, or the
+// whole row's.
+export const behind = (style, column, bg) => { const own = style[`bg${column + 1}`]; return own && own !== "none" ? own : bg }
+
+// Where a column sits in its row, and the room for what is in it.
+function columnIn(s, count, i, usable) {
+  const parts = RATIOS[s.ratio] && count === 2 ? RATIOS[s.ratio] : Array(count).fill(1), share = parts[i] / parts.reduce((a, b) => a + b, 0)
+  const left = s.gap * i / count, right = s.gap * (count - 1 - i) / count, room = usable * share - left - right
+  const side = behind(s, i, null) ? Math.min(CARD, Math.round(room * 0.12)) : 0
+  return {share, left, right, side, width: room - side * 2}
+}
+
+// The room for a block on a computer and on a phone.
+export function roomFor(parent, brand) {
+  if (!parent) return {computer: WIDTH - brand.padX * 2, phone: PHONE - EDGE * 2}
+  const s = resolve(parent.block, brand), {share, side, width} = columnIn(s, parent.block.columns.length, parent.column, WIDTH - (s.bleed ? 0 : brand.padX * 2))
+  return {computer: width, phone: (PHONE - (s.bleed ? 0 : EDGE * 2)) * (s.stack === "keep" ? share : 1) - side * 2}
 }
 
 export function compile(doc, baseBrand, {preview = false, dark = false, asset = (s) => s} = {}) {
@@ -39,8 +62,8 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
         const names = [preview && `lwb b-${block.id}`, hasPhone(block) && `m-${block.id}`, extra].filter(Boolean).join(" ")
         return names ? `css-class="${names}"` : ""
       },
-      text: ({size, lineHeight, align, font, color, html, padTop = 0, plain: extra}) =>
-        `<mj-text ${extra && padTop ? `css-class="k-${token(color)}"` : c.cls(`tx k-${token(color)}`)} font-size="${size}px" line-height="${lineHeight}" align="${align}" color="${c.hex(color)}" font-family="${c.font(font)}" ${font === "heading" && brand.headingWeight ? `font-weight="${brand.headingWeight}"` : ""} padding="${padTop}px 0 0">${html}</mj-text>`
+      text: ({size, lineHeight, align, font, color, html, padTop = 0, plain: extra, caps}) =>
+        `<mj-text ${extra && padTop ? `css-class="k-${token(color)}"` : c.cls(`tx k-${token(color)}`)} font-size="${size}px" line-height="${lineHeight}" align="${align}" color="${c.hex(color)}" font-family="${c.font(font)}" ${font === "heading" && brand.headingWeight ? `font-weight="${brand.headingWeight}"` : ""} ${caps ? 'text-transform="uppercase" letter-spacing="1.5px" font-weight="600"' : ""} padding="${padTop}px 0 0">${html}</mj-text>`
     }
     return c
   }
@@ -50,11 +73,11 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
     const m = b.mobile || {}, sel = `.m-${b.id}`
     if (m.hidden) return phone.push(`${sel}{display:none!important}`)
     const css = []
-    if (m.size) css.push(`${sel}>div,${sel} h1,${sel} h2,${sel} h3,${sel} a{font-size:${m.size}px!important}`)
+    if (m.size) css.push(`${sel}>div,${sel} h1,${sel} h2,${sel} h3,${sel} a,.cpn${sel} p{font-size:${m.size}px!important}`)
     if (m.lineHeight) css.push(`${sel}>div,${sel} h1,${sel} h2,${sel} h3{line-height:${m.lineHeight}!important}`)
     if (m.align) css.push(`${sel},${sel}>div{text-align:${m.align}!important}${sel}>table{margin-${m.align === "left" ? "right" : "left"}:auto!important;${m.align === "center" ? "margin-right:auto!important" : `margin-${m.align}:0!important`}}`)
     if (m.width) css.push(`${sel}>table{width:${m.width}%!important}${sel} td{width:auto!important}`)
-    if (m.full) css.push(`${sel}>table{width:100%!important}${sel} a{display:block!important}`)
+    if (m.full) css.push(`${sel}>table{width:100%!important}${sel} a,.cpn${sel} p{display:block!important}`)
     // Space belongs to the section for a top-level block, to the cell inside columns.
     const box = top ? `.s-${b.id}>table>tbody>tr>td` : sel
     if (m.padTop !== undefined) css.push(`${box}{padding-top:${m.padTop}px!important}`)
@@ -76,21 +99,19 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
     if (!isCols) return `<mj-section ${attrs}><mj-column>${inner(block, c)}</mj-column></mj-section>`
 
     const cols = block.columns.map((list, i) => ({list, i}))
-    const parts = RATIOS[s.ratio] && cols.length === 2 ? RATIOS[s.ratio] : cols.map(() => 1)
-    const total = parts.reduce((a, b) => a + b, 0), usable = WIDTH - padX * 2
     const mj = cols.map(({list, i}) => {
-      const share = parts[i] / total, left = s.gap * i / cols.length, right = s.gap * (cols.length - 1 - i) / cols.length
-      const width = usable * share - left - right
+      const {share, left, right, side, width} = columnIn(s, cols.length, i, WIDTH - padX * 2)
+      const own = behind(s, i, null), back = own || bg
       const body = list.map((child) => {
         const cs = resolve(child, brand)
         if (hasPhone(child)) phoneRules(child, false)
-        const cc = context(child, bg, width, 0)
+        const cc = context(child, back, width, 0)
         const first = child === list[0], last = child === list.at(-1)
         // The first and last blocks in a column sit flush with its edges.
-        const top = child.style.padTop ?? (first ? 0 : Math.min(cs.padTop, 14)), bottom = child.style.padBottom ?? (last ? 0 : Math.min(cs.padBottom, 14))
-        return spaced(inner(child, cc), top, bottom)
+        const top = child.style.padTop ?? (first ? side : Math.min(cs.padTop, 14)), bottom = child.style.padBottom ?? (last ? side : Math.min(cs.padBottom, 14))
+        return spaced(inner(child, cc), top, bottom, side)
       }).join("") || (preview ? `<mj-text css-class="empty-col empty-${block.id}-${i}" align="center" color="${c.hex("muted")}" font-size="14px" font-family="${c.font("body")}" padding="28px 8px">Drop a block here</mj-text>` : "")
-      return `<mj-column css-class="col${preview ? ` cell-${block.id}-${i}` : ""}${i === cols.length - 1 ? " col-last" : ""}${s.stack === "reverse" && i === 0 ? " col-first" : ""}" direction="ltr" width="${(share * 100).toFixed(3)}%" vertical-align="${s.valign}" padding="0 ${+right.toFixed(2)}px 0 ${+left.toFixed(2)}px">${body}</mj-column>`
+      return `<mj-column css-class="col${preview ? ` cell-${block.id}-${i}` : ""}${i === cols.length - 1 ? " col-last" : ""}${s.stack === "reverse" && i === 0 ? " col-first" : ""}${own ? ` cbg-${token(own)}` : ""}" ${own ? `inner-background-color="${c.hex(own)}"` : ""} direction="ltr" width="${(share * 100).toFixed(3)}%" vertical-align="${s.valign}" padding="0 ${+right.toFixed(2)}px 0 ${+left.toFixed(2)}px">${body}</mj-column>`
     })
     if (s.stack === "keep") return `<mj-section ${attrs}><mj-group>${mj.join("").replaceAll('css-class="col', 'css-class="kcol')}</mj-group></mj-section>`
     // Source order is phone order; rtl puts the desktop order back.
@@ -103,22 +124,23 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
   const canvas = "canvas"; used.add(canvas); used.add("primary")
   const darkCss = [...used].map((r) => {
     const v = roleHex(brand, r, {dark: true}), f = roleHex(brand, r, {dark: true, fill: true})
-    return `.bg-${r},.bg-${r}>table{background:${f}!important;background-color:${f}!important}.k-${r}>div,a.k-${r},.btn.k-${r} a{color:${v}!important}.btn.f-${r} td,.btn.f-${r} a{background:${f}!important}.bd-${r} td{border-color:${v}!important}.ln-${r}>p{border-top-color:${v}!important}.alt-${r} img{color:${v}!important}`
+    return `.bg-${r},.bg-${r}>table{background:${f}!important;background-color:${f}!important}.cbg-${r}>table>tbody>tr>td>table{background:${f}!important;background-color:${f}!important}.k-${r}>div,a.k-${r},.btn.k-${r} a,.btn.k-${r} p{color:${v}!important}.btn.f-${r} td,.btn.f-${r} a{background:${f}!important}.bd-${r} td{border-color:${v}!important}.ln-${r}>p{border-top-color:${v}!important}.alt-${r} img{color:${v}!important}`
   }).join("") + (brand.logo?.dark ? ".lg-day{display:none!important}.lg-night{display:inline-block!important}" : "") + `body,.body-bg,.body-bg>div{background-color:${brand.dark.canvas}!important}`
   const altCss = Object.entries(alts).map(([r, hex]) => `.alt-${r} img{color:${hex};font-family:${fontStack(brand.fonts.body)}}`).join("")
-  const phoneCss = `.px>table>tbody>tr>td{padding-left:24px!important;padding-right:24px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
+  const phoneCss = `.px>table>tbody>tr>td{padding-left:${EDGE}px!important;padding-right:${EDGE}px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
 
   return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.slice(0, 10000).replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>${altCss}@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
 }
 
 // Vertical space inside a column goes on the MJML element itself.
-function spaced(mjml, top, bottom) {
+function spaced(mjml, top, bottom, side = 0) {
   const tags = [...mjml.matchAll(/<mj-(text|image|button|divider)\b[^>]*?padding="([^"]*)"/g)]
   if (!tags.length) return mjml
-  const set = (src, m, t, b) => src.slice(0, m.index) + m[0].replace(/ padding="[^"]*"/, ` padding="${t}px 0 ${b}px"`) + src.slice(m.index + m[0].length)
+  const set = (src, m, t, b) => src.slice(0, m.index) + m[0].replace(/ padding="[^"]*"/, ` padding="${t}px ${side}px ${b}px"`) + src.slice(m.index + m[0].length)
   if (tags.length === 1) return set(mjml, tags[0], top, bottom)
   const last = tags.at(-1), lastTop = parseInt(last[2]) || 0
-  return set(set(mjml, last, lastTop, bottom), tags[0], top, 0)
+  const middle = tags.slice(1, -1).reverse().reduce((out, m) => side ? set(out, m, parseInt(m[2]) || 0, 0) : out, set(mjml, last, lastTop, bottom))
+  return set(middle, tags[0], top, 0)
 }
 
 export const toHtml = async (mjml2html, doc, brand, opts = {}) => {

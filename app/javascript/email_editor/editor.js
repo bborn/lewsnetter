@@ -311,6 +311,7 @@ export class Editor {
   setColumns(block, n) {
     const next = structuredClone(block); while (next.columns.length < n) next.columns.push([])
     const spare = next.columns.splice(n).flat(); if (spare.length) next.columns[n - 1].push(...spare)
+    for (const i of [3, 4]) if (i > n) delete next.style[`bg${i}`]
     this.edit([{op: "set", id: block.id, block: next}], {label: `Changed to ${n} columns`})
   }
 

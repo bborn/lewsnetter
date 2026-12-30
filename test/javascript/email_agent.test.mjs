@@ -104,6 +104,7 @@ test("a new email gets a footer, and only one", () => {
 
 test("a color brings its dark-mode values, the same as in the brand panel", () => {
   assert.deepEqual(restyle({colors: {primary: "#7c2d12"}, sizes: {h1: 40}}, PLAIN), {sizes: {h1: 40}, ...recolor("primary", "#7c2d12", PLAIN)})
+  assert.deepEqual([restyle({headingWeight: 400}, PLAIN), restyle({headingWeight: null}, PLAIN)], [{headingWeight: 400}, {headingWeight: null}]); assert.match(refusal(() => restyle({headingWeight: 500}, PLAIN)), /400 or 700/)
   const look = restyle({colors: {accent: "#2a9d8f", ink: "#102030", primary: "#b45309"}}, PLAIN), brand = merge(PLAIN, look)
   for (const fill of ["primary", "accent", "paper"]) assert.ok(contrast(roleHex(brand, textOn(brand, fill)), roleHex(brand, fill)) >= 4.5, fill)
   const back = merge(look, restyle({colors: {primary: null}}, brand))

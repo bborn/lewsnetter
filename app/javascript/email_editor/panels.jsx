@@ -2,7 +2,7 @@
 // things, the look of this email, the checks, and earlier versions.
 import {useMemo, useEffect, useState, useId} from "react"
 import {BLOCKS, fieldsOf} from "../email_blocks/registry.js"
-import {COLOR_ROLES, FONTS, roleHex} from "../email_blocks/brand.js"
+import {COLOR_ROLES, FONTS, HEADING_WEIGHTS, roleHex} from "../email_blocks/brand.js"
 import {find} from "../email_blocks/document.js"
 import {reads} from "../email_blocks/markup.js"
 import {LAYOUTS} from "./layouts.js"
@@ -61,7 +61,9 @@ function Look() {
     <div className="colors">{COLOR_ROLES.map(([role, label]) => <label className="color-row" key={role}>
       <input type="color" value={look.colors[role]} onChange={(e) => editor.setColor(role, e.target.value, label)} />
       <i style={{background: look.colors[role]}} /><i className="dk" style={{background: roleHex(look, role, {dark: true})}} title="In dark mode" /><span>{label}</span><code>{look.colors[role]}</code></label>)}</div>
-    <h2>Type</h2>{font("heading", "Heading font")}{font("body", "Body font")}
+    <h2>Type</h2>{font("heading", "Heading font")}
+    <div className="field"><Seg wide label="Heading weight" value={look.headingWeight} options={HEADING_WEIGHTS.map(([w, name]) => [w, `${name} headings`])} onPick={(headingWeight) => editor.setTheme({headingWeight}, "Changed the heading weight")} /></div>
+    {font("body", "Body font")}
     {number("Heading 1", look.sizes.h1, 20, 72, (v) => ({sizes: {h1: v}}))}{number("Heading 2", look.sizes.h2, 16, 56, (v) => ({sizes: {h2: v}}))}{number("Heading 3", look.sizes.h3, 14, 40, (v) => ({sizes: {h3: v}}))}{number("Body text", look.sizes.body, 13, 22, (v) => ({sizes: {body: v}}))}
     <h2>Buttons</h2>{number("Corner radius", look.button.radius, 0, 40, (v) => ({button: {radius: v}}))}{number("Height padding", look.button.padV, 6, 28, (v) => ({button: {padV: v}}))}{number("Side padding", look.button.padH, 10, 60, (v) => ({button: {padH: v}}))}
     <h2>Footer address</h2><p className="note">{look.address || "None saved yet. The law asks for one."} <a href={editor.urls.address} target="_blank" rel="noreferrer">{look.address ? "Change it" : "Add yours"}</a></p>

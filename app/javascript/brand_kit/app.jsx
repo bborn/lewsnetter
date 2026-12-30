@@ -5,7 +5,7 @@ import {useEffect, useId, useMemo, useRef, useState} from "react"
 import {kitFrom, toHtml} from "../email_blocks/compile.js"
 import {merge} from "../email_blocks/document.js"
 import {check} from "../email_blocks/checks.js"
-import {COLOR_ROLES, FONTS, fontStack, recolor, roleHex} from "../email_blocks/brand.js"
+import {COLOR_ROLES, FONTS, HEADING_WEIGHTS, fontStack, recolor, roleHex} from "../email_blocks/brand.js"
 import {Dialog, Seg} from "../email_editor/parts.jsx"
 import {DraftInput, NumberField} from "../email_editor/fields.jsx"
 import {prepareLogo, whiteLogo} from "./logo.js"
@@ -81,6 +81,7 @@ export function BrandKit({page, mjml}) {
       <Colors brand={brand} look={draft.look} setLook={setLook} />
       <h2>Type</h2>
       <Font role="heading" label="Heading font" brand={brand} setLook={setLook} /><Font role="body" label="Body font" brand={brand} setLook={setLook} />
+      <div className="field"><Seg wide label="Heading weight" value={brand.headingWeight} options={HEADING_WEIGHTS.map(([w, name]) => [w, `${name} headings`])} onPick={(headingWeight) => setLook({headingWeight})} /></div>
       {[["h1", "Large heading", 20, 72], ["body", "Body text", 13, 22]].map(([k, label, min, max]) => <NumberField key={k} field={{label, min, max, unit: "px"}} value={brand.sizes[k]} onSet={(v) => setLook({sizes: {[k]: v}})} />)}
       <h2>Buttons</h2>
       <div className="field"><Seg wide label="Button shape" value={brand.button.radius} options={[[0, "Square"], [6, "Rounded"], [40, "Pill"]]} onPick={(radius) => setLook({button: {radius}})} /></div>
