@@ -301,7 +301,11 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   {include_blank: "— Choose a verified sender —"},
                   class: "campaign-edit-select" %>
             <p class="campaign-edit-field-hint">
-              Only verified sender addresses appear here. Add or verify in <em>Sender addresses</em>.
+              <% if @campaign.valid_sender_addresses.exists? %>
+                Only verified addresses are listed. <%= link_to "Add or verify one", [:account, campaign.team, :sender_addresses], class: "underline" %>
+              <% else %>
+                No address is verified yet. <%= link_to "Verify one", [:account, campaign.team, :sender_addresses], class: "underline" %>, then choose it here.
+              <% end %>
             </p>
           </div>
         </div>

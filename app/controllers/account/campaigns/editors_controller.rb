@@ -12,7 +12,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
       return redirect_to [:account, @campaign], alert: "This email can't be changed in the editor#{" once it's #{@campaign.status}" if @campaign.body_blocks?}."
     end
 
-    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)), user: current_user)
+    @page = EmailBlocks::EditorPage.new(@campaign, routes: self, brand_editable: can?(:update, BrandKit.for(@team)), user: current_user, setup: setup)
   end
 
   # GET /account/campaigns/:id/editor/people (JSON)
@@ -27,7 +27,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   # The email and the brand as saved, for an editor told that an agent changed
   # them. `since` is the version it has.
   def email
-    render json: {**changed_since(params[:since]), email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team))}
+    render json: {**changed_since(params[:since]), email: EmailBlocks::EditorPage.email(@campaign), brand: EmailBlocks.brand_for(@team), kit: EmailBlocks::BrandPage.kit(BrandKit.for(@team)), setup: EmailBlocks::EditorPage.setup(setup), from: EmailBlocks::EditorPage.from(@campaign)}
   end
 
   # GET /account/campaigns/:id/editor/chat (JSON)
@@ -84,6 +84,8 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     @team = @campaign.team
     raise ActionController::RoutingError, "Not Found" unless @team.block_emails?
   end
+
+  def setup = CampaignSetup.new(@campaign, routes: self, may: method(:can?))
 
   # `subject` and `preheader` are text; the rules in email_blocks check the rest.
   def content
