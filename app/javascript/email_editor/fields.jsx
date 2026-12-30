@@ -43,7 +43,7 @@ function TextField({field, value, onSet, onType}) {
 function ColorField({field, value, onSet, reset}) {
   const editor = useEditor(), id = useId(), {look, state} = editor
   const roles = [...(field.allowNone ? [["none", "None"]] : []), ...COLOR_ROLES.filter(([r]) => r !== "canvas")]
-  const paint = (role) => role === "none" ? undefined : {background: roleHex(look, role, {dark: state.dark, fill: field.label === "Background"})}
+  const paint = (role) => role === "none" ? undefined : {background: roleHex(look, role, {dark: state.dark, fill: /background$/i.test(field.label)})}
   return <div className="field color"><span><span id={id}>{field.label}</span>{reset}<DraftInput className="hex" placeholder="#hex" aria-label={`${field.label}, your own color`} value={value?.startsWith("#") ? value : ""} onApply={(v) => { v = v.trim(); return onSet(v ? (v[0] === "#" ? v : `#${v}`).toLowerCase() : null) }} /></span>
     <div className="swatches" role="group" aria-labelledby={id}>{roles.map(([role, label]) => <button key={role} type="button" className={role === "none" ? "none" : undefined} style={paint(role)} title={label} aria-label={label} aria-pressed={value === role || (!value && role === "none")} onClick={() => onSet(role === "none" ? null : role)} />)}</div></div>
 }

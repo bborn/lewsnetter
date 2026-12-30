@@ -14,7 +14,8 @@ module Mcp
         colors: {type: "object", description: "By role: primary, accent, ink (text), muted (quiet text), paper, tint, canvas (behind the email), line. Each a hex color like #23408e. Dark mode follows by itself."},
         fonts: {type: "object", description: "heading and body: Georgia, Helvetica or Courier New."},
         sizes: {type: "object", description: "h1, h2, h3 and body, each 12 to 80."},
-        button: {type: "object", description: "radius, size, padV and padH, each 0 to 80."}
+        button: {type: "object", description: "radius, size, padV and padH, each 0 to 80."},
+        headingWeight: {type: %w[integer null], enum: [400, 700, nil], description: "400 for light headings, 700 for bold ones."}
       }.freeze
 
       included do
