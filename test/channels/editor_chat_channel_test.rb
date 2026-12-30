@@ -37,8 +37,8 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
 
     assert_equal "Back in blue", heading
     turn = events.find { |e| e["type"] == "turn_start" }["turn"]
-    assert_equal %w[turn_start message_full tool_call tool_result message_start], events.map { |e| e["type"] }.first(5)
-    assert_equal (0...events.size).to_a, events.map { |e| e["n"] }
+    assert_equal %w[message_full turn_start tool_call tool_result message_start], events.map { |e| e["type"] }.first(5)
+    assert_equal [nil, *0...(events.size - 1)], events.map { |e| e["n"] }
     assert_equal [turn], events.map { |e| e["turn"] }.uniq
     assert_equal [turn, false, false], events.last.values_at("turn", "stopped", "limit")
     assert_equal [{"type" => "changed", "revision" => revision(@campaign), "label" => "Changed the heading", "turn" => turn}], email_events
@@ -183,7 +183,7 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     perform :send_message, content: long
     assert_equal ["error", long], transmissions.last.values_at("type", "content")
 
-    Chats::Turns.run(@chat) do
+    working(@chat) do
       perform :send_message, content: "One more thing"
       assert_equal ["error", "One more thing"], transmissions.last.values_at("type", "content")
 
@@ -197,6 +197,7 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
       refused = transmissions.size
       perform :stop
       assert_equal refused, transmissions.size
+      assert ChatReply.sole.stopped
     end
 
     # The brand is this team's as it is now, not as it was when the chat opened.

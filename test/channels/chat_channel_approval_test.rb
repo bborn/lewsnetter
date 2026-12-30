@@ -1,38 +1,26 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "ruby_llm/test_helper"
+require "support/scripted_agent"
 
 # Tools that declare requires_approval wait in the chat until the user
 # answers. The model's replies are scripted, so the real ruby_llm loop runs
 # without a provider.
 class ChatChannelApprovalTest < ActionCable::Channel::TestCase
-  include RubyLLM::TestHelper
+  include ScriptedAgent
 
   tests ChatChannel
 
   setup do
-    @original_current = Llm::Configuration.singleton_class.instance_method(:current)
-    Llm::Configuration.singleton_class.define_method(:current) do
-      Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key"})
-    end
-
     owner = create(:onboarded_user)
     @team = owner.current_team
     @user = create(:onboarded_user)
     @membership = create(:membership, team: @team, user: @user, role_ids: [Role.admin.id])
-    # An existing registry row keeps acts_as_chat from resolving a model,
-    # which needs a provider key.
-    model = RubyLLM::ActiveRecord::Model.create!(model_id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", provider: "anthropic")
-    @chat = @team.chats.create!(user: @user, model: model)
+    @chat = @team.chats.create!(user: @user, model: @model)
     @campaign = create(:campaign, team: @team, subject: "Spring launch")
 
     stub_connection current_user: @user
     subscribe chat_id: @chat.id
-  end
-
-  teardown do
-    Llm::Configuration.singleton_class.define_method(:current, @original_current)
   end
 
   def ask_to_delete_campaign
@@ -94,8 +82,12 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
     all = broadcasts(ChatChannel.broadcasting_for(ChatChannel.stream_key(@chat))).map { |payload| JSON.parse(payload) }
     turns = all.chunk_while { |a, b| a["turn"] == b["turn"] }.to_a
     assert_equal 2, turns.size
-    turns.each { |events| assert_equal (0...events.size).to_a, events.map { |e| e["n"] } }
     assert_includes turns.first.map { |e| e["type"] }, "approval_decided"
+    # The answer to the pending call starts a second run of the same turn.
+    runs = all.select { |e| e["run"] }.group_by { |e| e["run"] }
+    assert_equal runs.keys.sort, runs.keys
+    assert_equal 3, runs.size
+    runs.each_value { |events| assert_equal (0...events.size).to_a, events.map { |e| e["n"] } }
   end
 
   test "approving twice runs the call once" do
@@ -230,7 +222,7 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
 
   test "with no room for another turn, nothing is lost" do
     ask_to_delete_campaign
-    Chats::Turns.run(@chat) do
+    working(@chat) do
       perform :send_message, content: "One more thing"
       assert_equal ["error", "One more thing"], transmissions.last.values_at("type", "content")
 
@@ -245,7 +237,7 @@ class ChatChannelApprovalTest < ActionCable::Channel::TestCase
   # Replaces what a turn may use with what the block returns.
   def with_adapted_tools(tools)
     Chats::ToolAdapter.singleton_class.alias_method(:adapt_all_for_real, :adapt_all)
-    Chats::ToolAdapter.define_singleton_method(:adapt_all) { |context:| tools.call(context) }
+    Chats::ToolAdapter.define_singleton_method(:adapt_all) { |context:, again: nil| tools.call(context) }
     yield
   ensure
     Chats::ToolAdapter.singleton_class.alias_method(:adapt_all, :adapt_all_for_real)
