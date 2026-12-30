@@ -7,7 +7,7 @@ module Billing::StoresOwnStripeMessages
     message = Webhooks::Incoming::StripeWebhook.new(data: JSON.parse(request.raw_post))
     return super if message.about_us?
 
-    Rails.logger.info("[stripe] skipped #{message.type} #{message.data["id"]}: not about us")
+    message.report_skipped
     head :ok
   end
 end

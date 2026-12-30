@@ -44,6 +44,7 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     [
       # A new customer, before anything of theirs is saved.
       ["checkout.session.completed", {id: "cs_ours", object: "checkout.session", mode: "subscription", subscription: "sub_new", client_reference_id: opened.id.to_s}],
+      ["checkout.session.completed", {id: "cs_ours", object: "checkout.session", mode: "subscription", subscription: "sub_new", client_reference_id: opened.id.to_s}, stripe_subscription("sub_new", price: "price_other")],
       ["checkout.session.completed", {id: "cs_new", **checkout}, stripe_subscription("sub_new")],
       ["checkout.session.completed", {id: "cs_new", **checkout}, stripe_subscription("sub_new", price: "price_retired")],
       ["customer.subscription.created", stripe_subscription("sub_new", status: "incomplete").to_hash],
@@ -104,6 +105,29 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     end
     assert_not_includes log.string, "private"
     assert_nil theirs.reload.stripe_subscription_id
+  end
+
+  # It may be a customer of ours whose plan is missing from products.yml.
+  test "a skipped checkout with the id of a record here is reported, without the person" do
+    record = create_stripe_subscription(create(:team))
+    checkout = {id: "cs_other", object: "checkout.session", mode: "subscription", subscription: "sub_other", customer_details: {name: "private name", email: "private@acme.example"}}
+    stub_stripe(stripe_subscription("sub_other", price: "price_other"))
+    {
+      {client_reference_id: record.id.to_s} => "ERROR",
+      {client_reference_id: "999999"} => "WARN",
+      {client_reference_id: record.id.to_s, mode: "payment", subscription: nil} => "WARN",
+      {client_reference_id: "user-7"} => "INFO"
+    }.each do |attributes, level|
+      log = StringIO.new
+      reports = sentry_messages { logging_to(log) { assert_stored(0, "checkout.session.completed", {**checkout, **attributes}) } }
+      assert_response :ok
+      assert_match(/^#{level} .*skipped checkout.session.completed evt_test/, log.string)
+      assert_not_includes log.string + reports.inspect, "private"
+      next assert_empty reports unless level == "ERROR"
+
+      assert_equal [{level: :error, extra: {type: "checkout.session.completed", event: "evt_test", price: "price_other"}}], reports.map(&:last)
+      assert_includes log.string, "price_other"
+    end
   end
 
   test "the log says which message came, and nothing about the person" do
@@ -400,10 +424,17 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
 
   def logging_to(log)
     before = [Rails.logger, ActionController::Base.logger]
-    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(log)
+    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(log, formatter: ->(level, _, _, message) { "#{level} #{message}\n" })
     yield
   ensure
     Rails.logger, ActionController::Base.logger = before
+  end
+
+  def sentry_messages
+    messages = []
+    replace_singleton_method(Sentry, :capture_message) { |message, **details| messages << [message, details] }
+    yield
+    messages
   end
 
   def first_checkout(payment_status: "paid", **stripe_attributes)

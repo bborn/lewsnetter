@@ -11,7 +11,7 @@ module Billing::KnowsOwnStripeMessages
     when "checkout.session.completed"
       # Our checkouts have the id of a subscription record on them. Other
       # products can do the same.
-      object["subscription"].present? && object["client_reference_id"].to_s.match?(/\A\d+\z/) && ours_at_stripe?(::Stripe::Subscription, object["subscription"])
+      object["subscription"].present? && numeric_reference? && ours_at_stripe?(::Stripe::Subscription, object["subscription"])
     when /\Acharge\.(refund|dispute)\./
       # These don't say whose payment it was. It may not be saved here yet.
       ours_at_stripe?(::Stripe::Charge, object["charge"])
@@ -22,7 +22,25 @@ module Billing::KnowsOwnStripeMessages
     end
   end
 
+  # Says so when a message was skipped, with nothing about the person.
+  #
+  # A checkout can have the id of a record here and a price we don't know. That
+  # is another product that counts the same way, or a customer of ours whose
+  # plan is missing from products.yml. Somebody has to look. Stripe can send the
+  # message again for 30 days.
+  def report_skipped
+    skipped = "[stripe] skipped #{type} #{data["id"]}: not about us"
+    return Rails.logger.info(skipped) unless type == "checkout.session.completed" && numeric_reference?
+    return Rails.logger.warn(skipped) unless @at_stripe && Billing::Stripe::Subscription.exists?(id: object["client_reference_id"])
+
+    price = Array(@at_stripe.dig("items", "data")).filter_map { it.dig("price", "id") }.join(", ")
+    Rails.logger.error("#{skipped}, or its price #{price} is missing from products.yml")
+    Sentry.capture_message("Skipped a Stripe checkout with the id of a subscription here and an unknown price", level: :error, extra: {type:, event: data["id"], price:})
+  end
+
   private
+
+  def numeric_reference? = object["client_reference_id"].to_s.match?(/\A\d+\z/)
 
   # Looks at every value, because Stripe moves ids around between versions.
   def mentions_us?(content)
@@ -39,7 +57,8 @@ module Billing::KnowsOwnStripeMessages
   end
 
   def ours_at_stripe?(kind, id)
-    mentions_us?("object" => JSON.parse(kind.retrieve(id).to_json))
+    @at_stripe = JSON.parse(kind.retrieve(id).to_json)
+    mentions_us?("object" => @at_stripe)
   rescue ::Stripe::StripeError
     true
   end
