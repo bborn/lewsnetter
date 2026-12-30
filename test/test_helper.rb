@@ -98,7 +98,28 @@ module StylesheetDownloads
 end
 SsrfFilter.singleton_class.prepend(StylesheetDownloads)
 
+# A timer left by one test would go off in a later one, and find that one's rows
+# under the same ids: a rollback also takes back the numbers SQLite gave out.
+module NoTimersLeft
+  TIMERS = Concurrent::Array.new
+
+  module Remember
+    def execute(...) = super.tap { |timer| TIMERS << timer }
+  end
+  Concurrent::ScheduledTask.singleton_class.prepend(Remember)
+
+  def self.stop = TIMERS.shift(TIMERS.size).each(&:cancel)
+
+  def after_teardown
+    super
+  ensure
+    NoTimersLeft.stop
+  end
+end
+
 ActiveSupport::TestCase.class_eval do
+  include NoTimersLeft
+
   # Run tests in parallel with specified workers
   # parallelize(workers: :number_of_processors)
 
