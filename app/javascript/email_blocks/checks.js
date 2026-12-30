@@ -40,7 +40,7 @@ function tooLong(b, brand, size, width) {
     // An accent sits on its letter and takes no room.
     for (const letter of word.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'").replaceAll(JOINED, " ")) {
       if (letter === BOLD) bold++
-      else if (letter === LIGHT) bold--
+      else if (letter === LIGHT) bold = Math.max(0, bold - 1)
       else sum += (letters?.[bold > 0 || brand.headingWeight !== 400 ? 700 : 400][letter.charCodeAt(0) - 32] ?? 0.6) * size + gap
     }
     return sum
