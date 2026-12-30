@@ -27,7 +27,7 @@ class Avo::Resources::Team < Avo::BaseResource
     field :signup_forms_enabled, as: :boolean
     field :signups_per_form_hour, as: :number
     field :signups_per_day, as: :number
-    # Per-team gate for the block email editor.
+    # The email editor is on for every team; this turns it off for one.
     field :email_builder_enabled, as: :boolean
     # Dollars of AI a month for this team; blank = the app's setting (AI::Allowance).
     field :ai_monthly_limit, as: :number, step: 0.01
