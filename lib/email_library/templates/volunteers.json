@@ -1,0 +1,461 @@
+{
+ "order": 40,
+ "title": "Volunteers wanted",
+ "family": "Garden",
+ "purpose": "event",
+ "for": [
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "Friends of Alder Creek",
+  "address": "PO Box 212, Bend, OR 97701"
+ },
+ "subject": "We have 300 trees and 12 people",
+ "preheader": "Saturday, 9 to 1. You don’t need to know anything about trees.",
+ "look": {
+  "fonts": {
+   "heading": "Young Serif",
+   "body": "Nunito"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#c23f17",
+   "accent": "#ffd166",
+   "ink": "#17403a",
+   "muted": "#527069",
+   "paper": "#fffdf4",
+   "tint": "#e4f2dc",
+   "canvas": "#e4f2dc",
+   "line": "#cbdfc2"
+  },
+  "dark": {
+   "paper": "#12302b",
+   "tint": "#1b3f38",
+   "canvas": "#0b211d",
+   "ink": "#ffffff",
+   "primary": "#dd957f",
+   "accent": "#ffd166",
+   "muted": "#97a9a5",
+   "line": "#cbdfc2"
+  },
+  "darkFill": {
+   "ink": "#17403a",
+   "primary": "#c23f17",
+   "accent": "#8c7338",
+   "muted": "#527069"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 50,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 30,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/planting",
+    "alt": "Drawing of four people planting young trees by a river",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "300&nbsp;trees. 12&nbsp;people. We&nbsp;need&nbsp;you.",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 40,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Come and dig on Saturday. If you’ve never planted a tree, you’ll have planted ten by lunch.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 22
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "I’ll be there",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "tint",
+    "bg2": "tint",
+    "bg3": "tint",
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>When</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "size": 13,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Sat<br>9 to 1",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "size": 19,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Where</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "size": 13,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "The old<br>mill",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "size": 19,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ],
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Bring</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "size": 13,
+       "padTop": 20,
+       "padBottom": 4
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Boots,<br>gloves",
+       "level": 3
+      },
+      "style": {
+       "align": "center",
+       "size": 19,
+       "padTop": 0,
+       "padBottom": 20
+      },
+      "mobile": {
+       "size": 16
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading13",
+   "type": "heading",
+   "props": {
+    "text": "Pick your job",
+    "level": 2
+   },
+   "style": {
+    "padTop": 36,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "accent",
+    "bg2": "tint",
+    "padTop": 0,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "Digging",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>For people who slept well. We have the spades.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Planting",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>For anyone. Green side up, and that’s the training.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns19",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "tint",
+    "bg2": "accent",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "Watering",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>For under tens, who are better at it than we are. They get the big can.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Soup",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text23",
+      "type": "text",
+      "props": {
+       "text": "<p>For whoever’s knees said no. You’ll be the most loved person here.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading24",
+   "type": "heading",
+   "props": {
+    "text": "Rain? We’ll be there. Trees like it.",
+    "level": 3
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "size": 24,
+    "padTop": 36,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 21
+   }
+  },
+  {
+   "id": "text25",
+   "type": "text",
+   "props": {
+    "text": "<p>Can’t come this time? <a href=\"\">Buy a tree for $6</a> and somebody will plant it for you.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer26",
+   "type": "footer",
+   "props": {
+    "reason": "You asked to hear about work days."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

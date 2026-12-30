@@ -1,0 +1,397 @@
+{
+ "order": 35,
+ "title": "Lookbook",
+ "family": "Studio",
+ "purpose": "launch",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Wren & Weather",
+  "address": "40 Commerce Street, Burlington, VT 05401"
+ },
+ "subject": "Good coats for bad weather",
+ "preheader": "24 new things for the wet half of the year.",
+ "look": {
+  "fonts": {
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#a3242b",
+   "accent": "#f2b134",
+   "ink": "#1f262b",
+   "muted": "#626a6f",
+   "paper": "#fbf8f1",
+   "tint": "#efe8da",
+   "canvas": "#fbf8f1",
+   "line": "#ddd3bf"
+  },
+  "dark": {
+   "paper": "#191e22",
+   "tint": "#252c31",
+   "canvas": "#101417",
+   "ink": "#e9e9ea",
+   "primary": "#cc878a",
+   "accent": "#f2b134",
+   "muted": "#91979a",
+   "line": "#ddd3bf"
+  },
+  "darkFill": {
+   "ink": "#2a3136",
+   "primary": "#a3242b",
+   "accent": "#85611d",
+   "muted": "#626a6f"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 76,
+   "h2": 36,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 21,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Good coats for <em>bad weather</em>",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 0.98,
+    "padTop": 0,
+    "padBottom": 32
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/look-leaves",
+    "alt": "Plaid trousers and tan laced boots standing in yellow leaves",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>It’s going to rain until March. We’ve decided to look forward to it.</p>"
+   },
+   "style": {
+    "size": 21,
+    "lineHeight": 1.45,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "image6",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/look-coat",
+       "alt": "The hem of a long brown coat, running",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 12
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "The long coat",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>$210 &nbsp;<a href=\"\">See it</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image9",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/look-knit",
+       "alt": "A cream knitted sweater folded on a wooden table",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 12
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "The slow knit",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>$98 &nbsp;<a href=\"\">See it</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image12",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/look-back",
+    "alt": "A person in a gray sweater looking at green hills, seen from behind",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading13",
+   "type": "heading",
+   "props": {
+    "text": "“I wore it for a week before I noticed it had pockets. Now I live in the pockets.”",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "size": 30,
+    "lineHeight": 1.25,
+    "padTop": 40,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 24
+   }
+  },
+  {
+   "id": "text14",
+   "type": "text",
+   "props": {
+    "text": "<p>Ines, on the gray one</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 15,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 28,
+    "valign": "middle",
+    "padTop": 36,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "image16",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/look-boots",
+       "alt": "Brown and black rain boots on a wet wooden pier",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Dry feet, happy walk",
+       "level": 2
+      },
+      "style": {
+       "padTop": 8,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Rubber below, leather above, and they lace up in the dark.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 16
+      },
+      "mobile": {}
+     },
+     {
+      "id": "button19",
+      "type": "button",
+      "props": {
+       "text": "The boots, $130",
+       "href": ""
+      },
+      "style": {
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading20",
+   "type": "heading",
+   "props": {
+    "text": "24 new things",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text21",
+   "type": "text",
+   "props": {
+    "text": "<p>All of them tested on a dog walk.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button22",
+   "type": "button",
+   "props": {
+    "text": "See everything",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "variant": "outline",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer23",
+   "type": "footer",
+   "props": {
+    "reason": "You asked to see what’s new."
+   },
+   "style": {
+    "bg": "tint",
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

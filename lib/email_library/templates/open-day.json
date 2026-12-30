@@ -1,0 +1,429 @@
+{
+ "order": 43,
+ "title": "Open day",
+ "family": "Poster",
+ "purpose": "event",
+ "for": [
+  "school"
+ ],
+ "sender": {
+  "name": "Birch Hill School",
+  "address": "85 Hill Road, Ithaca, NY 14850"
+ },
+ "subject": "Come and get paint on your hands",
+ "preheader": "Open day, Saturday October 11. Bring the whole family.",
+ "look": {
+  "fonts": {
+   "heading": "Big Shoulders Display",
+   "body": "Nunito"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 8
+  },
+  "colors": {
+   "primary": "#0f5fc2",
+   "accent": "#ffd43b",
+   "ink": "#14233f",
+   "muted": "#54627c",
+   "paper": "#ffffff",
+   "tint": "#e5f0fc",
+   "canvas": "#0f5fc2",
+   "line": "#cbdcf0"
+  },
+  "dark": {
+   "paper": "#121c30",
+   "tint": "#1c2942",
+   "canvas": "#0b1220",
+   "ink": "#e8e9ec",
+   "primary": "#6397d7",
+   "accent": "#ffd43b",
+   "muted": "#9099aa",
+   "line": "#cbdcf0"
+  },
+  "darkFill": {
+   "ink": "#202e49",
+   "primary": "#0f5fc2",
+   "accent": "#735f1b",
+   "muted": "#54627c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 80,
+   "h2": 40,
+   "h3": 25,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "left",
+    "size": 24,
+    "padTop": 30,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Come and get paint on your&nbsp;hands",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "lineHeight": 0.95,
+    "padTop": 0,
+    "padBottom": 32
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/open-paint",
+    "alt": "Two hands covered in bright paint, holding brushes",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "gap": 20,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "text5",
+      "type": "text",
+      "props": {
+       "text": "<p>When</p>"
+      },
+      "style": {
+       "kind": "label",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "Oct 11",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>From</p>"
+      },
+      "style": {
+       "kind": "label",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "10 to 2",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Price</p>"
+      },
+      "style": {
+       "kind": "label",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Free",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text11",
+   "type": "text",
+   "props": {
+    "text": "<p>Open day is a normal school day, except that you’re allowed to touch everything and the teachers brought cake.</p>"
+   },
+   "style": {
+    "size": 20,
+    "lineHeight": 1.5,
+    "padTop": 40,
+    "padBottom": 20
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "button12",
+   "type": "button",
+   "props": {
+    "text": "Tell us you’re coming",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 20,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image14",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/open-brushes",
+       "alt": "Wide brushes in blue, pink and red paint",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "Art room",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Paint something. Take it home wet.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image17",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/open-court",
+       "alt": "The corner of a red and green tennis court",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 14
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Outside",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Try the court, then the mud kitchen.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading20",
+   "type": "heading",
+   "props": {
+    "text": "Ask us anything",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 44,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text21",
+   "type": "text",
+   "props": {
+    "text": "<ul><li>What do you do when a child hates math?</li><li>How big are the classes, really?</li><li>What’s for lunch?</li><li>Do you give out money for fees? (Yes. One in three.)</li></ul>"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 18,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading22",
+   "type": "heading",
+   "props": {
+    "text": "Can’t come on Saturday?",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>Come on a Tuesday. Mr. Osei walks people round at nine, and he’s never late.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button24",
+   "type": "button",
+   "props": {
+    "text": "Pick a Tuesday",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer25",
+   "type": "footer",
+   "props": {
+    "reason": "You asked about a place at Birch Hill."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}
