@@ -31,7 +31,7 @@ class Ses::IdentityCheckerTest < ActiveSupport::TestCase
 
   test "sets verified=true and ses_status=success when SES returns SUCCESS" do
     stub_ses_client_returning(
-      Struct.new(:verification_status).new("SUCCESS")
+      Struct.new(:verification_status, :feedback_forwarding_status).new("SUCCESS")
     )
 
     Ses::IdentityChecker.new(sender_address: @sender_address).call
@@ -43,7 +43,7 @@ class Ses::IdentityCheckerTest < ActiveSupport::TestCase
 
   test "sets verified=false and ses_status=pending when SES returns PENDING" do
     stub_ses_client_returning(
-      Struct.new(:verification_status).new("PENDING")
+      Struct.new(:verification_status, :feedback_forwarding_status).new("PENDING")
     )
 
     Ses::IdentityChecker.new(sender_address: @sender_address).call
@@ -65,7 +65,7 @@ class Ses::IdentityCheckerTest < ActiveSupport::TestCase
 
   test "falls back to a verified parent domain when the address has no identity" do
     stub_ses_identities(
-      "example.com" => Struct.new(:verification_status, :verified_for_sending_status).new("SUCCESS", true)
+      "example.com" => Struct.new(:verification_status, :verified_for_sending_status, :feedback_forwarding_status).new("SUCCESS", true)
     )
 
     Ses::IdentityChecker.new(sender_address: @sender_address).call
@@ -77,7 +77,7 @@ class Ses::IdentityCheckerTest < ActiveSupport::TestCase
 
   test "does not count a parent domain that is still pending" do
     stub_ses_identities(
-      "example.com" => Struct.new(:verification_status, :verified_for_sending_status).new("PENDING", false)
+      "example.com" => Struct.new(:verification_status, :verified_for_sending_status, :feedback_forwarding_status).new("PENDING", false)
     )
 
     Ses::IdentityChecker.new(sender_address: @sender_address).call

@@ -275,6 +275,50 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "MailboxFull", row.source
   end
 
+  test "an automatic reply counts as delivered, never as a bounce" do
+    delivery = make_delivery(ses_message_id: "msg-away")
+    2.times { post_sns(soft_bounce_payload("msg-away", sub_type: "AutoReply")) }
+
+    delivery.reload
+    assert_equal "delivered", delivery.status
+    assert delivery.delivered_at
+    assert_nil delivery.bounced_at
+    assert_nil delivery.bounce_type
+    assert_nil delivery.bounce_subtype
+    stats = delivery.campaign.delivery_stats
+    assert_equal [1, 0], stats.values_at(:delivered, :bounced)
+  end
+
+  test "an automatic reply doesn't undo what came before it" do
+    bounced = make_delivery(ses_message_id: "msg-away-late")
+    post_sns(soft_bounce_payload("msg-away-late"))
+    post_sns(soft_bounce_payload("msg-away-late", sub_type: "AutoReply"))
+    assert_equal ["bounced", "MailboxFull"], bounced.reload.values_at(:status, :bounce_subtype)
+  end
+
+  test "somebody whose automatic reply is always on is never suppressed" do
+    5.times do |i|
+      make_delivery(ses_message_id: "msg-away-#{i}", sent_at: (6 - i).days.ago)
+      post_sns(soft_bounce_payload("msg-away-#{i}", sub_type: "AutoReply"))
+    end
+    assert_empty @team.suppressions
+  end
+
+  test "an automatic reply breaks a soft-bounce streak" do
+    %w[MailboxFull MailboxFull AutoReply MailboxFull MailboxFull].each_with_index do |sub_type, i|
+      make_delivery(ses_message_id: "msg-mixed-#{i}", sent_at: (6 - i).days.ago)
+      post_sns(soft_bounce_payload("msg-mixed-#{i}", sub_type: sub_type))
+    end
+    assert_empty @team.suppressions
+  end
+
+  test "a row an older release kept as an automatic reply isn't a soft bounce" do
+    2.times { |i| make_delivery(ses_message_id: "msg-old-#{i}", sent_at: (4 - i).days.ago, status: "bounced", bounced_at: 1.day.ago, bounce_type: "Transient", bounce_subtype: "AutoReply") }
+    make_delivery(ses_message_id: "msg-old-2")
+    post_sns(soft_bounce_payload("msg-old-2"))
+    assert_empty @team.suppressions
+  end
+
   test "an open between soft bounces resets the streak" do
     make_delivery(ses_message_id: "msg-gap-0", sent_at: 4.days.ago)
     post_sns(soft_bounce_payload("msg-gap-0"))
@@ -934,6 +978,9 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
   test "a subscription confirmation on a shared topic is confirmed once" do
     share_topic_with_other_team
     fetched = []
+    asked = []
+    later = Ses::FeedbackForwarding.method(:turn_off_later)
+    Ses::FeedbackForwarding.define_singleton_method(:turn_off_later) { |team, **| asked << team }
     original = Net::HTTP.method(:get)
     Net::HTTP.define_singleton_method(:get) { |uri, *| fetched << uri.to_s }
 
@@ -944,7 +991,10 @@ class Webhooks::Ses::SnsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     assert_equal ["https://sns.us-east-1.amazonaws.com/confirm-token"], fetched
+    # Each team's own copies of bounces by mail can stop now.
+    assert_equal 2, asked.size
   ensure
+    Ses::FeedbackForwarding.define_singleton_method(:turn_off_later, later)
     Net::HTTP.define_singleton_method(:get, original)
   end
 

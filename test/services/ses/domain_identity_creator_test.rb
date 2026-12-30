@@ -49,7 +49,7 @@ class Ses::DomainIdentityCreatorTest < ActiveSupport::TestCase
 
   test "treats AlreadyExistsException as success and hydrates from GetEmailIdentity" do
     dkim = Struct.new(:tokens, :status).new(%w[reused1 reused2 reused3], "SUCCESS")
-    existing = Struct.new(:verification_status, :dkim_attributes).new("SUCCESS", dkim)
+    existing = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("SUCCESS", dkim)
 
     fake = Object.new
     fake.define_singleton_method(:create_email_identity) do |_args|
@@ -76,7 +76,7 @@ class Ses::DomainIdentityCreatorTest < ActiveSupport::TestCase
   test "does not double-provision a sender on AlreadyExistsException when one already exists on this domain" do
     @team.sender_addresses.create!(email: "marketing@hey.example.com", verified: true, ses_status: "verified")
     dkim = Struct.new(:tokens, :status).new(%w[reused1 reused2 reused3], "SUCCESS")
-    existing = Struct.new(:verification_status, :dkim_attributes).new("SUCCESS", dkim)
+    existing = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("SUCCESS", dkim)
 
     fake = Object.new
     fake.define_singleton_method(:create_email_identity) do |_args|

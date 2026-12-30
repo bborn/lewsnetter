@@ -15,7 +15,8 @@
 #     person in between. A single soft bounce is never enough: those are often
 #     temporary. Several in a row across separate campaigns means the
 #     mailbox is effectively dead, and continuing to mail it hurts sender
-#     reputation. See `.suppress_after_repeated_soft_bounces`.
+#     reputation. See `.suppress_after_repeated_soft_bounces`. An automatic
+#     reply, which SES also calls "Transient", isn't a bounce.
 #
 #   - "I didn't ask for this" in the confirmation email of a sign-up form
 #     (reason: "not_requested", see Signups::Refusal)
@@ -139,6 +140,7 @@ class Suppression < ApplicationRecord
   # machine does, because Apple Mail only fetches what reached the mailbox.
   def self.soft_bounce?(delivery)
     delivery.bounce_type == "Transient" &&
+      !Delivery.automatic_reply?(delivery.bounce_type, delivery.bounce_subtype) &&
       delivery.opened_at.nil? &&
       !delivery.clicked_by_person?
   end

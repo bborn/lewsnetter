@@ -38,12 +38,14 @@ Attach the following inline policy. This is the minimum surface Lewsnetter actua
       "ses:GetEmailIdentity",
       "ses:DeleteEmailIdentity",
       "ses:PutEmailIdentityConfigurationSetAttributes",
+      "ses:PutEmailIdentityFeedbackAttributes",
       "ses:CreateConfigurationSet",
       "ses:GetConfigurationSet",
       "ses:DescribeConfigurationSet",
       "ses:ListConfigurationSets",
       "ses:CreateConfigurationSetEventDestination",
       "ses:UpdateConfigurationSetEventDestination",
+      "ses:GetConfigurationSetEventDestinations",
       "ses:PutConfigurationSetDeliveryOptions",
       "sns:CreateTopic",
       "sns:GetTopicAttributes",
@@ -57,7 +59,7 @@ Attach the following inline policy. This is the minimum surface Lewsnetter actua
 
 **If you set up Lewsnetter before this version,** your existing IAM user is missing the SNS + configuration-set actions. Edit your IAM policy to match the JSON above (no need to rotate keys). Without the new actions, the **Set up SNS automatically** button on the Email Sending page will return an `AccessDenied` from AWS.
 
-Lewsnetter's SES code is in `app/services/ses/`. The actions above cover everything in `client_for.rb`, `identity_checker.rb`, `identity_creator.rb`, `domain_identity_checker.rb`, `domain_identity_creator.rb`, `verifier.rb`, `test_sender.rb`, and `sns_auto_wire.rb`. If you grant a broader policy (like the AWS-managed `AmazonSESFullAccess` + `AmazonSNSFullAccess`), it works but is overprovisioned.
+Lewsnetter's SES code is in `app/services/ses/`. The actions above cover everything in `client_for.rb`, `identity_checker.rb`, `identity_creator.rb`, `domain_identity_checker.rb`, `domain_identity_creator.rb`, `verifier.rb`, `test_sender.rb`, `sns_auto_wire.rb`, and `feedback_forwarding.rb`. If you grant a broader policy (like the AWS-managed `AmazonSESFullAccess` + `AmazonSNSFullAccess`), it works but is overprovisioned.
 
 ## Step 2 — Generate an Access Key
 
@@ -142,7 +144,15 @@ The verification also covers every address on that domain. You can add `hello@yo
 Yes. Lewsnetter stores credentials per-team, so you can paste keys from an existing IAM user as long as they have the policy actions listed above. The wizard's verification step is non-destructive — it just reads your account state.
 
 **What happens to bounces and complaints?**
-Lewsnetter currently relies on AWS's default suppression list (SES auto-suppresses hard bounces and complaints account-wide). Per-team SNS webhook routing is on the roadmap but not yet shipped — you can configure SNS topics manually in your AWS account if you want bounce events delivered elsewhere.
+SES reports them to Lewsnetter once the topics of Step 5 are set up. A hard bounce or a complaint unsubscribes the person and puts the address on the team's suppression list. Soft bounces on 3 campaigns in a row (`SOFT_BOUNCE_SUPPRESSION_THRESHOLD`) put it on the list too. An automatic reply, such as an out-of-office, counts as delivered: SES calls it a soft bounce, but the email arrived.
+
+**Why do I get mail from MAILER-DAEMON@amazonses.com?**
+SES mails the sender a copy of every bounce, complaint and automatic reply until that is turned off. Lewsnetter turns it off for the team's domain and sender addresses once SES reports bounces and complaints to it (Step 5, option A), and leaves other identities in your AWS account alone. If you still get them:
+
+1. Add `ses:PutEmailIdentityFeedbackAttributes` and `ses:GetConfigurationSetEventDestinations` to your IAM policy (Step 1).
+2. Click **Set up SNS automatically** on the Email Sending page, or check a sender address again.
+
+Email that another app sends from the same domain or address without this configuration set keeps its notices: SES goes on mailing them whenever it has no other way to report a bounce ([AWS](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html#monitor-sending-activity-using-notifications-email-disabling)). To turn the notices back on, use **Email feedback forwarding** on the identity's page in SES, but Lewsnetter turns it off again at the next check.
 
 ## Step 5 — Wire SNS event publishing (Bounce + Complaint + Delivery)
 

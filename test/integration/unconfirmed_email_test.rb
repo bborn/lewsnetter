@@ -111,6 +111,22 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
     assert_equal ["delivered", nil, "ses-a"], row_for(@campaign).attributes.values_at("status", "failure_kind", "ses_message_id")
   end
 
+  test "an automatic reply that beats SES's answer counts as delivered" do
+    delivery = in_flight
+    event "Bounce", tags: tag(delivery), bounce_type: "Transient", bounce_subtype: "AutoReply"
+    travel 2.minutes
+    perform_enqueued_jobs(only: DeliveryEventJob)
+    assert_equal ["delivered", nil, nil], delivery.reload.attributes.values_at("status", "bounced_at", "bounce_type")
+  end
+
+  # Queued by an older release.
+  test "a waiting job about an automatic reply counts as delivered" do
+    delivery = in_flight
+    travel 2.minutes
+    DeliveryEventJob.perform_now(delivery.id, "ses-a", "Bounce", at: Time.current, bounce_type: "Transient", bounce_subtype: "AutoReply")
+    assert_equal ["delivered", nil, nil], delivery.reload.attributes.values_at("status", "bounced_at", "bounce_type")
+  end
+
   test "an event settles the email of a worker that died, and a late answer changes nothing" do
     delivery = in_flight
     event "Bounce", tags: tag(delivery)
@@ -292,10 +308,10 @@ class UnconfirmedEmailTest < ActionDispatch::IntegrationTest
 
   def tag(delivery) = {"delivery" => [delivery.id.to_s]}
 
-  def event(type, id: "ses-a", to: @a.email, topic: TOPIC, tags: @tags[@a.email], bounce_type: "Permanent")
+  def event(type, id: "ses-a", to: @a.email, topic: TOPIC, tags: @tags[@a.email], bounce_type: "Permanent", bounce_subtype: "General")
     people = [{"emailAddress" => @a.email}]
     message = {"eventType" => type, "mail" => {"messageId" => id, "destination" => [to].compact, "tags" => tags},
-               "bounce" => {"bounceType" => bounce_type, "bounceSubType" => "General", "bouncedRecipients" => people},
+               "bounce" => {"bounceType" => bounce_type, "bounceSubType" => bounce_subtype, "bouncedRecipients" => people},
                "complaint" => {"complainedRecipients" => people}, "reject" => {"reason" => "Bad content"}}
     post "/webhooks/ses/sns", headers: {"CONTENT_TYPE" => "application/json"},
       params: {"Type" => "Notification", "TopicArn" => topic, "Message" => message.to_json.sub("BROKEN", '\udc00x')}.to_json
