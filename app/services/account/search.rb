@@ -70,7 +70,7 @@ module Account
     def all_actions
       [
         # Create
-        action_row("Create new campaign", "Create", h.new_account_team_campaign_path(team)),
+        *campaign_actions,
         action_row("Add subscriber", "Create", h.new_account_team_subscriber_path(team)),
         action_row("Import subscribers from CSV", "Create", h.new_account_team_subscribers_import_path(team)),
         action_row("Create new segment", "Create", h.new_account_team_segment_path(team)),
@@ -90,6 +90,15 @@ module Account
         action_row("Billing & subscription", "Navigate", h.account_team_billing_subscriptions_path(team)),
         action_row("Team settings", "Navigate", h.edit_account_team_path(team))
       ]
+    end
+
+    def campaign_actions
+      markdown = h.new_account_team_campaign_path(team)
+      return [action_row("Create new campaign", "Create", markdown)] unless team.email_builder_enabled?
+
+      # The editor makes the draft first, so that one is posted.
+      [action_row("New email", "Create", h.editor_account_team_campaigns_path(team)).merge(method: "post"),
+        action_row("Write a campaign in Markdown", "Create", markdown)]
     end
 
     def action_row(title, group, url)

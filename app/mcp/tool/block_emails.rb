@@ -3,7 +3,7 @@
 module Mcp
   module Tool
     # What the emails_* and brand_* tools share. They work on emails made of
-    # blocks, for teams with the block email editor.
+    # blocks, for teams that have such emails or may start one.
     module BlockEmails
       extend ActiveSupport::Concern
 
@@ -20,7 +20,7 @@ module Mcp
       included do
         include Mcp::Tool::SendGuard
 
-        available_to(&:email_builder_enabled?)
+        available_to(&:block_emails?)
       end
 
       private

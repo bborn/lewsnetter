@@ -64,6 +64,41 @@ class EmailEditorTest < ApplicationSystemTestCase
   # touched. That is not an error in the page.
   def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
+  test "with no AI key the editor is whole, and nothing points to an agent" do
+    [[1440, 900], [390, 800]].each do |width, height|
+      open_editor(width: width, height: height)
+      assert_button "Outline"
+      js("E.select(#{block("heading").to_json})")
+      assert_no_text(/\bagent\b/i)
+      assert_no_selector "[aria-label*=agent i], [placeholder*=agent i], #ask-here, .chat"
+      # The agent's shortcut doesn't open an agent that can't answer.
+      press(:control, "j")
+      assert_no_selector ".chat"
+    end
+
+    visit edit_account_campaign_path(@team.campaigns.create!(subject: "Notes", body_markdown: "Hi"))
+    assert_text(/Section 1 · Content/i)
+    assert_no_text(/\bagent\b|with AI/i)
+  end
+
+  test "the panel offers to set up the brand until there is one" do
+    open_editor
+    assert_link "Set up your brand", href: account_team_brand_path(@team)
+    @team.create_brand_kit!(name: "Harbor")
+    open_editor
+    assert_button "Heading"
+    assert_no_link "Set up your brand"
+  end
+
+  test "search starts a new email in the editor" do
+    visit account_team_campaigns_path(@team)
+    assert_difference("@team.campaigns.count", 1) do
+      find("body").send_keys([:control, "k"])
+      find(".search-palette__row", text: "New email").click
+      assert_selector "iframe.email"
+    end
+  end
+
   test "typing, a move and a delete save, and undo in order with the keyboard" do
     open_editor
     states = [doc]
@@ -313,6 +348,26 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_current_path edit_account_campaign_path(@campaign)
     assert_text "Who receives this campaign"
     assert_equal "Hello", @campaign.reload.subject
+  end
+
+  test "review says once what the team has to set up, and offers a test only when it can go out" do
+    open_editor
+    click_on "Review"
+    within("dialog") do
+      assert_text "Before you can send, also verify a sender address."
+      assert_link "verify a sender address", href: account_team_sender_addresses_path(@team)
+      assert_no_button "Send me a test"
+      click_on "Keep editing"
+    end
+
+    # Done in another tab.
+    @campaign.update_columns(sender_address_id: @team.sender_addresses.create!(email: "ruth@example.com", verified: true, ses_status: "verified").id)
+    click_on "Review"
+    within("dialog") do
+      assert_button "Send me a test"
+      assert_no_text "Before you can send"
+    end
+    assert_selector ".env", text: "ruth@example.com"
   end
 
   test "on a phone, the same email can be changed from the sheets" do

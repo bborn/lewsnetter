@@ -84,6 +84,13 @@ class Team < ApplicationRecord
 
   # 🚅 add delegations above.
 
+  # Whether the team works with emails made of blocks. The switch
+  # (`email_builder_enabled`) is about new ones: turned off, the emails the team
+  # already has can still be changed, with the brand and tools that go with them.
+  def block_emails?
+    email_builder_enabled? || campaigns.where.not(body_blocks: nil).exists?
+  end
+
   def seed_sample_data
     Teams::SampleDataSeeder.call(self)
   end

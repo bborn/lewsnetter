@@ -38,6 +38,14 @@ class LegalControllerTest < ActionDispatch::IntegrationTest
     assert_match "saves its own Anthropic key", response.body
   end
 
+  test "privacy says how long the backups keep a removed key, as litestream.yml does" do
+    configure_llm(api_key: "sk-ant-test", monthly_limit_per_team: "2")
+    kept = YAML.safe_load_file(Rails.root.join("litestream.yml"))["dbs"].flat_map { |db| db["replicas"].pluck("retention") }.uniq
+    get "/privacy"
+    days = response.body[/Encrypted copies stay in our database backups until those expire, after (\d+) days/, 1]
+    assert_equal ["#{days.to_i * 24}h"], kept
+  end
+
   test "privacy and DPA name no AI provider or error tracker when neither is configured" do
     configure_llm({})
     ENV.delete("SENTRY_DSN")

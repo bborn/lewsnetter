@@ -53,6 +53,30 @@ class Account::AIKeysControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, AI::Key.count
   end
 
+  test "the page says that a saved key can't be read, and to save it again" do
+    own_key(@team)
+    AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
+    get account_team_ai_path(@team)
+    assert_select "[data-note=key-problem]", /can't be read\.\s+Save it again or remove it/
+    assert_select "[data-note=key-saved]", false
+    assert_no_match(/runs on this key/, response.body)
+    assert_select "button", "Save key"
+    assert_select "button", "Remove key"
+
+    anthropic { |r| refuses(401, "authentication_error", "invalid x-api-key") }
+    save KEY
+    assert_select "[role=alert]", /didn't accept/
+    assert_no_match(/still in use/, response.body)
+
+    teammate
+    get account_team_ai_path(@team)
+    assert_select "[data-note=key-problem]", /can't be read\.\s+A team admin can save it again/
+
+    sign_in @user
+    delete account_team_ai_path(@team)
+    assert_equal 0, AI::Key.count
+  end
+
   test "a key Anthropic refuses isn't saved, isn't repeated, and leaves the old one" do
     own_key(@team, "#{KEY}old")
     anthropic { |r| refuses(401, "authentication_error", "invalid x-api-key #{r.key}") }

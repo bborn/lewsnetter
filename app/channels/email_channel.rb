@@ -30,6 +30,6 @@ class EmailChannel < ApplicationCable::Channel
 
   def allowed?
     campaign = self.campaign
-    campaign.present? && campaign.team.email_builder_enabled? && Ability.new(User.find(current_user.id)).can?(:update, campaign)
+    campaign&.body_blocks? && Ability.new(User.find(current_user.id)).can?(:update, campaign)
   end
 end

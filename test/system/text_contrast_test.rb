@@ -1,9 +1,12 @@
 require "application_system_test_case"
+require "support/swaps_methods"
 
 # Reads the colours the browser ends up with, because these broke in ways the
 # views don't show: a panel from the framework behind our own menu items, and
 # a CSS rule that outranked the dark one.
 class TextContrastTest < ApplicationSystemTestCase
+  include SwapsMethods
+
   # The contrast of each text and icon in an element with what is behind it,
   # as [text, ratio]. Over a gradient, the worst of its colours.
   CONTRASTS = <<~JS
@@ -120,13 +123,16 @@ class TextContrastTest < ApplicationSystemTestCase
 
     test "Draft with AI is a secondary button in #{scheme} mode" do
       campaign = @team.campaigns.create!(subject: "Winter reading list", body_markdown: "Hello")
-      [edit_account_campaign_path(campaign), new_account_team_campaign_path(@team)].each do |path|
-        visit path
-        use_scheme(scheme)
-        draft = find("button", text: "Draft with AI", visible: true)
-        assert_includes draft[:class].split, "button-secondary"
-        assert_selector "input.button[type=submit], button.button[type=submit]", count: 1
-        assert_readable ".campaign-edit-section--drafter button", includes: ["Draft with AI →"]
+      keyed = Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key"})
+      swapping(Llm::Configuration, :current, -> { keyed }) do
+        [edit_account_campaign_path(campaign), new_account_team_campaign_path(@team)].each do |path|
+          visit path
+          use_scheme(scheme)
+          draft = find("button", text: "Draft with AI", visible: true)
+          assert_includes draft[:class].split, "button-secondary"
+          assert_selector "input.button[type=submit], button.button[type=submit]", count: 1
+          assert_readable ".campaign-edit-section--drafter button", includes: ["Draft with AI →"]
+        end
       end
     end
   end

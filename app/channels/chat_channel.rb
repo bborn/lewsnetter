@@ -194,6 +194,7 @@ class ChatChannel < ApplicationCable::Channel
       return transmit(approval_request(question))
     end
 
+    use_key
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
     run_turn(new_message: false) do |on_chunk|
@@ -234,6 +235,21 @@ class ChatChannel < ApplicationCable::Channel
       (chat.campaign_id.nil? || EmailBlocks::EditorChat.new(chat).open?)
   end
 
+  # Puts the chat on the turn's key. Before anything else, because the first
+  # thing asked of the chat builds it, and that needs a key. The chat keeps its
+  # settings from turn to turn, so they are set, or cleared, every time.
+  def use_key
+    # A chat that is built can't change its key and its provider together.
+    model = @access.model_for(@chat)
+    if model
+      @chat, @editor = Chat.find(@chat.id), nil
+      # They were on the old one.
+      @broadcast_callbacks_registered = false
+    end
+    @chat.with_context(@access.context)
+    @chat.with_model(model) if model
+  end
+
   # Sets the chat up for a turn, yields the chunk handler to the block that
   # runs it (ask or complete), then shows any call left waiting for the
   # user. `new_message` is false when an approval resumes the turn, so the
@@ -241,9 +257,7 @@ class ChatChannel < ApplicationCable::Channel
   def run_turn(new_message:)
     @steps = new_message ? 0 : steps_so_far
     @answering = false
-    # First, because the rest builds the chat, which needs a key. The chat keeps
-    # its settings from turn to turn, so they are set, or cleared, every time.
-    @chat.with_context(@access.context)
+    use_key
     ctx = tool_context
     tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
 

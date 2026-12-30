@@ -35,6 +35,6 @@ class Account::BrandReadingsController < Account::ApplicationController
   def load_team
     @team = current_user.teams.find(params[:team_id])
     authorize! :update, BrandKit.for(@team)
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
+    raise ActionController::RoutingError, "Not Found" unless @team.block_emails?
   end
 end
