@@ -1,0 +1,143 @@
+{
+ "order": 48,
+ "title": "Just a note",
+ "family": "Plain",
+ "purpose": "newsletter",
+ "for": [
+  "writer",
+  "creator",
+  "agency",
+  "business"
+ ],
+ "sender": {
+  "name": "June Abbott",
+  "address": "PO Box 41, Marfa, TX 79843"
+ },
+ "subject": "I did the thing I tell people not to do",
+ "preheader": "It took eleven months and one dinner to notice.",
+ "look": {
+  "fonts": {
+   "heading": "Instrument Sans",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 600,
+  "button": {
+   "radius": 6
+  },
+  "colors": {
+   "primary": "#1a4fb4",
+   "accent": "#f3efe4",
+   "ink": "#1c1c1c",
+   "muted": "#626262",
+   "paper": "#ffffff",
+   "tint": "#f5f3ee",
+   "canvas": "#ffffff",
+   "line": "#dedbd3"
+  },
+  "dark": {
+   "paper": "#181818",
+   "tint": "#232323",
+   "canvas": "#181818",
+   "ink": "#dddddd",
+   "primary": "#7695d2",
+   "accent": "#f3efe4",
+   "muted": "#919191",
+   "line": "#dedbd3"
+  },
+  "darkFill": {
+   "ink": "#333333",
+   "primary": "#1a4fb4",
+   "accent": "#61605b",
+   "muted": "#626262"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 30,
+   "h2": 22,
+   "h3": 19,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "text1",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>On Sunday my sister asked what I was working on. I talked for nine minutes. When I stopped, she said, “So you haven’t started.”</p><p>She was right. I had a folder, a name, a color for the folder and a list of people to thank. I did not have page one.</p><p>I tell people every week to start before they’re ready. I put it on a mug once.</p><p>So on Monday I wrote page one. It’s bad. It has the word “very” in it four times. But it’s there, and it’s much easier to fix a bad page than a good folder.</p><p>If you have a folder like mine, here’s what worked:</p>"
+   },
+   "style": {
+    "lineHeight": 1.65,
+    "padTop": 40,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text2",
+   "type": "text",
+   "props": {
+    "text": "<ol><li>Pick the smallest piece you’d still be able to show somebody.</li><li>Give it one hour, with the phone in another room.</li><li>Stop when the hour is over, even if it’s going well.</li></ol>"
+   },
+   "style": {
+    "lineHeight": 1.65,
+    "padTop": 4,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>That’s all. No link, nothing to buy.</p><p>What’s in your folder? Press reply and tell me. I read all of them, usually with toast.</p><p>June</p>"
+   },
+   "style": {
+    "lineHeight": 1.65,
+    "padTop": 4,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>P.S. My sister would like it known that she also said something nice.</p>"
+   },
+   "style": {
+    "lineHeight": 1.65,
+    "padTop": 0,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider5",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer6",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for a letter on Tuesdays."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 24
+   },
+   "mobile": {}
+  }
+ ]
+}

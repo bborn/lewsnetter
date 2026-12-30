@@ -1,0 +1,430 @@
+{
+ "order": 57,
+ "title": "Four stretches",
+ "family": "Garden",
+ "purpose": "guide",
+ "for": [
+  "gym or studio",
+  "creator"
+ ],
+ "sender": {
+  "name": "Low Tide Yoga",
+  "address": "9 Shore Street, Astoria, OR 97103"
+ },
+ "subject": "Your neck asked us to write",
+ "preheader": "Four stretches, five minutes, no mat, no special clothes.",
+ "look": {
+  "fonts": {
+   "heading": "Young Serif",
+   "body": "Nunito"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#2d6a6a",
+   "accent": "#f4b79a",
+   "ink": "#23403f",
+   "muted": "#5a7271",
+   "paper": "#fffbf5",
+   "tint": "#e3f0ec",
+   "canvas": "#e3f0ec",
+   "line": "#c6ddd6"
+  },
+  "dark": {
+   "paper": "#172c2b",
+   "tint": "#213b3a",
+   "canvas": "#0e1c1b",
+   "ink": "#f4f5f5",
+   "primary": "#81a6a6",
+   "accent": "#f4b79a",
+   "muted": "#94a3a3",
+   "line": "#c6ddd6"
+  },
+  "darkFill": {
+   "ink": "#23403f",
+   "primary": "#2d6a6a",
+   "accent": "#866555",
+   "muted": "#5a7271"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 24,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Five minutes for your&nbsp;neck",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 1.02,
+    "padTop": 0,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>You’ve been looking at a screen since breakfast. Do these where you are. Nobody will notice, except with the last one.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 18,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 36,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "image5",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/stretch-1",
+       "alt": "Drawing of somebody tilting their head, with one hand resting on it",
+       "href": ""
+      },
+      "style": {
+       "radius": 20,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "Ear to shoulder",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>Let your head hang to one side. Rest a hand on it, don’t pull. Five slow breaths, then swap.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "Reach up",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Hold your hands together and push the ceiling away. Shoulders down. Five breaths.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image11",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/stretch-2",
+       "alt": "Drawing of somebody reaching up with both hands together",
+       "href": ""
+      },
+      "style": {
+       "radius": 20,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "image13",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/stretch-3",
+       "alt": "Drawing of somebody turning in an office chair",
+       "href": ""
+      },
+      "style": {
+       "radius": 20,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Look behind you",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Turn and hold the back of the chair. Say hello to whoever is there. Swap.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Hang",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>Bend your knees a little and let everything drop. Stay until it feels silly.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "image19",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/stretch-4",
+       "alt": "Drawing of somebody bending forward with their arms hanging down",
+       "href": ""
+      },
+      "style": {
+       "radius": 20,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading20",
+   "type": "heading",
+   "props": {
+    "text": "Want to do this lying&nbsp;down?",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text21",
+   "type": "text",
+   "props": {
+    "text": "<p>Slow class, Wednesdays at 7. Blankets are included, and so is falling asleep.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button22",
+   "type": "button",
+   "props": {
+    "text": "Save a mat",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>If something hurts, stop. Then ask somebody who has met your back.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 15,
+    "color": "muted",
+    "padTop": 28,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer24",
+   "type": "footer",
+   "props": {
+    "reason": "You’ve been to a class with us."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

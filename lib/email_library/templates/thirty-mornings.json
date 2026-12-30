@@ -1,0 +1,379 @@
+{
+ "order": 56,
+ "title": "30-day challenge",
+ "family": "Postcard",
+ "purpose": "event",
+ "for": [
+  "gym or studio"
+ ],
+ "sender": {
+  "name": "Early Bird Running",
+  "address": "61 River Road, Richmond, VA 23224"
+ },
+ "subject": "30 mornings. You can walk most of them",
+ "preheader": "It starts on the first. There’s a dog.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Nunito"
+  },
+  "headingWeight": 800,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#b8301b",
+   "accent": "#ffc45c",
+   "ink": "#24305e",
+   "muted": "#525a80",
+   "paper": "#fffaf1",
+   "tint": "#ffe9cc",
+   "canvas": "#ffc45c",
+   "line": "#efd3ab"
+  },
+  "dark": {
+   "paper": "#1a2243",
+   "tint": "#232c54",
+   "canvas": "#11172e",
+   "ink": "#f4f5f7",
+   "primary": "#d88d82",
+   "accent": "#ffc45c",
+   "muted": "#979cb3",
+   "line": "#efd3ab"
+  },
+  "darkFill": {
+   "ink": "#24305e",
+   "primary": "#b8301b",
+   "accent": "#80622e",
+   "muted": "#525a80"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 72,
+   "h2": 34,
+   "h3": 23,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 38
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/runners",
+    "alt": "Drawing of three people and a dog running at sunrise",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "30 mornings",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 0.95,
+    "padTop": 44,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Twenty minutes a day, all of June. Run, walk, or argue with a dog about which way to go. It all counts.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 19,
+    "padBottom": 22
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "I’m in",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "How it goes",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "tint",
+    "bg2": "accent",
+    "padTop": 0,
+    "padBottom": 16
+   },
+   "columns": [
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Days 1 to 7",
+       "level": 3
+      },
+      "style": {
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Walk. Really. This is the week people try too hard.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Days 8 to 14",
+       "level": 3
+      },
+      "style": {
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Walk four minutes, run one. Do that four times.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "accent",
+    "bg2": "tint",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "Days 15 to 21",
+       "level": 3
+      },
+      "style": {
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>Run two, walk three. You’ll hate day 17. Everybody does.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "Days 22 to 30",
+       "level": 3
+      },
+      "style": {
+       "padTop": 26,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Run as much as you like. You’ll like it more than you expect.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 26
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading17",
+   "type": "heading",
+   "props": {
+    "text": "What you need",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text18",
+   "type": "text",
+   "props": {
+    "text": "<ul><li>Shoes you’ve already worn</li><li>An alarm you can’t reach from bed</li><li>One person who’ll ask how it went</li></ul>"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 18,
+    "lineHeight": 1.7,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "quote19",
+   "type": "quote",
+   "props": {
+    "text": "<p>I signed up to get out of the house. I got out of the house 28 times.</p>",
+    "by": "Walt, 71"
+   },
+   "style": {
+    "align": "center",
+    "size": 26,
+    "padTop": 48,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>It’s free. We meet at the bridge at 6:30, or you can do it from anywhere.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button21",
+   "type": "button",
+   "props": {
+    "text": "Count me in",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer22",
+   "type": "footer",
+   "props": {
+    "reason": "You ran with us once."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

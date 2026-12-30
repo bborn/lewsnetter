@@ -1,0 +1,570 @@
+{
+ "order": 54,
+ "title": "Your trial is ending",
+ "family": "Product",
+ "purpose": "sale",
+ "for": [
+  "software company"
+ ],
+ "sender": {
+  "name": "Scribblet",
+  "address": "350 Mission Avenue, Oakland, CA 94607"
+ },
+ "subject": "3 days left, and 41 notes worth keeping",
+ "preheader": "What you’ve made, what it costs, and what happens if you do nothing.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 8
+  },
+  "colors": {
+   "primary": "#c2371d",
+   "accent": "#cfe3ff",
+   "ink": "#1a2233",
+   "muted": "#596278",
+   "paper": "#ffffff",
+   "tint": "#f1f5fb",
+   "canvas": "#cfe3ff",
+   "line": "#d5dfee"
+  },
+  "dark": {
+   "paper": "#161d2b",
+   "tint": "#212a3b",
+   "canvas": "#0e131d",
+   "ink": "#e8e9eb",
+   "primary": "#d77d6c",
+   "accent": "#cfe3ff",
+   "muted": "#9399a7",
+   "line": "#d5dfee"
+  },
+  "darkFill": {
+   "ink": "#252d3d",
+   "primary": "#c2371d",
+   "accent": "#5d6673",
+   "muted": "#596278"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 21,
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns2",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 24,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 0,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "heading3",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 1
+      },
+      "style": {
+       "size": 120,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading4",
+      "type": "heading",
+      "props": {
+       "text": "days left in your&nbsp;trial",
+       "level": 1
+      },
+      "style": {
+       "size": 44,
+       "lineHeight": 1,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 30
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Look what you made",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 40,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 12,
+    "stack": "keep",
+    "bg1": "paper",
+    "bg2": "paper",
+    "bg3": "paper",
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "41",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 46,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 34
+      }
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>notes</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "6",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 46,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 34
+      }
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>projects</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 46,
+       "lineHeight": 1,
+       "padTop": 24,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 34
+      }
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>people</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 22
+      },
+      "mobile": {
+       "size": 15
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>Not bad for eleven days.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 18,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "Keep it for $9 a&nbsp;month",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>That’s for everybody on your team, not for each of you. Stop whenever you like.</p>"
+   },
+   "style": {
+    "size": 18,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button16",
+   "type": "button",
+   "props": {
+    "text": "Keep my notes",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading17",
+   "type": "heading",
+   "props": {
+    "text": "If you do nothing",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "Friday",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 20,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "Your notes lock",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>You can read them, but not change them.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider22",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns23",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "June",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 20,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading25",
+      "type": "heading",
+      "props": {
+       "text": "We send you a copy",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>All 41, in a file that opens anywhere.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider27",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns28",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading29",
+      "type": "heading",
+      "props": {
+       "text": "July",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 20,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading30",
+      "type": "heading",
+      "props": {
+       "text": "We delete ours",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text31",
+      "type": "text",
+      "props": {
+       "text": "<p>No surprise bill. We don’t have your card.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text32",
+   "type": "text",
+   "props": {
+    "text": "<p>Need another week? Press reply and say so. The answer is yes.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 18,
+    "padTop": 36,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer33",
+   "type": "footer",
+   "props": {
+    "reason": "You’re trying Scribblet."
+   },
+   "style": {
+    "padTop": 12
+   },
+   "mobile": {}
+  }
+ ]
+}
