@@ -42,8 +42,11 @@ module Llm
     # Whether the model being called is Anthropic's. The legal pages name the
     # provider from this.
     def anthropic?
-      usable? && provider.in?([:anthropic, :cloudflare])
+      usable? && anthropic_model?
     end
+
+    # Whether default_model is one of Anthropic's, with or without a key here.
+    def anthropic_model? = provider.in?([:anthropic, :cloudflare])
 
     # Whether requests pass through Cloudflare AI Gateway.
     def cloudflare_gateway?
@@ -85,6 +88,8 @@ module Llm
     def ai_monthly_limit_per_team = dollars("AI_MONTHLY_LIMIT_PER_TEAM", :monthly_limit_per_team)
 
     def ai_monthly_limit_all_teams = dollars("AI_MONTHLY_LIMIT_ALL_TEAMS", :monthly_limit_all_teams)
+
+    def ai_limited? = !(ai_monthly_limit_per_team || ai_monthly_limit_all_teams).nil?
 
     # Who hears that a team, or all of them, used 80% and 100%.
     def ai_limit_notes_to

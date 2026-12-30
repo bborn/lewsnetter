@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/block_email_tools"
+require "support/ai_limits"
+require "support/anthropic_wire"
+
+# The agent on a team's own key: streaming, the calls that follow a tool, an
+# approval, and keys that come and go while a chat is open.
+class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
+  include BlockEmailTools
+  include AILimits
+  include AnthropicWire
+
+  tests ChatChannel
+
+  setup do
+    @current = Llm::Configuration.singleton_class.instance_method(:current)
+    @app_key = RubyLLM.config.anthropic_api_key
+    limits per_team: "2"
+    RubyLLM.config.anthropic_api_key = "test-key"
+    @campaign = draft
+    @chat = @team.chats.create!(user: @user)
+    stub_connection current_user: @user
+    subscribe(chat_id: @chat.id)
+  end
+
+  teardown do
+    Llm::Configuration.singleton_class.define_method(:current, @current)
+    RubyLLM.config.anthropic_api_key = @app_key
+  end
+
+  def events = broadcasts(ChatChannel.broadcasting_for(ChatChannel.stream_key(@chat))).map { |payload| JSON.parse(payload) }
+
+  def said = @chat.messages.where(role: "assistant").order(:id).pluck(:content)
+
+  test "a streamed answer, a tool call and the call after it all use the team's key" do
+    key = own_key(@team)
+    answers = [calls(:segments_list), says("You have none.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Which segments do I have?"
+
+    assert_equal [[key, "api.anthropic.com", true]] * 2, on_wire.map { |r| [r.key, r.host, r.body["stream"]] }
+    assert_includes on_wire.last.body["messages"].to_s, "tool_result"
+    assert_equal "You have none.", events.select { |e| e["type"] == "chunk" }.map { |e| e["content_delta"] }.join
+    assert_equal "You have none.", said.last
+    assert_empty @team.ai_spends
+    assert_equal [nil], RubyLLM::ActiveRecord::Usage.where(chat: @chat).map(&:owner).uniq
+  end
+
+  test "a tool that asks the model itself uses the team's key too" do
+    key = own_key(@team)
+    draft = {subject_candidates: [{subject: "Hi", rationale: "r"}], preheader: "p", markdown_body: "Body", suggested_send_time: "Tuesday"}.to_json
+    answers = [calls(:llm_draft_campaign, brief: "Say hi"), says(draft), says("Here is a draft.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Draft something"
+
+    assert_equal [key] * 3, on_wire.map(&:key)
+    assert_equal "Here is a draft.", said.last
+    assert_empty @team.ai_spends
+  end
+
+  test "going on after an approval uses the team's key" do
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Delete it"
+    question = @chat.reload.pending_questions.first
+    perform :approve, tool_call_id: question.id
+
+    refute Segment.exists?(segment.id)
+    assert_equal [key] * 2, on_wire.map(&:key)
+  end
+
+  test "a chat that stays open follows the key: ours, the team's, another, ours again" do
+    perform :send_message, content: "1"
+    first = own_key(@team)
+    perform :send_message, content: "2"
+    AI::Key.find_by(team: @team).update!(api_key: second = "sk-ant-api03-second-key-12345", saved_at: Time.current)
+    perform :send_message, content: "3"
+    AI::Key.find_by(team: @team).destroy!
+    perform :send_message, content: "4"
+
+    assert_equal ["test-key", first, second, "test-key"], on_wire.map(&:key)
+    assert_equal 2, @team.ai_spends.count
+  end
+
+  test "past the limit a key of its own lets the team go on" do
+    used 2
+    perform :send_message, content: "Hello"
+    assert_empty on_wire
+    key = own_key(@team)
+    perform :send_message, content: "Hello"
+    assert_equal [key], on_wire.map(&:key)
+    assert_equal ["Fine."], said
+  end
+
+  test "a refused key is said in plain words, and nothing goes to ours" do
+    key = own_key(@team)
+    anthropic { |request| refuses(401, "authentication_error", "invalid x-api-key #{request.key}") }
+    perform :send_message, content: "Hello"
+
+    assert_equal [key], on_wire.map(&:key)
+    assert_equal "Anthropic doesn't accept your team's key. A team admin can fix this on the AI page.", said.last
+    assert_equal "refused", AI::Key.find_by(team: @team).problem
+    assert_not_includes [events, transmissions, @chat.messages.map(&:attributes)].to_s, key
+  end
+
+  test "a key that stops working halfway through a turn doesn't finish it on ours" do
+    key = own_key(@team)
+    answers = [calls(:segments_list), refuses(400, "invalid_request_error", "Your credit balance is too low")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Which segments do I have?"
+    assert_equal [key] * 2, on_wire.map(&:key)
+    assert_match "out of credit", said.last
+  end
+
+  test "a key removed while a turn runs: the turn ends on it, the next one is ours" do
+    key = own_key(@team)
+    answers = [calls(:segments_list), says("None."), says("Hello.")]
+    anthropic do
+      AI::Key.where(team: @team).delete_all
+      answers.shift
+    end
+    perform :send_message, content: "Which segments do I have?"
+    perform :send_message, content: "Hello"
+    assert_equal [key, key, "test-key"], on_wire.map(&:key)
+    assert_equal 1, @team.ai_spends.count
+  end
+
+  test "the agent, the API and the admin pages don't know about the key" do
+    files = Rails.root.glob("app/{mcp,avo,controllers/api,views/api,controllers/webhooks}/**/*").select(&:file?)
+    assert_operator files.size, :>, 50
+    assert_empty files.select { |file| file.read.match?(/ai_keys?\b|AI::Key\b|AIKey/) }
+    refute AI::Key.include?(Webhooks::Outgoing::IssuingModel)
+    refute AI::Key.new.respond_to?(:api_attributes)
+  end
+end

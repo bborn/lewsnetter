@@ -109,13 +109,17 @@ class ChatChannel < ApplicationCable::Channel
     false
   end
 
-  # Read fresh each time: what a team may use can change while a chat is open.
+  # Read fresh each time: what a team may use, and on whose key, can change
+  # while a chat is open.
   def access = AI::Access.new(Team.find_by!(id: @chat.team_id))
 
   # A turn that stops for an approval carries on as the same request, and a
   # request that is running may finish. So only a new message is checked.
+  # The chat keeps its settings from turn to turn, so they are set, or cleared,
+  # every time.
   def spend(&)
-    access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
+    @chat.with_context(@access.context)
+    @access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
   end
 
   # What the page says about what is left. Empty when there is no limit.
@@ -132,13 +136,15 @@ class ChatChannel < ApplicationCable::Channel
 
   def take_turn(content, selected:, line: nil, undone: nil)
     start_turn
+    # One for the whole turn, so it can't be checked on one key and run on another.
+    @access = access
 
-    if (why = access.refusal)
+    if (why = @access.refusal)
       refuse(why, content)
       return transmit({type: "allowance", **allowance_shown})
     end
 
-    unless access.usable?
+    unless @access.usable?
       user_msg = @chat.messages.create!(role: "user", content: content)
       broadcast_full_message(user_msg)
       not_configured = @chat.messages.create!(
@@ -183,6 +189,7 @@ class ChatChannel < ApplicationCable::Channel
   end
 
   def carry_on(question, approved)
+    @access = access
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
     run_turn(new_message: false) { |on_chunk| @chat.complete(&on_chunk) }
@@ -199,7 +206,7 @@ class ChatChannel < ApplicationCable::Channel
     Rails.logger.error("[chat] turn failed: #{error.class}: #{error.message}\n#{Array(error.backtrace).first(8).join("\n")}")
     err = @chat.messages.create!(
       role: "assistant",
-      content: "Sorry, that turn errored."
+      content: @access&.explain(error) || "Sorry, that turn errored."
     )
     broadcast_full_message(err)
   end

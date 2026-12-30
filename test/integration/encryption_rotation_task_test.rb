@@ -20,6 +20,7 @@ class EncryptionRotationTaskTest < ActiveSupport::TestCase
     @suppression = Suppression.create!(team: @team, email: "bounced@example.com", reason: "hard_bounce")
     @ses = @team.create_ses_configuration!(region: "us-east-1", status: "verified",
       encrypted_access_key_id: "AKIAEXAMPLE", encrypted_secret_access_key: "secret/value")
+    @ai_key = AI::Key.create!(team: @team, api_key: "sk-ant-api03-example-key", saved_at: Time.current)
     @plain = create(:subscriber, team: @team)
     Subscriber.where(id: @plain.id).update_all(["email = ?", "legacy-plain@example.com"])
   end
@@ -40,6 +41,9 @@ class EncryptionRotationTaskTest < ActiveSupport::TestCase
       assert_equal @subscriber, Subscriber.find_by(email: "reader@example.com")
       assert_equal [@subscriber], Subscriber.where(team: @team).with_email("Reader@Example.com").to_a
       assert_equal @suppression, Suppression.find_by(email: "bounced@example.com")
+
+      assert_match "AI::Key#api_key: 1 rotated", output
+      assert_equal "sk-ant-api03-example-key", AI::Key.find(@ai_key.id).api_key
 
       ses = Team::SesConfiguration.find(@ses.id)
       assert_equal "AKIAEXAMPLE", ses.encrypted_access_key_id

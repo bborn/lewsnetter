@@ -7,7 +7,7 @@
 # email, last-updated date, and any future per-environment values without
 # regenerating files.
 class LegalController < Public::ApplicationController
-  LAST_UPDATED = "December 28, 2026".freeze
+  LAST_UPDATED = "December 30, 2026".freeze
   AUP_LAST_UPDATED = "May 16, 2026".freeze
 
   def privacy
@@ -49,6 +49,7 @@ class LegalController < Public::ApplicationController
     llm = Llm::Configuration.current
     @ai_features = llm.anthropic?
     @ai_gateway = @ai_features && llm.cloudflare_gateway?
+    @own_ai_key = @ai_features && (llm.ai_limited? || AI::Key.exists?)
     @error_tracking_location = sentry_location
     @account_mail_location = ses_location
     @uploads_on_r2 = Rails.application.config.active_storage.service == :amazon

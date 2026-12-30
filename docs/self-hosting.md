@@ -307,6 +307,8 @@ Set an AI key and everything AI works, with no limit. If other teams use your co
 
 They can also go in the credentials file, under `llm`, as `monthly_limit_per_team`, `monthly_limit_all_teams` and `limit_notes_to`. To give one team its own amount, set "Ai monthly limit" on its page in the instance admin.
 
+Where a limit applies, a team's admins also get an "AI" page in the account menu to save the team's own Anthropic key. That team's AI then runs on its own key, straight to Anthropic, past your gateway if you use one. It has no limit and isn't counted. If the key fails, the team is told so, and your key is never used instead. Without a limit there is no such page, and your key works for everyone as before. The keys are encrypted with your Active Record encryption keys, and nobody can read them back in the app.
+
 Months are UTC. The amounts are what the calls cost at your provider's list price. A call whose price isn't known counts at the price of your default model, or 2 cents if that isn't known either. A request that is running when the amount runs out finishes, so a team can end a little over.
 
 ## Answer only on your own hosts (optional)

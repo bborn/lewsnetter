@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+module AI
+  # A team's own Anthropic key. Its AI then runs on that key and nothing else
+  # (AI::Access): no limit, not counted, and never the app's key when it fails.
+  #
+  # Nobody sees the key again once it is saved. It isn't an ApplicationRecord,
+  # because those can be sent to webhooks and through the API.
+  class Key < ActiveRecord::Base
+    self.table_name = "ai_keys"
+
+    # Also in ActiveRecordEncryptionKeys::ENCRYPTED_ATTRIBUTES.
+    encrypts :api_key
+
+    belongs_to :team
+
+    FORMAT = /\Ask-ant-[\w-]{10,300}\z/
+    CHECK_TIMEOUT = 15
+    # At debug level RubyLLM logs whole answers.
+    NO_LOG = Logger.new(nil)
+
+    # What stops a key from working until somebody does something about it.
+    PROBLEMS = {
+      "refused" => "Anthropic doesn't accept your team's key.",
+      "no_credit" => "Your team's Anthropic account is out of credit.",
+      "spending_limit" => "Your team's Anthropic account reached the spending limit set there.",
+      "not_allowed" => "Your team's Anthropic key can't use the AI model this app uses."
+    }.freeze
+
+    class << self
+      # Checks a key with Anthropic and saves it in place of the team's old one.
+      # Returns nil, or why it wasn't saved, in words for the person.
+      def save_for(team, value)
+        value = value.to_s.strip
+        return "Paste your Anthropic API key." if value.empty?
+        return "That is an admin key. Make a normal API key and paste that one." if value.start_with?("sk-ant-admin")
+        return "That doesn't look like an Anthropic API key. They start with sk-ant-." unless value.match?(FORMAT)
+
+        why = new(team: team, api_key: value).refusal
+        return why if why
+
+        store(team, value)
+        nil
+      end
+
+      # Which of PROBLEMS an error is, or nil.
+      def problem(error)
+        case error
+        when RubyLLM::UnauthorizedError then "refused"
+        when RubyLLM::PaymentRequiredError then "no_credit"
+        when RubyLLM::ForbiddenError then "not_allowed"
+        when RubyLLM::BadRequestError then "spending_limit" if error.provider_message.to_s.match?(/usage limits/i)
+        when RubyLLM::Error then "not_allowed" if error.response.respond_to?(:status) && error.response.status == 404
+        end
+      end
+
+      private
+
+      def store(team, value)
+        key = find_or_initialize_by(team_id: team.id)
+        key.update!(api_key: value, saved_at: Time.current, problem: nil, problem_at: nil)
+      rescue ActiveRecord::RecordNotUnique
+        # Two admins saved the first one at the same time.
+        retry
+      end
+    end
+
+    # The settings for calls on this key: this key, straight to Anthropic, and
+    # nothing of the app's own to fall back on. They belong to one call or one
+    # chat, so two teams at the same time can't get each other's.
+    def context(&more)
+      RubyLLM.context do |c|
+        RubyLLM::Provider.providers.each_value { |provider| provider.configuration_options.each { |option| c.public_send(:"#{option}=", nil) } }
+        c.anthropic_api_key = api_key
+        # Anthropic's own words stay out of our log and error reports.
+        c.redact_error_messages = true
+        c.logger = NO_LOG
+        more&.call(c)
+      end
+    end
+
+    # Asks Anthropic for one of its models, which is free. Nil when it takes the
+    # key.
+    def refusal
+      settings = context do |c|
+        c.request_timeout = CHECK_TIMEOUT
+        c.max_retries = 0
+      end
+      RubyLLM::Providers::Anthropic.new(settings.config).connection.get("v1/models") { |request| request.params = {limit: 1} }
+      nil
+    rescue RubyLLM::UnauthorizedError
+      "Anthropic didn't accept this key. Check that you copied all of it and that it is still active."
+    rescue RubyLLM::ForbiddenError, RubyLLM::PaymentRequiredError => error
+      PROBLEMS.fetch(self.class.problem(error))
+    rescue RubyLLM::Error
+      "Anthropic didn't answer, so the key couldn't be checked. Nothing was saved. Try again in a minute."
+    end
+
+    # What a failed call means, in words for whoever asked. Nil when it has
+    # nothing to do with the key.
+    def explain(error)
+      return "Your team's saved key can't be read. A team admin can save it again on the AI page." if error.is_a?(ActiveRecord::Encryption::Errors::Base)
+
+      lasting = self.class.problem(error)
+      return "#{PROBLEMS.fetch(lasting)} A team admin can fix this on the AI page." if lasting
+
+      case error
+      when RubyLLM::ContextLengthExceededError then nil
+      when RubyLLM::RateLimitError then "Your team's Anthropic account takes no more requests right now. Try again in a minute."
+      when RubyLLM::OverloadedError, RubyLLM::ServerError, RubyLLM::ServiceUnavailableError, RubyLLM::ConnectionError
+        "Anthropic isn't answering right now. Try again in a minute."
+      when RubyLLM::Error then "Anthropic couldn't handle that request on your team's key. Try again."
+      end
+    end
+
+    # Remembered for the AI page, unless the key was replaced meanwhile.
+    def failed(error)
+      problem = self.class.problem(error)
+      this_key.update_all(problem: problem, problem_at: Time.current) if problem
+    end
+
+    def worked
+      this_key.update_all(problem: nil, problem_at: nil) if problem
+    end
+
+    # to_json would otherwise write the key out.
+    def serializable_hash(options = nil) = super.except("api_key")
+
+    private
+
+    def this_key = self.class.where(id: id, saved_at: saved_at)
+  end
+end

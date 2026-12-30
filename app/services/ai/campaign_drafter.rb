@@ -60,7 +60,7 @@ module AI
       return stub_draft if stub_mode?
       return stub_draft if @brief.blank?
       if (why = access.refusal)
-        return Draft.new(subject_candidates: [], preheader: "", markdown_body: "", mjml_body: "", errors: [why], stub: false)
+        return no_draft(why)
       end
 
       parsed = ask_llm(system: system_prompt, user: user_prompt, schema: DraftSchema)
@@ -88,6 +88,8 @@ module AI
         errors: [],
         stub: false
       )
+    rescue Access::Failed => e
+      no_draft(e.message)
     rescue => e
       Rails.logger.warn("[AI::CampaignDrafter] #{e.class}: #{e.message}")
       stub_draft(errors: ["AI draft failed: #{e.message}"])
@@ -96,6 +98,10 @@ module AI
     private
 
     attr_reader :team
+
+    def no_draft(why)
+      Draft.new(subject_candidates: [], preheader: "", markdown_body: "", mjml_body: "", errors: [why], stub: false)
+    end
 
     def system_prompt
       <<~PROMPT

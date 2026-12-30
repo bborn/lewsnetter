@@ -12,6 +12,8 @@ module SentryMasking
   # percent-encoded inside another address.
   STORAGE_PARAMETER = /(X-Amz-(?:Signature|Credential)(?:=|%3D))(?:(?!%26)[^&\s"'#<>])+/i
   STORAGE_NAME = /\AX-Amz-(Signature|Credential)\z/i
+  # Anthropic's keys, wherever one turns up.
+  AI_KEY = /sk-ant-[\w-]+/
   SQL_VALUE = /'(?:[^']|'')*'/
   RECORD = %r{\Agid://[\w-]+/[\w:]+/\d+\z}
   MAX_DEPTH = 12
@@ -96,7 +98,7 @@ module SentryMasking
     end
 
     def text(value)
-      value.scrub.gsub(SignedAddresses::SIGNED, MASK).gsub(STORAGE_PARAMETER) { "#{$1}#{MASK}" }
+      value.scrub.gsub(AI_KEY, MASK).gsub(SignedAddresses::SIGNED, MASK).gsub(STORAGE_PARAMETER) { "#{$1}#{MASK}" }
     end
 
     def secret?(key) = key.to_s.match?(STORAGE_NAME)

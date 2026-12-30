@@ -28,7 +28,9 @@ module Mcp
             return {configured: true, error: why}
           end
 
-          markdown = AI::PostSendAnalyst.new(campaign: campaign).call
+          analyst = AI::PostSendAnalyst.new(campaign: campaign)
+          markdown = analyst.call
+          return {configured: true, error: analyst.problem} if analyst.problem
           {configured: true, markdown: markdown, campaign_id: campaign.id}
         end
       end

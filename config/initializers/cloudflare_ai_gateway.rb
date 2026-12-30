@@ -47,6 +47,10 @@ Rails.application.config.after_initialize do
     provider_headers = instance_method(:headers)
 
     define_method(:headers) do
+      # A team's own key goes straight to Anthropic (AI::Key#context), and our
+      # token must not go along.
+      next provider_headers.bind_call(self) unless api_base == config.base_url
+
       token = Llm::Configuration.current.cf_aig_token
       headers = if token.present?
         {"cf-aig-authorization" => "Bearer #{token}", "anthropic-version" => "2023-06-01"}

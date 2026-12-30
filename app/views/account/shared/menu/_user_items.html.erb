@@ -16,6 +16,7 @@
   <%= render 'account/shared/menu/item', url: main_app.edit_account_team_path(current_team), label: t('menus.main.labels.team_settings') %>
 <% end %>
 <%= render 'account/memberships/menu_item' %>
+<%= render 'account/ai_keys/menu_item' if current_team %>
 <% if billing_enabled? %>
   <%= render 'account/billing/subscriptions/menu_item' %>
 <% end %>
