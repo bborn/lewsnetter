@@ -78,6 +78,21 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
     end
   end
 
+  test "a picture that couldn't be uploaded isn't found by the next start" do
+    storage = ActiveStorage::Blob.services.fetch(:email_media)
+    storage.define_singleton_method(:upload) { |*, **| raise IOError, "storage is away" }
+    assert_no_difference(-> { EmailImage.count }) { assert_raises(IOError) { start } }
+    storage.singleton_class.remove_method(:upload)
+
+    start
+    assert @started
+    pictures = @team.email_images.to_a
+    assert pictures.any?
+    assert(pictures.all? { |picture| picture.file.blob.service.exist?(picture.file.key) })
+  ensure
+    storage.singleton_class.remove_method(:upload) if storage.singleton_methods(false).include?(:upload)
+  end
+
   test "a team starts so many an hour, however it does" do
     Rails.cache.increment("email-templates/started/#{@team.id}", LIBRARY::STARTS_AN_HOUR - 1, expires_in: 1.hour)
     start

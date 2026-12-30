@@ -93,12 +93,16 @@ module EmailBlocks
       return kept.public_url if kept
 
       bytes, type, ending = svg ? [png(svg), "image/png", "png"] : [photo, "image/jpeg", "jpg"]
-      image = team.email_images.new(content_type: type, byte_size: bytes.bytesize, original_filename: "#{name}.#{ending}", made_from: made_from)
-      image.file.attach(io: StringIO.new(bytes), filename: "#{name}.#{ending}", content_type: type)
-      image.save!
-      image.public_url
-    rescue ActiveRecord::RecordNotUnique
-      team.email_images.find_by!(made_from: made_from).public_url
+      filename = "#{name}.#{ending}"
+      # Uploaded before the row exists: a row whose file never arrived would be
+      # found again by every later start.
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(bytes), filename: filename, content_type: type, service_name: :email_media)
+      begin
+        team.email_images.create!(content_type: type, byte_size: bytes.bytesize, original_filename: filename, made_from: made_from, file: blob).public_url
+      rescue ActiveRecord::RecordNotUnique
+        blob.purge
+        team.email_images.find_by!(made_from: made_from).public_url
+      end
     end
 
     # In a process of its own, because Active Storage forbids libvips to read
