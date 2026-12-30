@@ -129,6 +129,17 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     assert_equal 1, @team.ai_spends.count
   end
 
+  test "a key removed between the check and the call: the whole turn is still the team's" do
+    key = own_key(@team)
+    original = AI::Key.instance_method(:context)
+    AI::Key.define_method(:context) { |&more| original.bind_call(self, &more).tap { AI::Key.where(id: id).delete_all } }
+    perform :send_message, content: "Hello"
+    assert_equal [key], on_wire.map(&:key)
+    assert_equal [nil], RubyLLM::ActiveRecord::Usage.where(chat: @chat).map(&:owner)
+  ensure
+    AI::Key.define_method(:context, original)
+  end
+
   test "the agent, the API and the admin pages don't know about the key" do
     files = Rails.root.glob("app/{mcp,avo,controllers/api,views/api,controllers/webhooks}/**/*").select(&:file?)
     assert_operator files.size, :>, 50
