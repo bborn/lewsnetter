@@ -22,7 +22,7 @@ module Lewsnetter
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     # AllowedHosts, Brand, ServiceSettings, WatchJobs and the encryption keys are required
     # before autoloading is ready.
-    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb])
+    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb safe_table_rebuilds.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #

@@ -72,6 +72,7 @@ The full suite passes on `master`, so treat any failure as new.
 - **Branching:** The maintainer's flow is master-direct. Feature branches OK for big work, but merge with `--ff-only` to keep history linear. Push to master triggers GH Actions deploy via Kamal.
 - **No `git push --force-with-lease` to master** without explicit user instruction.
 - **Don't skip pre-commit hooks** (`--no-verify`). If a hook fails, fix the underlying issue.
+- **Migrations that change a column:** SQLite rebuilds the table for most of them, and `lib/safe_table_rebuilds.rb` keeps that from clearing or deleting rows in the tables that point to it. Leave the transaction to Rails, and never write `DROP TABLE` as SQL.
 - **Design system:** Read [`DESIGN.md`](DESIGN.md) before any visual change. Don't deviate without approval.
 - **Models registry:** `bin/rails ruby_llm:load_models` seeds the LLM model registry (`ruby_llm_models`, ~1,700 rows on ruby_llm 2.x). The prod entrypoint (`bin/docker-entrypoint`) auto-seeds on first boot when the table is empty. In dev, run it manually after a fresh `db:prepare`.
 
