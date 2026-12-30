@@ -43,7 +43,7 @@ class SampleTemplateTest < ActionDispatch::IntegrationTest
 
   test "a new team's sample goes out as the campaign's own text and an unsubscribe link, once each" do
     original = ENV.delete("LEWSNETTER_SKIP_SEEDING")
-    team = create(:team)
+    team = create(:team, email_builder_enabled: false)
     ENV["LEWSNETTER_SKIP_SEEDING"] = original
     sample = team.email_templates.sole
     assert_empty EmailTemplateCheck.new(sample).warnings

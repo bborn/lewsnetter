@@ -50,11 +50,11 @@ module Account
     # Static palette of "do something" and "go somewhere" rows — the main
     # navigation surface for power users. Filtered by case-insensitive
     # substring on title or subtitle. When the query is blank we keep the
-    # top 8 most-used (Create + primary nav) so the palette opens with
+    # top 9 most-used (Create + primary nav) so the palette opens with
     # something useful instead of "type to search."
     def actions
       filtered = all_actions.select { |a| action_matches?(a) }
-      query.blank? ? filtered.first(8) : filtered
+      query.blank? ? filtered.first(9) : filtered
     end
 
     def action_matches?(action)
@@ -96,7 +96,8 @@ module Account
       markdown = h.new_account_team_campaign_path(team)
       return [action_row("Create new campaign", "Create", markdown)] unless team.email_builder_enabled?
 
-      [action_row("New email", "Create", h.new_editor_account_team_campaigns_path(team)),
+      # Found by "campaign" too, the word for it everywhere else.
+      [action_row("New email", "Create a campaign", h.new_editor_account_team_campaigns_path(team)),
         action_row("Write a campaign in Markdown", "Create", markdown)]
     end
 

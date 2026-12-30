@@ -179,7 +179,7 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     actions = body["groups"].find { |g| g["label"] == "Actions" }
     assert actions, "expected Actions group in groups"
     titles = actions["items"].map { |i| i["title"] }
-    assert_includes titles, "Create new campaign"
+    assert_includes titles, "New email"
     assert_includes titles, "Subscribers"
     actions["items"].each do |i|
       assert_equal "action", i["type"]
@@ -187,8 +187,14 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a team with the email editor starts an email there, and Markdown is the second choice" do
-    @team.update!(email_builder_enabled: true)
+  test "a team whose email editor is turned off only has Markdown" do
+    @team.update!(email_builder_enabled: false)
+    get account_team_search_url(@team, q: "campaign", format: :json)
+    items = JSON.parse(response.body)["groups"].find { |g| g["label"] == "Actions" }["items"]
+    assert_equal ["Create new campaign", "Campaigns"], items.pluck("title")
+  end
+
+  test "a team starts an email in the editor, and Markdown is the second choice" do
     get account_team_search_url(@team, format: :json)
     first, second = JSON.parse(response.body)["groups"].find { |g| g["label"] == "Actions" }["items"]
     assert_equal ["New email", nil, new_editor_account_team_campaigns_path(@team)], first.values_at("title", "method", "url")
@@ -200,8 +206,7 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     actions = JSON.parse(response.body)["groups"].find { |g| g["label"] == "Actions" }
     titles = actions["items"].map { |i| i["title"] }
-    assert_includes titles, "Create new campaign"
-    assert_includes titles, "Campaigns"
+    assert_equal ["New email", "Write a campaign in Markdown", "Campaigns"], titles
     refute_includes titles, "Team settings"
   end
 

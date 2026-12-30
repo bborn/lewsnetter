@@ -84,6 +84,7 @@ module Mcp
     # MCP hosts decide what to confirm from these hints, so a read must say
     # it only reads, and a delete or a send must say it can't be undone.
     test "tools for block emails are listed and work only for teams with the editor" do
+      @team.update!(email_builder_enabled: false)
       names = -> {
         post_mcp(jsonrpc: "2.0", id: 2, method: "tools/list")
         JSON.parse(response.body).dig("result", "tools").map { |t| t["name"] }
