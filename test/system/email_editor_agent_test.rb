@@ -1,10 +1,12 @@
 require "application_system_test_case"
 require "support/scripted_agent"
+require "support/ai_limits"
 
 # The agent and a person in the same email, in a real browser. The model's
 # replies are scripted. Everything else is the real thing, sockets included.
 class EmailEditorAgentTest < ApplicationSystemTestCase
   include ScriptedAgent
+  include AILimits
 
   setup do
     @user = FactoryBot.create(:onboarded_user)
@@ -349,5 +351,43 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_selector ".chat .says", text: "Done."
     wait_until { shown(@heading) == "Blue again" }
     assert_equal 0, js("document.documentElement.scrollWidth - innerWidth")
+  end
+
+  test "the panel says when the AI runs low, and at the limit the box is off and the editor isn't" do
+    limits per_team: "2"
+    used 1.7
+    AI::Allowance.new(@team).settle
+    open_editor
+    assert_selector ".compose [role=status]", text: /About \d+ AI requests? left this month\. More on \w+ 1\./
+    assert_no_link "Get more"
+
+    used 0.5
+    find("#agent-message").set("Make it calmer\n")
+    assert_selector ".compose [role=status]", text: "You can keep editing by hand."
+    assert_no_selector ".compose .problem"
+    assert_equal "Make it calmer", find("#agent-message:disabled").value
+    js("(E.select(arguments[0]), 1)", @heading)
+    assert_no_selector ".ask-line"
+    js("(E.edit([{op: 'update', id: arguments[0], props: {text: 'By hand'}}], {label: 'x'}), 1)", @heading)
+    wait_until { @campaign.reload.body_blocks.to_json.include?("By hand") }
+
+    AI::Allowance.new(@team).add(5, reference: "stripe:pi_1")
+    open_editor
+    assert_selector "#agent-message"
+    assert_no_selector ".compose [role=status]"
+  end
+
+  test "the main chat's box is off at the limit" do
+    limits per_team: "2"
+    used 1.99
+    chat = @team.chats.create!(user: @user, model: @model)
+    visit account_chat_path(chat)
+    box = find("textarea[placeholder^='Ask the agent']")
+    used 1
+    sleep 0.5
+    box.set("Hello")
+    box.find(:xpath, "ancestor::form").click_button("Send")
+    assert_selector "[data-ai-out]", text: "Your team has used this month's AI."
+    assert_selector "textarea[placeholder^='Ask the agent']:disabled"
   end
 end

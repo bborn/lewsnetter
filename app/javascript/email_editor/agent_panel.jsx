@@ -17,7 +17,7 @@ const hour = () => new Date().getHours()
 const greeting = () => hour() < 5 || hour() > 17 ? "Good evening" : hour() < 12 ? "Good morning" : "Good afternoon"
 
 export function Chat() {
-  const editor = useEditor(), {agent, state, page} = editor, {items, status, asked, problem, draft} = state.agent, end = useRef(null), near = useRef(true), box = useRef(null)
+  const editor = useEditor(), {agent, state, page} = editor, {items, status, asked, problem, draft, allowance} = state.agent, end = useRef(null), near = useRef(true), box = useRef(null)
   const working = status === "working", last = items.at(-1), empty = items.length === 0 && !asked, {ready} = page.agent
   useEffect(() => { if (near.current) end.current?.scrollTo({top: end.current.scrollHeight}) }, [items, asked, working])
   const dashes = dashed(editor.doc)
@@ -29,19 +29,20 @@ export function Chat() {
     {!ready ? <p className="note off">The agent writes and changes emails when you ask it to. Whoever runs this app can turn it on by adding an AI provider’s key.</p> : <>
       <div className="talk" ref={end} role="log" aria-label="Conversation" aria-busy={working} onScroll={(e) => { const t = e.currentTarget; near.current = t.scrollHeight - t.scrollTop - t.clientHeight < 60 }}>
         {empty && <div className="start"><p className="hello">{greeting()}{page.you ? `, ${page.you}` : ""}.<br /><span>What should this email do?</span></p>
-          <div className="ideas">{ideas(editor.doc, state.issues).map((idea) => <button key={idea.text} type="button" onClick={() => start(idea)}>{idea.text}</button>)}</div></div>}
+          {!agent.out && <div className="ideas">{ideas(editor.doc, state.issues).map((idea) => <button key={idea.text} type="button" onClick={() => start(idea)}>{idea.text}</button>)}</div>}</div>}
         {items.map((item) => <Item key={item.who + item.id} item={item} working={working} dashes={dashes} />)}
         {asked && <p className="you">{asked}</p>}
         {working && !(last?.who === "agent" && last.text && !asked) && !last?.busy && <p className="busy">Working</p>}
       </div>
       <form className="compose" onSubmit={send}>
         {page.status === "scheduled" && <p className="note">This email is scheduled, so the agent can’t change it. Take it off the schedule first.</p>}
-        {problem && <p className="problem" role="alert">{problem}</p>}
+        {allowance && <p className="note left-over" role="status">{allowance.message}{agent.out && " You can keep editing by hand."}{allowance.more && <> <a className="more" href={allowance.more}>Get more</a></>}{allowance.own_key && <> <a className="more" href={allowance.own_key}>Use your own key</a></>}</p>}
+        {problem && problem !== allowance?.message && <p className="problem" role="alert">{problem}</p>}
         <div className="write"><About />
-          <textarea ref={box} id="agent-message" aria-label="Message to the agent" rows="2" maxLength="8000" placeholder={editor.about.length || state.line ? "What should change here?" : "Ask for a change, or say what the email is for"} value={draft} onChange={(e) => agent.write(e.target.value)}
+          <textarea ref={box} id="agent-message" aria-label="Message to the agent" rows="2" maxLength="8000" disabled={agent.out} placeholder={editor.about.length || state.line ? "What should change here?" : "Ask for a change, or say what the email is for"} value={draft} onChange={(e) => agent.write(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
           <div className="row"><span className="hint">{!state.small && editor.about.length === 1 ? "Shift-click a block to add it" : ""}</span>
-            {working ? <button key="stop" type="button" className="btn tiny" onClick={() => agent.stop()}>Stop</button> : <button key="send" className="send" aria-label="Send" title="Send (Enter)" disabled={!draft.trim()}><Send /></button>}</div></div>
+            {working ? <button key="stop" type="button" className="btn tiny" onClick={() => agent.stop()}>Stop</button> : <button key="send" className="send" aria-label="Send" title="Send (Enter)" disabled={!draft.trim() || agent.out}><Send /></button>}</div></div>
       </form></>}
   </aside>
 }

@@ -20,8 +20,12 @@ module Mcp
         def call(arguments:, context:)
           campaign = context.team.campaigns.find_by!(id: arguments["campaign_id"])
 
-          unless ::Llm::Configuration.current.usable?
+          access = AI::Access.new(context.team)
+          unless access.usable?
             return {configured: false, error: "LLM not configured. Set credentials.llm.api_key or ANTHROPIC_API_KEY."}
+          end
+          if (why = access.refusal)
+            return {configured: true, error: why}
           end
 
           markdown = AI::PostSendAnalyst.new(campaign: campaign).call

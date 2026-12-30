@@ -11,17 +11,17 @@
   </button>
 
   <div data-agent-chat-target="panel" hidden
-       class="absolute bottom-12 right-0 w-96 max-h-[70vh] bg-white border border-zinc-200 rounded-lg shadow-sm flex flex-col">
-    <div class="px-4 py-3 border-b border-zinc-100 flex items-center justify-between">
+       class="absolute bottom-12 right-0 w-96 max-h-[70vh] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-sm flex flex-col">
+    <div class="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
       <div>
         <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-mono">
           Agent · <%= chat ? "Chat ##{chat.id}" : "New" %>
         </div>
-        <div class="text-sm text-zinc-900 mt-0.5">
+        <div class="text-sm text-zinc-900 dark:text-zinc-100 mt-0.5">
           <%= chat&.derived_title || "Ask the agent" %>
         </div>
       </div>
-      <%= link_to "Open", [:account, chat], class: "text-xs text-zinc-500 hover:text-orange-600" if chat %>
+      <%= link_to "Open", [:account, chat], class: "text-xs text-zinc-500 dark:text-zinc-400 hover:text-orange-600" if chat %>
     </div>
 
     <div data-agent-chat-target="messages"
@@ -34,13 +34,14 @@
       <% end %>
     </div>
 
+    <div data-agent-chat-target="allowance" class="px-3"><%= render "account/chats/allowance", notice: AI::Access.new(current_team).notice %></div>
     <form data-action="submit->agent-chat#submit"
-          class="border-t border-zinc-100 p-3 flex gap-2">
+          class="border-t border-zinc-100 dark:border-zinc-800 p-3 flex gap-2">
       <textarea data-agent-chat-target="input" rows="2"
                 data-action="keydown->agent-chat#keydown"
                 placeholder="What should I do? (⌘+Enter to send)"
-                class="flex-1 border border-zinc-200 rounded px-2 py-1 text-sm font-sans focus:border-orange-600 focus:ring-0"></textarea>
-      <button type="submit" class="button button-smaller">Send</button>
+                class="flex-1 border border-zinc-200 rounded px-2 py-1 text-sm font-sans disabled:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:disabled:bg-zinc-900 focus:border-orange-600 focus:ring-0"></textarea>
+      <button type="submit" data-agent-chat-target="send" class="button button-smaller disabled:opacity-40 disabled:cursor-not-allowed">Send</button>
     </form>
   </div>
 </aside>

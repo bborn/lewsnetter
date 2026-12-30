@@ -4,7 +4,9 @@
 // connected through MCP.
 //
 // `editor.state.agent` holds `status` (idle, working, offline), `draft` (what is
-// being written) and `items`, each with an `id` and `who`: you, agent, step,
+// being written), `allowance` (what is left of the AI, when there is something to
+// say: `state` low or out, `message`, and `more` and `own_key`, two
+// addresses that may be missing) and `items`, each with an `id` and `who`: you, agent, step,
 // ask (it needs a yes) or turn (a turn that ended).
 import {inOrder} from "../chat_events.js"
 
@@ -38,8 +40,9 @@ export function reduce(agent, event) {
     }
     case "approval_request": return put({id: event.tool_call_id, who: "ask", text: event.summary})
     case "approval_decided": return {...agent, items: items.filter((i) => !(i.who === "ask" && i.id === event.tool_call_id))}
+    case "allowance": return {...agent, allowance: event.allowance ?? null}
     case "turn_end": {
-      const settled = {...agent, status: "idle", asked: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
+      const settled = {...agent, allowance: event.allowance ?? null, status: "idle", asked: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
       return {...settled, items: [...settled.items, {id: event.turn, who: "turn", stopped: event.stopped, limit: event.limit}]}
     }
     default: return agent
@@ -50,13 +53,15 @@ export class Agent {
   constructor(editor, cable) {
     this.editor = editor; this.cable = cable; this.id = null; this.talk = null; this.connected = null; this.undone = []
     this.take = inOrder((event) => this.receive(event))
-    editor.state.agent = {status: "idle", items: [], draft: "", asked: null, problem: null}
+    editor.state.agent = {status: "idle", items: [], draft: "", asked: null, problem: null, allowance: editor.page.agent.allowance ?? null}
     if (!cable) return
     cable.subscriptions.create({channel: "EmailChannel", campaign_id: editor.page.id}, {received: (event) => editor.newer(event), connected: () => this.missed()})
     if (editor.page.agent.ready) this.load()
   }
 
   get state() { return this.editor.state.agent }
+  // The AI is used up, for now.
+  get out() { return this.state.allowance?.state === "out" }
   set(patch) { this.editor.update({agent: {...this.state, ...patch}}) }
   // What the person undid of the agent's work. It hears of it with the next
   // request, or it would talk about changes that are gone.
@@ -75,10 +80,10 @@ export class Agent {
   // connection was gone, and when a turn has been silent for a while.
   async load() {
     try {
-      const {id, items, running} = await this.request("GET")
+      const {id, items, running, allowance = null} = await this.request("GET")
       const turns = this.id === id ? this.state.items.filter((i) => i.who === "turn").slice(-1) : []
       if (id) this.listen(id)
-      this.set({items: running ? items : [...items, ...turns], status: running ? "working" : "idle", asked: null}); this.watch()
+      this.set({items: running ? items : [...items, ...turns], status: running ? "working" : "idle", asked: null, allowance}); this.watch()
     } catch { if (this.state.status === "working") this.watch() }
   }
   watch() { clearTimeout(this.silence); if (this.state.status === "working") this.silence = setTimeout(() => this.load(), SILENCE) }
@@ -109,7 +114,7 @@ export class Agent {
 
   async send(text = this.state.draft) {
     const words = text.trim(), {editor} = this
-    if (!words || this.state.status === "working") return
+    if (!words || this.out || this.state.status === "working") return
     this.set({status: "working", draft: text === this.state.draft ? "" : this.state.draft, asked: words, problem: null})
     // The agent works on the email as it is saved.
     if (!await editor.autosave.flush()) return this.fail(words, "Your latest changes aren’t saved, so the agent can’t see them yet. Fix that first, then send this again.")
