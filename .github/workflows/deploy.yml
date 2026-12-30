@@ -169,6 +169,8 @@ jobs:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           DEVELOPER_EMAILS: ${{ secrets.DEVELOPER_EMAILS }}
           BILLING_EXEMPT_EMAILS: ${{ secrets.BILLING_EXEMPT_EMAILS }}
+          TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           KAMAL_EXTRA_PROXY_HOSTS: ${{ secrets.KAMAL_EXTRA_PROXY_HOSTS }}
         run: |
           mkdir -p .kamal
@@ -184,6 +186,8 @@ jobs:
             printf 'SENTRY_DSN=%s\n'                       "$SENTRY_DSN"
             printf 'DEVELOPER_EMAILS=%s\n'                 "$DEVELOPER_EMAILS"
             printf 'BILLING_EXEMPT_EMAILS=%s\n'            "$BILLING_EXEMPT_EMAILS"
+            printf 'TURNSTILE_SITE_KEY=%s\n'               "$TURNSTILE_SITE_KEY"
+            printf 'TURNSTILE_SECRET_KEY=%s\n'             "$TURNSTILE_SECRET_KEY"
             # Dotenv multi-line: KEY="line1\nline2\n..." with real newlines
             # inside the double quotes.
             printf 'ORIGIN_CERT="%s"\n' "$ORIGIN_CERT"
