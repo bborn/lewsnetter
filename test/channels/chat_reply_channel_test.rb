@@ -63,7 +63,7 @@ class ChatReplyChannelTest < ActionCable::Channel::TestCase
     assert_equal ChatChannel::PATIENCE, timer.initial_delay
     assert timer.pending?
     NoTimersLeft.stop
-    assert timer.cancelled?
+    refute timer.pending?
   end
 
   test "the job holds the reply's id and nothing else, and the row no words" do

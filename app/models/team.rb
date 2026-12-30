@@ -146,6 +146,7 @@ class Team < ApplicationRecord
 
     @customer_host ||= LinkHost.customer_host(self, domain)
   end
+
   # Who a test is from while its campaign has nobody chosen: the confirmed
   # address that the last campaign went out from.
   def usual_sender
