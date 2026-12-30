@@ -182,6 +182,7 @@ export class Editor {
   }
 
   openChat({focus = false} = {}) {
+    if (!this.page.agent.ready) return
     if (this.state.small) this.update({sheet: "chat"}); else { this.update({chat: true}); remember("chat", "open") }
     if (focus) setTimeout(() => document.getElementById("agent-message")?.focus())
   }
