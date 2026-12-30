@@ -38,17 +38,26 @@ billing: &billing
   clear_stripe_messages:
     class: ClearStripeMessagesJob
     schedule: every day at 3:52am
+  ai_purchase_check:
+    class: AIPurchaseCheckJob
+    schedule: every hour at minute 37
 
 imports: &imports
   interrupted_imports:
     class: InterruptedImportsJob
     schedule: every 10 minutes
 
+# The agent's replies whose worker died.
+replies: &replies
+  unfinished_replies:
+    class: UnfinishedRepliesJob
+    schedule: every minute
+
 development:
-  <<: [*sequences, *campaigns, *billing, *signups, *imports]
+  <<: [*sequences, *campaigns, *billing, *signups, *imports, *replies]
 
 production:
-  <<: [*sequences, *campaigns, *billing, *signups, *imports]
+  <<: [*sequences, *campaigns, *billing, *signups, *imports, *replies]
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

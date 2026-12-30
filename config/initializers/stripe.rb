@@ -18,6 +18,7 @@ if defined?(Stripe)
 
     Webhooks::Incoming::StripeWebhook.prepend(Billing::ChecksUnknownSubscriptions)
     Webhooks::Incoming::StripeWebhook.prepend(Billing::ClearsStripeMessages)
+    Webhooks::Incoming::StripeWebhook.prepend(AI::PurchaseEvents)
 
     # The gem charges whatever price_id the form posted, or the one saved on a
     # checkout started before a price change. Only the price on sale is for sale.

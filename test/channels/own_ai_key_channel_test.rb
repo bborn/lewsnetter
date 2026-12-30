@@ -268,15 +268,34 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     assert_equal 1, @team.ai_spends.count
   end
 
-  test "a key removed between the check and the call: the whole turn is still the team's" do
-    key = own_key(@team)
+  # Runs the block with the key removed right after it was read for the nth time:
+  # first where the message is taken, then in the job.
+  def key_goes_after(reads)
     original = AI::Key.instance_method(:context)
-    AI::Key.define_method(:context) { |&more| original.bind_call(self, &more).tap { AI::Key.where(id: id).delete_all } }
-    perform :send_message, content: "Hello"
-    assert_equal [key], on_wire.map(&:key)
-    assert_equal [nil], RubyLLM::ActiveRecord::Usage.where(chat: @chat).map(&:owner)
+    AI::Key.define_method(:context) { |&more| original.bind_call(self, &more).tap { AI::Key.where(id: id).delete_all if (reads -= 1).zero? } }
+    yield
   ensure
     AI::Key.define_method(:context, original)
+  end
+
+  test "a key removed between the job's check and its call: the whole run is still the team's" do
+    key = own_key(@team)
+    key_goes_after(2) { perform :send_message, content: "Hello" }
+    assert_equal [key], on_wire.map(&:key)
+    assert_equal [nil], RubyLLM::ActiveRecord::Usage.where(chat: @chat).map(&:owner)
+  end
+
+  test "a key removed while the reply waits for a worker: it runs on ours, within the limit" do
+    own_key(@team)
+    key_goes_after(1) { perform :send_message, content: "Hello" }
+    assert_equal ["test-key"], on_wire.map(&:key)
+    assert_equal 1, @team.ai_spends.count
+
+    limits per_team: "0"
+    own_key(@team)
+    key_goes_after(1) { perform :send_message, content: "And again" }
+    assert_equal 1, on_wire.size, "nothing is asked without room under the limit"
+    assert_equal AI::Access.new(@team).refusal, said.last
   end
 
   test "the agent, the API and the admin pages don't know about the key" do

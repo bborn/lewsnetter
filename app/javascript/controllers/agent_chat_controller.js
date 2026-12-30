@@ -83,6 +83,8 @@ export default class extends Controller {
 
   // Event types from ChatChannel:
   //   message_full    {message_id, role, html}                    — render whole bubble (user msg, errors, no-LLM fallback)
+  //   message_gone    {message_id}                                — take it away again, it couldn't be passed on
+  //   again                                                       — the reply was cut off and goes on: drop the half sentence
   //   message_start   {message_id, role}                          — open a streaming bubble for chunks
   //   chunk           {message_id, content_delta}                 — append text to the streaming bubble
   //   message_end     {message_id, html}                          — replace bubble with final markdown-rendered HTML
@@ -97,6 +99,14 @@ export default class extends Controller {
 
     switch (event.type) {
       case "message_full":
+        this.appendHtml(event.html, event.message_id)
+        break
+      case "message_gone":
+        this.messagesTarget.querySelector(`[data-message="${event.message_id}"]`)?.remove()
+        break
+      case "again":
+        this.finalizeBubble()
+        break
       case "notice":
         this.appendHtml(event.html)
         break
@@ -138,8 +148,9 @@ export default class extends Controller {
     this.scrollToBottom()
   }
 
-  appendHtml(html) {
+  appendHtml(html, messageId) {
     const wrapper = document.createElement("div")
+    if (messageId) wrapper.dataset.message = messageId
     wrapper.innerHTML = html
     this.messagesTarget.appendChild(wrapper)
   }

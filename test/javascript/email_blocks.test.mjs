@@ -139,6 +139,13 @@ test("text on every brand color is readable, light and dark", () => {
     assert.ok(contrast(roleHex(PLAIN, textOn(PLAIN, fill), {dark}), roleHex(PLAIN, fill, {dark, fill: true})) >= 4.5, `${fill} ${dark ? "dark" : "light"}`)
 })
 
+// MJML repeats the light color on a div inside the body.
+test("in dark mode the space beside the email is dark too", async () => {
+  const {html} = await render(block("text", {text: "<p>Hi</p>"}))
+  assert.match(html, /<body[^>]*class="body-bg"[^>]*>\s*<div[^>]*background-color/)
+  assert.ok(html.split("prefers-color-scheme:dark")[1].includes(`.body-bg>div{background-color:${PLAIN.dark.canvas}!important}`))
+})
+
 test("alt text can be read while images are blocked, on any background, light and dark", async () => {
   for (const bg of ["paper", "ink", "primary"]) for (const dark of [false, true]) {
     const {html} = await render(block("image", {src: "https://a.example/a.jpg", alt: "Bowls"}, {bg}), {dark})

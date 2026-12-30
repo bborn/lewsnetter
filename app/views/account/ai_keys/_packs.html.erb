@@ -1,0 +1,58 @@
+<%# Extra AI (AI::Pack), above the team's own key. locals: access.
+    Nothing when none is for sale and the team never bought any. %>
+<% pack = AI::Pack.for_sale %>
+<% allowance = access.allowance %>
+<% bought = access.team.ai_purchases.paid.order(paid_at: :desc).limit(12).to_a %>
+<% if access.limited? && (pack || bought.any?) %>
+  <% manages = can?(:create, AI::Purchase.new(team: access.team)) %>
+  <% notice = access.notice %>
+  <% left = allowance.balance %>
+  <div class="mb-8" id="extra-ai">
+    <%= render 'account/shared/box', divider: true do |box| %>
+      <% box.title "Extra AI" %>
+
+      <% box.body do %>
+        <% if notice || left.positive? %>
+          <p class="text-sm text-zinc-900 dark:text-zinc-100 mb-6" data-note="ai-left">
+            <%= notice[:message] if notice %>
+            <% if left.positive? %>About <%= pluralize(number_with_delimiter(allowance.requests_in(left)), "request") %> bought and not used yet.<% end %>
+          </p>
+        <% end %>
+
+        <% if pack %>
+          <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <%= pack.price_text %> for about <%= pluralize(number_with_delimiter(allowance.requests_in(pack.ai_micros)), "more request") %>.
+          </p>
+          <p class="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+            One-time purchase. <%= pack.refund_days.positive? ? "Unused packs are refundable within #{pluralize(pack.refund_days, "day")}." : "Packs are not refundable." %>
+          </p>
+          <% unless manages %>
+            <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Only a team admin can buy it.</p>
+          <% end %>
+        <% end %>
+
+        <% if manages && bought.any? %>
+          <h3 class="<%= "mt-6 " if pack %>mb-1.5 text-[13px] font-medium text-zinc-900 dark:text-zinc-100">Bought so far</h3>
+          <ul class="text-sm text-zinc-500 dark:text-zinc-400" data-note="ai-bought">
+            <% bought.each do |purchase| %>
+              <li>
+                <%= person_time.short(purchase.paid_at) %>, <%= purchase.price_text %><%=
+                  if purchase.disputed then ", the bank is looking into it"
+                  elsif purchase.refunded_cents >= purchase.price_cents then ", refunded"
+                  elsif purchase.refunded_cents.positive? then ", #{AI::Pack.money(purchase.refunded_cents, purchase.currency)} refunded"
+                  end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      <% end %>
+
+      <% if pack && manages %>
+        <% box.actions do %>
+          <%# Turbo can't follow a redirect to Stripe. %>
+          <%= button_to "Buy for #{pack.price_text}", account_team_ai_packs_path(access.team), class: "button", form: {data: {turbo: false}} %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

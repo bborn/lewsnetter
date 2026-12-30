@@ -26,6 +26,9 @@ module AI
     OVERRUN_WITHOUT_AMOUNT = 10 * TYPICAL_REQUEST
     # A refund of the whole payment, whatever it was.
     WHOLE = 2**60
+    # How long a call that was cut short waits for its own request to charge it.
+    # Only that request knows how much of the reply arrived.
+    ITS_OWN_REQUEST = 10.seconds
 
     class Mismatch < StandardError; end
 
@@ -71,7 +74,7 @@ module AI
     def overrun?
       return false unless limited?
 
-      settle
+      settle(Request.current)
       margin = amount&.positive? ? amount * OVERRUN : OVERRUN_WITHOUT_AMOUNT
       !left.positive? && @team.ai_spends.where(month: @month).sum(:over_micros) > margin
     end
@@ -81,7 +84,7 @@ module AI
     # Returns the Credit.
     def add(dollars, reference:)
       micros = self.class.micros(dollars)
-      raise ArgumentError, "The amount must be more than 0" unless micros&.positive?
+      raise ArgumentError, "The amount must be more than 0, and an amount money can have" unless micros&.between?(1, WHOLE)
       raise ArgumentError, "Say which payment this is" if reference.blank?
 
       # What was used before the payment isn't paid from it.
@@ -100,13 +103,13 @@ module AI
     end
 
     # Takes back what is left of one payment, after a refund or a dispute. What
-    # was used stays used. `total` is how many dollars of its AI were refunded so
-    # far, all refunds together; leave it out for the whole payment. Calling it
-    # again changes nothing, and it may come before the payment. Returns the
-    # Credit.
+    # was used stays used. `total` is how many dollars of its AI are paid back by
+    # now, all refunds together; leave it out for the whole payment. A lower total
+    # than last time gives AI back, when a dispute was won. Calling it again
+    # changes nothing, and it may come before the payment. Returns the Credit.
     def take_back(reference:, total: nil)
       micros = total ? self.class.micros(total) : WHOLE
-      raise ArgumentError, "The total must be more than 0" unless micros.positive?
+      raise ArgumentError, "The total can't be less than 0, or more than money can be" unless micros.between?(0, WHOLE)
       raise ArgumentError, "Say which payment this is" if reference.blank?
 
       # What was used before now is paid from it first.
@@ -115,7 +118,7 @@ module AI
         credit = Credit.find_or_initialize_by(reference: reference) { |new| new.assign_attributes(team: @team, amount_micros: 0) }
         raise Mismatch, "#{reference} is another team's payment" unless credit.team_id == @team.id
 
-        credit.refunded_micros = [credit.refunded_micros, micros].max
+        credit.refunded_micros = micros
         credit.take_back
         credit.save!
         credit
@@ -127,13 +130,25 @@ module AI
       return unless limited?
 
       reached = []
-      locked { unsettled.each { |usage| reached.concat(charge(usage, request)) } }
+      locked do
+        usages = unsettled(request).to_a
+        # The text that arrived is from the request's newest call.
+        newest = usages.rindex { |usage| usage.workflow_id == request.id } if request
+        usages.each_with_index { |usage, at| reached.concat(charge(usage, (request if at == newest))) }
+      end
       # The higher of two marks passed at once.
       reached.group_by(&:first).each_value { |marks| tell(*marks.max_by(&:last)) }
     end
 
     # Bought and not used yet.
     def balance = @team.ai_credits.left
+
+    # About how many requests this much AI is, at what the team's own cost so far.
+    def requests_in(micros)
+      count = [(micros / average_request).floor, 1].max
+      # Two digits say enough for a guess.
+      count.floor(2 - count.digits.size)
+    end
 
     # What the page says: nil until 80% is used. `state` is "low" or "out".
     def notice
@@ -150,7 +165,7 @@ module AI
 
     # Where a team gets more, and where it saves a key of its own. Nil hides the
     # link.
-    def more_url = nil
+    def more_url = (own_key_url if Pack.for_sale)
 
     def own_key_url = Rails.application.routes.url_helpers.account_team_ai_path(@team)
 
@@ -198,9 +213,10 @@ module AI
 
     # A call is charged to the month it was made in, also when that is only
     # noticed in the next one.
-    def unsettled
-      RubyLLM::ActiveRecord::Usage.where(owner: @team, created_at: @month.prev_month.beginning_of_day..)
+    def unsettled(request)
+      usages = RubyLLM::ActiveRecord::Usage.where(owner: @team, created_at: @month.prev_month.beginning_of_day..)
         .where.not(status: "pending").where.not(id: Spend.select(:usage_id)).order(:id)
+      usages.where(status: "succeeded").or(usages.where(updated_at: ..ITS_OWN_REQUEST.ago)).or(usages.where(workflow_id: request&.id || ""))
     end
 
     # Returns the marks this call took a monthly amount past.
@@ -246,10 +262,11 @@ module AI
       price(usage.tokens, @config.default_model) || TYPICAL_REQUEST
     end
 
-    # The provider says how long a reply was at its end. One that was stopped
-    # says next to nothing, so it counts for at least the text that arrived.
+    # The provider says how long a reply was at its end. One that was stopped,
+    # or that broke off, says next to nothing, so it counts for at least the
+    # text that arrived.
     def cost_of_unfinished(usage, request)
-      return 0 if request.nil? || usage.workflow_id != request.id || usage.status == "succeeded" || request.tokens_heard.zero?
+      return 0 if request.nil? || request.tokens_heard.zero?
 
       tokens = usage.tokens
       tokens = RubyLLM::Tokens.new(input: tokens.input, cache_read: tokens.cache_read, cache_write: tokens.cache_write, output: [tokens.output.to_i, request.tokens_heard].max)

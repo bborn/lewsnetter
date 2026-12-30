@@ -92,7 +92,7 @@
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
     <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %><%= ", bot check on sign-up forms (Turnstile)" if @bot_check %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry (GHCR) for deploy images</td><td>USA</td></tr>
-    <tr><td>Stripe, Inc.</td><td>Payments for the paid plan, including your billing details</td><td>USA</td></tr>
+    <tr><td>Stripe, Inc.</td><td>Payments for the paid plan<%= " and extra AI" if @ai_pack %>, including your billing details</td><td>USA</td></tr>
 <%= render "legal/optional_subprocessors" %>
 <% if @account_mail_location %>
     <tr><td>Amazon Web Services</td><td>Sends our account email, such as password resets and invitations</td><td><%= @account_mail_location %></td></tr>

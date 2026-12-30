@@ -34,8 +34,13 @@
 <h2>5. Fees</h2>
 <% if billing_enabled? %>
 <p>
-  The hosted Service is a paid service. You need a subscription to connect your sending account and to send emails through it; the rest of the Service can be used without one. The price is shown before you subscribe, and you are never charged without subscribing.
+  The hosted Service is a paid service. You need a subscription to connect your sending account and to send emails through it; the rest of the Service can be used without one. <%= @ai_pack ? "All prices are shown before purchase." : "The price is shown before you subscribe, and you are never charged without subscribing." %>
 </p>
+<% if @ai_pack %>
+<p>
+  Additional AI usage may be purchased separately. Purchases are one-time, non-recurring charges and do not expire. <%= @ai_pack.refund_days.positive? ? "Unused purchases are refundable within #{pluralize(@ai_pack.refund_days, "day")} of payment. Partially used purchases are non-refundable." : "Purchases are non-refundable." %>
+</p>
+<% end %>
 <p>
   When a subscription ends, sending stops. If a payment fails, we email your team's admins, and sending continues for 14 days while you sort it out. Your data stays in your account either way.
 </p>

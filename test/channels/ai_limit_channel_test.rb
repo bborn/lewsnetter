@@ -67,6 +67,16 @@ class AILimitChannelTest < ActionCable::Channel::TestCase
     assert_equal ["Hello"], @chat.messages.where(role: "user").pluck(:content).map { |c| EmailBlocks::EditorChat.spoken(c) }
   end
 
+  # The scripted model says the reply was 1 token long, as a stream that breaks
+  # off does.
+  test "a reply that asks for a tool counts for the text that arrived" do
+    limits per_team: "2"
+    subscribe(chat_id: @chat.id)
+    stub_replies aloud("a" * 40_000, tool_call(:brand_get)), "Done."
+    with_prices { perform :send_message, content: "Go" }
+    assert_equal 150_003, @team.ai_spends.order(:id).first.monthly_micros
+  end
+
   test "one message can't go on long after the end, in either chat" do
     limits per_team: "2"
     [@chat, @team.chats.create!(user: @user, model: @model)].each do |chat|
@@ -143,7 +153,9 @@ class AILimitChannelTest < ActionCable::Channel::TestCase
     original = AI::Allowance.instance_method(:settle)
     AI::Allowance.define_method(:settle) { raise ActiveRecord::StatementInvalid, "locked" }
     perform :send_message, content: "Hello"
-    assert_equal ["Sorry, that turn errored."], @chat.messages.pluck(:content)
+    assert_equal ["error", "Hello", ChatChannel::NOT_STARTED], transmissions.last.values_at("type", "content", "message")
+    assert_empty @chat.messages
+    assert_empty ChatReply.all
   ensure
     AI::Allowance.define_method(:settle, original)
   end
