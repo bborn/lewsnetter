@@ -101,6 +101,8 @@ class EmailEditorTest < ApplicationSystemTestCase
       js("E.select(#{block("heading").to_json})")
       assert_no_text(/\bagent\b/i)
       assert_no_selector "[aria-label*=agent i], [placeholder*=agent i], #ask-here, .chat"
+      # Its box would be an empty line across the next block's words.
+      assert_no_selector ".ask-box"
       # The agent's shortcut doesn't open an agent that can't answer.
       press(:control, "j")
       assert_no_selector ".chat"
