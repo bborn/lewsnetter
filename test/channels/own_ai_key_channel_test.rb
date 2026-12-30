@@ -154,6 +154,14 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     AI::Key.where(team: @team).delete_all
     perform :send_message, content: "Hello"
     assert_equal ["api.openai.com", "gpt-4o"], [on_wire.last.host, on_wire.last.body["model"]]
+
+    # Changing the model in an open chat keeps the page up to date and the steps
+    # counted.
+    own_key(@team)
+    answers = [calls(:segments_list), says("None.")]
+    shown = events.size
+    perform :send_message, content: "Which segments do I have?"
+    assert_equal %w[tool_call tool_result message_end], events.drop(shown).pluck("type") & %w[tool_call tool_result message_end]
   ensure
     RubyLLM.config.openai_api_key = openai
     RubyLLM::Models.instance_variable_set(:@instance, models)

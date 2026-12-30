@@ -241,7 +241,11 @@ class ChatChannel < ApplicationCable::Channel
   def use_key
     # A chat that is built can't change its key and its provider together.
     model = @access.model_for(@chat)
-    @chat, @editor = Chat.find(@chat.id), nil if model
+    if model
+      @chat, @editor = Chat.find(@chat.id), nil
+      # They were on the old one.
+      @broadcast_callbacks_registered = false
+    end
     @chat.with_context(@access.context)
     @chat.with_model(model) if model
   end

@@ -195,6 +195,26 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
     assert_equal 0, AI::Key.connection.select_value("PRAGMA secure_delete")
   end
 
+  test "keys saved and removed among many others leave nothing behind either" do
+    teams = Array.new(40) { create(:team) }
+    first_part = ->(team) { JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys WHERE team_id = #{team.id}"))["p"].first(24) }
+    random = Random.new(1)
+    removed = []
+    160.times do |i|
+      team = teams.sample(random: random)
+      removed << first_part.call(team) if AI::Key.exists?(team_id: team.id)
+      if i % 3 == 2
+        AI::Key.find_by(team_id: team.id)&.destroy!
+      else
+        own_key(team, "sk-ant-api03-#{SecureRandom.alphanumeric(random.rand(10..280))}")
+        AI::Key.find_by(team_id: team.id).failed(RubyLLM::UnauthorizedError.new(nil)) if i.even?
+      end
+    end
+    pages = AI::Key.connection.select_values("SELECT data FROM sqlite_dbpage")
+    assert_operator removed.size, :>, 50
+    assert_empty removed.select { |text| pages.any? { |page| page.b.include?(text.b) } }
+  end
+
   test "a saved key that can't be read stops the AI" do
     own_key(@team)
     AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
