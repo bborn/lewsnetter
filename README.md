@@ -11,12 +11,13 @@ Built on Rails 8 + [BulletTrain](https://bullettrain.co). MIT licensed.
 - [Setting up Amazon SES](docs/setup-ses.md) — IAM policy, domain verification, DKIM, DMARC
 - [MCP server + agent recipes](docs/mcp.md) — connect Claude / Cursor / your own agent
 - [`lewsnetter-rails` gem](docs/lewsnetter-rails.md) — live sync subscribers from a Rails app
-- [Email editor](docs/email-editor.md) — turning it on and off for a team
+- [Email editor](docs/email-editor.md) — how it works, and turning it off for a team
 - [Self-hosting](docs/self-hosting.md) — Kamal deploy walkthrough
 - [Architecture](docs/architecture.md) — stack, decisions, where to start reading
 
 ## What it does
 
+- **Design emails out of blocks.** Start from a template in your own brand, write in place, and ask the agent beside it for changes.
 - **Author with markdown + [Liquid](https://shopify.github.io/liquid/).** Write a campaign body in markdown, drop in `{{ first_name | default: "there" }}` placeholders, render through a reusable MJML template that owns the chrome (header, footer, unsubscribe link).
 - **Send via your own AWS SES.** Per-team SES credentials. You control deliverability, bounces flow back via SNS webhooks. No middle-man sender.
 - **Segment with plain SQL or natural language.** Predicates against subscriber + company custom_attributes (`json_extract(...)` over a JSON column). The built-in agent translates "brand-tier customers active in the last 30 days" into a safe predicate.

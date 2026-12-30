@@ -15,8 +15,7 @@ class Teams::SampleDataSeederTest < ActiveSupport::TestCase
     ENV["LEWSNETTER_SKIP_SEEDING"] = was
   end
 
-  test "a team with the email editor gets a sample made of blocks, with only its address to add" do
-    @team.update!(email_builder_enabled: true)
+  test "a team gets a sample made of blocks, with only its address to add" do
     sample = seed
     assert_equal %w[logo heading text footer], sample.body_blocks["blocks"].pluck("type")
     html = CampaignRenderer.new(campaign: sample, subscriber: @team.subscribers.first).call.html
@@ -25,9 +24,10 @@ class Teams::SampleDataSeederTest < ActiveSupport::TestCase
   end
 
   test "a team without it gets the Markdown one, and so does one whose sample can't be checked" do
+    @team.update!(email_builder_enabled: false)
     assert_match "sample campaign", seed.body_markdown
 
-    @team = create(:team, email_builder_enabled: true)
+    @team = create(:team)
     swapping(EmailBlocks::Compiler, :call, ->(*, **) { raise EmailBlocks::Worker::Unavailable, "down" }) do
       sample = seed
       refute sample.body_blocks?

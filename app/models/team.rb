@@ -6,6 +6,10 @@ class Team < ApplicationRecord
 
   # 🚅 add concerns above.
 
+  # On for every team, unless it is turned off for one. The column itself still
+  # says false: another default would make SQLite rebuild the whole table.
+  attribute :email_builder_enabled, default: true
+
   # 🚅 add belongs_to associations above.
 
   # Before subscribers/segments so enrollments go first on team destroy.

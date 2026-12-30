@@ -23,7 +23,7 @@ Source of truth: `app/mcp/tools/`. Names are `<group>_<verb>`, and ids are integ
 |---|---|
 | **Subscribers** | `subscribers_list`, `subscribers_get`, `subscribers_find_by_external_id`, `subscribers_count`, `subscribers_create`, `subscribers_update`, `subscribers_bulk_upsert`, `subscribers_delete` |
 | **Campaigns** | `campaigns_list`, `campaigns_get`, `campaigns_create`, `campaigns_update`, `campaigns_delete`, `campaigns_schedule`, `campaigns_send_now`, `campaigns_resume_send`, `campaigns_cancel_resume`, `campaigns_send_test`, `campaigns_postmortem` |
-| **Designed emails** | `emails_create`, `emails_read`, `emails_edit`, `emails_preview`, `emails_block_guide`, `emails_templates` (campaigns made of blocks; only for teams with the block email editor) |
+| **Designed emails** | `emails_create`, `emails_read`, `emails_edit`, `emails_preview`, `emails_block_guide`, `emails_templates` (campaigns made of blocks; every team, unless the [email editor](email-editor.md) is off for it) |
 | **Brand** | `brand_get`, `brand_update` (how the team's designed emails look; same teams) |
 | **Segments** | `segments_list`, `segments_get`, `segments_create`, `segments_update`, `segments_delete`, `segments_count_matching`, `segments_sample_matching` |
 | **Email templates** | `email_templates_list`, `email_templates_get`, `email_templates_create`, `email_templates_update`, `email_templates_delete`, `email_templates_render_preview` |
@@ -94,7 +94,7 @@ When a trial starts:
 
 ### 3) Design an email with a person
 
-For teams with the block email editor. The agent and the person work on the same
+The agent and the person work on the same
 draft: the agent through these tools, the person in the editor.
 
 ```
