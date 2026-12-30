@@ -180,7 +180,7 @@ function Color({role, label, brand, onSet}) {
 function Font({role, label, brand, setLook}) {
   const id = useId()
   return <div className="field"><span><label htmlFor={id}>{label}</label></span><select id={id} value={brand.fonts[role]} style={{fontFamily: fontStack(brand.fonts[role])}} onChange={(e) => setLook({fonts: {[role]: e.target.value}})}>
-    {Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}</select></div>
+    {FONTS.map((f) => <option key={f}>{f}</option>)}</select></div>
 }
 
 /* ---------- The email ---------- */

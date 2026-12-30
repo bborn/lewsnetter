@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 export function lookFrom({colors = {}, fonts = {}, radius}) {
   let look = {}
   for (const role of ["ink", "primary", "accent"]) if (HEX.test(colors[role])) look = merge(look, recolor(role, colors[role], kitFrom(look)))
-  const known = Object.entries(fonts).filter(([role, font]) => ["heading", "body"].includes(role) && Object.hasOwn(FONTS, font))
+  const known = Object.entries(fonts).filter(([role, font]) => ["heading", "body"].includes(role) && FONTS.includes(font))
   // A page that names only one font uses it for everything.
   if (known.length) look.fonts = {heading: known[0][1], body: known[0][1], ...Object.fromEntries(known)}
   if (radius >= 0 && radius <= 40) look.button = {radius}

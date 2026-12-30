@@ -55,11 +55,12 @@ module EmailBlocks
       known
     end
 
-    # The team's brand kit, with its name and saved address.
+    # The team's brand kit, with its name, saved address, and where the emails
+    # load their fonts from: the host of the links and pictures in them.
     def brand_for(team)
       kit = team&.brand_kit&.to_brand || {}
       words = {name: kit[:name] || team&.name, address: PostalAddress.one_line(team&.ses_configuration&.physical_postal_address)}
-      kit.merge(words.transform_values { |value| MergeTags.defuse(value.to_s.first(500)) })
+      kit.merge(words.transform_values { |value| MergeTags.defuse(value.to_s.first(500)) }, fontsAt: "https://#{UnsubscribeUrlHelper.host_for(team: team)}#{EmailFonts::PATH}")
     end
 
     # Messages saying what is wrong with a brand kit's or an email's look.

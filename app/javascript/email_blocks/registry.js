@@ -71,7 +71,7 @@ export const BLOCKS = {
       return c.text({
         size: b.style.size, lineHeight: b.style.lineHeight, align: b.style.align, font: "heading", color: b.style.color || c.ink,
         // Written out in full: Premailer drops the "font: inherit" shorthand.
-        html: `<${tag} style="margin:0;font-family:${c.font("heading")};font-size:${b.style.size}px;line-height:${b.style.lineHeight};font-weight:${c.brand.headingWeight || 400};color:inherit">${inlineText(b.props.text, c)}</${tag}>`
+        html: `<${tag} style="margin:0;font-family:${c.font("heading", c.brand.headingWeight)};font-size:${b.style.size}px;line-height:${b.style.lineHeight};font-weight:${c.brand.headingWeight || 400};color:inherit">${inlineText(b.props.text, c)}</${tag}>`
       })
     }
   },
@@ -137,7 +137,7 @@ export const BLOCKS = {
     compile: (b, c) => {
       const s = b.style, solid = s.variant === "solid"
       const {fill, label} = buttonOn(c.brand, c.bg, s)
-      return `<mj-button ${c.cls(`btn ${solid ? `f-${token(fill)} k-${token(label)}` : `k-${token(fill)} bd-${token(fill)}`}`)} href="${esc(b.props.href || "#")}" align="${s.align}" padding="0" inner-padding="${s.padV}px ${s.padH}px" border-radius="${s.radius}px" font-size="${s.size}px" font-weight="600" line-height="1.25" font-family="${c.font("body")}" color="${c.hex(label)}" background-color="${solid ? c.hex(fill) : "transparent"}" ${solid ? "" : `border="1.5px solid ${c.hex(fill)}"`} ${s.full ? 'width="100%"' : ""}>${esc(b.props.text)}</mj-button>`
+      return `<mj-button ${c.cls(`btn ${solid ? `f-${token(fill)} k-${token(label)}` : `k-${token(fill)} bd-${token(fill)}`}`)} href="${esc(b.props.href || "#")}" align="${s.align}" padding="0" inner-padding="${s.padV}px ${s.padH}px" border-radius="${s.radius}px" font-size="${s.size}px" font-weight="600" line-height="1.25" font-family="${c.font("body", 600)}" color="${c.hex(label)}" background-color="${solid ? c.hex(fill) : "transparent"}" ${solid ? "" : `border="1.5px solid ${c.hex(fill)}"`} ${s.full ? 'width="100%"' : ""}>${esc(b.props.text)}</mj-button>`
     }
   },
 

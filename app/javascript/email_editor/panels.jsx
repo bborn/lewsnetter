@@ -52,7 +52,7 @@ function Look() {
   const editor = useEditor(), {look, doc} = editor, id = useId()
   const number = (label, value, min, max, patch) => <NumberField key={label} field={{label, min, max, unit: "px"}} value={value} onSet={(v) => editor.setTheme(patch(v), `Changed ${label.toLowerCase()}`)} />
   const font = (key, label) => <div className="field"><span><label htmlFor={id + key}>{label}</label></span>
-    <select id={id + key} value={look.fonts[key]} onChange={(e) => editor.setTheme({fonts: {[key]: e.target.value}}, `Changed the ${label.toLowerCase()}`)}>{Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}</select></div>
+    <select id={id + key} value={look.fonts[key]} onChange={(e) => editor.setTheme({fonts: {[key]: e.target.value}}, `Changed the ${label.toLowerCase()}`)}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></div>
   return <>
     <p className="note">Colors and type for this email only. {editor.urls.brand && <><a href={editor.urls.brand} target="_blank" rel="noreferrer">Your brand</a> sets them for every email.</>}</p>
     {Object.keys(doc.theme || {}).length > 0 && <div className="look-actions"><button type="button" className="btn tiny" onClick={() => editor.resetTheme()}>Go back to your brand</button>

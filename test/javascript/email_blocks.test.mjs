@@ -9,7 +9,8 @@ import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, kitFrom, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
 import {clean, fillTags, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
-import {FONTS, PLAIN, contrast, recolor, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {FONTS, PLAIN, WEB_FONTS, contrast, fontStack, recolor, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {FONT_FILES} from "../../app/javascript/email_blocks/font_files.js"
 
 const mjml = mjmlModule.default || mjmlModule
 const shop = () => JSON.parse(fs.readFileSync(new URL("../fixtures/files/email_blocks/shop.json", import.meta.url)))
@@ -170,14 +171,63 @@ test("a tag named after something every object has is an ordinary missing detail
   assert.equal(reads("{{ constructor }}", {constructor: "Ada"}), "Ada")
 })
 
-test("no font is fetched when an email is opened, and the preview says so too", async () => {
-  for (const font of Object.keys(FONTS)) for (const preview of [false, true]) {
-    const doc = {...shop(), theme: {fonts: {heading: font, body: font}}}
-    doc.blocks.push(make("text", {text: "<p>font-family: Ubuntu, Roboto, Lato, 'Open Sans'</p>"}))
-    const {html} = await render(doc, {preview})
-    assert.doesNotMatch(html, /googleapis|gstatic|@import|@font-face|rel="stylesheet"/i)
+const AT = "https://news.example.com/fonts/"
+const dressed = (heading, body, more) => ({...kit, headingWeight: 400, fonts: {heading, body}, fontsAt: AT, ...more})
+const faces = (html) => [...html.matchAll(/@font-face\{[^}]*\}/g)].map(([face]) => [face.match(/family:'([^']*)'/)[1], face.match(/weight:([\d ]+)/)[1] + (face.includes("italic") ? "i" : "")].join(" "))
+
+test("no font comes from Google, and none is loaded that isn't used", async () => {
+  for (const font of FONTS) for (const preview of [false, true]) {
+    const d = {...shop(), theme: {fonts: {heading: font, body: font}}}
+    d.blocks.push(make("text", {text: "<p>font-family: Ubuntu, Roboto, Lato, 'Open Sans'</p>"}))
+    const {html} = await toHtml(mjml, d, {...kit, fontsAt: AT}, {preview})
+    assert.doesNotMatch(html, /googleapis|gstatic|@import|rel="stylesheet"/i); assert.equal(html.includes("@font-face"), !!WEB_FONTS[font])
   }
-  for (const font of ["Young Serif", "Roboto"]) assert.match(wrong({v: 1, blocks: [], theme: {fonts: {body: font}}}), /must be one of Georgia/)
+  assert.match(wrong({v: 1, blocks: [], theme: {fonts: {body: "Roboto"}}}), /must be one of Georgia/)
+  const doc = {meta: {subject: "Hi"}, v: 1, blocks: [make("heading", {text: "Hello"}), make("text", {text: "<p>Hi</p>"})]}
+  const load = async (d, brand, opts) => faces((await toHtml(mjml, d, brand, opts)).html)
+  assert.deepEqual(await load(doc, dressed("Fraunces", "Instrument Sans")), ["Fraunces 400", "Instrument Sans 400"])
+  assert.deepEqual(await load(doc, dressed("Fraunces", "Helvetica", {headingWeight: 700})), ["Fraunces 700"])
+  assert.deepEqual(await load({...doc, blocks: [make("text", {text: "<p><strong>Hi</strong> <em>you</em></p>"}), make("button", {text: "Go"})]}, dressed("Fraunces", "Literata")), ["Literata 400", "Literata 400i", "Literata 700", "Literata 700i"])
+  assert.deepEqual(await load(doc, dressed("Fraunces", "Instrument Sans"), {similarFonts: true}), [])
+  assert.deepEqual(await load(doc, dressed("Fraunces", "Instrument Sans", {fontsAt: undefined})), [])
+  for (const at of ["javascript:x/fonts/", "https://a.example/fonts/x);}", "https://a.example", "https:///fonts/"]) assert.deepEqual(await load(doc, dressed("Fraunces", "Literata", {fontsAt: at})), [])
+})
+
+test("a headline font with one weight is never thickened or slanted by a mail app", async () => {
+  const {html} = await toHtml(mjml, {meta: {subject: "Hi"}, ...block("heading", {text: "So <em>good</em>"})}, dressed("Gloock", "Helvetica", {headingWeight: 700}))
+  assert.deepEqual(faces(html), ["Gloock 400 700", "Gloock 400 700i"])
+})
+
+test("Outlook never sees a font file, and is told the similar font for each part", async () => {
+  const {html} = await toHtml(mjml, shop(), dressed("Fraunces", "Instrument Sans"))
+  // What Outlook on Windows reads: its own comments, and nothing it is told to skip.
+  const outlook = html.replace(/<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g, "")
+  assert.doesNotMatch(outlook, /@font-face|woff/)
+  assert.match(outlook, /<!--\[if mso\]><style type="text\/css">\*\{font-family:Helvetica, Arial, sans-serif!important\}.*\.fh \*\{font-family:Georgia, 'Times New Roman', serif!important\}<\/style><!\[endif\]-->/)
+  assert.match(html, /class="[^"]*\bfh\b[^"]*"/)
+  // Only the heading font is ours: the rest stays as written.
+  const one = (await toHtml(mjml, shop(), dressed("Fraunces", "Courier New"))).html
+  assert.match(one, /<!--\[if mso\]><style type="text\/css">\.fh \*\{/)
+})
+
+test("the fonts have a style block of their own, after the phone and dark rules", async () => {
+  const {html} = await toHtml(mjml, shop(), dressed("Fraunces", "Instrument Sans")), blocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(([, css]) => css)
+  assert.equal(blocks.filter((css) => css.includes("@font-face")).length, 1)
+  const at = blocks.findIndex((css) => css.includes("@font-face"))
+  assert.doesNotMatch(blocks[at], /@media/); assert.ok(blocks.findIndex((css) => css.includes("prefers-color-scheme:dark")) < at)
+  // Without them the email is the same.
+  const strip = (s) => s.replace(/<!--\[if !mso\]><!--><style type="text\/css">@font-face[\s\S]*?<!\[endif\]-->\s*<!--\[if mso\]><style type="text\/css">[\s\S]*?<!\[endif\]-->/, "")
+  assert.match(strip(html), /prefers-color-scheme:dark/); assert.match(strip(html), /max-width:479px/); assert.doesNotMatch(strip(html), /@font-face/)
+  // Two fonts in all their kinds are a small part of what Gmail shows.
+  assert.ok(bytes(html) - bytes(strip(html)) < 2500); assert.ok(bytes(html) < CLIP * 0.65)
+})
+
+test("every font has a similar one, files for its kinds, and a name that is safe in a style", () => {
+  assert.deepEqual(Object.keys(FONT_FILES).sort(), Object.keys(WEB_FONTS).sort())
+  for (const [name, like] of Object.entries(WEB_FONTS)) {
+    assert.match(name, /^[A-Z][A-Za-z ]+$/); assert.ok(FONTS.includes(like) && !WEB_FONTS[like]); assert.ok(fontStack(name).includes(fontStack(like)))
+    assert.ok(FONT_FILES[name][400]); assert.ok(FONTS.includes(name))
+  }
 })
 
 test("the sample email is ready to send", async () => {
