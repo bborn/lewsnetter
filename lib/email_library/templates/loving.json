@@ -1,0 +1,382 @@
+{
+ "order": 17,
+ "title": "Things I’m loving",
+ "family": "Postcard",
+ "purpose": "newsletter",
+ "for": [
+  "creator",
+  "shop"
+ ],
+ "sender": {
+  "name": "Mara at Home",
+  "address": "PO Box 77, Duluth, MN 55802"
+ },
+ "subject": "Three things I’m loving in March",
+ "preheader": "A bowl, a cup of tea, and a chair nobody may sit in.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Helvetica"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 24
+  },
+  "colors": {
+   "primary": "#0f5c57",
+   "accent": "#ff9d7a",
+   "ink": "#1d2f2e",
+   "muted": "#546664",
+   "paper": "#fffbf6",
+   "tint": "#fde4d8",
+   "canvas": "#fbeee6",
+   "line": "#ecd3c6"
+  },
+  "dark": {
+   "paper": "#14211f",
+   "tint": "#203230",
+   "canvas": "#0c1514",
+   "ink": "#e8eaea",
+   "primary": "#7ba5a3",
+   "accent": "#ff9d7a",
+   "muted": "#909c9a",
+   "line": "#ecd3c6"
+  },
+  "darkFill": {
+   "ink": "#283938",
+   "primary": "#0f5c57",
+   "accent": "#8c5643",
+   "muted": "#546664"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 29,
+   "h3": 21,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 14,
+   "padH": 28
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 26,
+    "padTop": 36,
+    "padBottom": 20,
+    "bg": "tint"
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Things I’m <em>loving</em>",
+    "level": 1
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "size": 58,
+    "lineHeight": 1,
+    "padTop": 8,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 46
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>March: slow mornings, open windows</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 32,
+    "stack": "stack",
+    "padTop": 40,
+    "padBottom": 16
+   },
+   "columns": [
+    [
+     {
+      "id": "image5",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/love-a",
+       "alt": "A white bowl with four limes in it",
+       "href": ""
+      },
+      "style": {
+       "radius": 10
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "The bowl that lives on the counter",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>It was meant for salad. It holds limes, keys and one overdue library card.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>$38</strong> &nbsp; <a href=\"\">Find the bowl</a></p>"
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns9",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 32,
+    "stack": "reverse",
+    "padTop": 16,
+    "padBottom": 16
+   },
+   "columns": [
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Tea at three, no phone",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Ten minutes, a real cup, and a kettle that does the timing.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>$9</strong> &nbsp; <a href=\"\">The tea I use</a></p>"
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image13",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/love-b",
+       "alt": "Tea poured from a white pot",
+       "href": ""
+      },
+      "style": {
+       "radius": 10
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 32,
+    "stack": "stack",
+    "padTop": 16,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image15",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/love-c",
+       "alt": "An old wooden chair beside a round table",
+       "href": ""
+      },
+      "style": {
+       "radius": 10
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "The chair nobody may sit in",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>Found on the curb, cleaned with vinegar. My daughter calls it the museum.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>Free</strong> &nbsp; <a href=\"\">How I fixed it</a></p>"
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "One thing I’m over",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>Matching storage jars. My pasta doesn’t care, and neither do I.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text21",
+   "type": "text",
+   "props": {
+    "text": "<p>Some links are affiliate links. If you buy something, I may earn a little, and you pay the same. I only list things I bought or was glad to be given, and I say which.</p>"
+   },
+   "style": {
+    "size": 13,
+    "color": "muted",
+    "align": "center",
+    "padTop": 28,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "social22",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Instagram",
+      "https://"
+     ],
+     [
+      "TikTok",
+      "https://"
+     ],
+     [
+      "The blog",
+      "https://"
+     ]
+    ]
+   },
+   "style": {
+    "padTop": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer23",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up on my blog."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

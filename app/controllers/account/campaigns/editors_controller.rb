@@ -5,6 +5,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
   before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :update]
+  before_action :load_team, only: [:new, :template, :template_email, :create]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -45,17 +46,47 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     render json: chat_json(chat), status: :created
   end
 
+  # GET /account/teams/:team_id/campaigns/editor/new
+  #
+  # The templates in the team's brand, its last email, or a blank one.
+  def new
+    @purpose = params[:purpose].presence_in(EmailBlocks::Library.purposes)
+    @sender = params[:for].presence_in(EmailBlocks::Library.senders)
+    @templates = EmailBlocks::Library.all.select { |t| [nil, t.purpose].include?(@purpose) && (@sender.nil? || t.for.include?(@sender)) }
+    @branded = EmailBlocks.brand_for(@team)[:colors].present?
+    @last = last_emails.first
+    render layout: "account"
+  end
+
+  # GET /account/teams/:team_id/campaigns/editor/templates/:template
+  #
+  # One template, whole: on a computer and on a phone.
+  def template
+    @template = find_template
+    render layout: "account"
+  end
+
+  # GET /account/teams/:team_id/campaigns/editor/templates/:template/email
+  #
+  # The template as an email from this team, for the frames on both pages.
+  def template_email
+    template = find_template
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Content-Security-Policy"] = "sandbox allow-same-origin; frame-ancestors 'self'"
+    return unless stale?(etag: [template.id, EmailBlocks::Library.look_key(template, @team)], public: false)
+    render html: EmailBlocks::Library.preview(template, @team).html_safe, layout: false
+  end
+
   # POST /account/teams/:team_id/campaigns/editor
   #
-  # Starts a new email and opens it.
+  # Starts a new email and opens it: from a `template`, from the email `from`,
+  # or blank.
   def create
-    @team = current_user.teams.find(params[:team_id])
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
-    campaign = @team.campaigns.new(body_blocks: EmailBlocks.starter)
+    campaign = @team.campaigns.new(starting_point)
     authorize! :create, campaign
 
     # Checked before the save opens a transaction, like Autosave does.
-    if campaign.valid? && campaign.save
+    if params[:template] ? EmailBlocks::Library.start(campaign, find_template) : campaign.valid? && campaign.save
       redirect_to editor_account_campaign_path(campaign)
     else
       redirect_to [:account, @team, :campaigns], alert: campaign.errors.full_messages.to_sentence
@@ -77,6 +108,26 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   end
 
   private
+
+  def load_team
+    @team = current_user.teams.find(params[:team_id])
+    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
+    authorize! :create, @team.campaigns.new
+  end
+
+  def find_template = EmailBlocks::Library.find(params[:template]) || raise(ActionController::RoutingError, "Not Found")
+
+  def last_emails = @team.campaigns.visible.where.not(body_blocks: nil).order(updated_at: :desc)
+
+  def starting_point
+    if params[:from]
+      last_emails.find_by!(id: params[:from]).slice(:subject, :preheader, :body_blocks, :sender_address_id)
+    elsif params[:template]
+      {}
+    else
+      {body_blocks: EmailBlocks.starter}
+    end
+  end
 
   def load_campaign
     @campaign = Campaign.find(params[:id])

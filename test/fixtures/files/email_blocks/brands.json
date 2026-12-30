@@ -1,0 +1,130 @@
+{
+ "pale": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Helvetica"
+  },
+  "button": {
+   "radius": 30
+  },
+  "colors": {
+   "primary": "#a8656a",
+   "accent": "#f3dcc4",
+   "ink": "#463737",
+   "muted": "#776463",
+   "paper": "#fffdfb",
+   "tint": "#f7ece8",
+   "canvas": "#f4e9e4",
+   "line": "#e6d5cf"
+  },
+  "dark": {
+   "ink": "#e3e1e1",
+   "primary": "#b98488",
+   "accent": "#f3dcc4",
+   "muted": "#a09392",
+   "line": "#e6d5cf"
+  },
+  "darkFill": {
+   "ink": "#463737",
+   "primary": "#a8656a",
+   "accent": "#6d6358",
+   "muted": "#776463"
+  }
+ },
+ "black": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#d9b45b",
+   "accent": "#c8a24a",
+   "ink": "#f5f2ea",
+   "muted": "#a9a69c",
+   "paper": "#111214",
+   "tint": "#1d1f23",
+   "canvas": "#08090a",
+   "line": "#34373c"
+  },
+  "dark": {
+   "ink": "#f5f2ea",
+   "primary": "#d9b45b",
+   "accent": "#c8a24a",
+   "muted": "#a9a69c",
+   "line": "#8f9194"
+  },
+  "darkFill": {
+   "ink": "#f5f2ea",
+   "primary": "#d9b45b",
+   "accent": "#c8a24a",
+   "muted": "#a9a69c"
+  }
+ },
+ "loud": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#e4002b",
+   "accent": "#ffd400",
+   "ink": "#101a5c",
+   "muted": "#4d5486",
+   "paper": "#ffffff",
+   "tint": "#ffe3ee",
+   "canvas": "#ffd1e2",
+   "line": "#f3b9cf"
+  },
+  "dark": {
+   "ink": "#dbdde7",
+   "primary": "#ef6680",
+   "accent": "#ffd400",
+   "muted": "#8b90b0",
+   "line": "#f3b9cf"
+  },
+  "darkFill": {
+   "ink": "#1c2564",
+   "primary": "#e4002b",
+   "accent": "#735f00",
+   "muted": "#4d5486"
+  }
+ },
+ "mono": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "button": {
+   "radius": 6
+  },
+  "colors": {
+   "primary": "#1f2937",
+   "accent": "#e4e4e7",
+   "ink": "#18181b",
+   "muted": "#52525b",
+   "paper": "#ffffff",
+   "tint": "#f4f4f5",
+   "canvas": "#e9e9ec",
+   "line": "#d4d4d8"
+  },
+  "dark": {
+   "ink": "#e8e8e8",
+   "primary": "#8f949b",
+   "accent": "#e4e4e7",
+   "muted": "#8f8f94",
+   "line": "#d4d4d8"
+  },
+  "darkFill": {
+   "ink": "#2f2f32",
+   "primary": "#1f2937",
+   "accent": "#676768",
+   "muted": "#52525b"
+  }
+ }
+}

@@ -1,0 +1,277 @@
+{
+ "order": 10,
+ "title": "New work",
+ "family": "Studio",
+ "purpose": "update",
+ "for": [
+  "agency",
+  "creator"
+ ],
+ "sender": {
+  "name": "Halden Osei",
+  "address": "Unit 4, 60 Wharf Road, Baltimore, MD 21230"
+ },
+ "subject": "New work: six lighthouses in one winter",
+ "preheader": "Twenty photos, most of them cold.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#111111",
+   "accent": "#d8ff5a",
+   "ink": "#111111",
+   "muted": "#5c5c5c",
+   "paper": "#ffffff",
+   "tint": "#f2f2ef",
+   "canvas": "#ffffff",
+   "line": "#111111"
+  },
+  "dark": {
+   "paper": "#121212",
+   "tint": "#1f1f1e",
+   "canvas": "#121212",
+   "ink": "#dbdbdb",
+   "primary": "#949494",
+   "accent": "#d8ff5a",
+   "muted": "#8d8d8d",
+   "line": "#949494"
+  },
+  "darkFill": {
+   "ink": "#292929",
+   "primary": "#292929",
+   "accent": "#566624",
+   "muted": "#5c5c5c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 40,
+   "h2": 26,
+   "h3": 17,
+   "body": 15
+  },
+  "button": {
+   "size": 15,
+   "padV": 14,
+   "padH": 24
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 17,
+    "padTop": 40,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/studio-1",
+    "alt": "A small dark lighthouse alone on a flat gray sea",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Six lighthouses, one winter",
+    "level": 1
+   },
+   "style": {
+    "padTop": 36,
+    "padBottom": 12,
+    "lineHeight": 1.05
+   },
+   "mobile": {
+    "size": 32
+   }
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-left",
+    "gap": 32,
+    "padTop": 0,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "text5",
+      "type": "text",
+      "props": {
+       "text": "<p>A publisher asked for every lighthouse on one coast. We drove at night, waited for the weather and took most of these with two pairs of gloves on.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>For</strong> Saltmarsh Books<br><strong>Where</strong> The north coast<br><strong>When</strong> All winter</p>"
+      },
+      "style": {
+       "size": 14,
+       "lineHeight": 1.7
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "image8",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/studio-2",
+       "alt": "A white lighthouse lit from inside under a deep blue sky",
+       "href": ""
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image9",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/studio-3",
+       "alt": "Beams of light from the top of a dark tower",
+       "href": ""
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image10",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/studio-4",
+    "alt": "A black and white striped lighthouse under heavy clouds",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button11",
+   "type": "button",
+   "props": {
+    "text": "See all twenty",
+    "href": ""
+   },
+   "style": {
+    "variant": "outline",
+    "padBottom": 56
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "Two weeks free in May",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 40,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>May 4 to 15. If you have a building, a book or a plate of food that needs looking at, <a href=\"\">write to me</a>.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "social14",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Instagram",
+      "https://"
+     ],
+     [
+      "Portfolio",
+      "https://"
+     ]
+    ]
+   },
+   "style": {
+    "align": "left",
+    "padTop": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer15",
+   "type": "footer",
+   "props": {
+    "reason": "We’ve worked together, or you asked for new work."
+   },
+   "style": {
+    "align": "left"
+   },
+   "mobile": {}
+  }
+ ]
+}

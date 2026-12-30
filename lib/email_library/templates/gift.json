@@ -1,0 +1,353 @@
+{
+ "order": 13,
+ "title": "What your gift did",
+ "family": "Papercut",
+ "purpose": "thank you",
+ "for": [
+  "nonprofit"
+ ],
+ "sender": {
+  "name": "Mill Lane Garden",
+  "address": "Mill Lane, Baltimore, MD 21211"
+ },
+ "subject": "You fed 640 people this year",
+ "preheader": "Here’s what grew, who ate it and what it cost.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 8
+  },
+  "colors": {
+   "primary": "#d2452d",
+   "accent": "#ffc64a",
+   "ink": "#17403a",
+   "muted": "#48625c",
+   "paper": "#fffcf4",
+   "tint": "#e4f0e6",
+   "canvas": "#d5e7da",
+   "line": "#bcd2c3"
+  },
+  "dark": {
+   "paper": "#10261f",
+   "tint": "#173229",
+   "canvas": "#0a1914",
+   "ink": "#e8eceb",
+   "primary": "#e07d6c",
+   "accent": "#ffc64a",
+   "muted": "#91a19d",
+   "line": "#bcd2c3"
+  },
+  "darkFill": {
+   "ink": "#17403a",
+   "primary": "#d2452d",
+   "accent": "#806325",
+   "muted": "#48625c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 44,
+   "h2": 28,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 20,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/garden",
+    "alt": "Cut-paper drawing of a community garden with a greenhouse, sunflowers and two people at work",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "You fed 640 people this year",
+    "level": 1
+   },
+   "style": {
+    "bg": "ink",
+    "padTop": 40,
+    "padBottom": 10,
+    "lineHeight": 1.05
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Thank you, {{ first_name | default: \"neighbor\" }}. A year ago Mill Lane was a parking lot. This is what your money turned into.</p>"
+   },
+   "style": {
+    "bg": "ink",
+    "padBottom": 40,
+    "size": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "31",
+       "level": 1
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "align": "center"
+      },
+      "mobile": {
+       "size": 38
+      }
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>raised beds</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "4.2",
+       "level": 1
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "align": "center"
+      },
+      "mobile": {
+       "size": 38
+      }
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>tons of food</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "88",
+       "level": 1
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "align": "center"
+      },
+      "mobile": {
+       "size": 38
+      }
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>helpers</p>"
+      },
+      "style": {
+       "align": "center",
+       "size": 15,
+       "padTop": 2
+      },
+      "mobile": {
+       "size": 13
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "Tuesday is soup day",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>Mr. Alvarez is 79 and lives across the street. In May he came to complain about the noise. In June he brought his mother’s seeds. Now he runs the kitchen on Tuesdays, and you don’t skip the line.</p>"
+   },
+   "style": {},
+   "mobile": {}
+  },
+  {
+   "id": "quote14",
+   "type": "quote",
+   "props": {
+    "text": "<p>I haven’t eaten alone on a Tuesday since June.</p>",
+    "by": "Mr. Alvarez, Mill Lane"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 25
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading15",
+   "type": "heading",
+   "props": {
+    "text": "Where every dollar went",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-left",
+    "stack": "keep",
+    "gap": 12,
+    "padTop": 0,
+    "padBottom": 16
+   },
+   "columns": [
+    [
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>Soil, seeds and wood<br>Two part-time gardeners<br>Water and power<br>Emails like this one</p>"
+      },
+      "style": {
+       "lineHeight": 1.9
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>46¢<br>38¢<br>15¢<br>1¢</strong></p>"
+      },
+      "style": {
+       "lineHeight": 1.9,
+       "align": "right"
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "button19",
+   "type": "button",
+   "props": {
+    "text": "Read the whole report",
+    "href": ""
+   },
+   "style": {
+    "padTop": 8,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer20",
+   "type": "footer",
+   "props": {
+    "reason": "You gave to Mill Lane Garden this year."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

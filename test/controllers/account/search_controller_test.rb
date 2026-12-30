@@ -191,7 +191,7 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     @team.update!(email_builder_enabled: true)
     get account_team_search_url(@team, format: :json)
     first, second = JSON.parse(response.body)["groups"].find { |g| g["label"] == "Actions" }["items"]
-    assert_equal ["New email", "post", editor_account_team_campaigns_path(@team)], first.values_at("title", "method", "url")
+    assert_equal ["New email", nil, new_editor_account_team_campaigns_path(@team)], first.values_at("title", "method", "url")
     assert_equal ["Write a campaign in Markdown", nil, new_account_team_campaign_path(@team)], second.values_at("title", "method", "url")
   end
 

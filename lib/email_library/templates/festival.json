@@ -1,0 +1,350 @@
+{
+ "order": 7,
+ "title": "Festival weekend",
+ "family": "Harbor",
+ "purpose": "event",
+ "for": [
+  "tourism",
+  "nonprofit",
+  "restaurant"
+ ],
+ "sender": {
+  "name": "Marlow Falls",
+  "address": "Town Hall, 2 Mill Street, Marlow Falls, VT 05000"
+ },
+ "subject": "Three days, one street, forty stalls",
+ "preheader": "The Apple Fair is back, August 14 to 16. The full program is inside.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#c8452b",
+   "accent": "#ffcf6b",
+   "ink": "#2b2350",
+   "muted": "#5f587a",
+   "paper": "#fffaf0",
+   "tint": "#ffe9bd",
+   "canvas": "#fff0d0",
+   "line": "#e6d5b0"
+  },
+  "dark": {
+   "paper": "#1c1836",
+   "tint": "#29234a",
+   "canvas": "#120f26",
+   "ink": "#eae9ee",
+   "primary": "#d97d6b",
+   "accent": "#ffcf6b",
+   "muted": "#9792a9",
+   "line": "#e6d5b0"
+  },
+  "darkFill": {
+   "ink": "#362e59",
+   "primary": "#c8452b",
+   "accent": "#735d30",
+   "muted": "#5f587a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 30,
+   "h3": 20,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 14,
+   "padH": 26
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 18,
+    "padTop": 26,
+    "padBottom": 22,
+    "bg": "primary"
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "The Apple Fair is back",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 58,
+    "lineHeight": 1,
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "mobile": {
+    "size": 44
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p><strong>August 14 to 16, on Mill Street</strong></p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image4",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/festival",
+    "alt": "Drawing of a street fair at sunset, with market stalls, a tuba player, dancers and a dog",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 20,
+    "stack": "stack",
+    "padTop": 36,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "Friday",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>5:00</strong> Stalls open<br><strong>6:30</strong> The pie parade<br><strong>8:00</strong> Brass band</p>"
+      },
+      "style": {
+       "lineHeight": 1.75,
+       "size": 15
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Saturday",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>10:00</strong> Kids’ press<br><strong>2:00</strong> Dog show<br><strong>7:00</strong> Street dance</p>"
+      },
+      "style": {
+       "lineHeight": 1.75,
+       "size": 15
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Sunday",
+       "level": 3
+      },
+      "style": {
+       "size": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p><strong>9:00</strong> Slow breakfast<br><strong>12:00</strong> Pie judging<br><strong>3:00</strong> Last song</p>"
+      },
+      "style": {
+       "lineHeight": 1.75,
+       "size": 15
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "What it’s like",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>You park at the school and follow the music. The first stall sells cider doughnuts, so most people don’t get past it for a while. By four the tuba has started and somebody’s grandfather is dancing.</p>"
+   },
+   "style": {},
+   "mobile": {}
+  },
+  {
+   "id": "button14",
+   "type": "button",
+   "props": {
+    "text": "See the whole program",
+    "href": ""
+   },
+   "style": {
+    "padTop": 12,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 28,
+    "padTop": 36,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Getting here",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>Free parking at the school on Hill Road. The 12 bus stops at the bridge every half hour. <a href=\"\">Map and buses</a></p>"
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Staying over",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Eleven rooms were still free when we sent this. <a href=\"\">Find a bed</a></p>"
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "social20",
+   "type": "social",
+   "props": {
+    "links": [
+     [
+      "Instagram",
+      "https://"
+     ],
+     [
+      "Facebook",
+      "https://"
+     ],
+     [
+      "Program",
+      "https://"
+     ]
+    ]
+   },
+   "style": {
+    "bg": "ink",
+    "padTop": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer21",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for news from Marlow Falls."
+   },
+   "style": {
+    "bg": "ink"
+   },
+   "mobile": {}
+  }
+ ]
+}

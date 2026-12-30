@@ -1,0 +1,314 @@
+{
+ "order": 9,
+ "title": "New menu",
+ "family": "Table",
+ "purpose": "update",
+ "for": [
+  "restaurant"
+ ],
+ "sender": {
+  "name": "Osteria Vela",
+  "address": "31 Dock Street, Port Ellery, ME 04000"
+ },
+ "subject": "The spring menu starts Thursday",
+ "preheader": "Oysters, a whole fish for two, and the lemon thing is back.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Georgia"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#a8321f",
+   "accent": "#e9b872",
+   "ink": "#2a1c17",
+   "muted": "#6d5b52",
+   "paper": "#fdf8ee",
+   "tint": "#f4e7d3",
+   "canvas": "#a8321f",
+   "line": "#c9ac8c"
+  },
+  "dark": {
+   "paper": "#1f1613",
+   "tint": "#2e211c",
+   "canvas": "#140e0c",
+   "ink": "#dfdddc",
+   "primary": "#cb8479",
+   "accent": "#e9b872",
+   "muted": "#a0948f",
+   "line": "#c9ac8c"
+  },
+  "darkFill": {
+   "ink": "#352723",
+   "primary": "#a8321f",
+   "accent": "#755c39",
+   "muted": "#6d5b52"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 48,
+   "h2": 28,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 26,
+    "padTop": 36,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/supper",
+    "alt": "Drawing of a laid table from above, with oysters, pasta, a whole fish and hands reaching for bread",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "The spring menu",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "<em>from Thursday</em>",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "color": "primary",
+    "padTop": 0,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider5",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "width": 12,
+    "color": "primary",
+    "padTop": 8,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "To begin",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text7",
+   "type": "text",
+   "props": {
+    "text": "<p>Oysters from the bay, lemon &nbsp; <strong>18</strong><br>Warm bread, salted butter &nbsp; <strong>7</strong><br>Peas, mint, a soft egg &nbsp; <strong>14</strong></p>"
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 2,
+    "padBottom": 20
+   },
+   "mobile": {
+    "size": 16
+   }
+  },
+  {
+   "id": "divider8",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "width": 12,
+    "color": "primary",
+    "padTop": 8,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading9",
+   "type": "heading",
+   "props": {
+    "text": "After that",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text10",
+   "type": "text",
+   "props": {
+    "text": "<p>Spaghetti, tomatoes, basil &nbsp; <strong>21</strong><br>Whole sea bream for two &nbsp; <strong>46</strong><br>Lamb, white beans, rosemary &nbsp; <strong>32</strong></p>"
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 2,
+    "padBottom": 20
+   },
+   "mobile": {
+    "size": 16
+   }
+  },
+  {
+   "id": "divider11",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "width": 12,
+    "color": "primary",
+    "padTop": 8,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "And then",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>The lemon thing &nbsp; <strong>11</strong><br>Three cheeses, one honey &nbsp; <strong>15</strong></p>"
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 2,
+    "padBottom": 44
+   },
+   "mobile": {
+    "size": 16
+   }
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "The table by the window goes first",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>Open Wednesday to Sunday, from five.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button16",
+   "type": "button",
+   "props": {
+    "text": "Book a table",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text17",
+   "type": "text",
+   "props": {
+    "text": "<p>31 Dock Street, Port Ellery<br><a href=\"\">555 0142</a></p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 16,
+    "padTop": 32,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer18",
+   "type": "footer",
+   "props": {
+    "reason": "You ate with us, or asked for the menu."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

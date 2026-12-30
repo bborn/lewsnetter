@@ -1,0 +1,264 @@
+{
+ "order": 8,
+ "title": "Sale, in words",
+ "family": "Poster",
+ "purpose": "sale",
+ "for": [
+  "shop",
+  "agency",
+  "creator"
+ ],
+ "sender": {
+  "name": "Studio Supply",
+  "address": "88 Canal Street, Portland, ME 04101"
+ },
+ "subject": "Half price until Friday",
+ "preheader": "Everything. No code. Then it stops.",
+ "look": {
+  "fonts": {
+   "heading": "Helvetica",
+   "body": "Helvetica"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#1f3bff",
+   "accent": "#ff6a3d",
+   "ink": "#0c1030",
+   "muted": "#545a7a",
+   "paper": "#ffffff",
+   "tint": "#dfe5ff",
+   "canvas": "#1f3bff",
+   "line": "#c4cdf7"
+  },
+  "dark": {
+   "paper": "#10132a",
+   "tint": "#1b2042",
+   "canvas": "#0a0c1c",
+   "ink": "#dbdbe0",
+   "primary": "#7989ff",
+   "accent": "#ff6a3d",
+   "muted": "#9094a9",
+   "line": "#c4cdf7"
+  },
+  "darkFill": {
+   "ink": "#242845",
+   "primary": "#1f3bff",
+   "accent": "#994025",
+   "muted": "#545a7a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 80,
+   "h2": 40,
+   "h3": 22,
+   "body": 18
+  },
+  "button": {
+   "size": 18,
+   "padV": 18,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "left",
+    "size": 20,
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Everything",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "lineHeight": 1,
+    "padTop": 22,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "is half",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "lineHeight": 1,
+    "padTop": 22,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "price until",
+    "level": 1
+   },
+   "style": {
+    "bg": "tint",
+    "lineHeight": 1,
+    "padTop": 22,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "Friday.",
+    "level": 1
+   },
+   "style": {
+    "bg": "ink",
+    "lineHeight": 1,
+    "padTop": 22,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "Yes, the good scissors too.",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 32
+   }
+  },
+  {
+   "id": "text7",
+   "type": "text",
+   "props": {
+    "text": "<p>Paper, pens, tape, all of it. The price is already cut, so there’s no code to type.</p>"
+   },
+   "style": {
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button8",
+   "type": "button",
+   "props": {
+    "text": "Go to the shop",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns9",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Starts",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Tuesday, 9 am</p>"
+      },
+      "style": {
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Stops",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>Friday, midnight</p>"
+      },
+      "style": {
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "footer14",
+   "type": "footer",
+   "props": {
+    "reason": "You bought from us before."
+   },
+   "style": {
+    "align": "left",
+    "bg": "primary",
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

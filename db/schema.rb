@@ -342,6 +342,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
     t.string "original_filename"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "made_from"
+    t.index ["team_id", "made_from"], name: "index_email_images_on_team_id_and_made_from", unique: true
     t.index ["team_id"], name: "index_email_images_on_team_id"
   end
 

@@ -28,6 +28,7 @@ import SearchPaletteController from "./search_palette_controller"
 import UnsavedCampaignController from "./unsaved_campaign_controller"
 import ForgetUnsavedCampaignController from "./forget_unsaved_campaign_controller"
 import ReloadController from "./reload_controller"
+import EmailFrameController from "./email_frame_controller"
 import SignupFormController from "./signup_form_controller"
 import ShownForController from "./shown_for_controller"
 
@@ -72,6 +73,7 @@ application.register('search-palette', SearchPaletteController)
 application.register('unsaved-campaign', UnsavedCampaignController)
 application.register('forget-unsaved-campaign', ForgetUnsavedCampaignController)
 application.register('reload', ReloadController)
+application.register('email-frame', EmailFrameController)
 
 CableReady.initialize({ consumer })
 

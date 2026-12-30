@@ -95,6 +95,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_difference("@team.campaigns.count", 1) do
       find("body").send_keys([:control, "k"])
       find(".search-palette__row", text: "New email").click
+      click_button "Start from a blank email"
       assert_selector "iframe.email"
     end
   end
