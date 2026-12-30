@@ -30,6 +30,7 @@ module Ses
         verified: status.to_s == "SUCCESS",
         ses_status: status.to_s.downcase.presence || "unknown"
       )
+      turn_off_feedback_forwarding(result)
     rescue Aws::SESV2::Errors::NotFoundException
       # No explicit email-address identity in SES. Fall back to checking whether
       # the parent domain is a verified identity — SES treats domain verification
@@ -55,10 +56,16 @@ module Ses
 
     private
 
+    def turn_off_feedback_forwarding(identity)
+      return unless identity.verification_status.to_s == "SUCCESS" && identity.feedback_forwarding_status
+      Ses::FeedbackForwarding.turn_off_later(@sender_address.team)
+    end
+
     def domain_verified?(client, domain)
       result = client.get_email_identity(email_identity: domain)
       # Same enum as the address check in #call (verified_for_sending_status
       # is a Boolean, so comparing it to "SUCCESS" never matched).
+      turn_off_feedback_forwarding(result)
       result.verification_status.to_s == "SUCCESS"
     rescue Aws::SESV2::Errors::NotFoundException
       false

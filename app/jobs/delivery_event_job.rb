@@ -28,6 +28,7 @@ class DeliveryEventJob < ApplicationJob
     when "Complaint" then delivery.mark_complained!(at:)
     when "Reject" then delivery.mark_rejected!(reason:)
     when "Bounce"
+      return delivery.mark_delivered!(at:) if Delivery.automatic_reply?(bounce_type, bounce_subtype)
       # What came in since then says more.
       return if delivery.complained_at || delivery.bounce_type == "Permanent"
       delivery.mark_bounced!(type: bounce_type, subtype: bounce_subtype, at:)

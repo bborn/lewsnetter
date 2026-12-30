@@ -43,7 +43,10 @@ module Ses
 
       @ses_domain.update!(attrs)
 
-      @ses_domain.provision_default_sender if @ses_domain.verified?
+      if @ses_domain.verified?
+        @ses_domain.provision_default_sender
+        Ses::FeedbackForwarding.turn_off_later(@ses_domain.team) if identity.feedback_forwarding_status
+      end
 
       Result.new(ok: true, state: new_status, ses_domain: @ses_domain)
     rescue Aws::SESV2::Errors::NotFoundException

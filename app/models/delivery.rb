@@ -171,6 +171,11 @@ class Delivery < ApplicationRecord
     status == "failed"
   end
 
+  # SES reports an out-of-office answer as a soft bounce. It means the email
+  # arrived, and SES leaves it out of the account's bounce rate too.
+  # https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html#bounce-types
+  def self.automatic_reply?(bounce_type, bounce_subtype) = bounce_type == "Transient" && bounce_subtype == "AutoReply"
+
   # Signed token used by the open-pixel + click-redirect routes to look this
   # delivery row up without exposing the integer primary key. The payload is
   # just `id` for the open pixel; for clicks we sign a hash with both the

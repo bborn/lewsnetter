@@ -134,7 +134,7 @@ class Account::EmailSendingControllerTest < ActionDispatch::IntegrationTest
     client = Object.new
     client.define_singleton_method(:get_email_identity) do |**|
       raise Aws::SESV2::Errors::NotFoundException.new(nil, "nope") if status == :not_found
-      Struct.new(:verification_status).new(status)
+      Struct.new(:verification_status, :feedback_forwarding_status).new(status)
     end
     Ses::ClientFor.define_singleton_method(:call) { |_team| client }
     yield
