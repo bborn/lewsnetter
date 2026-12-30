@@ -151,7 +151,7 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
   test "a request that is running when the key is replaced doesn't mark the new one" do
     own_key(@team)
     anthropic do
-      AI::Key.find_by(team: @team).update!(api_key: "sk-ant-api03-another-key-1234", saved_at: 1.second.from_now)
+      own_key(@team, "sk-ant-api03-another-key-1234")
       refuses(401, "authentication_error", "invalid x-api-key")
     end
     draft
@@ -163,6 +163,10 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
     AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
     assert_match "can't be read", draft(Team.find(@team.id)).errors.first
     assert_empty on_wire
+
+    anthropic { [200, {data: []}] }
+    assert_nil AI::Key.save_for(@team, "sk-ant-api03-readable-again")
+    assert_equal "sk-ant-api03-readable-again", AI::Key.find_by(team: @team).api_key
   end
 
   test "an app with no key of its own runs a team's" do

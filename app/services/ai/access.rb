@@ -28,7 +28,7 @@ module AI
     def key
       return :team if @own_key
 
-      :app if @config.usable?
+      :app if app_key?
     end
 
     def usable? = key.present?
@@ -38,10 +38,17 @@ module AI
     def allowance = @allowance ||= Allowance.new(team, config: @config)
 
     # Why a new request may not start, in words for the person. Nil when it may.
-    def refusal = (allowance.refusal if limited?)
+    def refusal
+      return @own_key.unreadable if @own_key
+
+      allowance.refusal if limited?
+    end
 
     # What the page says about what is left. Nil when there is nothing to say.
     def notice = (allowance.notice if limited?)
+
+    # Whether there is AI for the team without a key of its own.
+    def app_key? = @config.usable?
 
     # Whether the team has a page for its own key. Without a limit a key of its
     # own gains it nothing, so an install that sets none never shows it.

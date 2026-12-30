@@ -27,7 +27,9 @@ class Account::AIKeysController < Account::ApplicationController
   # DELETE /account/teams/:team_id/ai
   def destroy
     @team.ai_key&.destroy!
-    redirect_to [:account, @team, :ai], notice: "Key removed."
+    # Without a limit the page was there only for the key.
+    page = AI::Access.new(@team.reload).own_key_page? ? [:account, @team, :ai] : [:account, @team]
+    redirect_to page, notice: "Key removed."
   end
 
   private

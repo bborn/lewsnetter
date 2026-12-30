@@ -115,10 +115,7 @@ class ChatChannel < ApplicationCable::Channel
 
   # A turn that stops for an approval carries on as the same request, and a
   # request that is running may finish. So only a new message is checked.
-  # The chat keeps its settings from turn to turn, so they are set, or cleared,
-  # every time.
   def spend(&)
-    @chat.with_context(@access.context)
     @access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
   end
 
@@ -190,11 +187,24 @@ class ChatChannel < ApplicationCable::Channel
 
   def carry_on(question, approved)
     @access = access
+    if (why = refusal_to_go_on)
+      refuse(why)
+      return transmit(approval_request(question))
+    end
+
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
     run_turn(new_message: false) { |on_chunk| @chat.complete(&on_chunk) }
   rescue => e
     turn_failed(e)
+  end
+
+  # A turn that was counted from its start was checked then, and may finish. One
+  # that began on the team's own key was not, and the key can be gone by now.
+  def refusal_to_go_on
+    return if @access.key == :app && RubyLLM::ActiveRecord::Usage.where(chat: @chat).order(:id).last&.owner
+
+    @access.refusal
   end
 
   def approval_request(question)
@@ -227,6 +237,9 @@ class ChatChannel < ApplicationCable::Channel
   # last user message isn't broadcast twice.
   def run_turn(new_message:)
     @steps = 0
+    # First, because the rest builds the chat, which needs a key. The chat keeps
+    # its settings from turn to turn, so they are set, or cleared, every time.
+    @chat.with_context(@access.context)
     ctx = tool_context
     tools = editor ? editor.tools(ctx) : Chats::ToolAdapter.adapt_all(context: ctx)
 

@@ -57,11 +57,13 @@ module AI
       private
 
       def store(team, value)
-        key = find_or_initialize_by(team_id: team.id)
-        key.update!(api_key: value, saved_at: Time.current, problem: nil, problem_at: nil)
-      rescue ActiveRecord::RecordNotUnique
-        # Two admins saved the first one at the same time.
-        retry
+        # A new row, because changing the old one would read its key first, and
+        # that fails for one that can't be read.
+        transaction do
+          Team.lock.where(id: team.id).pick(:id)
+          where(team_id: team.id).delete_all
+          create!(team: team, api_key: value, saved_at: Time.current)
+        end
       end
     end
 
@@ -99,8 +101,6 @@ module AI
     # What a failed call means, in words for whoever asked. Nil when it has
     # nothing to do with the key.
     def explain(error)
-      return "Your team's saved key can't be read. A team admin can save it again on the AI page." if error.is_a?(ActiveRecord::Encryption::Errors::Base)
-
       lasting = self.class.problem(error)
       return "#{PROBLEMS.fetch(lasting)} A team admin can fix this on the AI page." if lasting
 
@@ -111,6 +111,14 @@ module AI
         "Anthropic isn't answering right now. Try again in a minute."
       when RubyLLM::Error then "Anthropic couldn't handle that request on your team's key. Try again."
       end
+    end
+
+    # Why the key can't be used at all, in words for the person. Nil when it can.
+    def unreadable
+      api_key.blank?
+      nil
+    rescue ActiveRecord::Encryption::Errors::Base
+      "Your team's saved key can't be read. A team admin can save it again on the AI page."
     end
 
     # Remembered for the AI page, unless the key was replaced meanwhile.
@@ -128,6 +136,6 @@ module AI
 
     private
 
-    def this_key = self.class.where(id: id, saved_at: saved_at)
+    def this_key = self.class.where(id: id)
   end
 end

@@ -74,9 +74,9 @@ module AnthropicWire
 
   def refuses(status, type, message) = [status, {type: "error", error: {type: type, message: message}}]
 
-  # Saves a key without asking anybody.
+  # Saves a key, in place of the old one, without asking anybody.
   def own_key(team, value = "sk-ant-api03-#{"t" * 20}#{team.id}")
-    AI::Key.create!(team: team, api_key: value, saved_at: Time.current)
+    AI::Key.send(:store, team, value)
     value
   end
 end

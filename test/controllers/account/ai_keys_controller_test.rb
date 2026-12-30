@@ -139,6 +139,16 @@ class Account::AIKeysControllerTest < ActionDispatch::IntegrationTest
     assert_equal 10, on_wire.size
   end
 
+  test "a key saved before the limit went away can still be removed" do
+    own_key(@team)
+    limits
+    get account_team_ai_path(@team)
+    assert_select "button[data-turbo-confirm='Remove the key? Your team goes back to the AI included here.']"
+    delete account_team_ai_path(@team)
+    assert_redirected_to account_team_path(@team)
+    assert_equal 0, AI::Key.count
+  end
+
   test "the page says what is wrong with a key" do
     own_key(@team)
     AI::Key.update_all(problem: "refused", problem_at: Time.current)

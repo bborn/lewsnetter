@@ -77,7 +77,7 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     perform :send_message, content: "1"
     first = own_key(@team)
     perform :send_message, content: "2"
-    AI::Key.find_by(team: @team).update!(api_key: second = "sk-ant-api03-second-key-12345", saved_at: Time.current)
+    second = own_key(@team, "sk-ant-api03-second-key-12345")
     perform :send_message, content: "3"
     AI::Key.find_by(team: @team).destroy!
     perform :send_message, content: "4"
@@ -94,6 +94,62 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     perform :send_message, content: "Hello"
     assert_equal [key], on_wire.map(&:key)
     assert_equal ["Fine."], said
+  end
+
+  test "an app with no key of its own runs the chat on the team's" do
+    limits per_team: "0"
+    Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {}, env: {"AI_MONTHLY_LIMIT_PER_TEAM" => "0"}) }
+    RubyLLM.config.anthropic_api_key = nil
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Delete it"
+    perform :approve, tool_call_id: @chat.reload.pending_questions.first.id
+    assert_equal [key] * 2, on_wire.map(&:key)
+    assert_equal "Gone.", said.last
+  end
+
+  test "a key that can't be read: the message goes back in the box" do
+    own_key(@team)
+    AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
+    perform :send_message, content: "Hello"
+    assert_match "can't be read", transmissions.first["message"]
+    assert_equal "Hello", transmissions.first["content"]
+    assert_empty on_wire
+  end
+
+  # The team is past its limit, begins on its own key, and takes the key away
+  # while a call waits for approval.
+  test "a turn that began on the team's key can't finish past the limit on ours" do
+    used 2
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Delete it"
+    question = @chat.reload.pending_questions.first
+    AI::Key.where(team: @team).delete_all
+
+    %i[approve decline].each { |answer| perform answer, tool_call_id: question.id }
+    assert_equal [key], on_wire.map(&:key)
+    assert Segment.exists?(segment.id)
+    assert_match "used this month's AI", transmissions.first["message"]
+    assert_equal "approval_request", transmissions.second["type"]
+
+    own_key(@team)
+    perform :approve, tool_call_id: question.id
+    refute Segment.exists?(segment.id)
+  end
+
+  test "a turn that began on ours may finish past the limit" do
+    segment = create(:segment, team: @team)
+    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Delete it"
+    used 2
+    perform :approve, tool_call_id: @chat.reload.pending_questions.first.id
+    assert_equal "Gone.", said.last
   end
 
   test "a refused key is said in plain words, and nothing goes to ours" do

@@ -1,6 +1,8 @@
 <%# locals from the controller: @team, @access, @refused (why the key wasn't saved).
     The key itself is never on this page, no part of it either. %>
 <% key = @team.ai_key %>
+<% after = "Your team's AI stops working." unless @access.app_key? %>
+<% after ||= "Your team goes back to the AI included here#{", with its limit" if @access.allowance.limited?}." %>
 <% manages = can?(:manage, key || AI::Key.new(team: @team)) %>
 <%= render 'account/shared/page' do |page| %>
   <% page.title "AI" %>
@@ -61,7 +63,7 @@
           <button type="submit" form="ai-key" class="button" data-turbo-submits-with="Checking…"><%= key ? "Replace key" : "Save key" %></button>
           <% if key %>
             <%= button_to "Remove key", account_team_ai_path(@team), method: :delete, class: "button-secondary button-danger",
-                  data: {turbo_confirm: AI::Access.new(Team.new).usable? ? "Remove the key? Your team goes back to the AI included here, with its limit." : "Remove the key? Your team's AI stops working."} %>
+                  data: {turbo_confirm: "Remove the key? #{after}"} %>
           <% end %>
         <% end %>
       <% end %>
