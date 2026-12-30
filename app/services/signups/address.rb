@@ -22,6 +22,10 @@ module Signups
 
     def soft_bounces? = suppression&.reason == "repeated_soft_bounce"
 
+    # They unsubscribed, and nothing else is wrong with the address. Pressing the
+    # button in a confirmation email proves it's them who wants to come back.
+    def left? = subscribers.any? && suppression.nil? && subscribers.none? { it.subscribed || it.bounced_at || it.complained_at }
+
     def new? = subscribers.empty? && suppression.nil?
   end
 end

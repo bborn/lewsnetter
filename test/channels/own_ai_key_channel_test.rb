@@ -119,6 +119,25 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     assert_empty on_wire
   end
 
+  test "an approval waits for a key that can be read" do
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Delete it"
+    question = @chat.reload.pending_questions.first
+    AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")
+    perform :approve, tool_call_id: question.id
+    assert Segment.exists?(segment.id)
+    assert_match "can't be read", transmissions.first["message"]
+    assert_equal "approval_request", transmissions.second["type"]
+
+    own_key(@team)
+    perform :approve, tool_call_id: question.id
+    refute Segment.exists?(segment.id)
+    assert_equal [key] * 2, on_wire.map(&:key)
+  end
+
   # The team is past its limit, begins on its own key, and takes the key away
   # while a call waits for approval.
   test "a turn that began on the team's key can't finish past the limit on ours" do
@@ -128,28 +147,35 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
     anthropic { answers.shift }
     perform :send_message, content: "Delete it"
-    question = @chat.reload.pending_questions.first
     AI::Key.where(team: @team).delete_all
 
-    %i[approve decline].each { |answer| perform answer, tool_call_id: question.id }
+    perform :approve, tool_call_id: @chat.reload.pending_questions.first.id
+    refute Segment.exists?(segment.id), "They said yes, so it runs"
     assert_equal [key], on_wire.map(&:key)
-    assert Segment.exists?(segment.id)
-    assert_match "used this month's AI", transmissions.first["message"]
-    assert_equal "approval_request", transmissions.second["type"]
-
-    own_key(@team)
-    perform :approve, tool_call_id: question.id
-    refute Segment.exists?(segment.id)
   end
 
-  test "a turn that began on ours may finish past the limit" do
-    segment = create(:segment, team: @team)
-    answers = [calls(:segments_delete, id: segment.id), says("Gone.")]
+  test "a turn on the team's key isn't stopped by the limit" do
+    limits per_team: "0"
+    used 5
+    key = own_key(@team)
+    answers = [calls(:segments_list), calls(:segments_list), says("None.")]
     anthropic { answers.shift }
-    perform :send_message, content: "Delete it"
-    used 2
-    perform :approve, tool_call_id: @chat.reload.pending_questions.first.id
-    assert_equal "Gone.", said.last
+    perform :send_message, content: "Which segments do I have?"
+    assert_equal [key] * 3, on_wire.map(&:key)
+    assert_equal "None.", said.last
+  end
+
+  test "a tool that asks the model after the key is gone is counted" do
+    key = own_key(@team)
+    draft = {subject_candidates: [{subject: "Hi", rationale: "r"}], preheader: "p", markdown_body: "Body", suggested_send_time: "Tuesday"}.to_json
+    answers = [calls(:llm_draft_campaign, brief: "Say hi"), says(draft), says("Here is a draft.")]
+    anthropic do
+      AI::Key.where(team: @team).delete_all
+      answers.shift
+    end
+    perform :send_message, content: "Draft something"
+    assert_equal [key, "test-key", key], on_wire.map(&:key)
+    assert_equal 1, @team.ai_spends.count
   end
 
   test "a refused key is said in plain words, and nothing goes to ours" do

@@ -34,6 +34,13 @@ class Signups::BaseController < ActionController::Base
   # would be blocked by the policy when it follows a form.
   def go_to(path) = head(:see_other, location: path)
 
+  # The row is saved. If the queue is busy, SignupUpkeepJob finds it.
+  def start_job(signup)
+    SignupJob.perform_later(signup.id)
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError => e
+    Rails.logger.error("[Signups] couldn't start the job for signup=#{signup.id}: #{e.message}")
+  end
+
   def page_missing = render("signups/missing", status: :not_found)
 
   def look = @form ? Signups::Look.for(@form.team) : Signups::Look.plain

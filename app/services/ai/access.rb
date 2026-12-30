@@ -47,6 +47,9 @@ module AI
     # What the page says about what is left. Nil when there is nothing to say.
     def notice = (allowance.notice if limited?)
 
+    # Whether the running request should stop (Allowance#overrun?).
+    def overrun? = limited? && allowance.overrun?
+
     # Whether there is AI for the team without a key of its own.
     def app_key? = @config.usable?
 
@@ -70,7 +73,8 @@ module AI
       @own_key ? context.chat(model: model, provider: :anthropic) : RubyLLM.chat(model: model)
     end
 
-    # Runs one request, however many calls it takes (Allowance#spend).
+    # Runs one request, however many calls it takes, and yields the AI::Request
+    # (Allowance#spend).
     def spend(name, **options, &block)
       return allowance.spend(name, **options, &block) unless @own_key
 
@@ -84,9 +88,11 @@ module AI
     private
 
     # The cost is saved without the team. With it, Allowance#settle would charge
-    # the team for these calls once the key is removed.
+    # the team for these calls once the key is removed. Nor is this ever
+    # Request.current, which a call on the app's key would join uncounted.
     def on_own_key(name, id: SecureRandom.uuid)
-      result = RubyLLM.with_owner(nil) { RubyLLM.workflow(name, id: id) { yield } }
+      request = Request.new(id: id, team: team)
+      result = RubyLLM.with_owner(nil) { RubyLLM.workflow(name, id: id) { yield request } }
       @own_key.worked
       result
     rescue RubyLLM::Error => error

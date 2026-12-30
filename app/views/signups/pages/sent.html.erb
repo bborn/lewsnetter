@@ -1,12 +1,7 @@
 <%# The same for every address, whatever the job decides. %>
-<% content_for :title, @form.confirmation_required? ? "Check your email" : "Thank you" %>
+<% content_for :title, "Check your email" %>
 <main class="note">
-  <% if @form.confirmation_required? %>
-    <h1>Check your email</h1>
-    <p>We sent a message with a <b><%= @form.confirmation_button %></b> button. Press it to finish signing up.</p>
-    <p class="small">It can take a few minutes. Have a look in spam too.</p>
-  <% else %>
-    <h1>Thank you</h1>
-    <p>You're on the list. If you've been on it before, we sent you an email with a <b><%= @form.confirmation_button %></b> button. Press it to finish.</p>
-  <% end %>
+  <h1>Check your email</h1>
+  <p>We sent a message with a <b><%= @form.confirmation_button %></b> button. Press it to finish signing up.</p>
+  <p class="small">It can take a few minutes. Have a look in spam too.</p>
 </main>

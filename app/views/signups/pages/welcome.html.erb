@@ -9,6 +9,9 @@
   <% if @form.thanks_message %>
     <%= signup_paragraphs @form.thanks_message %>
   <% end %>
+  <% if @at_once %>
+    <p class="small">If you've been on this list before, check your email to confirm.</p>
+  <% end %>
   <% if @form.redirect_url %>
     <p><a href="<%= @form.redirect_url %>" rel="noreferrer">Continue to <%= URI.parse(@form.redirect_url).host %></a></p>
   <% end %>

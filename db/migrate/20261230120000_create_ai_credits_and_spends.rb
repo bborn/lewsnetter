@@ -11,10 +11,11 @@ class CreateAICreditsAndSpends < ActiveRecord::Migration[8.1]
       t.references :team, foreign_key: {on_delete: :nullify}
       t.bigint :amount_micros, null: false
       t.bigint :used_micros, null: false, default: 0
+      t.bigint :refunded_micros, null: false, default: 0
       t.bigint :taken_back_micros, null: false, default: 0
       t.string :reference, null: false, index: {unique: true}
       t.timestamps
-      t.check_constraint "amount_micros > 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
+      t.check_constraint "amount_micros >= 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
     end
 
     create_table :ai_spends do |t|

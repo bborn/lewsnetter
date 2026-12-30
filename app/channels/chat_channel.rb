@@ -22,6 +22,7 @@
 #   {type: "approval_decided",  tool_call_id, approved}               — the card's buttons go
 #   {type: "turn_start"}                                              — editor chats only
 #   {type: "turn_end",       stopped, limit, allowance}               — editor chats only
+#   {type: "notice",         html}                                    — why the turn stopped
 #   {type: "allowance",      html}                                    — the panel's line about what is left (AI::Allowance)
 #   {type: "error",          html, message, content}                  — the message wasn't taken; content goes back in the box
 #
@@ -39,6 +40,7 @@ class ChatChannel < ApplicationCable::Channel
 
   MAX_LENGTH = 8_000
   TOO_LONG = "That message is too long. Keep it under #{MAX_LENGTH.to_fs(:delimited)} characters."
+  MANY_STEPS = "Stopped after many steps. Tell it to carry on if it isn't done."
   BUSY = {
     chat: "This chat is still working on the last message. Wait for it to finish, then send this again.",
     person: "You already have #{Chats::Turns::PER_PERSON} chats working on something. Wait for one to finish, then send this again.",
@@ -113,8 +115,7 @@ class ChatChannel < ApplicationCable::Channel
   # while a chat is open.
   def access = AI::Access.new(Team.find_by!(id: @chat.team_id))
 
-  # A turn that stops for an approval carries on as the same request, and a
-  # request that is running may finish. So only a new message is checked.
+  # A turn that stops for an approval carries on as the same request.
   def spend(&)
     @access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
   end
@@ -187,24 +188,26 @@ class ChatChannel < ApplicationCable::Channel
 
   def carry_on(question, approved)
     @access = access
-    if (why = refusal_to_go_on)
+    # A key of their own that can't be read runs nothing, so they can answer again.
+    if @access.key == :team && (why = @access.refusal)
       refuse(why)
       return transmit(approval_request(question))
     end
 
     yield question
     broadcast(type: "approval_decided", tool_call_id: question.id, approved: approved)
-    run_turn(new_message: false) { |on_chunk| @chat.complete(&on_chunk) }
+    run_turn(new_message: false) do |on_chunk|
+      # They said yes to this call, so it runs whatever is left. Asking the model
+      # to go on is another matter.
+      @answering = true
+      @chat.run_tools
+      @answering = false
+      raise RubyLLM::CancelledError if pending_approvals.empty? && (many_steps? || @access.refusal)
+
+      @chat.complete(&on_chunk)
+    end
   rescue => e
     turn_failed(e)
-  end
-
-  # A turn that was counted from its start was checked then, and may finish. One
-  # that began on the team's own key was not, and the key can be gone by now.
-  def refusal_to_go_on
-    return if @access.key == :app && RubyLLM::ActiveRecord::Usage.where(chat: @chat).order(:id).last&.owner
-
-    @access.refusal
   end
 
   def approval_request(question)
@@ -236,7 +239,8 @@ class ChatChannel < ApplicationCable::Channel
   # user. `new_message` is false when an approval resumes the turn, so the
   # last user message isn't broadcast twice.
   def run_turn(new_message:)
-    @steps = 0
+    @steps = new_message ? 0 : steps_so_far
+    @answering = false
     # First, because the rest builds the chat, which needs a key. The chat keeps
     # its settings from turn to turn, so they are set, or cleared, every time.
     @chat.with_context(@access.context)
@@ -259,16 +263,32 @@ class ChatChannel < ApplicationCable::Channel
     register_broadcast_callbacks
     broadcast(type: "turn_start") if editor
 
-    spend { yield method(:broadcast_chunk) }
+    spend do |request|
+      @request = request
+      yield ->(chunk) {
+        request.heard(chunk) if chunk
+        broadcast_chunk(chunk)
+      }
+    end
 
     pending_approvals.each { |question| broadcast(approval_request(question)) }
   rescue RubyLLM::CancelledError
     stopped = true
   ensure
-    broadcast(type: "turn_end", stopped: stopped == true, limit: @steps.to_i > EmailBlocks::EditorChat::MAX_STEPS, **allowance_shown) if editor
+    broadcast(type: "turn_end", stopped: stopped == true, limit: many_steps?, **allowance_shown) if editor
     shown = editor ? {} : allowance_shown
     broadcast(type: "allowance", **shown) if shown.any?
+    broadcast(type: "notice", html: %(<div class="text-zinc-500 text-sm" role="status">#{MANY_STEPS}</div>)) if !editor && many_steps?
   end
+
+  # Tool calls answered since the person's last message, in this connection or
+  # another, so approvals don't start the count again.
+  def steps_so_far
+    asked = @chat.messages.where(role: "user").maximum(:id).to_i
+    @chat.messages.where(role: "tool").where("id > ?", asked).count
+  end
+
+  def many_steps? = @steps.to_i > ::Llm::Configuration.current.agent_max_steps
 
   # Chunk-by-chunk streaming. Each chunk has .content (text delta). The
   # first chunk starts a streaming bubble; subsequent chunks append.
@@ -365,7 +385,9 @@ class ChatChannel < ApplicationCable::Channel
 
     @chat.before_tool_call do |tool_call|
       @steps += 1
-      @chat.cancel if editor && @steps > EmailBlocks::EditorChat::MAX_STEPS
+      @request&.reply_done
+      # A turn can go on for many calls after the team's last cent.
+      @chat.cancel if !@answering && (many_steps? || @access.overrun?)
       broadcast(
         type: "tool_call",
         tool_call_id: tool_call.id,

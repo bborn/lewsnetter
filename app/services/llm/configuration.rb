@@ -12,6 +12,7 @@ module Llm
   class Configuration
     DEFAULT_MODEL = "claude-sonnet-4-6"
     DEFAULT_PROVIDER = :anthropic
+    DEFAULT_MAX_STEPS = 40
 
     def self.current
       new(
@@ -80,6 +81,15 @@ module Llm
 
     def default_model
       @env["LLM_DEFAULT_MODEL"].presence || llm_namespace[:default_model].presence || DEFAULT_MODEL
+    end
+
+    # Tool calls the agent may make for one message, so that a loop ends. A
+    # person can always tell it to carry on.
+    def agent_max_steps
+      raw = @env["AI_MAX_STEPS"].presence || llm_namespace[:max_steps].to_s.presence || DEFAULT_MAX_STEPS.to_s
+      raise ArgumentError, "AI_MAX_STEPS must be a number from 1, like 40" unless raw.match?(/\A[1-9]\d*\z/)
+
+      raw.to_i
     end
 
     # Limits on what teams may use, in dollars a month (AI::Allowance). Nil, the

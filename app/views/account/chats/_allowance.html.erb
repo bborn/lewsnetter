@@ -1,8 +1,9 @@
 <%# The line above the box about how much AI is left (AI::Access#notice).
     Nothing when there is nothing to say. locals: { notice: Hash or nil } %>
 <% if notice %>
-  <p role="status" class="py-2 text-xs text-zinc-600 leading-relaxed"<%= " data-ai-out" if notice[:state] == "out" %>>
+  <p role="status" class="py-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed"<%= " data-ai-out" if notice[:state] == "out" %>>
     <%= notice[:message] %>
-    <%= link_to "Get more", notice[:more], class: "underline text-zinc-900" if notice[:more] %>
+    <%= link_to "Get more", notice[:more], class: "underline text-zinc-900 dark:text-zinc-100" if notice[:more] %>
+    <%= link_to "Use your own key", notice[:own_key], class: "underline text-zinc-900 dark:text-zinc-100" if notice[:own_key] %>
   </p>
 <% end %>

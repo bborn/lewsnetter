@@ -231,7 +231,7 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     perform :send_message, content: "Go"
 
     assert_equal [true, true], events.last.values_at("stopped", "limit")
-    assert_operator events.count { |e| e["type"] == "tool_call" }, :<=, EmailBlocks::EditorChat::MAX_STEPS + 1
+    assert_operator events.count { |e| e["type"] == "tool_call" }, :<=, Llm::Configuration::DEFAULT_MAX_STEPS + 1
   end
 
   test "a scheduled email stays as the person left it" do

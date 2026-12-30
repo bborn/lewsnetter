@@ -9,9 +9,9 @@ module AILimits
   end
 
   # A call to the model, as RubyLLM records it.
-  def used(dollars, team: @team, at: Time.current, **more)
+  def used(dollars, team: @team, at: Time.current, workflow_id: SecureRandom.uuid, **more)
     RubyLLM::ActiveRecord::Usage.create!(operation: "chat", provider: "anthropic", model: "claude-sonnet-4-6", status: "succeeded",
-      total_cost: dollars, owner: team, workflow_id: SecureRandom.uuid, created_at: at, **more)
+      total_cost: dollars, owner: team, workflow_id: workflow_id, created_at: at, **more)
   end
 
   def access(team = @team) = AI::Access.new(Team.find_by!(id: team.id))

@@ -36,7 +36,7 @@ export function Chat() {
       </div>
       <form className="compose" onSubmit={send}>
         {page.status === "scheduled" && <p className="note">This email is scheduled, so the agent can’t change it. Take it off the schedule first.</p>}
-        {allowance && <p className="note left-over" role="status">{allowance.message}{agent.out && " You can keep editing by hand."}{allowance.more && <> <a className="more" href={allowance.more}>Get more</a></>}</p>}
+        {allowance && <p className="note left-over" role="status">{allowance.message}{agent.out && " You can keep editing by hand."}{allowance.more && <> <a className="more" href={allowance.more}>Get more</a></>}{allowance.own_key && <> <a className="more" href={allowance.own_key}>Use your own key</a></>}</p>}
         {problem && problem !== allowance?.message && <p className="problem" role="alert">{problem}</p>}
         <div className="write"><About />
           <textarea ref={box} id="agent-message" aria-label="Message to the agent" rows="2" maxLength="8000" disabled={agent.out} placeholder={editor.about.length || state.line ? "What should change here?" : "Ask for a change, or say what the email is for"} value={draft} onChange={(e) => agent.write(e.target.value)}

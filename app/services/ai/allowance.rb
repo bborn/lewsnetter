@@ -20,6 +20,12 @@ module AI
     # How many typical requests a team's own average starts from.
     HEAD_START = 5
     LOW = 0.2
+    # How far past its monthly amount a team may get before a running request
+    # stops, and how far when it has no monthly amount.
+    OVERRUN = 0.1
+    OVERRUN_WITHOUT_AMOUNT = 10 * TYPICAL_REQUEST
+    # A refund of the whole payment, whatever it was.
+    WHOLE = 2**60
 
     class Mismatch < StandardError; end
 
@@ -39,20 +45,35 @@ module AI
       out_message unless left.positive?
     end
 
-    # Runs a request, however many calls it takes, and charges the team. One
-    # that is running when the amount runs out finishes. `id` ties together the
-    # calls of one request that is run in parts.
-    def spend(name, id: SecureRandom.uuid, &block)
+    # Runs a request, however many calls it takes, and charges the team. `id`
+    # ties together the calls of one request that is run in parts. Yields the
+    # AI::Request, for the text of a reply that streams.
+    #
+    # Without a limit the calls aren't tied to the team, so a limit set later
+    # starts from nothing.
+    def spend(name, id: SecureRandom.uuid)
       # A tool of the agent can ask the model itself. That is the same request.
-      return RubyLLM.with_owner(@team, &block) if Fiber[:ai_request]
+      running = Request.current
+      return yield(running) if running&.for?(@team)
+
+      request = Request.new(id: id, team: @team)
+      return yield(request) unless limited?
 
       begin
-        Fiber[:ai_request] = id
-        RubyLLM.with_owner(@team) { RubyLLM.workflow(name, id: id) { yield } }
+        request.run { RubyLLM.with_owner(@team) { RubyLLM.workflow(name, id: id) { yield request } } }
       ensure
-        Fiber[:ai_request] = nil
-        settle_quietly
+        settle_quietly(request)
       end
+    end
+
+    # Whether what is running should stop, because the team is well past what it
+    # had. A little past is fine.
+    def overrun?
+      return false unless limited?
+
+      settle
+      margin = amount&.positive? ? amount * OVERRUN : OVERRUN_WITHOUT_AMOUNT
+      !left.positive? && @team.ai_spends.where(month: @month).sum(:over_micros) > margin
     end
 
     # Adds AI a team has bought, in dollars. `reference` names the payment, like
@@ -65,30 +86,48 @@ module AI
 
       # What was used before the payment isn't paid from it.
       settle
-      credit = locked { Credit.find_by(reference: reference) || Credit.create!(team: @team, amount_micros: micros, reference: reference) }
-      return credit if credit.team_id == @team.id && credit.amount_micros == micros
-      raise Mismatch, "#{reference} was already added, for another team or amount"
+      locked do
+        credit = Credit.find_or_initialize_by(reference: reference) { |new| new.team = @team }
+        # No amount: its refund came first.
+        if credit.amount_micros.to_i.zero? && credit.team_id == @team.id
+          credit.amount_micros = micros
+          credit.take_back
+          credit.save!
+        end
+        raise Mismatch, "#{reference} was already added, for another team or amount" unless credit.team_id == @team.id && credit.amount_micros == micros
+        credit
+      end
     end
 
     # Takes back what is left of one payment, after a refund or a dispute. What
-    # was used stays used. A second call finds nothing left to take. Returns the
-    # Credit, or nil when the team has no such payment.
-    def take_back(reference:)
+    # was used stays used. `total` is how many dollars of its AI were refunded so
+    # far, all refunds together; leave it out for the whole payment. Calling it
+    # again changes nothing, and it may come before the payment. Returns the
+    # Credit.
+    def take_back(reference:, total: nil)
+      micros = total ? self.class.micros(total) : WHOLE
+      raise ArgumentError, "The total must be more than 0" unless micros.positive?
+      raise ArgumentError, "Say which payment this is" if reference.blank?
+
       # What was used before now is paid from it first.
       settle
       locked do
-        credit = @team.ai_credits.find_by(reference: reference)
-        credit&.update!(taken_back_micros: credit.taken_back_micros + credit.left)
+        credit = Credit.find_or_initialize_by(reference: reference) { |new| new.assign_attributes(team: @team, amount_micros: 0) }
+        raise Mismatch, "#{reference} is another team's payment" unless credit.team_id == @team.id
+
+        credit.refunded_micros = [credit.refunded_micros, micros].max
+        credit.take_back
+        credit.save!
         credit
       end
     end
 
     # Charges the team for every call that hasn't been charged yet.
-    def settle
+    def settle(request = nil)
       return unless limited?
 
       reached = []
-      locked { unsettled.each { |usage| reached.concat(charge(usage)) } }
+      locked { unsettled.each { |usage| reached.concat(charge(usage, request)) } }
       # The higher of two marks passed at once.
       reached.group_by(&:first).each_value { |marks| tell(*marks.max_by(&:last)) }
     end
@@ -101,16 +140,19 @@ module AI
       return unless limited?
 
       rest = left
-      return {state: "out", message: out_message, more: more_url} unless rest.positive?
+      return {state: "out", message: out_message, **links} unless rest.positive?
       return unless amount&.positive? && rest <= amount * LOW
 
       count = [(rest / average_request).floor, 1].max
       requests = "About #{count} AI #{"request".pluralize(count)} left"
-      {state: "low", message: "#{requests}#{" this month" unless balance.positive?}. More on #{starts_again}.", more: more_url}
+      {state: "low", message: "#{requests}#{" this month" unless balance.positive?}. More on #{starts_again}.", **links}
     end
 
-    # Where a team gets more. Nil hides the button.
+    # Where a team gets more, and where it saves a key of its own. Nil hides the
+    # link.
     def more_url = nil
+
+    def own_key_url = Rails.application.routes.url_helpers.account_team_ai_path(@team)
 
     # For the admin page.
     def summary
@@ -127,6 +169,8 @@ module AI
     def self.dollars(micros) = ActiveSupport::NumberHelper.number_to_currency(micros / MICROS.to_f)
 
     private
+
+    def links = {more: more_url, own_key: own_key_url}
 
     # In millionths of a dollar. Nil is no limit.
     def amount = self.class.micros(@team.ai_monthly_limit || @config.ai_monthly_limit_per_team)
@@ -160,13 +204,13 @@ module AI
     end
 
     # Returns the marks this call took a monthly amount past.
-    def charge(usage)
-      cost = cost_of(usage)
+    def charge(usage, request)
+      cost = [cost_of(usage), cost_of_unfinished(usage, request)].max
       month = usage.created_at.utc.to_date.beginning_of_month
       before = {team: team_left(month), all: all_left(month)}
 
       monthly = [cost, *before.values.compact].min
-      bought = use_bought(cost - monthly)
+      bought = use_bought(cost - monthly, usage.created_at)
       Spend.create!(team: @team, usage_id: usage.id, request: usage.workflow_id, month: month,
         monthly_micros: monthly, bought_micros: bought, over_micros: cost - monthly - bought)
 
@@ -178,13 +222,13 @@ module AI
       end
     end
 
-    # Pays up to `cost` from what the team bought, oldest payment first. Returns
-    # how much it paid.
-    def use_bought(cost)
+    # Pays up to `cost` from what the team had bought by then, oldest payment
+    # first. Returns how much it paid.
+    def use_bought(cost, at)
       rest = cost
       return 0 if rest.zero?
 
-      @team.ai_credits.with_some_left.order(:id).each do |credit|
+      @team.ai_credits.with_some_left.where(created_at: ..at).order(:id).each do |credit|
         part = [credit.left, rest].min
         credit.update!(used_micros: credit.used_micros + part)
         rest -= part
@@ -199,10 +243,23 @@ module AI
       return 0 if usage.tokens.to_h.values.grep(Numeric).sum.zero?
 
       # A model with no known price counts at the price of the usual one.
-      model = RubyLLM.models.find(@config.default_model)
-      self.class.micros(RubyLLM::Cost.new(tokens: usage.tokens, model: model).total) || TYPICAL_REQUEST
+      price(usage.tokens, @config.default_model) || TYPICAL_REQUEST
+    end
+
+    # The provider says how long a reply was at its end. One that was stopped
+    # says next to nothing, so it counts for at least the text that arrived.
+    def cost_of_unfinished(usage, request)
+      return 0 if request.nil? || usage.workflow_id != request.id || usage.status == "succeeded" || request.tokens_heard.zero?
+
+      tokens = usage.tokens
+      tokens = RubyLLM::Tokens.new(input: tokens.input, cache_read: tokens.cache_read, cache_write: tokens.cache_write, output: [tokens.output.to_i, request.tokens_heard].max)
+      price(tokens, usage.model) || price(tokens, @config.default_model) || 0
+    end
+
+    def price(tokens, model)
+      self.class.micros(RubyLLM::Cost.new(tokens: tokens, model: RubyLLM.models.find(model)).total)
     rescue RubyLLM::ModelNotFoundError
-      TYPICAL_REQUEST
+      nil
     end
 
     def average_request
@@ -226,8 +283,8 @@ module AI
 
     # After a request the person has their answer, and it stays theirs. The next
     # check charges for what this one couldn't.
-    def settle_quietly
-      settle
+    def settle_quietly(request)
+      settle(request)
     rescue => e
       Rails.logger.error("[ai] couldn't charge team #{@team.id}: #{e.class}: #{e.message}")
       Sentry.capture_exception(e)

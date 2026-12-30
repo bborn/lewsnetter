@@ -85,13 +85,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
     t.integer "team_id"
     t.bigint "amount_micros", null: false
     t.bigint "used_micros", default: 0, null: false
+    t.bigint "refunded_micros", default: 0, null: false
     t.bigint "taken_back_micros", default: 0, null: false
     t.string "reference", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["reference"], name: "index_ai_credits_on_reference", unique: true
     t.index ["team_id"], name: "index_ai_credits_on_team_id"
-    t.check_constraint "amount_micros > 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
+    t.check_constraint "amount_micros >= 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
   end
 
   create_table "ai_keys", force: :cascade do |t|
@@ -877,7 +878,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "complained_at"
+    t.datetime "checked_at"
+    t.string "domain_digest"
     t.index ["created_at"], name: "index_signups_on_created_at"
+    t.index ["domain_digest", "created_at"], name: "index_signups_on_domain_digest_and_created_at", where: "state = 'added'"
     t.index ["mailbox_digest", "confirmation_sent_at"], name: "index_signups_on_mailbox_digest_and_confirmation_sent_at"
     t.index ["next_try_at"], name: "index_signups_on_next_try_at", where: "next_try_at IS NOT NULL"
     t.index ["ses_message_id"], name: "index_signups_on_ses_message_id"

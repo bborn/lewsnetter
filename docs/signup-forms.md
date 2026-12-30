@@ -1,7 +1,9 @@
 # Sign-up forms
 
 A form is a page where people add themselves to a team's list. They get one
-email asking them to confirm, and are added when they press its button.
+email asking them to confirm, and are added when they press its button. Whoever
+manages the team can turn that email off, see
+[Without a confirmation email](#without-a-confirmation-email).
 
 Every team has them. To turn them off for one, take the tick out of
 `signup_forms_enabled` (Avo: Teams → edit, or
@@ -53,6 +55,9 @@ told what to fix.
 | `GET /f/:slug/seen.gif` | The picture that counts views in pasted code |
 | `GET /f/:slug/sent` | "Check your email" |
 | `GET /f/:slug/welcome` | "You're in", or on to the owner's own page |
+| `GET /f/:slug/check` | On to `/check/:token` at the app's own address |
+| `GET /check/:token` | Checks for bots, on the app's own address only |
+| `POST /check/:token` | Adds the person, or shows a button that sends the confirmation email |
 | `GET /confirm/:token` | Asks "add this address?" |
 | `POST /confirm/:token` | Adds the person |
 | `GET /confirm/:token/stop` | Asks "didn't ask for this?" |
@@ -60,8 +65,8 @@ told what to fix.
 
 They're served on the team's link host: its own, its name under
 `CUSTOMER_DOMAIN`, or the app's host if there is neither. A link
-host has only the forms of the team that owns it. No page sets a cookie or runs
-a script. A slug is never used for a second form.
+host has only the forms of the team that owns it. No page sets a cookie, and only
+the check for bots runs a script. A slug is never used for a second form.
 
 The pages have the look of the team's brand kit: its name, logo, colors, fonts
 and buttons. Only checked values get in (`Signups::Look`), and a color that
@@ -118,6 +123,71 @@ starts a job. The job decides:
 
 Someone who is on the list already gets the form's tags and any details they
 hadn't given. Nothing the team knows is replaced.
+
+## Without a confirmation email
+
+`confirmation_required` can be turned off for a form on its setup page, after a
+warning. No tool and no other setting can do that.
+
+Then somebody new is added right away, once a check for bots is passed:
+
+1. `POST /f/:slug` saves the sign-up and goes to the check. That page is on the
+   app's own address, because a Turnstile key only works on hosts listed with
+   Cloudflare, and customers' hosts allow no scripts. It has the form's colors
+   and nothing a customer wrote.
+2. Cloudflare Turnstile answers without the visitor doing anything. The server
+   asks Cloudflare whether that is true, and whether the answer was made on our
+   host for this very sign-up (`Signups::BotCheck`).
+3. `SignupJob` adds them and starts the form's sequence, and the visitor is back on
+   the form's host, at "You're in" or the owner's page.
+
+Any doubt leads to the ordinary confirmation email, never to adding somebody:
+
+- Cloudflare says no or can't be reached, or there are no scripts: the page has a
+  button that sends the email.
+- Somebody closes the page: they get the email after 10 minutes.
+- One of the limits for adding people is reached.
+
+| The address is | What happens |
+|---|---|
+| New | Added |
+| Unsubscribed, and nothing else | Confirmation email. Pressing the button subscribes them again |
+| Subscribed | Nothing. No tags, no answers, no sequence |
+| Bounced, reported as spam, or on the suppression list | Nothing |
+
+The page says the same in every case: "You're in", and a line that people who have been
+on the list before should check their email.
+
+| Limit for adding people | |
+|---|---|
+| A new team: under 7 days old, or none of its emails has arrived yet | 30 a day over all its forms |
+| One mailbox | Once per team, 3 a day across the app |
+| One domain | 20 an hour per team, 100 for big mail services like Gmail |
+
+The first email they get after that, whatever it is, ends with "You get this because your
+address was typed into a sign-up form" and the link "I didn't ask for this". A
+bounce or spam report about it counts for the form. With 2 reports or 6 bounces in the
+form's last 100 emails, the confirmation turns itself back on, the admins are told, and
+the log has `[forms] … reason=confirmation_on_for_complaints` (or `_bounces`). The form
+stays open. The confirmation can't be turned off while the last 100 emails are over that,
+also not by closing the form and publishing it again.
+
+The two keys are in [self-hosting.md](self-hosting.md#sign-up-forms-without-a-confirmation-email).
+Without them people are added unchecked, `signups.checked_at` stays empty, and the setup
+page warns about it. The limits above still count. Where the app takes payments, it adds nobody
+unchecked: the switch isn't there, and forms that have it off send the email.
+
+## Records
+
+Each row in `signups` is also the record of what somebody agreed to: the wording
+they read, the time, the site the form was on, their IP address and browser, and when and
+from which address they confirmed. A subscriber's page shows it ("Signed up with a form"),
+with the IP address only for people who may change subscribers.
+
+"Download CSV" on the form's setup page (`Signups::Download`) has everybody the
+form put on the list. It is for admins, like the file with all subscribers. Somebody who hasn't
+confirmed isn't in it, so that nobody imports them as subscribers. No tool returns
+any of this.
 
 ## Questions
 

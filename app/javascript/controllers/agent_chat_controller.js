@@ -90,12 +90,14 @@ export default class extends Controller {
   //   tool_result     {result_excerpt}                            — "← result"
   //   approval_request {tool_call_id, html}                       — Approve/Decline card for a paused call
   //   approval_decided {tool_call_id, approved}                   — swap the card's buttons for the decision
+  //   notice          {html}                                      — why the turn stopped
   //   allowance       {html}                                      — the line about how much AI is left
   handleEvent(event) {
     if (!this.hasMessagesTarget) return
 
     switch (event.type) {
       case "message_full":
+      case "notice":
         this.appendHtml(event.html)
         break
       case "message_start":

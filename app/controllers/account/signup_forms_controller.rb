@@ -4,6 +4,8 @@
 #
 # What strangers see is Signups::PagesController.
 class Account::SignupFormsController < Account::ApplicationController
+  include SendsCsv
+
   before_action :load_team_and_form
   before_action { authorize! :manage, @team }
   before_action { raise ActionController::RoutingError, "Not Found" unless @team.signup_forms_enabled? }
@@ -48,6 +50,7 @@ class Account::SignupFormsController < Account::ApplicationController
     when "publish" then publish
     when "close" then close
     when "test" then send_test
+    when "confirmation_on", "confirmation_off" then set_confirmation
     else back notice: "Form saved."
     end
   end
@@ -58,6 +61,16 @@ class Account::SignupFormsController < Account::ApplicationController
     @signup_form.assign_attributes(form_params)
     @signup_form.valid? # fills in the words that were left empty
     render json: {**Signups::Preview.new(@signup_form).to_h, checklist: render_to_string(partial: "account/signup_forms/checklist", formats: [:html], locals: {signup_form: @signup_form})}
+  end
+
+  # Who is on the list through this form, with what they agreed to.
+  # POST /account/signup_forms/:id/download
+  def download
+    authorize! :download, @team.subscribers.new
+    download = Signups::Download.new(@signup_form)
+    file = download.to_file
+    logger.info("[signups download] user=#{current_user.id} team=#{@team.id} form=#{@signup_form.id} rows=#{download.rows}")
+    send_csv(file, "#{@signup_form.slug}-#{Date.current.iso8601}")
   end
 
   # DELETE /account/signup_forms/:id
@@ -94,6 +107,14 @@ class Account::SignupFormsController < Account::ApplicationController
     back notice: "Your form is closed."
   end
 
+  # The page asks first. No tool can do this, and no other setting changes it.
+  def set_confirmation
+    @signup_form.confirm!(params[:then] == "confirmation_on")
+    back notice: @signup_form.confirmation_required? ? "The confirmation email is on." : "The confirmation email is off. New people are added right away."
+  rescue ActiveRecord::RecordInvalid
+    back alert: "Saved, but nothing else changed. #{@signup_form.errors.full_messages.first}"
+  end
+
   def send_test
     result = Signups::ConfirmationSender.new(@signup_form).test(current_user)
     if result.outcome == :sent
@@ -103,7 +124,7 @@ class Account::SignupFormsController < Account::ApplicationController
     end
   end
 
-  # Whether people have to confirm isn't here: that comes with a warning of its own.
+  # Whether people have to confirm isn't here: that has buttons of its own.
   def form_params
     permitted = params.require(:signup_form).permit(
       :name, :public_name, :headline, :intro, :ask_first_name, :first_name_required, :button_label, :consent_line, :sender_address_id, :sequence_id,

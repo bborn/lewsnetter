@@ -5,7 +5,8 @@
 //
 // `editor.state.agent` holds `status` (idle, working, offline), `draft` (what is
 // being written), `allowance` (what is left of the AI, when there is something to
-// say: `state` low or out, `message`, `more`) and `items`, each with an `id` and `who`: you, agent, step,
+// say: `state` low or out, `message`, and `more` and `own_key`, two
+// addresses that may be missing) and `items`, each with an `id` and `who`: you, agent, step,
 // ask (it needs a yes) or turn (a turn that ended).
 import {inOrder} from "../chat_events.js"
 

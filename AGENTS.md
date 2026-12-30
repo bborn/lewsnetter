@@ -30,7 +30,7 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull reques
 | `app/models/brand_kit.rb`, `app/javascript/brand_kit/` | How a team's block emails look (name, logo, colors, type, buttons), and the page that changes it. `EmailBlocks.brand_for` hands it to the compiler. |
 | `app/services/mjml_compiler.rb` | MJML to HTML for every other campaign, once per recipient, through `EmailBlocks::Compiler`: the shared Node process for quick emails, a process of its own for slow ones. Same output as the `mjml` command. |
 | `app/services/email_inliner.rb` | Premailer, keeping the web font stylesheets it downloads so each is fetched once an hour, not once per recipient. |
-| `app/controllers/signups/`, `app/services/signups/`, `app/jobs/signup_job.rb` | Sign-up forms (`teams.signup_forms_enabled`). The public pages at `/f/` and `/confirm/` never look an address up: `SignupJob` does whatever depends on it. See `docs/signup-forms.md`. |
+| `app/controllers/signups/`, `app/services/signups/`, `app/jobs/signup_job.rb` | Sign-up forms (`teams.signup_forms_enabled`). The public pages at `/f/`, `/check/` and `/confirm/` never look an address up: `SignupJob` does whatever depends on it. See `docs/signup-forms.md`. |
 | `app/channels/chat_channel.rb` | ActionCable channel for the in-app agent. Streaming + tool indicators. |
 | `app/models/{chat,message}.rb` | `acts_as_chat` / `acts_as_message` from `ruby_llm`. Since ruby_llm 2.0 the gem owns the model registry and tool calls (`RubyLLM::ActiveRecord::Model`, `RubyLLM::ActiveRecord::ToolCall`, tables `ruby_llm_*`). Don't add custom logic here unless necessary. |
 | `app/controllers/well_known_controller.rb` | OAuth 2.1 RFC 8414 + 9728 metadata endpoints. |

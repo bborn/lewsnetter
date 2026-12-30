@@ -2,6 +2,8 @@
 # people in it now. For admins only: everyone on a team may look at
 # subscribers, but this takes all of them out at once.
 class Account::Subscribers::DownloadsController < Account::ApplicationController
+  include SendsCsv
+
   # POST /account/teams/:team_id/subscribers/download
   def create
     @team = current_user.teams.find(params[:team_id])
@@ -22,26 +24,5 @@ class Account::Subscribers::DownloadsController < Account::ApplicationController
     raise unless segment
     logger.warn("[subscribers download] segment=#{segment.id} #{e.class}")
     redirect_to [:account, segment], alert: "Couldn't find the people in this segment. Edit the segment to fix it."
-  end
-
-  private
-
-  def send_csv(file, name)
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Length"] = file.size.to_s
-    response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "attachment", filename: "#{name}.csv")
-    self.content_type = "text/csv; charset=utf-8"
-    self.response_body = Parts.new(file)
-  end
-
-  # Closing the file also deletes it.
-  Parts = Data.define(:file) do
-    def each
-      while (part = file.read(64.kilobytes))
-        yield part
-      end
-    ensure
-      file.close
-    end
   end
 end

@@ -67,6 +67,76 @@ class AILimitChannelTest < ActionCable::Channel::TestCase
     assert_equal ["Hello"], @chat.messages.where(role: "user").pluck(:content).map { |c| EmailBlocks::EditorChat.spoken(c) }
   end
 
+  test "one message can't go on long after the end, in either chat" do
+    limits per_team: "2"
+    [@chat, @team.chats.create!(user: @user, model: @model)].each do |chat|
+      AI::Spend.delete_all
+      RubyLLM::ActiveRecord::Usage.delete_all
+      subscribe(chat_id: chat.id)
+      stub_replies(*Array.new(30) { tool_call(:brand_get) }, "Done.", cost: 0.25)
+      perform :send_message, content: "Go"
+      assert_equal 9, RubyLLM::ActiveRecord::Usage.where(chat: chat).count
+      assert_equal 2_250_000, @team.ai_spends.total
+    end
+    ended = events.find { |e| e["type"] == "turn_end" }
+    assert_equal [true, false, "out"], [ended["stopped"], ended["limit"], ended.dig("allowance", "state")]
+  end
+
+  test "a loop in the main chat ends after so many steps, and says so" do
+    main = @team.chats.create!(user: @user, model: @model)
+    subscribe(chat_id: main.id)
+    stub_replies(*Array.new(60) { tool_call(:brand_get) }, "Done.")
+    perform :send_message, content: "Go"
+    assert_equal 41, events(main).count { |e| e["type"] == "tool_call" }
+    assert_match(/Stopped after many steps/, events(main).last["html"])
+  end
+
+  test "out of AI, an approved action still runs, and the model isn't asked to go on" do
+    limits per_team: "2"
+    main = @team.chats.create!(user: @user, model: @model)
+    subscribe(chat_id: main.id)
+    other = create(:campaign, team: @team, subject: "Old one")
+    stub_replies tool_call(:campaigns_delete, id: other.id), "Deleted it."
+    perform :send_message, content: "Delete the old one"
+    calls = RubyLLM::ActiveRecord::Usage.where(chat: main).count
+    used 2
+
+    perform :approve, tool_call_id: main.pending_questions.sole.id
+    assert_not Campaign.exists?(other.id)
+    assert_equal calls, RubyLLM::ActiveRecord::Usage.where(chat: main).count
+    assert_match(/data-ai-out.*this month&#39;s AI/m, events(main).last["html"])
+    assert_empty main.messages.where(content: "Sorry, that turn errored.")
+
+    AI::Allowance.new(@team).add(1, reference: "stripe:pi_1")
+    stub_replies "It's gone."
+    perform :send_message, content: "Is it gone?"
+    assert_equal "It's gone.", main.messages.order(:id).last.content
+  end
+
+  test "the steps of a turn are counted across its approvals" do
+    main = @team.chats.create!(user: @user, model: @model)
+    old = Array.new(4) { |n| create(:campaign, team: @team, subject: "Old #{n}") }
+    current = Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key", "AI_MAX_STEPS" => "2"})
+    Llm::Configuration.singleton_class.define_method(:current) { current }
+    subscribe(chat_id: main.id)
+    stub_replies(*old.map { |c| tool_call(:campaigns_delete, id: c.id) }, "Done.")
+    perform :send_message, content: "Delete the old ones"
+    # A new connection doesn't start the count again.
+    subscribe(chat_id: main.id)
+    3.times { perform :approve, tool_call_id: main.reload.pending_questions.sole.id }
+    assert_empty Chat.find(main.id).pending_questions
+    assert_equal 1, Campaign.where(id: old).count
+    assert_match(/Stopped after many steps/, events(main).last["html"])
+  end
+
+  test "links show only when there is somewhere to go" do
+    notice = {state: "out", message: "Used up."}
+    html = ->(**links) { ApplicationController.render(partial: "account/chats/allowance", locals: {notice: {**notice, **links}}) }
+    assert_no_match(/<a /, html.call(more: nil, own_key: nil))
+    assert_match(/href="\/a".*Get more/, html.call(more: "/a", own_key: nil))
+    assert_match(/href="\/b".*Use your own key/, html.call(more: nil, own_key: "/b"))
+  end
+
   test "when the limit can't be checked, nothing runs and the person hears it" do
     limits per_team: "2"
     subscribe(chat_id: @chat.id)
