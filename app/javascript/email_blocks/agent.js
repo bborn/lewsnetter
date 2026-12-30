@@ -6,7 +6,7 @@ import {apply, find, merge, same, walk, InvalidEdit} from "./document.js"
 import {BLOCKS, FRAME, make} from "./registry.js"
 import {brandFor, resolve} from "./compile.js"
 import {COLOR_ROLES, FONTS, recolor} from "./brand.js"
-import {clean, plain} from "./markup.js"
+import {clean, plain, undash} from "./markup.js"
 
 export const AGENT_OPS = ["insert", "update", "remove", "move", "theme", "meta"]
 const MAX_OPS = 60
@@ -18,8 +18,9 @@ const isMap = (x) => !!x && typeof x === "object" && !Array.isArray(x)
 const list = (words) => words.join(", ")
 
 // Applies the operations in order. All of them happen, or none do. `doc` carries
-// the subject and preheader as `meta`, like in the editor.
-export function edit(doc, ops, kit) {
+// the subject and preheader as `meta`, like in the editor. With `plainly`, em
+// dashes are taken out of what the agent wrote, unless the email had some.
+export function edit(doc, ops, kit, {plainly: tidy = false} = {}) {
   if (!Array.isArray(ops) || !ops.length) throw bad("ops", "must be a list with at least one operation")
   if (ops.length > MAX_OPS) throw bad("ops", `at most ${MAX_OPS} operations at a time`)
   const touched = new Set()
@@ -33,8 +34,20 @@ export function edit(doc, ops, kit) {
     touched.add(op.block?.id || op.id || op.op)
   })
   if (hasFooter(doc) && !hasFooter(next)) throw bad("footer", "must stay. It holds the address and the unsubscribe link, which the law requires")
+  if (tidy && !dashed(doc)) next = withoutDashes(next)
   if (same(doc, next)) throw bad("ops", "change nothing: the email already is like this. Make the change that was asked for, or say why the email is fine as it is")
   return {doc: next, touched: [...touched], removed: removed(doc, next)}
+}
+
+// Whether the words of an email have an em dash in them.
+export const dashed = ({blocks, meta = {}}) => /—|&mdash;|&#8212;/.test([meta.subject, meta.preheader, ...[...walk(blocks)].flatMap(({block: {props = {}}}) => [...WORDS.map((key) => props[key]), ...(props.links || []).map(([label]) => label)])].join(" "))
+const WORDS = ["text", "alt", "by", "reason"]
+function withoutDashes(doc) {
+  const tidy = (map, keys) => Object.fromEntries(Object.entries(map).map(([key, value]) => [key, keys.includes(key) && typeof value === "string" ? undash(value) : value]))
+  const each = (blocks) => blocks.map((block) => ({...block,
+    props: {...tidy(block.props || {}, WORDS), ...(block.props?.links && {links: block.props.links.map(([label, ...rest]) => [undash(label), ...rest])})},
+    ...(block.columns && {columns: block.columns.map(each)})}))
+  return {...doc, blocks: each(doc.blocks), ...(doc.meta && {meta: tidy(doc.meta, ["subject", "preheader"])})}
 }
 
 // What the person wrote that isn't anywhere in the email after an edit, piece by

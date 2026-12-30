@@ -9,10 +9,11 @@ module EmailBlocks
     module_function
 
     # The campaign's content after the operations, for Autosave, the ids of
-    # the blocks they touched, and the words that are no longer in it.
-    def edit(campaign, ops)
+    # the blocks they touched, and the words that are no longer in it. `plainly`
+    # takes em dashes out of what the agent wrote.
+    def edit(campaign, ops, plainly: false)
       meta = {subject: campaign.subject.to_s, preheader: campaign.preheader.to_s}
-      reply = ask(action: "edit", doc: campaign.body_blocks.merge(meta: meta), ops: ops, brand: EmailBlocks.brand_for(campaign.team))
+      reply = ask(action: "edit", doc: campaign.body_blocks.merge(meta: meta), ops: ops, brand: EmailBlocks.brand_for(campaign.team), plainly: plainly)
       doc = reply.fetch("doc")
       check_pictures(doc.except("meta"), campaign)
       [doc.delete("meta").slice("subject", "preheader").merge("body_blocks" => doc), reply.fetch("touched"), reply.fetch("removed")]

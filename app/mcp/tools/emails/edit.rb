@@ -51,7 +51,7 @@ module Mcp
           campaign = find_email(context, arguments["id"])
           return changed_meanwhile(campaign) if arguments["revision"] != EmailBlocks::Autosave.revision(campaign)
 
-          content, touched, removed = by_the_rules { EmailBlocks::Agent.edit(campaign, arguments["ops"].map(&:deep_stringify_keys)) }
+          content, touched, removed = by_the_rules { EmailBlocks::Agent.edit(campaign, arguments["ops"].map(&:deep_stringify_keys), plainly: context.turn.present?) }
           result = EmailBlocks::Autosave.new(campaign, whodunnit: nil, drafts_only: true).save(content, revision: arguments["revision"])
 
           case result.state

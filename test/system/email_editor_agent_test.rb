@@ -59,7 +59,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
 
   test "asking for a change shows it in the email, and one click undoes the turn" do
     was = [@heading, @text].map { |id| @campaign.body_blocks["blocks"].find { |b| b["id"] == id }["props"]["text"] }
-    stub_replies edit("Wrote a shorter heading", write(@heading, "Blue again"), write(@text, "<p>Two sizes, made here.</p>")), "The heading is **shorter** now."
+    stub_replies aloud("I'll shorten it first.", edit("Wrote a shorter heading", write(@heading, "Blue again"), write(@text, "<p>Two sizes, made here.</p>"))), "The heading is **shorter** now \u2014 and calmer."
     open_editor
     js("E.select(arguments[0])", @heading)
     within(".chat .tags") { assert_text "Heading" }
@@ -70,6 +70,8 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
       assert_selector ".you", text: /\AShorter please\z/
       assert_selector ".step", text: "Wrote a shorter heading"
       assert_selector ".says strong", text: "shorter"
+      assert_selector ".says", text: "The heading is shorter now, and calmer.", count: 1
+      assert_no_text "first"
     end
     wait_until { shown(@heading) == "Blue again" }
     assert_equal "Blue again", js("F.querySelector('.b-#{@heading}').innerText.trim()")

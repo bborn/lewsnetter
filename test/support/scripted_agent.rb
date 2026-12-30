@@ -5,6 +5,21 @@ require "ruby_llm/test_helper"
 module ScriptedAgent
   include RubyLLM::TestHelper
 
+  # What the model says in the same reply as a call, by the call's id.
+  ALOUD = {}
+
+  module ThinksAloud
+    def complete(messages, **options, &)
+      reply = super
+      return reply unless (words = reply.tool_calls&.keys&.filter_map { |id| ALOUD[id] }&.first)
+      yield RubyLLM::Chunk.new(role: :assistant, content: words, model_id: reply.model_id) if block_given?
+      RubyLLM::Message.new(role: :assistant, content: words, model_id: reply.model_id, tool_calls: reply.tool_calls, input_tokens: 1, output_tokens: 1)
+    end
+  end
+  RubyLLM::Provider.prepend(ThinksAloud)
+
+  def aloud(words, call) = call.tap { ALOUD[call.id] = words }
+
   def self.included(base)
     base.setup do
       @original_llm = Llm::Configuration.singleton_class.instance_method(:current)

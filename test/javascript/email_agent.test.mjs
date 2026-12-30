@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import {AGENT_OPS, edit, guide, restyle, start} from "../../app/javascript/email_blocks/agent.js"
 import {History, InvalidEdit, apply, find, merge, validate} from "../../app/javascript/email_blocks/document.js"
+import {undash} from "../../app/javascript/email_blocks/markup.js"
 import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {PLAIN, contrast, recolor, textOn, roleHex} from "../../app/javascript/email_blocks/brand.js"
 
@@ -25,6 +26,23 @@ test("a block can go after another, into a column, or at an index", () => {
   const doc = run([{op: "insert", index: 0, block: columns}, {op: "insert", after: "left", block: text("under")}, {op: "insert", into: {id: "pair", column: 1, index: 0}, block: text("over")}, {op: "move", id: "over", index: 0}])
   assert.deepEqual(ids(doc).slice(0, 2), ["over", "pair"])
   assert.deepEqual(find(doc, "pair").block.columns.map((c) => c.map((b) => b.id)), [["left", "under"], ["right"]])
+})
+
+test("em dashes come out of what a model wrote, and the sentence still reads", () => {
+  for (const [was, now] of [
+    ["The bowls — back Saturday", "The bowls, back Saturday"], ["a—b", "a, b"], ["Open 9—5", "Open 9–5"], ["<p>— Ruth</p>", "<p>Ruth</p>"], ["<p>Wait —</p>", "<p>Wait</p>"],
+    ["Done. — Then", "Done. Then"], ["<b>Small</b> — $20", "<b>Small</b>, $20"], ["one &mdash; two", "one, two"], ["- a\n— b", "- a\nb"],
+    ['{{ name | default: "—" }} — hi', '{{ name | default: "—" }}, hi'], ["Tuesdays 6–8, well-made", "Tuesdays 6–8, well-made"]
+  ]) assert.equal(undash(was), now)
+})
+
+test("an edit writes none everywhere words go, when asked to, unless the email has some", () => {
+  const ops = [{op: "meta", patch: {subject: "Blue — back"}}, {op: "insert", index: 0, block: {id: "row", type: "columns", columns: [[{id: "said", type: "quote", props: {text: "<p>Lovely — truly</p>", by: "Ada — Leeds"}}], [text("beside", "x")]]}}, {op: "insert", index: 0, block: {id: "pic", type: "image", props: {src: "https://a.example/a—b.png", alt: "A cup — blue"}}}]
+  const doc = edit(shop(), ops, PLAIN, {plainly: true}).doc
+  assert.equal(doc.meta.subject, "Blue, back"); assert.deepEqual([find(doc, "said").block.props.text, find(doc, "said").block.props.by], ["<p>Lovely, truly</p>", "Ada, Leeds"])
+  assert.deepEqual([find(doc, "pic").block.props.alt, find(doc, "pic").block.props.src], ["A cup, blue", "https://a.example/a—b.png"])
+  assert.equal(run(ops).meta.subject, "Blue — back")
+  assert.equal(edit({...shop(), meta: {subject: "Mine — really", preheader: ""}}, ops, PLAIN, {plainly: true}).doc.meta.subject, "Blue — back")
 })
 
 test("one bad operation means none happen, and the message says which and why", () => {
