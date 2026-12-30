@@ -1,0 +1,489 @@
+{
+ "order": 51,
+ "title": "What’s new this month",
+ "family": "Product",
+ "purpose": "update",
+ "for": [
+  "software company"
+ ],
+ "sender": {
+  "name": "Shiftwren",
+  "address": "500 Harbor Drive, Suite 4, Portland, ME 04101"
+ },
+ "subject": "New: drag a shift, and it stays there",
+ "preheader": "Plus three small things, and one bug that is finally gone.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 10
+  },
+  "colors": {
+   "primary": "#3b2fc9",
+   "accent": "#ffb84d",
+   "ink": "#17153b",
+   "muted": "#5d5b82",
+   "paper": "#ffffff",
+   "tint": "#eeedfd",
+   "canvas": "#eeedfd",
+   "line": "#d8d6f5"
+  },
+  "dark": {
+   "paper": "#17162e",
+   "tint": "#232145",
+   "canvas": "#0e0d1f",
+   "ink": "#e8e8eb",
+   "primary": "#938de1",
+   "accent": "#ffb84d",
+   "muted": "#9694ae",
+   "line": "#d8d6f5"
+  },
+  "darkFill": {
+   "ink": "#2e2c4f",
+   "primary": "#3b2fc9",
+   "accent": "#805c27",
+   "muted": "#5d5b82"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 54,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 28
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 21,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/board",
+    "alt": "Drawing of a week of shifts on a screen, with one card being dragged to a new day",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>New in May</p>"
+   },
+   "style": {
+    "kind": "label",
+    "bg": "primary",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "Drag a shift. It&nbsp;stays&nbsp;there.",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "lineHeight": 1,
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Pick up a shift, drop it on another day, and everybody on it gets a message. No more editing the same shift three times.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button6",
+   "type": "button",
+   "props": {
+    "text": "Try it on next week",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "Also new",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "1",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 40,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 34
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Swap without asking you",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Two people agree, you get a note. You can still say no.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider12",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 40,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 34
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "Print it for the fridge",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>One page, big letters, nothing cut off.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider17",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 40,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 34
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "Notes that disappear",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>“Bring boots” goes away after the shift it was for.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading22",
+   "type": "heading",
+   "props": {
+    "text": "Fixed",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>Shifts that end after midnight now belong to the day they started. Eleven of you wrote to us about this. Thank you, and sorry, Marcus.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 18,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns24",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 16,
+    "bg1": "paper",
+    "bg2": "paper",
+    "padTop": 36,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading25",
+      "type": "heading",
+      "props": {
+       "text": "Coming in June",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>Holidays that know which state you’re in.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "Not coming",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24,
+       "padBottom": 4
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text28",
+      "type": "text",
+      "props": {
+       "text": "<p>A chat window. You have enough of those.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 0,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text29",
+   "type": "text",
+   "props": {
+    "text": "<p>Something missing? Press reply. It goes to the four people who build this. Or <a href=\"\">read every change we’ve made</a>.</p>"
+   },
+   "style": {
+    "padTop": 32,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer30",
+   "type": "footer",
+   "props": {
+    "reason": "You use Shiftwren at work."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 16
+   },
+   "mobile": {}
+  }
+ ]
+}

@@ -1,0 +1,593 @@
+{
+ "order": 55,
+ "title": "This week’s classes",
+ "family": "Poster",
+ "purpose": "newsletter",
+ "for": [
+  "gym or studio"
+ ],
+ "sender": {
+  "name": "Canal Road Gym",
+  "address": "2300 Canal Road, Cleveland, OH 44113"
+ },
+ "subject": "This week: Tuesday has four places left",
+ "preheader": "Every class, who’s teaching, and one new one on Thursday.",
+ "look": {
+  "fonts": {
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 800,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#f04e23",
+   "accent": "#e9ff5b",
+   "ink": "#14161a",
+   "muted": "#5b606b",
+   "paper": "#ffffff",
+   "tint": "#f0f1f3",
+   "canvas": "#14161a",
+   "line": "#d3d6dc"
+  },
+  "dark": {
+   "paper": "#16181d",
+   "tint": "#22252c",
+   "canvas": "#0c0d10",
+   "ink": "#e8e8e8",
+   "primary": "#f26039",
+   "accent": "#e9ff5b",
+   "muted": "#8c9097",
+   "line": "#d3d6dc"
+  },
+  "darkFill": {
+   "ink": "#2c2d31",
+   "primary": "#b43b1a",
+   "accent": "#5d6624",
+   "muted": "#5b606b"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 80,
+   "h2": 42,
+   "h3": 25,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 34
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "ink",
+    "align": "left",
+    "size": 25,
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/gym-weights",
+    "alt": "Two old iron dumbbells on a gray floor",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Lift<br>something",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "size": 86,
+    "lineHeight": 0.92,
+    "padTop": 36,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Five classes this week. You can be new in all of them.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "size": 19,
+    "padBottom": 36
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "heading5",
+   "type": "heading",
+   "props": {
+    "text": "The week",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Mon",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 34,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Heavy things, 6 am",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Priya. There is coffee after, not before.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider10",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns11",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Tue",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 34,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "Backs, 6 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>Tom. Four places left.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider15",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Wed",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 34,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Boxing, 7 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Lena. We lend you the gloves.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider20",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns21",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Thu",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 34,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "New: slow and long, noon",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text24",
+      "type": "text",
+      "props": {
+       "text": "<p>Priya. Thirty minutes, no jumping.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider25",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns26",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading27",
+      "type": "heading",
+      "props": {
+       "text": "Sat",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 34,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 23
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading28",
+      "type": "heading",
+      "props": {
+       "text": "Everybody, 9 am",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text29",
+      "type": "text",
+      "props": {
+       "text": "<p>All of us. Bring a friend for free.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "button30",
+   "type": "button",
+   "props": {
+    "text": "Save a place",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns31",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "ink",
+    "gap": 28,
+    "valign": "middle",
+    "padTop": 40,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "image32",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/gym-lockers",
+       "alt": "A row of numbered gray lockers with a bench in front",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading33",
+      "type": "heading",
+      "props": {
+       "text": "First one’s on us",
+       "level": 2
+      },
+      "style": {
+       "padTop": 8,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text34",
+      "type": "text",
+      "props": {
+       "text": "<p>Come ten minutes early and ask for Tom. He’s the one holding the door. Locker 38 sticks, so take another one.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading35",
+   "type": "heading",
+   "props": {
+    "text": "Can’t come? Do this at home",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text36",
+   "type": "text",
+   "props": {
+    "text": "<p>Pick up a heavy bag. Walk to the end of the hall and back. Rest a minute. Do it five times. That’s it, that’s the workout.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 18,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer37",
+   "type": "footer",
+   "props": {
+    "reason": "You’re a member, or you nearly are."
+   },
+   "style": {
+    "bg": "tint",
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

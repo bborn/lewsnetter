@@ -1,0 +1,320 @@
+{
+ "order": 53,
+ "title": "First steps",
+ "family": "Product",
+ "purpose": "welcome",
+ "for": [
+  "software company",
+  "agency"
+ ],
+ "sender": {
+  "name": "Tallowbird",
+  "address": "1010 Congress Avenue, Austin, TX 78701"
+ },
+ "subject": "You’re in. Three things to do first",
+ "preheader": "Nine minutes, and then it mostly runs itself.",
+ "look": {
+  "fonts": {
+   "heading": "Gabarito",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 12
+  },
+  "colors": {
+   "primary": "#0b6e5f",
+   "accent": "#ffcf5c",
+   "ink": "#10302b",
+   "muted": "#4d6964",
+   "paper": "#fffefa",
+   "tint": "#e0f2ed",
+   "canvas": "#ffcf5c",
+   "line": "#c3e0d8"
+  },
+  "dark": {
+   "paper": "#0f2824",
+   "tint": "#183733",
+   "canvas": "#091a17",
+   "ink": "#f3f5f4",
+   "primary": "#6da89f",
+   "accent": "#ffcf5c",
+   "muted": "#8b9e9a",
+   "line": "#c3e0d8"
+  },
+  "darkFill": {
+   "ink": "#1c3a36",
+   "primary": "#0b6e5f",
+   "accent": "#80682e",
+   "muted": "#4d6964"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 60,
+   "h2": 32,
+   "h3": 24,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Three steps, and you’re&nbsp;off",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 0.98,
+    "padTop": 0,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 42
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }}. Most people do these in nine minutes. One person did them in four, and we still talk about her.</p>"
+   },
+   "style": {
+    "size": 18,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image4",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/steps",
+    "alt": "Drawing of three big numbered steps, with somebody on the second and a flag on the third",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Step 1, two minutes</p>"
+   },
+   "style": {
+    "kind": "label",
+    "bg": "tint",
+    "padTop": 36,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "Connect your bank",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text7",
+   "type": "text",
+   "props": {
+    "text": "<p>We can look, but we can’t move anything. Your bank will ask you twice, which is good.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button8",
+   "type": "button",
+   "props": {
+    "text": "Connect it",
+    "href": ""
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text9",
+   "type": "text",
+   "props": {
+    "text": "<p>Step 2, five minutes</p>"
+   },
+   "style": {
+    "kind": "label",
+    "padTop": 36,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading10",
+   "type": "heading",
+   "props": {
+    "text": "Sort ten payments",
+    "level": 2
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text11",
+   "type": "text",
+   "props": {
+    "text": "<p>Tell us what ten of them were for. We’ll guess the next ten, and you’ll be surprised.</p>"
+   },
+   "style": {
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button12",
+   "type": "button",
+   "props": {
+    "text": "Sort ten",
+    "href": ""
+   },
+   "style": {
+    "variant": "outline",
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>Step 3, two minutes</p>"
+   },
+   "style": {
+    "kind": "label",
+    "bg": "accent",
+    "padTop": 36,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading14",
+   "type": "heading",
+   "props": {
+    "text": "Invite your accountant",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 0,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text15",
+   "type": "text",
+   "props": {
+    "text": "<p>It’s free for them. They may send you a card.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button16",
+   "type": "button",
+   "props": {
+    "text": "Send the invite",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading17",
+   "type": "heading",
+   "props": {
+    "text": "Stuck?",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text18",
+   "type": "text",
+   "props": {
+    "text": "<p>Press reply. You’ll get Ana or Joel, and neither of them is a robot. Joel does type like one.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 18,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer19",
+   "type": "footer",
+   "props": {
+    "reason": "You opened an account today."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}
