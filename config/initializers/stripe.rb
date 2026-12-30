@@ -16,7 +16,11 @@ if defined?(Stripe)
       head :bad_request
     end
 
+    Webhooks::Incoming::StripeWebhooksController.prepend(Billing::StoresOwnStripeMessages)
+
+    Webhooks::Incoming::StripeWebhook.prepend(Billing::KnowsOwnStripeMessages)
     Webhooks::Incoming::StripeWebhook.prepend(Billing::ChecksUnknownSubscriptions)
+    Webhooks::Incoming::StripeWebhook.prepend(Billing::ClearsStripeMessages)
     Webhooks::Incoming::StripeWebhook.prepend(AI::PurchaseEvents)
 
     # The gem charges whatever price_id the form posted, or the one saved on a
