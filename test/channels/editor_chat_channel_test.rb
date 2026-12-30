@@ -255,14 +255,12 @@ class EditorChatChannelTest < ActionCable::Channel::TestCase
     assert_match(/errored/, events.rfind { |e| e["type"] == "message_full" }["content"])
   end
 
-  test "the chat closes with the editor, the role and the membership" do
+  test "the chat closes with the role and the membership, not with the switch for new emails" do
     @team.update!(email_builder_enabled: false)
     join
-    assert subscription.rejected?
-    @team.update!(email_builder_enabled: true)
-
-    join
     assert subscription.confirmed?
+    assert_includes EmailBlocks::EditorChat.new(@chat).tools(@ctx).map { |tool| tool.new.name }, "emails_edit"
+
     create(:membership, team: @team, user: create(:onboarded_user), role_ids: ["admin"])
     @user.memberships.find_by(team: @team).update!(role_ids: [])
     perform :send_message, content: "Go"

@@ -269,8 +269,8 @@ Rails.application.routes.draw do
           end
         end
         resources :campaigns do
-          # The block email editor. Gated per team by
-          # teams.email_builder_enabled.
+          # The block email editor. Starting an email is gated per team
+          # by teams.email_builder_enabled.
           collection do
             post :editor, to: "campaigns/editors#create"
           end
@@ -324,8 +324,8 @@ Rails.application.routes.draw do
 
         resources :chats, only: [:index, :show, :create, :destroy]
 
-        # How the team's block emails look. Gated per team by
-        # teams.email_builder_enabled.
+        # How the team's block emails look. For teams with block
+        # emails (Team#block_emails?).
         resource :brand, only: [:show, :update], controller: "brand_kits" do
           post :picture
           resources :readings, only: [:create, :show], controller: "brand_readings", shallow: false

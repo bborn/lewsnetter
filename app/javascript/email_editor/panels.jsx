@@ -22,6 +22,7 @@ function Add() {
   const editor = useEditor(), {brand, mjml, look} = editor, theme = editor.doc.theme, key = JSON.stringify(theme)
   const previews = useMemo(() => LAYOUTS.map((l) => l.make()), []), steady = useMemo(() => theme || {}, [key])
   return <>
+    {editor.brandUnset && <a className="set-brand" href={editor.urls.brand} target="_blank" rel="noreferrer"><b>Set up your brand</b><span>Your logo and colors, read from your website. Every email starts with them.</span></a>}
     <h2>Blocks</h2>
     <div className="blocks">{Object.entries(BLOCKS).map(([type, {label, hint}]) =>
       <button key={type} type="button" className="block" title={hint} onPointerDown={(e) => startDrag(editor, e, {make: () => [editor.fresh(type)], nested: type !== "columns", label})} onClick={() => editor.insert([editor.fresh(type)])}><Glyph type={type} /><span>{label}</span></button>)}</div>

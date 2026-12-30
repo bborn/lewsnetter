@@ -5,12 +5,13 @@ module EmailBlocks
   class EditorPage
     IMAGES = 24
 
-    def initialize(campaign, routes:, brand_editable: false, user: nil)
+    def initialize(campaign, routes:, brand_editable: false, user: nil, setup: nil)
       @campaign = campaign
       @team = campaign.team
       @routes = routes
       @brand_editable = brand_editable
       @user = user
+      @setup = setup
     end
 
     def as_json(*)
@@ -18,12 +19,13 @@ module EmailBlocks
         id: @campaign.id,
         email: self.class.email(@campaign),
         **self.class.plan(@campaign),
-        from: @campaign.sender_address&.then { |sender| sender.name.presence || sender.email },
+        from: self.class.from(@campaign),
         brand: EmailBlocks.brand_for(@team),
         kit: BrandPage.kit(BrandKit.for(@team)),
         people: people.map { |person| person.merge(values: person[:values].slice(*tags)) },
         tags: tags,
         images: images,
+        setup: (self.class.setup(@setup) if @setup),
         you: @user&.first_name.presence,
         agent: {ready: access.usable?, allowance: access.notice}.compact,
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
@@ -61,6 +63,14 @@ module EmailBlocks
         preheader: campaign.preheader.to_s,
         body_blocks: campaign.body_blocks
       }
+    end
+
+    def self.from(campaign) = campaign.sender_address&.then { |sender| sender.name.presence || sender.email }
+
+    # What is left to set up before it can go out. The address isn't in here,
+    # because it is one of the checks on the email.
+    def self.setup(setup)
+      {steps: setup.steps.reject { |step| step.key == :address }.map(&:to_h), test: setup.test?}
     end
 
     # Whether and when it goes out. Editing a scheduled email makes it a draft

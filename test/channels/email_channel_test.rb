@@ -31,8 +31,10 @@ class EmailChannelTest < ActionCable::Channel::TestCase
     stub_connection current_user: @user
     subscribe campaign_id: 0
     assert subscription.rejected?
+    subscribe campaign_id: @team.campaigns.create!(subject: "Plain", body_markdown: "Hi").id
+    assert subscription.rejected?
     @team.update!(email_builder_enabled: false)
     subscribe campaign_id: @campaign.id
-    assert subscription.rejected?
+    assert subscription.confirmed?, "the switch is only about new emails"
   end
 end

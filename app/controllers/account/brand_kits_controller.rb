@@ -1,5 +1,5 @@
 # A team's brand kit: how its block emails look. A React page
-# (app/javascript/brand_kit), behind the team's email_builder_enabled switch.
+# (app/javascript/brand_kit), for teams with block emails (Team#block_emails?).
 class Account::BrandKitsController < Account::ApplicationController
   include EmailImageUploads
 
@@ -42,7 +42,7 @@ class Account::BrandKitsController < Account::ApplicationController
     @team = current_user.teams.find(params[:team_id])
     @kit = BrandKit.for(@team)
     authorize! :update, @kit
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
+    raise ActionController::RoutingError, "Not Found" unless @team.block_emails?
   end
 
   # The rules in email_blocks check what is inside `look`.
