@@ -66,6 +66,7 @@ class Signup < ApplicationRecord
   belongs_to :signup_form
   belongs_to :subscriber, optional: true
 
+  scope :on_list, -> { where(state: %w[confirmed added]) }
   scope :due, ->(now = Time.current) { where(next_try_at: ..now) }
 
   generates_token_for :confirmation

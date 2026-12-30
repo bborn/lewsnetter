@@ -30,6 +30,7 @@
   <li><strong>Name</strong> — as you send it, not encrypted at the column level, so it can be searched</li>
   <li><strong>External ID</strong> — your source-app's identifier for the subscriber (plaintext, used for idempotent upserts)</li>
   <li><strong>Custom attributes</strong> — whatever metadata you push (plan tier, tenant type, tags, etc.). Stored as JSON with each subscriber's record, not encrypted at the column level so we can run segmentation queries on them. Backup copies in Cloudflare R2 are encrypted at rest.</li>
+  <li><strong>Sign-ups through your forms</strong> — the email address (encrypted), first name and answers, the wording the person read, the time, the site the form was on, their IP address and browser, and when and from which IP address they confirmed. It is your record of what they agreed to.</li>
   <li>Subscription status, opt-in/opt-out timestamps, bounce/complaint timestamps</li>
   <li>"Last contacted" and "times contacted" counters bumped on each campaign send</li>
 </ul>
@@ -108,6 +109,7 @@
 <h2>5. How long we keep data</h2>
 <ul>
   <li>Subscribers: retained indefinitely while you keep them in your audience. Deleted permanently when you call <code>DELETE /api/v1/teams/:slug/subscribers/by_external_id/:id</code>, when you delete the team, or when you cancel your account.</li>
+  <li>Sign-ups through a form: deleted after 30 days if nobody confirms them, and otherwise together with the subscriber.</li>
   <li>Campaign records + send statistics: retained for the lifetime of your account.</li>
   <li>Request logs: 30 days, then purged.</li>
 <% if @ai_features %>
