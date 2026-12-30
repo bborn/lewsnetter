@@ -50,8 +50,10 @@ module Billing::SyncsCheckoutSession
     begin
       stripe_subscription = ::Stripe::Subscription.retrieve(checkout_session.subscription)
     rescue ::Stripe::StripeError
-      # The job isn't retried. Keep the link so later events can catch up.
-      update!(stripe_subscription_id: checkout_session.subscription)
+      # The job isn't retried. Keep the link so later events can catch up, but
+      # without its price only when this record opened the checkout: another
+      # product on the Stripe account may use the same number.
+      update!(stripe_subscription_id: checkout_session.subscription) if checkout_session_ids.include?(checkout_session.id)
       raise
     end
 

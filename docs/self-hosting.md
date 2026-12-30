@@ -521,10 +521,12 @@ To turn it on:
 3. Run `bin/rails billing:stripe:populate_products_in_stripe` with your Stripe key, and put the price IDs it prints into `config/deploy.yml`, replacing the ones shipped there.
 4. In Stripe, add a webhook endpoint at `https://your-domain.com/webhooks/incoming/stripe_webhooks` for `checkout.session.completed` and `customer.subscription.created`, `updated` and `deleted`. Put its signing secret in `STRIPE_WEBHOOKS_ENDPOINT_SECRET`. While that is empty, every webhook is answered with 400.
 5. In the Stripe Dashboard, save your customer portal settings, so customers can manage and cancel their subscription.
-6. Try it with test keys first. `stripe trigger checkout.session.completed` sends a test event: the endpoint should answer 201, and the worker log should say the session doesn't match a subscription here. Live mode has its own keys, price IDs and signing secret, so repeat steps 2 to 5 with those.
+6. Try it with test keys first. `stripe trigger checkout.session.completed` sends a test event: the endpoint should answer 200, and the web log should say it was skipped, because it isn't about a customer or price of yours. Live mode has its own keys, price IDs and signing secret, so repeat steps 2 to 5 with those.
 
 Things to know when running it:
 
+- Your Stripe account can have other products on it. A message that isn't about a customer, subscription, price or AI pack of this app is answered with 200 and not stored, and the log only has its type and id.
+- With `RAILS_LOG_LEVEL=debug`, the log has each stored Stripe message in full once, with the customer's name and address.
 - **Failed webhook jobs are not retried.** Check the event before re-running one by hand, within 30 days: after that only an event's id, type and date are kept. A `customer.subscription.created` or `updated` job asks Stripe for the current state first.
 - A subscription event can arrive before its checkout has been linked, and that job fails. The checkout event copies the current state from Stripe, so you can leave it.
 - **`UnknownPrice` errors** mean Stripe is billing a price the app doesn't know. Check that the price is in `products.yml` and that its `STRIPE_PRODUCT_..._PRICE_ID` variable is set.

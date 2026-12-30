@@ -31,16 +31,84 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     assert_response :bad_request
   end
 
-  test "a correctly signed payload is stored" do
-    assert_difference -> { Webhooks::Incoming::StripeWebhook.count }, 1 do
-      post_webhook(@payload, signature_for(@payload, SECRET))
+  # What the app knows decides, not the type. The second value is what Stripe
+  # has, if the message alone doesn't tell.
+  test "a message about us is stored" do
+    team = create(:team, stripe_customer_id: "cus_ours")
+    linked = create_stripe_subscription(team, status: "active", stripe_subscription_id: "sub_ours")
+    opened = create_stripe_subscription(create(:team))
+    opened.remember_checkout_session("cs_ours")
+    AI::Purchase.create!(team: team, price_cents: 500, currency: "usd", ai_micros: 4_000_000, checkout_session_id: "cs_pack", payment_intent_id: "pi_pack")
+    checkout = {object: "checkout.session", mode: "subscription", subscription: "sub_new", client_reference_id: "999999"}
+
+    [
+      # A new customer, before anything of theirs is saved.
+      ["checkout.session.completed", {id: "cs_ours", object: "checkout.session", mode: "subscription", subscription: "sub_new", client_reference_id: opened.id.to_s}],
+      ["checkout.session.completed", {id: "cs_new", **checkout}, stripe_subscription("sub_new")],
+      ["checkout.session.completed", {id: "cs_new", **checkout}, stripe_subscription("sub_new", price: "price_retired")],
+      ["customer.subscription.created", stripe_subscription("sub_new", status: "incomplete").to_hash],
+      ["customer.subscription.updated", stripe_subscription("sub_new").to_hash],
+      ["customer.subscription.deleted", stripe_subscription("sub_new", status: "canceled", price: "price_retired").to_hash],
+      ["checkout.session.completed", {id: "cs_new", object: "checkout.session", mode: "payment", metadata: {ai_purchase: "7"}}],
+      ["charge.refunded", {id: "ch_new", object: "charge", payment_intent: "pi_new", metadata: {ai_purchase: "7"}}],
+      ["charge.dispute.created", {object: "dispute", charge: "ch_new", payment_intent: "pi_new"}, charge("ch_new", metadata: {ai_purchase: "7"})],
+      # One we know, whatever they pay.
+      ["checkout.session.completed", {id: "cs_new", customer: "cus_ours", **checkout}, stripe_subscription("sub_new", price: "price_other")],
+      ["customer.subscription.updated", stripe_subscription("sub_ours", price: "price_other").to_hash],
+      ["customer.subscription.created", stripe_subscription("sub_new", price: "price_other").to_hash.merge(customer: "cus_ours")],
+      ["customer.updated", {id: "cus_ours", object: "customer"}],
+      ["invoice.payment_failed", {object: "invoice", parent: {subscription_details: {subscription: "sub_ours"}}}],
+      ["checkout.session.completed", {id: "cs_pack", object: "checkout.session", mode: "payment"}],
+      ["charge.refunded", {object: "charge", payment_intent: "pi_pack"}],
+      ["charge.refund.updated", {object: "refund", charge: "ch_1", payment_intent: "pi_pack"}],
+      ["charge.dispute.closed", {object: "dispute", charge: "ch_1", payment_intent: "pi_1"}, charge("ch_1", customer: "cus_ours")],
+      # Nobody can tell, because Stripe doesn't answer.
+      ["checkout.session.completed", {id: "cs_new", **checkout}],
+      ["charge.refund.updated", {object: "refund", charge: "ch_1", payment_intent: "pi_1"}],
+      ["charge.dispute.created", {object: "dispute", payment_intent: "pi_1"}]
+    ].each do |type, object, at_stripe|
+      stub_stripe(*[at_stripe].compact)
+      assert_stored(1, type, object)
+      assert_response :created
     end
-    assert_response :created
+    assert_equal "sub_ours", linked.reload.stripe_subscription_id
+  end
+
+  test "a message about another product on the Stripe account is answered and forgotten" do
+    create_stripe_subscription(create(:team, stripe_customer_id: "cus_ours"), status: "active", stripe_subscription_id: "sub_ours")
+    theirs = create_stripe_subscription(create(:team))
+    checkout = {id: "cs_other", object: "checkout.session", customer: "cus_other"}
+    log = StringIO.new
+
+    logging_to(log) do
+      [
+        ["checkout.session.completed", {**checkout, mode: "subscription", subscription: "sub_other"}],
+        ["checkout.session.completed", {**checkout, mode: "subscription", subscription: "sub_other", client_reference_id: "user-7"}],
+        # The same number as a record here.
+        ["checkout.session.completed", {**checkout, mode: "subscription", subscription: "sub_other", client_reference_id: theirs.id.to_s}, stripe_subscription("sub_other", price: "price_other")],
+        ["checkout.session.completed", {**checkout, mode: "payment", client_reference_id: theirs.id.to_s, metadata: {order: "7"}}],
+        ["customer.subscription.created", stripe_subscription("sub_other", price: "price_other").to_hash],
+        ["customer.subscription.updated", stripe_subscription("sub_other", price: "price_other").to_hash],
+        ["customer.subscription.deleted", stripe_subscription("sub_other", price: "price_other").to_hash],
+        ["charge.refunded", {object: "charge", customer: "cus_other", payment_intent: "pi_other"}],
+        ["charge.refund.updated", {object: "refund", charge: "ch_other", payment_intent: "pi_other"}, charge("ch_other", customer: "cus_other")],
+        ["charge.dispute.created", {object: "dispute", charge: "ch_other", payment_intent: "pi_other"}, charge("ch_other")],
+        ["customer.updated", {id: "cus_other", object: "customer"}],
+        ["invoice.payment_failed", {object: "invoice", customer: "cus_other"}]
+      ].each do |type, object, at_stripe|
+        stub_stripe(*[at_stripe].compact)
+        assert_stored(0, type, object.merge(customer_email: "private@acme.example"))
+        assert_response :ok
+        assert_includes log.string, "[stripe] skipped #{type} evt_test: not about us"
+      end
+    end
+    assert_not_includes log.string, "private"
+    assert_nil theirs.reload.stripe_subscription_id
   end
 
   test "the log says which message came, and nothing about the person" do
+    create(:team, stripe_customer_id: "cus_ours")
     log = StringIO.new
-    logger, ActionController::Base.logger = ActionController::Base.logger, ActiveSupport::Logger.new(log)
     person = {name: "private name", email: "private@acme.example", phone: "private phone", address: {line1: "private street"}}
     charge = {object: "charge", payment_intent: "pi_1", billing_details: person, receipt_url: "https://private.example",
               payment_method_details: {card: {last4: "private 4242", fingerprint: "private print"}}}
@@ -50,15 +118,13 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
       "checkout.session.completed" => {object: "checkout.session", mode: "subscription", customer_details: person}
     }.each_with_index do |(type, object), number|
       log.truncate(0)
-      payload = {id: "evt_#{number}", object: "event", type:, data: {object:, previous_attributes: {name: "private old name"}}}.to_json
-      post_webhook(payload, signature_for(payload, SECRET))
+      payload = {id: "evt_#{number}", object: "event", type:, data: {object: {customer: "cus_ours", **object}, previous_attributes: {name: "private old name"}}}.to_json
+      logging_to(log) { post_webhook(payload, signature_for(payload, SECRET)) }
       assert_response :created
       assert_includes log.string, type
       assert_includes log.string, "evt_#{number}"
       assert_not_includes log.string, "private", type
     end
-  ensure
-    ActionController::Base.logger = logger
   end
 
   test "webhooks require a configured signing secret" do
@@ -102,7 +168,7 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
   test "a subscription that ended before its checkout was linked still shows as canceled" do
     subscription, session = first_checkout(status: "canceled")
 
-    deliver("customer.subscription.deleted", id: session.subscription, object: "subscription", status: "canceled")
+    deliver("customer.subscription.deleted", **subscription_object(session.subscription, status: "canceled"))
     assert_status "initiated", subscription
 
     complete_checkout(session)
@@ -210,6 +276,18 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     assert_status "active", subscription
   end
 
+  test "a checkout this record didn't open isn't linked when Stripe can't be reached" do
+    subscription, session = first_checkout
+    replace_singleton_method(Stripe::Subscription, :retrieve) { |_id| raise Stripe::APIConnectionError, "timed out" }
+
+    assert_job_raises(Stripe::APIConnectionError) { complete_checkout(checkout_session_for(subscription, id: "cs_other", subscription: "sub_other")) }
+    assert_nil subscription.reload.stripe_subscription_id
+
+    stub_stripe(stripe_subscription(session.subscription))
+    complete_checkout(session)
+    assert_first_checkout_done subscription, session
+  end
+
   test "a running subscription still winds down at a price outside the catalog" do
     {
       {status: "past_due"} => "overdue",
@@ -287,10 +365,33 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
 
   private
 
+  def assert_stored(number, type, object)
+    payload = {id: "evt_test", object: "event", type: type, data: {object: object}}.to_json
+    adapter, ActiveJob::Base.queue_adapter = ActiveJob::Base.queue_adapter, :test
+    assert_enqueued_jobs(number) do
+      assert_difference(-> { Webhooks::Incoming::StripeWebhook.count }, number, payload) do
+        post_webhook(payload, signature_for(payload, SECRET))
+      end
+    end
+  ensure
+    ActiveJob::Base.queue_adapter = adapter
+  end
+
+  def charge(id, **attributes) = Stripe::Charge.construct_from(id: id, object: "charge", customer: nil, metadata: {}, **attributes)
+
+  def logging_to(log)
+    before = [Rails.logger, ActionController::Base.logger]
+    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(log)
+    yield
+  ensure
+    Rails.logger, ActionController::Base.logger = before
+  end
+
   def first_checkout(payment_status: "paid", **stripe_attributes)
     subscription = create_stripe_subscription(create(:team))
     subscription.generic_subscription.included_prices.create!(price_id: "pro_monthly_2027", quantity: 1)
     session = checkout_session_for(subscription, payment_status: payment_status)
+    subscription.remember_checkout_session(session.id)
     stub_stripe(session, stripe_subscription(session.subscription, **stripe_attributes))
     [subscription, session]
   end

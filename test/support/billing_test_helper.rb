@@ -54,11 +54,10 @@ module BillingTestHelper
     )
   end
 
-  # Answers Stripe::Checkout::Session.retrieve and Stripe::Subscription.retrieve
-  # from the given objects, and the way Stripe does for an unknown id.
+  # Answers retrieve for checkouts, subscriptions and charges from the given objects, and the way Stripe does for an unknown id.
   def stub_stripe(*objects)
     records = objects.index_by(&:id)
-    [Stripe::Checkout::Session, Stripe::Subscription].each do |resource|
+    [Stripe::Checkout::Session, Stripe::Subscription, Stripe::Charge].each do |resource|
       replace_singleton_method(resource, :retrieve) do |id|
         records[id] || raise(Stripe::InvalidRequestError.new("No such object: '#{id}'", "id"))
       end
