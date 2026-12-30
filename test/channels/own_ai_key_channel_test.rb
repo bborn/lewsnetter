@@ -110,6 +110,51 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     assert_equal "Gone.", said.last
   end
 
+  test "an app with no key of its own carries on after the page is reloaded" do
+    limits per_team: "0"
+    Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {}, env: {"AI_MONTHLY_LIMIT_PER_TEAM" => "0"}) }
+    RubyLLM.config.anthropic_api_key = nil
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    %i[approve decline].zip([false, true], ["Gone.", "Kept."]).each do |answer, there, reply|
+      answers = [calls(:segments_delete, id: segment.id), says(reply)]
+      anthropic { answers.shift }
+      perform :send_message, content: "Delete it"
+      subscribe(chat_id: @chat.id)
+      perform answer, tool_call_id: @chat.reload.pending_questions.first.id
+      assert_equal there, Segment.exists?(segment.id)
+      assert_equal reply, said.last
+      segment = create(:segment, team: @team)
+    end
+    assert_equal [key] * 4, on_wire.map(&:key)
+  end
+
+  test "a chat with another provider's model goes on with Claude, and back when the key is removed" do
+    openai = RubyLLM.config.openai_api_key
+    RubyLLM.config.openai_api_key = "test-openai"
+    env = {"ANTHROPIC_API_KEY" => "x", "LLM_PROVIDER" => "openai_compatible", "LLM_DEFAULT_MODEL" => "gpt-4o", "AI_MONTHLY_LIMIT_PER_TEAM" => "2"}
+    Llm::Configuration.singleton_class.define_method(:current) { Llm::Configuration.new(credentials: {}, env: env) }
+    @chat = @team.chats.create!(user: @user, model: "gpt-4o", provider: "openai")
+    key = own_key(@team)
+    segment = create(:segment, team: @team)
+    subscribe(chat_id: @chat.id)
+    answers = [says("Hello."), calls(:segments_delete, id: segment.id), says("Gone.")]
+    anthropic { answers.shift }
+    perform :send_message, content: "Hello"
+    perform :send_message, content: "Delete it"
+    perform :approve, tool_call_id: @chat.reload.pending_questions.first.id
+
+    assert_equal [[key, Llm::Configuration::DEFAULT_MODEL]] * 3, on_wire.map { |r| [r.key, r.body["model"]] }
+    assert_equal ["Hello.", "Gone."], said.compact_blank
+    refute Segment.exists?(segment.id)
+
+    AI::Key.where(team: @team).delete_all
+    perform :send_message, content: "Hello"
+    assert_equal ["api.openai.com", "gpt-4o"], [on_wire.last.host, on_wire.last.body["model"]]
+  ensure
+    RubyLLM.config.openai_api_key = openai
+  end
+
   test "a key that can't be read: the message goes back in the box" do
     own_key(@team)
     AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")

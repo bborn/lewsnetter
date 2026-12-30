@@ -158,6 +158,38 @@ class AI::OwnKeyTest < ActiveSupport::TestCase
     assert_nil AI::Key.find_by(team: @team).problem
   end
 
+  test "our token stays out of the team's calls when the app's address is Anthropic's own" do
+    app_runs_with(APP.merge("LLM_BASE_URL" => "https://api.anthropic.com"))
+    key = own_key(@team)
+    anthropic { says(draft_json) }
+    draft
+    assert_equal ["https://api.anthropic.com/v1/messages", key], [on_wire.first.url.to_s, on_wire.first.key]
+    assert_no_match(/cfut_app/, on_wire.first.headers.to_s)
+  end
+
+  # SQLite leaves a deleted row's bytes in its file, and so in new backups.
+  test "a key that is removed or replaced is wiped from the database file" do
+    stored = lambda {
+      own_key(@team, "sk-ant-api03-#{SecureRandom.hex(20)}")
+      JSON.parse(AI::Key.connection.select_value("SELECT api_key FROM ai_keys"))["p"]
+    }
+    in_file = ->(text) { AI::Key.connection.select_value("SELECT COUNT(*) FROM sqlite_dbpage WHERE instr(data, CAST(#{AI::Key.connection.quote(text)} AS BLOB)) > 0").positive? }
+
+    first = stored.call
+    assert in_file.call(first)
+    # Noting a problem makes the row longer, so SQLite moves it.
+    @team.reload.ai_key.failed(RubyLLM::UnauthorizedError.new(nil))
+    @team.reload.ai_key.worked
+    second = stored.call
+    refute in_file.call(first)
+    @team.reload.ai_key.destroy!
+    refute in_file.call(second)
+    third = stored.call
+    @team.reload.destroy!
+    refute in_file.call(third)
+    assert_equal 0, AI::Key.connection.select_value("PRAGMA secure_delete")
+  end
+
   test "a saved key that can't be read stops the AI" do
     own_key(@team)
     AI::Key.connection.execute("UPDATE ai_keys SET api_key = '{\"p\":\"AAAA\",\"h\":{\"iv\":\"AAAAAAAAAAAAAAAA\",\"at\":\"AAAAAAAAAAAAAAAAAAAAAA==\"}}'")

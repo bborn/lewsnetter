@@ -48,8 +48,9 @@ Rails.application.config.after_initialize do
 
     define_method(:headers) do
       # A team's own key goes straight to Anthropic (AI::Key#context), and our
-      # token must not go along.
-      next provider_headers.bind_call(self) unless api_base == config.base_url
+      # token must not go along. Its settings name no address. That tells them
+      # apart even if ours is Anthropic's own.
+      next provider_headers.bind_call(self) unless @config.anthropic_api_base == config.base_url
 
       token = Llm::Configuration.current.cf_aig_token
       headers = if token.present?
