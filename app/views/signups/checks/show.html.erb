@@ -1,0 +1,38 @@
+<%# Without a script, or when Cloudflare isn't sure, the button is what's left. %>
+<% content_for :title, @unsure ? "One more step" : "One moment" %>
+<main class="note">
+  <% unless @unsure %>
+    <div id="checking" hidden>
+      <h1>One moment</h1>
+      <p>We're finishing your sign-up.</p>
+      <form id="check" action="/check/<%= params[:token] %>" method="post">
+        <%= tag.div class: "cf-turnstile", data: {sitekey: Signups::BotCheck.keys[:site_key], action: Signups::BotCheck::ACTION, cdata: Signups::BotCheck.new(@signup).mark,
+              callback: "passed", "before-interactive-callback": "ticking", "error-callback": "unsure", "expired-callback": "unsure", "timeout-callback": "unsure", "unsupported-callback": "unsure"} %>
+      </form>
+    </div>
+  <% end %>
+  <div id="unsure">
+    <h1>One more step</h1>
+    <p>We couldn't tell whether you're a person. Press the button, and we'll send you an email to finish signing up.</p>
+    <form action="/check/<%= params[:token] %>" method="post">
+      <input type="hidden" name="email_me" value="1">
+      <button type="submit">Send me the email</button>
+    </form>
+  </div>
+</main>
+<% unless @unsure %>
+  <script nonce="<%= @nonce %>">
+    function show(name) {
+      for (const id of ["checking", "unsure"]) document.getElementById(id).hidden = id !== name
+    }
+    function passed() { clearTimeout(waiting); document.getElementById("check").submit() }
+    // Only when the key is set up to show a box to tick, and that takes a while.
+    function ticking() { clearTimeout(waiting) }
+    // True tells Cloudflare's script that we deal with it.
+    function unsure() { show("unsure"); return true }
+    show("checking")
+    const waiting = setTimeout(unsure, 10000)
+    addEventListener("error", ({ target }) => { if (target.tagName === "SCRIPT") unsure() }, true)
+  </script>
+  <script nonce="<%= @nonce %>" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<% end %>

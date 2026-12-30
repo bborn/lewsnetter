@@ -34,6 +34,12 @@
   <li>"Last contacted" and "times contacted" counters bumped on each campaign send</li>
 </ul>
 
+<% if @bot_check %>
+<p>
+  A customer's sign-up form can check that a visitor is a person before it adds them. The visitor's browser then loads Cloudflare Turnstile, which looks at the browser and the connection. We give Cloudflare a random-looking code for the sign-up, never the email address or the answers. See Cloudflare's <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>.
+</p>
+<% end %>
+
 <h3>2.3 Campaign content</h3>
 <p>
   Subject lines, MJML/HTML/Markdown body, attachments. Stored alongside your team's data and rendered per-recipient at send time. We do not retain a copy of the rendered message after handoff to your SES account.
@@ -78,7 +84,7 @@
   <thead><tr><th>Sub-processor</th><th>Purpose</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Hetzner Online GmbH</td><td>Application hosting + primary database</td><td>USA (Ashburn, VA)</td></tr>
-    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %></td><td>Global edge</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>DNS, TLS termination, <%= @uploads_on_r2 ? "R2 backup and file storage" : "R2 backup storage" %><%= ", AI Gateway" if @ai_gateway %><%= ", bot check on sign-up forms (Turnstile)" if @bot_check %></td><td>Global edge</td></tr>
     <tr><td>GitHub, Inc.</td><td>Container registry (GHCR) for deploy images</td><td>USA</td></tr>
     <tr><td>Stripe, Inc.</td><td>Payments for the paid plan, including your billing details</td><td>USA</td></tr>
 <%= render "legal/optional_subprocessors" %>

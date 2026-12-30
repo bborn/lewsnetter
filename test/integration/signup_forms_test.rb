@@ -121,7 +121,6 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
 
   test "somebody who unsubscribed is back only when they press the button, on every row they have" do
     rows = 2.times.map { |n| @team.subscribers.create!(email: "left@list.example", external_id: "x#{n}", subscribed: false, unsubscribed_at: 1.year.ago) }
-    @form.update_columns(confirmation_required: false)
     sign_up "left@list.example"
     assert_equal ["left@list.example"], @calls
     assert rows.none? { it.reload.subscribed }
@@ -649,19 +648,6 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
       assert_empty css_select("meta[http-equiv=refresh]")
       assert_equal "https://shop.example/thanks?a=1&b=2", css_select("main a").first["href"]
     end
-  end
-
-  test "a form without a confirmation email adds only addresses the team has never had" do
-    @form.update_columns(confirmation_required: false)
-    sign_up "new@list.example"
-    assert_empty @calls
-    assert_equal "added", last_signup.state
-    assert @team.subscribers.with_email("new@list.example").sole.subscribed
-
-    @team.subscribers.create!(email: "on@list.example", subscribed: true)
-    sign_up "on@list.example", first_name: "Mallory"
-    assert_equal ["on@list.example"], @calls
-    assert_nil @team.subscribers.with_email("on@list.example").sole.name
   end
 
   test "what people type and their links stay out of the log" do

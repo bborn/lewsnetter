@@ -225,6 +225,11 @@ env:
     # error — so keep the lines, just blank, on the no-R2 path.
     - LITESTREAM_REPLICA_ACCESS_KEY_ID
     - LITESTREAM_REPLICA_SECRET_ACCESS_KEY
+    # OPTIONAL: Cloudflare Turnstile, for sign-up forms without a confirmation
+    # email (docs/signup-forms.md). Put both in .kamal/secrets first, then take
+    # the # away here.
+    # - TURNSTILE_SITE_KEY
+    # - TURNSTILE_SECRET_KEY
     # Note: ORIGIN_CERT / ORIGIN_KEY are NOT exposed to the app containers.
     # They're consumed by the proxy block above via Kamal's native
     # `proxy.ssl.{certificate_pem,private_key_pem}` mechanism, which reads

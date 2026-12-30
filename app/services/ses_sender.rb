@@ -162,6 +162,8 @@ class SesSender
       unverified_in_a_row = 0
       only_theirs_when_too_large = false
       marketing = campaign.marketing?
+      # Added by a form without a confirmation email, and not emailed since.
+      never_asked = Signup.where(subscriber_id: subscribers.filter_map(&:id), state: "added", confirmation_sent_at: nil).index_by(&:subscriber_id)
 
       subscribers.each_with_index do |subscriber, index|
         if stopping&.call
@@ -248,7 +250,7 @@ class SesSender
           begin
             CampaignRenderer.new(
               campaign: campaign, subscriber: subscriber, delivery: delivery, preview_identity: preview_identity,
-              for_send: subscriber.persisted?
+              for_send: subscriber.persisted?, refuse_url: never_asked[subscriber.id]&.then { "#{it.confirmation_url}/stop" }
             ).call.tap do |result|
               problems = CampaignSendCheck.content_problems(campaign, result) if subscriber.persisted?
             end
@@ -327,6 +329,7 @@ class SesSender
           stub_id = "stub-#{SecureRandom.hex(8)}"
           message_ids << stub_id
           finalize_sent_delivery(delivery, ses_message_id: stub_id)
+          note_first_email(never_asked[subscriber.id], stub_id)
           next
         end
 
@@ -348,7 +351,7 @@ class SesSender
             }
           }
           # Reply-To comes from the sender address; omitted when blank.
-          send_args[:content][:simple][:headers] = unsubscribe_headers(rendered.unsubscribe_url) if marketing
+          send_args[:content][:simple][:headers] = unsubscribe_headers(rendered.unsubscribe_url) if marketing || never_asked.key?(subscriber.id)
           reply_to_addresses = campaign.sender_address&.reply_to_addresses
           send_args[:reply_to_addresses] = reply_to_addresses if reply_to_addresses.present?
           # Attaching the configuration set is what makes SES publish bounce/
@@ -366,6 +369,7 @@ class SesSender
           unknown_in_a_row = 0
           unverified_in_a_row = 0
           finalize_sent_delivery(delivery, ses_message_id: response.message_id)
+          note_first_email(never_asked[subscriber.id], response.message_id)
         rescue TakenOver
           already_delivered << subscriber
         rescue => e
@@ -599,6 +603,16 @@ class SesSender
       Rails.logger.warn(
         "[SesSender] failed to finalize sent Delivery id=#{delivery.id}: #{e.class}: #{e.message}"
       )
+    end
+
+    # So that a bounce or a complaint about it counts for the form
+    # (SignupForm#close_if_unwanted!). The email has gone out, so a mistake here
+    # must not stop the others.
+    def note_first_email(signup, message_id)
+      return if signup.nil?
+      with_database_retries { signup.update_columns(ses_message_id: message_id, confirmation_sent_at: Time.current) }
+    rescue => e
+      Rails.logger.warn("[SesSender] couldn't note the first email of signup=#{signup.id}: #{e.class}: #{e.message}")
     end
 
     # Write a Delivery row stamped "suppressed" so per-campaign analytics has

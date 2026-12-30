@@ -24,15 +24,18 @@ Rails.application.routes.draw do
   post "/unsubscribe/:token", to: "unsubscribe#update"
 
   # Public pages of a team's sign-up forms, and the link in the confirmation
-  # email. No sign-in, no cookie, no script. See Signups::BaseController.
+  # email. No sign-in, no cookie, and no script except at /check. See Signups::BaseController.
   scope module: "signups", format: false do
     get "/f/:slug", to: "pages#show"
     post "/f/:slug", to: "pages#create"
     get "/f/:slug/sent", to: "pages#sent"
+    get "/f/:slug/check", to: "pages#check"
     get "/f/:slug/welcome", to: "pages#welcome"
     get "/f/:slug/style.css", to: "pages#style"
     get "/f/:slug/logo", to: "pages#logo"
     get "/f/:slug/seen.gif", to: "pages#seen"
+    get "/check/:token", to: "checks#show"
+    post "/check/:token", to: "checks#update"
     get "/confirm/style.css", to: "confirmations#style"
     get "/confirm/:token", to: "confirmations#show"
     post "/confirm/:token", to: "confirmations#update"

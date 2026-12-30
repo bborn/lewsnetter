@@ -40,7 +40,8 @@ Turbo.setConfirmMethod((message, element, submitter) => {
   dialog.querySelector("[data-eyebrow]").textContent = destructive ? "Confirm" : "Confirm"
   dialog.querySelector("[data-message]").textContent = message
   const confirmBtn = dialog.querySelector("[data-confirm]")
-  confirmBtn.textContent = destructive ? "Yes, delete" : "Yes, continue"
+  // The pressed button can say what its own yes is: data-confirm-label="Turn it off".
+  confirmBtn.textContent = (submitter || element)?.dataset?.confirmLabel || (destructive ? "Yes, delete" : "Yes, continue")
 
   dialog.returnValue = ""
   dialog.showModal()

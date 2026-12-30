@@ -1,4 +1,4 @@
-<%# The public pages of a sign-up form. No script, and no style in the HTML: the policy on them forbids both. %>
+<%# The public pages of a sign-up form. No script except on the check for bots, and no style in the HTML: the policy on them forbids both. %>
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -13,7 +13,7 @@
       <%# Only in the owner's preview. See Signups::Preview. %>
       <style><%= @preview_style.html_safe %></style>
     <% else %>
-      <link rel="stylesheet" href="<%= @form ? "/f/#{@form.slug}/style.css" : "/confirm/style.css" %>">
+      <link rel="stylesheet" href="<%= @style || (@form ? "/f/#{@form.slug}/style.css" : "/confirm/style.css") %>">
     <% end %>
   </head>
   <body>

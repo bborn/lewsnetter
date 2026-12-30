@@ -2,7 +2,7 @@ Your form is closed
 
 Too many of the last confirmation emails of "<%= @form.name %>" went to addresses that don't exist. That is usually a bot. We closed the form, because Amazon can stop all your email when too much of it bounces.
 
-Nobody was added who didn't confirm. You can publish the form again when you're ready.
+<%= "Nobody was added who didn't confirm. " unless @form.signups.exists?(state: "added") %>You can publish the form again when you're ready.
 
 Open the form: <%= edit_account_signup_form_url(@form) %>
 
