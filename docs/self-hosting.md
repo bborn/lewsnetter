@@ -191,6 +191,8 @@ Every secret can come from an environment setting instead of `config/credentials
 | `ANTHROPIC_API_KEY` | secret | Optional. Turns on the AI features |
 | `CF_AIG_TOKEN` | secret | Optional. Cloudflare AI Gateway token |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_DEFAULT_MODEL` | clear | Optional. Which AI provider, URL and model to use |
+| `AI_MAX_STEPS` | clear | Optional. Tool calls the agent may make for one message before it stops and asks to carry on. `40` if you leave it out |
+| `AI_MONTHLY_LIMIT_PER_TEAM`, `AI_MONTHLY_LIMIT_ALL_TEAMS`, `AI_LIMIT_NOTES_TO` | clear | Optional. See [Limiting the AI](#limiting-the-ai-optional). Without them there is no limit |
 
 Good to know:
 
@@ -306,6 +308,20 @@ There's a workflow at [`.github/workflows/deploy.yml`](../.github/workflows/depl
 - `KAMAL_EXTRA_PROXY_HOSTS` (optional; comma-separated tenant-branded hosts)
 
 Add those, push to master, and CI redeploys on every commit.
+
+## Limiting the AI (optional)
+
+Set an AI key and everything AI works, with no limit. If other teams use your copy and you want to cap what they spend on your key, set any of these:
+
+- `AI_MONTHLY_LIMIT_PER_TEAM`: dollars of AI each team may use a month, like `5` or `2.50`
+- `AI_MONTHLY_LIMIT_ALL_TEAMS`: dollars for all teams together
+- `AI_LIMIT_NOTES_TO`: an address that gets an email when a team, or all of them, used 80% and 100%
+
+They can also go in the credentials file, under `llm`, as `monthly_limit_per_team`, `monthly_limit_all_teams` and `limit_notes_to`. To give one team its own amount, set "Ai monthly limit" on its page in the instance admin.
+
+Months are UTC. The amounts are what the calls cost at your provider's list price. A call whose price isn't known counts at the price of your default model, or 2 cents if that isn't known either. A request that is running when the amount runs out stops once the team is 10% over. An action somebody approves still runs then, but the agent doesn't go on after it.
+
+Anyone who can sign up can create more teams, each with its own amount. If your copy has open sign-up, set the limit for all teams too.
 
 ## Answer only on your own hosts (optional)
 

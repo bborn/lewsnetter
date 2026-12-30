@@ -30,7 +30,7 @@ module AI
     def stub_mode?
       return true if self.class.force_stub
       return true if Base.force_stub
-      !Llm::Configuration.current.usable?
+      !access.usable?
     end
 
     # Build a chat client. Subclasses can override `#model_id`.
@@ -42,6 +42,13 @@ module AI
       Llm::Configuration.current.default_model
     end
 
+    # The team it works for, whose use of the AI this is.
+    def team
+      raise NotImplementedError, "#{self.class} must implement #team"
+    end
+
+    def access = Access.new(team)
+
     # Issue a single-shot prompt. Returns the response text, or, given a
     # schema (a Schematist::Schema class or a JSON Schema Hash), the Hash the
     # model answered in that shape: the provider constrains the output to
@@ -50,7 +57,7 @@ module AI
     def ask_llm(system:, user:, schema: nil)
       client = chat.with_instructions(system)
       client = client.with_schema(schema) if schema
-      result = client.ask(user)
+      result = access.spend(self.class.name) { client.ask(user) }
       schema ? result.parsed : result.content
     rescue => e
       Rails.logger.warn("[AI::#{self.class.name}] LLM call failed: #{e.class}: #{e.message}") if defined?(Rails)

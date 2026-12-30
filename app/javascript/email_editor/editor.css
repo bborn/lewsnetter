@@ -73,10 +73,10 @@ h1,h2,p,ol,ul{margin:0}
 .talk .ask{border:1px solid #fed7aa;background:var(--tint);border-radius:8px;padding:11px}.talk .ask .row{margin-top:10px}
 .talk .after{display:flex;gap:12px;align-items:center;color:var(--faint)}
 .ideas{display:grid;gap:6px}.ideas button{border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:13px}.ideas button:hover{border-color:#a1a1aa}
-.compose{flex:none;padding:0 12px 12px}.compose>.note,.compose>.problem{margin:0 4px 8px}
+.compose{flex:none;padding:0 12px 12px}.compose>.note,.compose>.problem{margin:0 4px 8px}.note .more{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .write{border:1px solid var(--strong);border-radius:8px;background:#fff;padding:8px}.write:focus-within,.ask-box:has(textarea:focus){border-color:var(--accent);box-shadow:0 0 0 3px #ffedd5}
 .write textarea,.ask-line textarea{display:block;width:100%;max-height:180px;resize:none;field-sizing:content;border:0;background:none;padding:2px 4px;line-height:1.45;outline:none!important}
-.write textarea{min-height:46px}.write .row{justify-content:space-between;margin-top:4px}.hint{font-size:12px;color:var(--faint);padding-left:4px}
+.write textarea{min-height:46px}.write:has(textarea:disabled){background:#f4f4f5;border-color:var(--border)}.write .row{justify-content:space-between;margin-top:4px}.hint{font-size:12px;color:var(--faint);padding-left:4px}
 .send{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:6px;background:var(--accent-solid);color:#fff}.send:hover{background:#9a3412}.send:disabled{background:#f4f4f5;color:#8b8b94;cursor:default}
 .tags{list-style:none;padding:0;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:4px}.tags li{display:flex;align-items:center;gap:6px;max-width:100%;height:26px;padding-left:8px;border:1px solid #fed7aa;border-radius:4px;background:var(--tint);font-size:12px;color:#7c2d12}.tags b{font-weight:600;flex:none}.tags span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}.tags button{width:24px;height:24px;display:grid;place-items:center;flex:none}.tags svg{width:10px;height:10px}.tags button:hover{color:var(--text)}
 .ask-box{width:312px;max-width:calc(100% - 16px);background:#fff;border:1px solid var(--strong);border-radius:8px;box-shadow:0 10px 32px rgba(9,9,11,.16);z-index:5;pointer-events:auto}

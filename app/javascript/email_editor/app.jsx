@@ -104,7 +104,7 @@ function Envelope() {
     <div><span>From</span><span>{from || <a href={editor.urls.audience} onClick={(e) => { e.preventDefault(); editor.leave(editor.urls.audience) }}>Choose a sender</a>}</span></div>
     <div><span aria-hidden="true">Subject</span>{field("subject", "Subject", "What is this email about?", subject)}<button type="button" className="link quiet" aria-haspopup="dialog" aria-label="Personalize the subject" onClick={personalize}>Personalize</button></div>
     <div><span aria-hidden="true">Preview text</span>{field("preheader", "Preview text", "The line after the subject in the inbox")}</div>
-    {line && !small && editor.page.agent.ready && <div className="ask-box line"><AskLine key={line} label={`Ask the agent about the ${line === "subject" ? "subject" : "preview text"}`} /></div>}
+    {line && !small && editor.page.agent.ready && !editor.agent.out && <div className="ask-box line"><AskLine key={line} label={`Ask the agent about the ${line === "subject" ? "subject" : "preview text"}`} /></div>}
   </div>
 }
 

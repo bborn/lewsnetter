@@ -19,6 +19,7 @@
       </div>
     <% end %>
 
+    <% if draft.markdown_body.present? %>
     <p class="text-sm mb-1"><strong>Pick a subject:</strong></p>
     <div class="space-y-1 mb-3">
       <% draft.subject_candidates.each_with_index do |cand, idx| %>
@@ -94,5 +95,6 @@
         if (initial && subjectField && !subjectField.value) subjectField.value = initial.value;
       })();
     </script>
+    <% end %>
   </div>
 <% end %>

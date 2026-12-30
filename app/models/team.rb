@@ -33,6 +33,9 @@ class Team < ApplicationRecord
   # app/models/email_image.rb for the full rationale.
   has_many :email_images
   has_many :brand_readings, dependent: :delete_all
+  # Kept when the team goes (AI::Allowance).
+  has_many :ai_credits, class_name: "AI::Credit", dependent: :nullify
+  has_many :ai_spends, class_name: "AI::Spend", dependent: :nullify
   # 🚅 add has_many associations above.
 
   # 🚅 add oauth providers above.
@@ -54,6 +57,7 @@ class Team < ApplicationRecord
   validates :send_window_start_hour, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 23}
   validates :send_window_end_hour, numericality: {only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 24}
   validates :signups_per_form_hour, :signups_per_day, numericality: {only_integer: true, greater_than: 0}, allow_nil: true
+  validates :ai_monthly_limit, numericality: {greater_than_or_equal_to: 0}, allow_nil: true
   validate :send_window_is_coherent
   # 🚅 add validations above.
 

@@ -59,6 +59,9 @@ module AI
     def call
       return stub_draft if stub_mode?
       return stub_draft if @brief.blank?
+      if (why = access.refusal)
+        return Draft.new(subject_candidates: [], preheader: "", markdown_body: "", mjml_body: "", errors: [why], stub: false)
+      end
 
       parsed = ask_llm(system: system_prompt, user: user_prompt, schema: DraftSchema)
       return stub_draft(errors: ["LLM did not return a draft"]) unless parsed.is_a?(Hash)
@@ -91,6 +94,8 @@ module AI
     end
 
     private
+
+    attr_reader :team
 
     def system_prompt
       <<~PROMPT

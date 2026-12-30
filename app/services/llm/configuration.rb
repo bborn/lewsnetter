@@ -12,6 +12,7 @@ module Llm
   class Configuration
     DEFAULT_MODEL = "claude-sonnet-4-6"
     DEFAULT_PROVIDER = :anthropic
+    DEFAULT_MAX_STEPS = 40
 
     def self.current
       new(
@@ -79,7 +80,36 @@ module Llm
       @env["LLM_DEFAULT_MODEL"].presence || llm_namespace[:default_model].presence || DEFAULT_MODEL
     end
 
+    # Tool calls the agent may make for one message, so that a loop ends. A
+    # person can always tell it to carry on.
+    def agent_max_steps
+      raw = @env["AI_MAX_STEPS"].presence || llm_namespace[:max_steps].to_s.presence || DEFAULT_MAX_STEPS.to_s
+      raise ArgumentError, "AI_MAX_STEPS must be a number from 1, like 40" unless raw.match?(/\A[1-9]\d*\z/)
+
+      raw.to_i
+    end
+
+    # Limits on what teams may use, in dollars a month (AI::Allowance). Nil, the
+    # default, is no limit. A value that isn't an amount stops the app from
+    # starting (config/initializers/ruby_llm.rb), so a typo isn't "no limit".
+    def ai_monthly_limit_per_team = dollars("AI_MONTHLY_LIMIT_PER_TEAM", :monthly_limit_per_team)
+
+    def ai_monthly_limit_all_teams = dollars("AI_MONTHLY_LIMIT_ALL_TEAMS", :monthly_limit_all_teams)
+
+    # Who hears that a team, or all of them, used 80% and 100%.
+    def ai_limit_notes_to
+      @env["AI_LIMIT_NOTES_TO"].presence || llm_namespace[:limit_notes_to].presence
+    end
+
     private
+
+    def dollars(name, key)
+      raw = @env[name].presence || llm_namespace[key].to_s.presence
+      return if raw.nil?
+      raise ArgumentError, "#{name} must be an amount in dollars, like 5 or 2.50" unless raw.to_s.strip.match?(/\A\d+(\.\d+)?\z/)
+
+      BigDecimal(raw.to_s.strip)
+    end
 
     def llm_namespace
       @credentials[:llm] || {}

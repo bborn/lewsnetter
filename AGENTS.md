@@ -25,6 +25,7 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull reques
 | `app/javascript/email_blocks/agent.js`, `app/services/email_blocks/agent.rb` | What agents may do to a block email, and what they are told when an edit is refused. The `emails_*` and `brand_*` MCP tools go through it and save with `EmailBlocks::Autosave`. |
 | `app/javascript/email_editor/` | The block email editor, a React page at `/account/campaigns/:id/editor` behind `teams.email_builder_enabled`. `editor.js` holds the state, `canvas.js` draws the email, `autosave.js` saves it. The page and its saves go through `Account::Campaigns::EditorsController` and `EmailBlocks::Autosave`. |
 | `app/services/email_blocks/editor_chat.rb`, `app/javascript/email_editor/{agent.js,agent_panel.jsx,ask_box.jsx,ideas.js}` | The agent beside the email in the editor: a column of its own, and a small box (`ask_box.jsx`) by the chosen block that asks in the same conversation. `ideas.js` picks what an empty conversation offers, without a model. `ChatChannel` runs it as a chat with a `campaign_id`, with only the tools for emails and only that email to change. `EmailChannel` tells open editors that an agent saved an edit, from here or over MCP, and `carry` in `email_blocks/document.js` works it into what the person has. |
+| `app/services/ai/{access,allowance}.rb`, `app/models/ai/` | Whether a team may use the AI, whose key pays, and what is left. Ask `AI::Access.new(team)` before calling the model and run the call in its `spend`, or it isn't counted. No limit unless one is set. `AI::Allowance#add` and `#take_back` are how bought AI comes and goes. |
 | `app/services/email_blocks.rb`, `lib/email_blocks/worker.mjs` | Runs those files for Rails in one long-lived Node process. An email is compiled once per campaign with its Liquid left in, then `CampaignRenderer` fills in each recipient. |
 | `app/models/brand_kit.rb`, `app/javascript/brand_kit/` | How a team's block emails look (name, logo, colors, type, buttons), and the page that changes it. `EmailBlocks.brand_for` hands it to the compiler. |
 | `app/services/mjml_compiler.rb` | MJML to HTML for every other campaign, once per recipient, through `EmailBlocks::Compiler`: the shared Node process for quick emails, a process of its own for slow ones. Same output as the `mjml` command. |
@@ -125,6 +126,7 @@ llm:
   default_model: claude-sonnet-4-6
   base_url: https://gateway.ai.cloudflare.com/v1/<acct>/<gw>/anthropic   # optional
   cf_aig_token: cfut_...                                                 # optional, for CF gateway BYOK
+  monthly_limit_per_team: "..."                                          # optional, dollars; also monthly_limit_all_teams, limit_notes_to
 
 anthropic:
   api_key: sk-ant-...   # legacy fallback (Llm::Configuration reads either)

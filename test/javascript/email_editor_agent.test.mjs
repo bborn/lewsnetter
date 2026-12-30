@@ -120,3 +120,11 @@ test("an empty conversation offers three things that fit this email", () => {
   const empty = {blocks: [make("heading", {text: "Say the main thing here", level: 1})], meta: {}}
   assert.ok(ideas(empty).every((i) => i.start && i.text)); assert.equal(ideas({blocks: [], meta: {}}).length, 3)
 })
+
+test("what is left of the AI comes with the end of a turn, and goes when there is nothing to say", () => {
+  const low = {state: "low", message: "About 20 AI requests left this month. More on January 1.", more: null}
+  let agent = {items: [], status: "working", allowance: null}
+  agent = reduce(agent, {type: "turn_end", turn: "a", allowance: low}); assert.deepEqual(agent.allowance, low)
+  assert.equal(reduce(agent, {type: "turn_end", turn: "b"}).allowance, null)
+  assert.equal(reduce(agent, {type: "allowance", allowance: {...low, state: "out"}}).allowance.state, "out")
+})
