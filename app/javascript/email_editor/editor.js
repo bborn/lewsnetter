@@ -37,7 +37,7 @@ export class Editor {
     this.listeners = new Set()
     const small = matchMedia(SMALL)
     this.state = {
-      selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
+      selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false, similarFonts: false,
       left: "add", chat: page.agent.ready && remembered("chat") !== "closed", also: [], line: null, sheet: null, html: "", issues: [], images: page.images, uploading: 0,
       save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }
@@ -225,8 +225,8 @@ export class Editor {
     this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
   }
   useKit(kit) {
-    const {name, address, logo} = this.brand
-    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, ...(logo && {logo})}); this.canvas.draw(); this.measure()
+    const {name, address, logo, fontsAt} = this.brand
+    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, fontsAt, ...(logo && {logo})}); this.canvas.draw(); this.measure()
   }
 
   /* ---------- Choosing a block ---------- */

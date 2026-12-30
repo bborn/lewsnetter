@@ -22,6 +22,28 @@ class Signups::LookTest < ActiveSupport::TestCase
     ["--primary:#2f5d46;", "--on-primary:#ffffff;", "--heading-font:Georgia, 'Times New Roman', serif;", "--radius:0px;"].each { assert_includes css, it }
   end
 
+  test "a font of ours is loaded from the page's own host" do
+    @team.create_brand_kit!(look: {"fonts" => {"heading" => "Fraunces", "body" => "Instrument Sans"}})
+    look = Signups::Look.for(@team)
+    assert_match(Signups::Look::FACES, look[:font_faces])
+    assert_includes look.css, "--heading-font:Fraunces, Georgia, 'Times New Roman', serif;"
+    files = look.css.scan(%r{url\((/fonts/[^)]+)\)}).flatten
+    assert_equal 8, files.uniq.size
+    files.each { |file| assert Rails.root.join("lib/email_fonts/files", File.basename(file)).exist?, file }
+    refute_includes Signups::Look.plain.css, "@font-face"
+  end
+
+  test "every font can be used on a page" do
+    names = Rails.root.join("app/javascript/email_blocks/font_files.js").read.scan(/^  "([^"]+)"/).flatten
+    assert_equal 11, names.size
+    names.each do |name|
+      style = EmailBlocks::Compiler.call({action: "form_style", brand: {fonts: {heading: name, body: name}}}, source: name).fetch("style")
+      assert_match Signups::Look::FACES, style["font_faces"]
+      assert_match Signups::Look::FONT, style["body_font"]
+      assert_includes Mcp::Tool::BlockEmails::LOOK.to_s, name
+    end
+  end
+
   test "nothing but colors, fonts and sizes gets into a page, whatever is saved" do
     kit = @team.create_brand_kit!(look: {"colors" => {"primary" => "#2f5d46"}})
     ["</style><script>x</script>", "red;background:url(//evil.example)", "#fff\"onclick=\"x", "#2f5d46\n}"].each do |bad|

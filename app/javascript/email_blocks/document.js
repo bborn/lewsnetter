@@ -81,7 +81,7 @@ const within = (min, max) => (v) => typeof v === "number" && v >= min && v <= ma
 const hexFor = (v) => typeof v === "string" && HEX.test(v)
 const THEME = {
   colors: [ROLES, hexFor, "a hex color like #23408e"], dark: [ROLES, hexFor, "a hex color like #23408e"], darkFill: [ROLES, hexFor, "a hex color like #23408e"],
-  fonts: [["heading", "body"], (v) => Object.hasOwn(FONTS, v), `one of ${Object.keys(FONTS).join(", ")}`],
+  fonts: [["heading", "body"], (v) => FONTS.includes(v), `one of ${FONTS.join(", ")}`],
   sizes: [["h1", "h2", "h3", "body"], within(12, 80), "12 to 80"],
   button: [["radius", "size", "padV", "padH"], within(0, 80), "0 to 80"],
   headingWeight: [null, (v) => HEADING_WEIGHTS.some(([w]) => w === v), "400 or 700"]

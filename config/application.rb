@@ -9,6 +9,7 @@ Bundler.require(*Rails.groups)
 require_relative "../lib/bullet_train_oauth_scaffolder_support"
 require_relative "../lib/allowed_hosts"
 require_relative "../lib/brand"
+require_relative "../lib/email_fonts"
 require_relative "../lib/brand/error_pages"
 require_relative "../lib/service_settings"
 
@@ -20,9 +21,9 @@ module Lewsnetter
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    # AllowedHosts, Brand, ServiceSettings, WatchJobs and the encryption keys are required
+    # AllowedHosts, Brand, EmailFonts, ServiceSettings, WatchJobs and the encryption keys are required
     # before autoloading is ready.
-    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb])
+    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb email_fonts email_fonts.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -39,6 +40,10 @@ module Lewsnetter
     config.i18n.fallbacks = [:en]
 
     config.exceptions_app = Brand::ErrorPages.new(root.join("public").to_s)
+
+    # After the check on the host, before everything that keeps something about
+    # a request.
+    config.middleware.insert_before Rack::Sendfile, EmailFonts
 
     BulletTrain::Api.set_configuration(self)
 

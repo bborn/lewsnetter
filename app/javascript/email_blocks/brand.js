@@ -1,3 +1,5 @@
+import {FONT_FILES} from "./font_files.js"
+
 // The brand kit. Blocks refer to colors by role ("primary"), so changing the
 // kit restyles every email that has not overridden it, and each role carries
 // its own dark value.
@@ -19,14 +21,47 @@ export const HEADING_WEIGHTS = [[400, "Regular"], [700, "Bold"]]
 
 export const COLOR_ROLES = [["primary", "Primary"], ["accent", "Accent"], ["ink", "Text"], ["muted", "Quiet text"], ["paper", "Paper"], ["tint", "Tint"], ["canvas", "Behind the email"], ["line", "Lines"]]
 
-// Only fonts that are already on the reader's device. Loading one from Google
-// would tell Google each reader's IP address when they open the email.
-export const FONTS = {
+const DEVICE_FONTS = {
   "Georgia": "'Times New Roman', serif",
   "Helvetica": "Arial, sans-serif",
   "Courier New": "Courier, monospace"
 }
-export const fontStack = (name) => `${/\s/.test(name) ? `'${name}'` : name}, ${FONTS[name] || "Arial, sans-serif"}`
+// The app's own font files, each with the font most like it on people's
+// devices. Gmail and Outlook show that one. The files come from the app, never
+// from Google, which would learn each reader's IP address.
+export const WEB_FONTS = {
+  "Fraunces": "Georgia",
+  "Literata": "Georgia",
+  "Zilla Slab": "Georgia",
+  "Gloock": "Georgia",
+  "Young Serif": "Georgia",
+  "Instrument Sans": "Helvetica",
+  "Nunito": "Helvetica",
+  "Bricolage Grotesque": "Helvetica",
+  "Gabarito": "Helvetica",
+  "Big Shoulders Display": "Helvetica",
+  "Courier Prime": "Courier New"
+}
+export const isWebFont = (name) => Object.hasOwn(WEB_FONTS, name)
+export const similarFont = (name) => isWebFont(name) ? WEB_FONTS[name] : name
+export const fontStack = (name) => `${/\s/.test(name) ? `'${name}'` : name}, ${isWebFont(name) ? fontStack(WEB_FONTS[name]) : DEVICE_FONTS[name] || "Arial, sans-serif"}`
+export const FONTS = [...Object.keys(DEVICE_FONTS), ...Object.keys(WEB_FONTS)]
+
+// What loads them. `families` is {name: [kinds]}, a kind is 400, 700, 400i or
+// 700i (italic), and `at` is the address of /fonts/. Without an italic of its own
+// a font is slanted by the mail app. One with a single weight is a headline
+// font that looks bad slanted or thickened, so its one file is used for all.
+export const ALL_KINDS = ["400", "700", "400i", "700i"]
+export function fontFaces(families, at) {
+  const face = (name, weight, italic, file) => `@font-face{font-family:'${name}';font-weight:${weight};${italic ? "font-style:italic;" : ""}font-display:swap;src:url(${at}${file}) format('woff2')}`
+  return Object.entries(families).filter(([name]) => isWebFont(name)).flatMap(([name, kinds]) => {
+    const files = FONT_FILES[name], slants = [...new Set(kinds.map((kind) => kind.endsWith("i")))]
+    if (!files[700]) return slants.map((italic) => face(name, "400 700", italic, files[400]))
+    return kinds.filter((kind) => files[kind]).map((kind) => face(name, parseInt(kind), kind.endsWith("i"), files[kind]))
+  }).join("")
+}
+// A page of the app has them all at hand. A browser gets only those it shows.
+export const allFontFaces = (at) => fontFaces(Object.fromEntries(Object.keys(WEB_FONTS).map((name) => [name, ALL_KINDS])), at)
 
 const lum = (hex) => {
   const h = hex.length === 4 ? "#" + [...hex.slice(1)].map((x) => x + x).join("") : hex
@@ -85,7 +120,9 @@ const shows = (brand, role, bg, need) => contrast(roleHex(brand, role), roleHex(
 export const linkOn = (brand, bg) => textOn(brand, bg) === "ink" && bg !== "accent" && shows(brand, "primary", bg, 4.5) ? "primary" : textOn(brand, bg)
 export const quietOn = (brand, bg) => textOn(brand, bg) === "ink" && PAPERS.includes(bg) && shows(brand, "muted", bg, 4.5) ? "muted" : textOn(brand, bg)
 export function buttonOn(brand, bg, {fill, variant}) {
-  fill ||= !isDark(roleHex(brand, bg)) ? bg === "accent" ? "ink" : "primary" : textOn(brand, bg) === "ink" && shows(brand, "primary", bg, 4.5) ? "primary" : "on"
+  // A band in the main color would hide a button in it.
+  const same = roleHex(brand, bg) === roleHex(brand, "primary")
+  fill ||= !isDark(roleHex(brand, bg)) ? bg === "accent" || same ? "ink" : "primary" : textOn(brand, bg) === "ink" && shows(brand, "primary", bg, 4.5) ? "primary" : "on"
   if (variant === "outline") return {fill, label: fill}
   // A light button keeps its own color in dark mode, instead of turning to mud.
   if (fill !== "on" && !isDark(roleHex(brand, fill))) fill = roleHex(brand, fill)
@@ -106,6 +143,7 @@ export function formStyle(brand) {
     field: toward(line, isDark(paper) ? "#ffffff" : "#000000", (hex) => seen(hex, 3, paper)),
     problem: ["#be123c", "#fda4af"].find((hex) => seen(hex, 4.5, paper)) || ink,
     heading_font: fontStack(brand.fonts.heading), body_font: fontStack(brand.fonts.body), heading_weight: brand.headingWeight,
+    font_faces: fontFaces({[brand.fonts.body]: ALL_KINDS, [brand.fonts.heading]: ALL_KINDS}, "/fonts/"),
     radius: `${Math.min(brand.button.radius, 24)}px`, field_radius: `${Math.min(brand.button.radius, 10)}px`
   }
 }
