@@ -71,6 +71,7 @@ export class Editor {
   get body() { return this.doc.blocks.filter((b) => b.type !== "footer") }
   get look() { return brandFor(this.brand, this.doc) }
   get hit() { return this.state.selected ? find(this.doc, this.state.selected) : null }
+  get brandUnset() { return !!this.urls.brand && this.page.kit.lock_version == null }
   get stops() { return this.state.issues.filter((i) => i.level === "stop") }
 
   say(text, action = null, run = null) {
@@ -181,6 +182,7 @@ export class Editor {
   }
 
   openChat({focus = false} = {}) {
+    if (!this.page.agent.ready) return
     if (this.state.small) this.update({sheet: "chat"}); else { this.update({chat: true}); remember("chat", "open") }
     if (focus) setTimeout(() => document.getElementById("agent-message")?.focus())
   }

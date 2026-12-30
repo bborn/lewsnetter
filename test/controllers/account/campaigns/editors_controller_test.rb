@@ -220,8 +220,23 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_difference("@campaign.versions.count", 1) { save(subject: "Mine") }
   end
 
+  test "a team's first email starts in the editor, from every page that offers one" do
+    @team.campaigns.destroy_all
+    [account_team_campaigns_url(@team), account_team_url(@team)].each do |page|
+      get page
+      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), {count: 1}, page
+    end
+    @team.update!(email_builder_enabled: false)
+    [account_team_campaigns_url(@team), account_team_url(@team)].each do |page|
+      get page
+      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), {count: 0}, page
+      assert_select "a[href=?]", new_account_team_campaign_path(@team)
+    end
+  end
+
   test "campaign pages lead to the editor for emails made of blocks" do
     get account_campaign_url(@campaign)
+    refute_match(/template/i, css_select(".campaign-show-hero, .campaign-show-meta").text)
     assert_select "a[href=?]", editor_account_campaign_path(@campaign), text: "Edit email"
 
     get edit_account_campaign_url(@campaign)
@@ -231,7 +246,8 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_select "[name=?]", "campaign[subject]", count: 0
 
     get account_team_campaigns_url(@team)
-    assert_select "form[action=?]", editor_account_team_campaigns_path(@team)
+    assert_select "form[action=?] button", editor_account_team_campaigns_path(@team), text: "New email", count: 1
+    assert_select "a[href=?]", new_account_team_campaign_path(@team), text: "Write in Markdown", count: 1
     assert_select "tr a[href=?]", editor_account_campaign_path(@campaign)
   end
 
