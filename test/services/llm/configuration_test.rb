@@ -71,6 +71,22 @@ module Llm
       end
     end
 
+    test "packs are for sale only with all of their settings, from either place" do
+      env = {"AI_PACK_PRICE" => "5", "AI_PACK_AI" => "4", "AI_PACK_CURRENCY" => "USD", "AI_PACK_REFUND_DAYS" => "30"}
+      kept = {pack_price: 5, pack_ai: 4, pack_currency: "usd", pack_refund_days: 30}
+      assert_nil Configuration.new(credentials: {}, env: {}).ai_pack
+      [Configuration.new(credentials: {}, env: env), Configuration.new(credentials: {llm: kept}, env: {})].each do |config|
+        assert_equal({price_cents: 500, currency: "usd", ai_micros: 4_000_000}, config.ai_pack.terms)
+        assert_equal ["$5", 30, nil], [config.ai_pack.price_text, config.ai_pack.refund_days, config.ai_pack.monthly_max]
+      end
+      assert_equal 50, Configuration.new(credentials: {}, env: env.merge("AI_PACK_MONTHLY_MAX" => "50")).ai_pack.monthly_max
+
+      env.each_key { |name| assert_raises(ArgumentError, name) { Configuration.new(credentials: {}, env: env.except(name)).ai_pack } }
+      {"AI_PACK_PRICE" => %w[0 5.005 five -1], "AI_PACK_AI" => %w[0], "AI_PACK_CURRENCY" => %w[jpy dollars $], "AI_PACK_REFUND_DAYS" => %w[-1 month], "AI_PACK_MONTHLY_MAX" => %w[lots]}.each do |name, values|
+        values.each { |value| assert_raises(ArgumentError, "#{name}=#{value}") { Configuration.new(credentials: {}, env: env.merge(name => value)).ai_pack } }
+      end
+    end
+
     test ".current returns a Configuration built from app credentials + ENV" do
       assert_kind_of Configuration, Configuration.current
     end

@@ -44,12 +44,13 @@ module BillingTestHelper
     }.merge(attributes))
   end
 
-  def stripe_subscription(id, status: "active", cancel_at_period_end: false, period_end: 1.month.from_now.to_i, price: "price_on_sale")
+  def stripe_subscription(id, status: "active", cancel_at_period_end: false, cancel_at: nil, period_end: 1.month.from_now.to_i, price: "price_on_sale")
     Stripe::Subscription.construct_from(
       id: id,
       object: "subscription",
       status: status,
       cancel_at_period_end: cancel_at_period_end,
+      cancel_at: cancel_at,
       items: {object: "list", data: [{id: "si_1", object: "subscription_item", current_period_end: period_end, price: {id: price, object: "price"}}]}
     )
   end
