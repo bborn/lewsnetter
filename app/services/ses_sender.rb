@@ -140,7 +140,7 @@ class SesSender
       # A new draft has no sender yet. A test of it goes out all the same.
       sender = campaign.sender_address || (team.usual_sender unless subscribers.any?(&:persisted?))
       if sender.nil? && !stub_mode
-        refusal = subscribers.any?(&:persisted?) ? CampaignSendCheck::NO_SENDER : CampaignSendCheck::NO_TEST_SENDER
+        refusal = subscribers.any?(&:persisted?) ? CampaignSendCheck.sender_problem(campaign) : CampaignSendCheck::NO_TEST_SENDER
         return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [], refused: subscribers, refusal: refusal)
       end
       from_address = sender&.formatted_from_address

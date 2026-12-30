@@ -366,6 +366,10 @@ class SesSenderTest < ActiveSupport::TestCase
 
     assert_equal [[], CampaignSendCheck::NO_SENDER], from.call([@s1]), "a subscriber only hears from the sender someone chose"
     assert_equal 0, draft.deliveries.count
+    step = create(:sequence, team: @team, sender_address: nil).steps.create!(delay_minutes: 0, subject: "Welcome", body_markdown: "Hi")
+    draft, letter = step.campaign, draft
+    assert_equal [[], CampaignSendCheck::NO_SEQUENCE_SENDER], from.call([@s1])
+    draft = letter
     @team.sender_addresses.update_all(verified: false)
     assert_equal [[], CampaignSendCheck::NO_TEST_SENDER], from.call
   end
