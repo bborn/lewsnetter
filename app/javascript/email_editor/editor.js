@@ -71,6 +71,7 @@ export class Editor {
   get body() { return this.doc.blocks.filter((b) => b.type !== "footer") }
   get look() { return brandFor(this.brand, this.doc) }
   get hit() { return this.state.selected ? find(this.doc, this.state.selected) : null }
+  get brandUnset() { return !!this.urls.brand && this.page.kit.lock_version == null }
   get stops() { return this.state.issues.filter((i) => i.level === "stop") }
 
   say(text, action = null, run = null) {

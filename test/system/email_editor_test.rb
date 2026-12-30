@@ -64,6 +64,38 @@ class EmailEditorTest < ApplicationSystemTestCase
   # touched. That is not an error in the page.
   def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
+  test "with no AI key the editor is whole, and nothing points to an agent" do
+    [[1440, 900], [390, 800]].each do |width, height|
+      open_editor(width: width, height: height)
+      assert_button "Outline"
+      js("E.select(#{block("heading").to_json})")
+      assert_no_text(/\bagent\b/i)
+      assert_no_selector "[aria-label*=agent i], [placeholder*=agent i], #ask-here, .chat"
+    end
+
+    visit edit_account_campaign_path(@team.campaigns.create!(subject: "Notes", body_markdown: "Hi"))
+    assert_text(/Section 1 · Content/i)
+    assert_no_text(/\bagent\b|with AI/i)
+  end
+
+  test "the panel offers to set up the brand until there is one" do
+    open_editor
+    assert_link "Set up your brand", href: account_team_brand_path(@team)
+    @team.create_brand_kit!(name: "Harbor")
+    open_editor
+    assert_button "Heading"
+    assert_no_link "Set up your brand"
+  end
+
+  test "search starts a new email in the editor" do
+    visit account_team_campaigns_path(@team)
+    assert_difference("@team.campaigns.count", 1) do
+      find("body").send_keys([:control, "k"])
+      find(".search-palette__row", text: "New email").click
+      assert_selector "iframe.email"
+    end
+  end
+
   test "typing, a move and a delete save, and undo in order with the keyboard" do
     open_editor
     states = [doc]

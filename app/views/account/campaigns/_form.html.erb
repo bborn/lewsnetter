@@ -45,8 +45,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 <%# An email made of blocks is written in its own editor. This page then holds
     only who gets it, who it's from and when. %>
 <% blocks = campaign.body_blocks? %>
+<% ai = AI::Access.new(campaign.team || @team).usable? %>
 
-<% unless blocks %>
+<% if ai && !blocks %>
 <%# ============================================================
     AI Drafter — its own card. Lives outside the main campaign form
     so we don't nest two forms in the DOM. The endpoint applies the

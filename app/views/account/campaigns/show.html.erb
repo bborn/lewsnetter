@@ -84,7 +84,7 @@
           <% elsif @campaign.scheduled? && scheduled_label %>
             Scheduled for <%= scheduled_label %>, <%= person_time.zone.name %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
-            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %> · using <%= template_label %>
+            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %><%= " · using #{template_label}" unless @campaign.body_blocks? %>
           <% end %>
         </p>
 
@@ -500,16 +500,18 @@
             <dt>Sender</dt>
             <dd><span class="campaign-show-meta__mono"><%= @campaign.sender_address&.email || "No sender address" %></span></dd>
           </div>
-          <div class="campaign-show-meta__row">
-            <dt>Template</dt>
-            <dd>
-              <% if @campaign.email_template %>
-                <%= template_label %>
-              <% else %>
-                <span class="campaign-show-meta__empty">No template</span>
-              <% end %>
-            </dd>
-          </div>
+          <% unless @campaign.body_blocks? %>
+            <div class="campaign-show-meta__row">
+              <dt>Template</dt>
+              <dd>
+                <% if @campaign.email_template %>
+                  <%= template_label %>
+                <% else %>
+                  <span class="campaign-show-meta__empty">No template</span>
+                <% end %>
+              </dd>
+            </div>
+          <% end %>
           <div class="campaign-show-meta__row">
             <dt>Scheduled for</dt>
             <dd>
@@ -562,7 +564,7 @@
         </div>
       </section>
 
-      <% if @campaign.sent? %>
+      <% if @campaign.sent? && AI::Access.new(@campaign.team).usable? %>
         <%# The analysis sends the campaign to the AI provider, so it runs when
             asked, never on page view. No prefetch: hovering would run it. %>
         <%= turbo_frame_tag "postmortem" do %>

@@ -8,7 +8,7 @@
     Credentials verified, domain verified, test sent. You can compose your first campaign whenever you're ready.
   </p>
   <div class="flex items-center justify-center gap-3 flex-wrap">
-    <%= link_to "Start a campaign", [:new, :account, team, :campaign],
+    <%= start_campaign_button "Start a campaign", team,
           class: "inline-flex items-center justify-center px-4 py-2 rounded-md bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900 text-sm font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200" %>
     <%= link_to "Manage email sending", [:account, team, :email_sending],
           class: "inline-flex items-center justify-center px-4 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800/50" %>

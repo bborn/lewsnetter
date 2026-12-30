@@ -40,7 +40,7 @@ function Top() {
       <button type="button" className="btn ghost" disabled={!history.canRedo} title="Redo (Ctrl or Cmd Shift Z)" onClick={() => editor.step("redo")}>Redo</button>
       {small && <button type="button" className="btn ghost" onClick={() => editor.view({dark: !dark})}>{dark ? "Light" : "Dark"}</button>}
       {!small && <button type="button" className="btn ghost" aria-pressed={state.left === "versions"} onClick={() => editor.openPanel("versions")}>Versions</button>}
-      {!small && <button type="button" className="btn" aria-pressed={state.chat} onClick={() => state.chat ? editor.closeChat() : editor.openChat({focus: true})}>Agent</button>}
+      {!small && page.agent.ready && <button type="button" className="btn" aria-pressed={state.chat} onClick={() => state.chat ? editor.closeChat() : editor.openChat({focus: true})}>Agent</button>}
       <button type="button" className="btn primary" onClick={() => editor.update({review: true, pop: null})}>Review{stops.length > 0 && <span className="count" aria-label={`, ${stops.length} to fix`}>{stops.length}</span>}</button>
     </div>
   </header>
@@ -115,7 +115,7 @@ function Dock() {
   const open = sheet === "chat" ? "agent" : sheet === "panel" ? left : null
   const pick = (k) => () => open === k ? editor.update({sheet: null}) : k === "agent" ? editor.openChat() : editor.openPanel(k)
   return <nav className="dock" aria-label="Tools">{selected && <BlockBar />}<div className="dock-row">
-    {[["agent", "Agent"], ["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k)}>{label}</button>)}
+    {[...(editor.page.agent.ready ? [["agent", "Agent"]] : []), ["add", "Add"], ["outline", "Outline"], ["look", "Look"]].map(([k, label]) => <button key={k} type="button" aria-pressed={open === k} onClick={pick(k)}>{label}</button>)}
     <button type="button" aria-pressed={open === "checks"} onClick={pick("checks")}>{issues.length ? `Checks ${issues.length}` : "Checks"}</button></div></nav>
 }
 

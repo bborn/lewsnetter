@@ -187,7 +187,7 @@ export default class extends Controller {
         if (item.subtitle) li.appendChild(subtitle)
 
         const idx = this.flatItems.length
-        this.flatItems.push({ el: li, url: item.url })
+        this.flatItems.push({ el: li, url: item.url, method: item.method })
         li.addEventListener("mouseenter", () => this._setActive(idx))
         li.addEventListener("mousedown", (e) => {
           // mousedown beats blur so we don't lose focus before navigation.
@@ -236,9 +236,11 @@ export default class extends Controller {
 
   _activateSelected() {
     if (this.activeIndex < 0 || !this.flatItems[this.activeIndex]) return
-    const url = this.flatItems[this.activeIndex].url
+    const { url, method } = this.flatItems[this.activeIndex]
     if (!url) return
     this.close()
+    // Making something new takes a form, with the page's token.
+    if (method === "post") return this._post(url)
     // Use Turbo if available so navigations stay in-app; fall back to a
     // standard navigation otherwise. The optional chain covers test
     // environments where Turbo isn't on window.
@@ -247,5 +249,16 @@ export default class extends Controller {
     } else {
       window.location.href = url
     }
+  }
+
+  _post(url) {
+    const form = document.createElement("form")
+    Object.assign(form, { method: "post", action: url, hidden: true })
+    form.dataset.turbo = "false"
+    const token = document.createElement("input")
+    Object.assign(token, { type: "hidden", name: "authenticity_token", value: document.querySelector("meta[name=csrf-token]")?.content || "" })
+    form.appendChild(token)
+    document.body.appendChild(form)
+    form.submit()
   }
 }
