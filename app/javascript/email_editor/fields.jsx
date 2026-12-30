@@ -2,7 +2,7 @@
 // the block definitions, so a new setting needs nothing here.
 import {useEffect, useId, useRef, useState} from "react"
 import {COLOR_ROLES, roleHex} from "../email_blocks/brand.js"
-import {resolve} from "../email_blocks/compile.js"
+import {resolve, onPhones} from "../email_blocks/compile.js"
 import {Seg, Svg, useEditor} from "./parts.jsx"
 
 const ALIGN = {left: "M2 4h12M2 8h7M2 12h10", center: "M2 4h12M4.5 8h7M3 12h10", right: "M2 4h12M7 8h7M4 12h10"}
@@ -85,7 +85,7 @@ function LinksField({field, value = [], onSet}) {
 export function Control({block, group, name, field, everywhere = false}) {
   const editor = useEditor(), phones = editor.state.phone && group === "style" && !everywhere, label = field.label
   const own = phones ? block.mobile?.[name] !== undefined : group === "style" && block.style[name] !== undefined
-  const value = group === "props" ? block.props[name] : phones && own ? block.mobile[name] : resolve(block, editor.look)[name]
+  const value = group === "props" ? block.props[name] : (phones ? onPhones(block, editor.look)[name] : undefined) ?? resolve(block, editor.look)[name]
   const set = (v, merge = null) => editor.edit([{op: "update", id: block.id, [phones ? "mobile" : group]: {[name]: v}}], {label: `Changed ${label.toLowerCase()}${phones ? " on phones" : ""}`, merge})
   const reset = own && <Reset label={label} title={phones ? "Different on phones. Go back to the same as on computers." : "Changed here. Go back to the look."} onClick={() => set(null)} />
   const id = useId()

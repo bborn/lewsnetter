@@ -90,9 +90,7 @@ module Mcp
 
       # Where a person sees and changes it.
       def editor_url(campaign)
-        routes = Rails.application.routes
-        return routes.url_helpers.editor_account_campaign_path(campaign) unless routes.default_url_options[:host]
-        routes.url_helpers.editor_account_campaign_url(campaign)
+        app_url(:editor_account_campaign, campaign)
       end
 
       def brand(team)

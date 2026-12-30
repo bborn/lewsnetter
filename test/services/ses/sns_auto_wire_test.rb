@@ -169,6 +169,21 @@ class Ses::SnsAutoWireTest < ActiveSupport::TestCase
     assert_equal :created, result.summary[:subscriptions][:bounce][:action]
   end
 
+  test "asks for SES's own notices to be turned off, but not when a step fails" do
+    asked = []
+    original = Ses::FeedbackForwarding.method(:turn_off_later)
+    Ses::FeedbackForwarding.define_singleton_method(:turn_off_later) { |team, **| asked << team }
+    [nil, "lewsnetter-ses-deliveries"].each do |broken|
+      sns = build_fake_sns(existing_subscriptions_by_topic: Hash.new { |h, k| h[k] = [] })
+      sns[:raise_on_create_topic_for] = broken
+      install_client_stubs(ses: build_fake_ses(configuration_set_exists: true), sns: sns)
+      Ses::SnsAutoWire.new(team: @team, webhook_url: @webhook_url).call
+    end
+    assert_equal [@team], asked
+  ensure
+    Ses::FeedbackForwarding.define_singleton_method(:turn_off_later, original)
+  end
+
   test "returns ok: false with error_message when a step fails" do
     fake_ses = build_fake_ses(configuration_set_exists: false)
     fake_sns = build_fake_sns(existing_subscriptions_by_topic: Hash.new { |h, k| h[k] = [] })

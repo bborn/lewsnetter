@@ -73,6 +73,8 @@ module Ses
       persist_topic_arns
       ensure_subscriptions
       ensure_event_destination(configuration_set_name)
+      # New subscriptions still have to be confirmed. The webhook asks again then.
+      Ses::FeedbackForwarding.turn_off_later(@team) if @errors.empty?
 
       Result.new(
         ok: @errors.empty?,

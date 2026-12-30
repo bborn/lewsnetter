@@ -5,7 +5,7 @@
 # the kamal-proxy health-check window. Wrapping them in a single Rake task lets
 # the entrypoint run `db:prepare app:boot_backfills` in ONE Rails process.
 namespace :app do
-  desc "Idempotent web-boot backfills: seed model registry, rotate off public encryption keys, encrypt subscribers"
+  desc "Idempotent web-boot backfills: seed model registry, rotate off public encryption keys, encrypt subscribers, correct automatic replies"
   task boot_backfills: :environment do
     # Seed the ruby_llm Model registry on first boot only. load_models is
     # idempotent (find-or-create per entry) but iterates the whole registry,
@@ -20,5 +20,9 @@ namespace :app do
     # Upgrade any plaintext subscriber email/name rows to encrypted storage.
     # Idempotent — returns fast when there's nothing left to upgrade.
     Rake::Task["subscribers:encrypt_at_rest"].invoke
+
+    # Deliveries kept as bounces although only an automatic reply came back.
+    # Reads encrypted emails, so it comes after the two above.
+    Rake::Task["deliveries:correct_automatic_replies"].invoke
   end
 end

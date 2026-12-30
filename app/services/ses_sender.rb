@@ -100,7 +100,7 @@ class SesSender
       end
     end
 
-    # campaign: Campaign with a sender_address + body
+    # campaign: Campaign with a body, and a sender_address unless it is a test
     # subscribers: enumerable of Subscriber records
     # stopping: called before each email; true when the app is shutting down
     def send_bulk(campaign:, subscribers:, preview_identity: nil, stopping: nil)
@@ -137,7 +137,13 @@ class SesSender
 
       client, stub_mode = resolve_client(team)
       pace = note(team) { Ses::Pace.for(team) } unless stub_mode
-      from_address = campaign.sender_address&.formatted_from_address
+      # A new draft has no sender yet. A test of it goes out all the same.
+      sender = campaign.sender_address || (team.usual_sender unless subscribers.any?(&:persisted?))
+      if sender.nil? && !stub_mode
+        refusal = subscribers.any?(&:persisted?) ? CampaignSendCheck.sender_problem(campaign) : CampaignSendCheck::NO_TEST_SENDER
+        return Result.new(message_ids: [], failed: [], suppressed: [], delivery_write_errors: 0, already_delivered: [], refused: subscribers, refusal: refusal)
+      end
+      from_address = sender&.formatted_from_address
       configuration_set_name = resolve_configuration_set_name(team)
 
       # Pre-compute the suppression set for this batch BEFORE iterating, so
@@ -352,7 +358,7 @@ class SesSender
           }
           # Reply-To comes from the sender address; omitted when blank.
           send_args[:content][:simple][:headers] = unsubscribe_headers(rendered.unsubscribe_url) if marketing || never_asked.key?(subscriber.id)
-          reply_to_addresses = campaign.sender_address&.reply_to_addresses
+          reply_to_addresses = sender&.reply_to_addresses
           send_args[:reply_to_addresses] = reply_to_addresses if reply_to_addresses.present?
           # Attaching the configuration set is what makes SES publish bounce/
           # complaint events to SNS. Without this argument, SES still sends,
@@ -377,7 +383,7 @@ class SesSender
             "[SesSender] SES send failed for subscriber=#{subscriber.id} " \
             "campaign=#{campaign.id}: #{e.class}: #{e.message}"
           )
-          error = Ses::SendError.new(e, from: campaign.sender_address&.email)
+          error = Ses::SendError.new(e, from: sender&.email)
           note(pace) do
             if error.holds_account? then pace.hold!(error.reason, (error.kind == :wait) ? HOLD : LONG_HOLD)
             elsif error.kind == :unknown then pace.unanswered!(NOT_ANSWERING)

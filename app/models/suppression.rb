@@ -15,7 +15,8 @@
 #     person in between. A single soft bounce is never enough: those are often
 #     temporary. Several in a row across separate campaigns means the
 #     mailbox is effectively dead, and continuing to mail it hurts sender
-#     reputation. See `.suppress_after_repeated_soft_bounces`.
+#     reputation. See `.suppress_after_repeated_soft_bounces`. An automatic
+#     reply, which SES also calls "Transient", isn't a bounce.
 #
 #   - "I didn't ask for this" in the confirmation email of a sign-up form
 #     (reason: "not_requested", see Signups::Refusal)
@@ -111,16 +112,8 @@ class Suppression < ApplicationRecord
   def self.suppress_after_repeated_soft_bounces(team:, subscriber:, threshold: SOFT_BOUNCE_THRESHOLD)
     return nil if subscriber.nil? || threshold.to_i < 1
 
-    recent = Delivery.joins(:campaign)
-      .where(campaigns: {team_id: team.id}, subscriber_id: subscriber.id)
-      .where.not(status: %w[suppressed failed skipped preparing sending])
-      .order(Arel.sql("COALESCE(deliveries.sent_at, deliveries.created_at) DESC"), id: :desc)
-      .limit(threshold)
-      .preload(:click_events)
-      .to_a
-
-    return nil if recent.size < threshold
-    return nil unless recent.all? { |d| soft_bounce?(d) }
+    recent = recent_deliveries(subscriber, limit: threshold)
+    return nil unless soft_bounces?(recent, threshold)
 
     suppress(
       team: team,
@@ -131,6 +124,18 @@ class Suppression < ApplicationRecord
     )
   end
 
+  # The newest emails that say something about the mailbox, newest first.
+  def self.recent_deliveries(subscriber, limit:, before: nil)
+    sent_at = "COALESCE(deliveries.sent_at, deliveries.created_at)"
+    recent = Delivery.joins(:campaign)
+      .where(campaigns: {team_id: subscriber.team_id}, subscriber_id: subscriber.id)
+      .where.not(status: %w[suppressed failed skipped preparing sending])
+    recent = recent.where("#{sent_at} <= ?", before) if before
+    recent.order(Arel.sql("#{sent_at} DESC"), id: :desc).limit(limit).preload(:click_events).to_a
+  end
+
+  def self.soft_bounces?(deliveries, threshold) = deliveries.size >= threshold && deliveries.all? { soft_bounce?(it) }
+
   # A delivery counts toward the streak when SES reported a Transient bounce
   # and the recipient never opened or clicked it. `delivered_at` alone
   # doesn't break it: SES "Delivery" only means the receiving server
@@ -139,6 +144,7 @@ class Suppression < ApplicationRecord
   # machine does, because Apple Mail only fetches what reached the mailbox.
   def self.soft_bounce?(delivery)
     delivery.bounce_type == "Transient" &&
+      !Delivery.automatic_reply?(delivery.bounce_type, delivery.bounce_subtype) &&
       delivery.opened_at.nil? &&
       !delivery.clicked_by_person?
   end

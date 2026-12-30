@@ -102,7 +102,10 @@ module Ses
         last_verification_requested_at: @ses_domain.last_verification_requested_at || Time.current,
         verified_at: (verification_status == "SUCCESS") ? Time.current : @ses_domain.verified_at
       )
-      @ses_domain.provision_default_sender if @ses_domain.verified?
+      if @ses_domain.verified?
+        @ses_domain.provision_default_sender
+        Ses::FeedbackForwarding.turn_off_later(@ses_domain.team) if identity.feedback_forwarding_status
+      end
     rescue Aws::SESV2::Errors::NotFoundException
       # Race: SES reported AlreadyExists then 404'd on read. Treat as pending.
       @ses_domain.update!(status: "pending", last_verification_requested_at: Time.current)

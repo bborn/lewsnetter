@@ -147,5 +147,13 @@ class Team < ApplicationRecord
 
     @customer_host ||= LinkHost.customer_host(self, domain)
   end
+
+  # Who a test is from while its campaign has nobody chosen: the confirmed
+  # address that the last campaign went out from.
+  def usual_sender
+    sender_addresses.where(verified: true).left_joins(:campaigns).group("sender_addresses.id")
+      .order(Arel.sql("MAX(campaigns.sent_at) DESC, MAX(campaigns.id) DESC, sender_addresses.id")).first
+  end
+
   # 🚅 add methods above.
 end

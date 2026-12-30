@@ -19,8 +19,9 @@ class CampaignSetup
     @steps ||= [plan, ses, verified_sender || sender, address].compact
   end
 
-  # Whether a test can go out. It needs all of it but the postal address.
-  def test? = steps.all? { |step| step.key == :address }
+  # Whether a test can go out. It needs no postal address, and while no sender
+  # is chosen it comes from one of the team's (Team#usual_sender).
+  def test? = steps.all? { |step| step.key.in?(%i[address sender]) }
 
   private
 
