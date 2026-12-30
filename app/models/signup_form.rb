@@ -102,10 +102,13 @@ class SignupForm < ApplicationRecord
   # Takes sign-ups now.
   def open? = published? && team.signup_forms_enabled? && address_problem.nil?
 
+  # Also with the confirmation off, when the app has lost its check for bots.
+  def asks_everybody? = confirmation_required? || Signups::BotCheck.missing?
+
   # Somebody who signs up now is added without a confirmation email. Counts
   # saved rows, so it says nothing about any address.
   def adds_at_once?
-    return false if confirmation_required? || Signups::BotCheck.missing?
+    return false if asks_everybody?
 
     !new_team? || team.signups.where(state: "added", created_at: 1.day.ago..).count < NEW_TEAM_ADDED_PER_DAY
   end
