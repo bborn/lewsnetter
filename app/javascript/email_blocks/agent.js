@@ -188,7 +188,7 @@ export function restyle(patch, brand, at = "look") {
 
 const ADVICE = {
   logo: "One at the top. It shows the logo from the brand kit, or the brand's name.",
-  heading: "One level 1 heading per email, under about eight words, saying the news itself. Over 48 px, set a smaller size in mobile. Level 2 opens a section. Level 3 is for columns.",
+  heading: "One level 1 heading per email, under about eight words, saying the news itself. If you set a size over 48 px, set a smaller one in mobile too. Level 2 opens a section. Level 3 is for columns.",
   text: "Two or three short paragraphs at most between other blocks. Write <p>…</p>. Allowed tags: p strong em u a ul ol li br. Style kind label is for two or three words above a heading: they show in small capitals, so write them in normal case.",
   image: "alt says what is in the picture. An edge-to-edge photo needs bleed true with padTop and padBottom 0. Never put words in an image. src is a whole address without merge tags. If a picture's address in the email has one, leave it, and don't set the name in it with assign, capture or for.",
   button: "The label says what happens next. One main button per email; use variant outline for a second. href must be an address the person gave or one already in the email. If you don't know it, leave it \"\" and tell the person.",

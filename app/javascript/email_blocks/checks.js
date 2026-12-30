@@ -1,7 +1,7 @@
 // The checks run on every change in the editor and again before a send.
 // "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
 // Rails judges `legal` ones on the finished email instead, by its own rules.
-import {brandFor, resolve, behind, roomFor, CLIP, bytes} from "./compile.js"
+import {brandFor, resolve, onPhones, BIGGEST_ON_PHONES, behind, roomFor, CLIP, bytes} from "./compile.js"
 import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {BLOCKS} from "./registry.js"
@@ -22,13 +22,13 @@ export function check(doc, baseBrand, html = "") {
   let footer = false, bg = "paper", row = "paper"
 
   for (const {block: b, parent} of walk(doc.blocks)) {
-    const s = resolve(b, brand)
+    const s = resolve(b, brand), phone = onPhones(b, brand)
     if (!parent) bg = row = s.bg && s.bg !== "none" ? s.bg : "paper"
     else bg = behind(resolve(parent.block, brand), parent.column, row)
-    if (b.type === "heading" && s.size > 48 && !(b.mobile?.size <= 48) && !b.mobile?.hidden) add("fix", b.id, "This heading is too big for a phone", "Switch to Phone and give it a smaller size there, up to 48.")
+    if (b.type === "heading" && (phone.size || s.size) > BIGGEST_ON_PHONES && !phone.hidden) add("fix", b.id, "This heading is too big for a phone", "Switch to Phone and give it a smaller size there, up to 48.")
     if (["heading", "coupon"].includes(b.type)) {
       const room = roomFor(parent, brand), frame = b.type === "coupon" ? 60 : 0
-      const [there, word] = [["", s.size, room.computer], [" on phones", b.mobile?.size || s.size, room.phone]]
+      const [there, word] = [["", s.size, room.computer], [" on phones", phone.size || s.size, room.phone]]
         .map(([where, size, width]) => [where, tooLong(b, brand, size, width - frame)]).find(([, long]) => long) || []
       if (word) add("fix", b.id, `“${word}” is too wide${there}`, "It breaks in the middle. Make it smaller, or give it more room.")
     }
