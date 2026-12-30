@@ -5,9 +5,10 @@ import {useEffect, useId, useMemo, useRef, useState} from "react"
 import {kitFrom, toHtml} from "../email_blocks/compile.js"
 import {merge} from "../email_blocks/document.js"
 import {check} from "../email_blocks/checks.js"
-import {COLOR_ROLES, FONTS, HEADING_WEIGHTS, fontStack, recolor, roleHex} from "../email_blocks/brand.js"
+import {COLOR_ROLES, HEADING_WEIGHTS, fontStack, recolor, roleHex} from "../email_blocks/brand.js"
 import {Dialog, Seg} from "../email_editor/parts.jsx"
 import {DraftInput, NumberField} from "../email_editor/fields.jsx"
+import {FontNote, FontOptions, HERE, MailApp} from "../email_editor/fonts.jsx"
 import {prepareLogo, whiteLogo} from "./logo.js"
 import {SAMPLE} from "./sample.js"
 import {Website, lookFrom, pictureFrom} from "./website.jsx"
@@ -27,7 +28,7 @@ export const brandOf = ({name, logo_url, logo_dark_url, logo_width, logo_tone, l
 
 export function BrandKit({page, mjml}) {
   const [saved, setSaved] = useState(page.kit), [draft, setDraft] = useState(() => fields(page.kit))
-  const [state, setState] = useState({}), [conflict, setConflict] = useState(null)
+  const [state, setState] = useState({}), [conflict, setConflict] = useState(null), [similar, setSimilar] = useState(false)
   const small = useMedia(SMALL), brand = useMemo(() => brandOf(draft, page), [draft, page]), changed = !same(draft, fields(saved))
   const put = (patch) => { setState({}); setDraft((d) => ({...d, ...patch})) }
   const setLook = (patch) => { setState({}); setDraft((d) => ({...d, look: merge(d.look, patch)})) }
@@ -81,6 +82,7 @@ export function BrandKit({page, mjml}) {
       <Colors brand={brand} look={draft.look} setLook={setLook} />
       <h2>Type</h2>
       <Font role="heading" label="Heading font" brand={brand} setLook={setLook} /><Font role="body" label="Body font" brand={brand} setLook={setLook} />
+      <FontNote fonts={brand.fonts} similar={similar} onPick={setSimilar} />
       <div className="field"><Seg wide label="Heading weight" value={brand.headingWeight} options={HEADING_WEIGHTS.map(([w, name]) => [w, `${name} headings`])} onPick={(headingWeight) => setLook({headingWeight})} /></div>
       {[["h1", "Large heading", 20, 72], ["body", "Body text", 13, 22]].map(([k, label, min, max]) => <NumberField key={k} field={{label, min, max, unit: "px"}} value={brand.sizes[k]} onSet={(v) => setLook({sizes: {[k]: v}})} />)}
       <h2>Buttons</h2>
@@ -88,7 +90,7 @@ export function BrandKit({page, mjml}) {
       <h2>Footer address</h2><p className="note">{page.address || "None saved yet. The law asks for one in every marketing email."} <a href={page.urls.address} target="_blank" rel="noreferrer">{page.address ? "Change it" : "Add yours"}</a></p>
       {Object.keys(draft.look).length > 0 && <button type="button" className="btn tiny pad" onClick={() => put({look: {}})}>Start over from the plain look</button>}
     </div></aside>
-    <Preview brand={brand} mjml={mjml} small={small} />
+    <Preview brand={brand} mjml={mjml} small={small} similar={similar} setSimilar={setSimilar} />
     {conflict && <Dialog label="Someone else changed your brand">
       <h2>Someone saved your brand since you opened it</h2><p>Your changes aren’t saved yet. Load theirs, or keep yours, which replaces theirs.</p>
       <div className="row end"><button type="button" className="btn" disabled={state.busy} onClick={() => save(conflict.lock_version)}>Keep mine</button>
@@ -179,39 +181,38 @@ function Color({role, label, brand, onSet}) {
 
 function Font({role, label, brand, setLook}) {
   const id = useId()
-  return <div className="field"><span><label htmlFor={id}>{label}</label></span><select id={id} value={brand.fonts[role]} style={{fontFamily: fontStack(brand.fonts[role])}} onChange={(e) => setLook({fonts: {[role]: e.target.value}})}>
-    {FONTS.map((f) => <option key={f}>{f}</option>)}</select></div>
+  return <div className="field"><span><label htmlFor={id}>{label}</label></span><select id={id} value={brand.fonts[role]} style={{fontFamily: fontStack(brand.fonts[role])}} onChange={(e) => setLook({fonts: {[role]: e.target.value}})}><FontOptions /></select></div>
 }
 
 /* ---------- The email ---------- */
 
-function Preview({brand, mjml, small}) {
+function Preview({brand, mjml, small, similar, setSimilar}) {
   const [phone, setPhone] = useState(true), [night, setNight] = useState(false), issues = useMemo(() => check(SAMPLE, brand).filter((i) => i.level === "fix"), [brand])
   const modes = small ? [night] : [false, true], [shots, wide] = useWidth(), width = small || phone ? 390 : 600
   // Light and dark side by side, a little smaller when they don't fit.
   const zoom = small ? 1 : Math.min(1, Math.max(0.5, (wide - 26) / 2 / width))
   return <main className="stage" aria-label="How your emails look">
-    <div className="brand-bar">{small ? <Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={night} onPick={setNight} /> : <Seg label="Screen" options={[[true, "Phone"], [false, "Computer"]]} value={phone} onPick={setPhone} />}</div>
+    <div className="brand-bar">{small ? <Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={night} onPick={setNight} /> : <Seg label="Screen" options={[[true, "Phone"], [false, "Computer"]]} value={phone} onPick={setPhone} />}<MailApp fonts={brand.fonts} similar={similar} onPick={setSimilar} /></div>
     {issues.length > 0 && <ul className="checks brand-issues">{issues.map((i) => <li key={i.title + i.id} className="check"><b>{i.title}</b><span>{i.detail}</span></li>)}</ul>}
-    <div className="brand-shots" ref={shots}>{modes.map((dark) => <figure key={String(dark)}>{!small && <figcaption>{dark ? "Dark mode" : "Light mode"}</figcaption>}<Shot brand={brand} mjml={mjml} dark={dark} width={width} zoom={zoom} /></figure>)}</div>
+    <div className="brand-shots" ref={shots}>{modes.map((dark) => <figure key={String(dark)}>{!small && <figcaption>{dark ? "Dark mode" : "Light mode"}</figcaption>}<Shot brand={brand} similar={similar} mjml={mjml} dark={dark} width={width} zoom={zoom} /></figure>)}</div>
   </main>
 }
 
 // Redrawn in place, so picking a color doesn't flash. No scripts can run in it.
-function Shot({brand, mjml, dark, width, zoom}) {
+function Shot({brand, similar, mjml, dark, width, zoom}) {
   const frame = useRef(null), [height, setHeight] = useState(700)
   useEffect(() => {
     let gone = false
-    toHtml(mjml, SAMPLE, brand, {preview: true, dark}).then(({html}) => {
+    toHtml(mjml, SAMPLE, brand, {preview: true, dark, similarFonts: similar, fontsAt: HERE}).then(({html}) => {
       const page = frame.current?.contentDocument
       if (gone || !page) return
       const next = new DOMParser().parseFromString(html, "text/html"), fit = () => { if (page.body) setHeight(page.body.scrollHeight) }
       next.querySelectorAll("a").forEach((a) => a.removeAttribute("href"))
       page.documentElement.innerHTML = next.documentElement.innerHTML
       page.documentElement.style.overflow = "hidden"; page.body.style.margin = 0
-      page.querySelectorAll("img").forEach((img) => { img.onload = fit }); fit()
+      page.querySelectorAll("img").forEach((img) => { img.onload = fit }); fit(); page.fonts.ready.then(fit)
     })
     return () => { gone = true }
-  }, [brand, mjml, dark, width])
+  }, [brand, similar, mjml, dark, width])
   return <iframe ref={frame} className="brand-shot" sandbox="allow-same-origin" tabIndex={-1} title={`Sample email in ${dark ? "dark" : "light"} mode`} style={{width, height, zoom}} />
 }

@@ -37,7 +37,7 @@ export class Editor {
     this.listeners = new Set()
     const small = matchMedia(SMALL)
     this.state = {
-      selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false,
+      selected: null, hovered: null, person: page.people[0], phone: small.matches, small: small.matches, dark: false, noImages: false, similarFonts: false,
       left: "add", chat: page.agent.ready && remembered("chat") !== "closed", also: [], line: null, sheet: null, html: "", issues: [], images: page.images, uploading: 0,
       save: {status: "saved"}, conflict: null, offSchedule: null, pop: null, toast: null, review: false, dragging: null, moved: 0, touched: []
     }

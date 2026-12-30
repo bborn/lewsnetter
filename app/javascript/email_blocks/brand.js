@@ -120,7 +120,9 @@ const shows = (brand, role, bg, need) => contrast(roleHex(brand, role), roleHex(
 export const linkOn = (brand, bg) => textOn(brand, bg) === "ink" && bg !== "accent" && shows(brand, "primary", bg, 4.5) ? "primary" : textOn(brand, bg)
 export const quietOn = (brand, bg) => textOn(brand, bg) === "ink" && PAPERS.includes(bg) && shows(brand, "muted", bg, 4.5) ? "muted" : textOn(brand, bg)
 export function buttonOn(brand, bg, {fill, variant}) {
-  fill ||= !isDark(roleHex(brand, bg)) ? bg === "accent" ? "ink" : "primary" : textOn(brand, bg) === "ink" && shows(brand, "primary", bg, 4.5) ? "primary" : "on"
+  // A band in the main color would hide a button in it.
+  const same = roleHex(brand, bg) === roleHex(brand, "primary")
+  fill ||= !isDark(roleHex(brand, bg)) ? bg === "accent" || same ? "ink" : "primary" : textOn(brand, bg) === "ink" && shows(brand, "primary", bg, 4.5) ? "primary" : "on"
   if (variant === "outline") return {fill, label: fill}
   // A light button keeps its own color in dark mode, instead of turning to mud.
   if (fill !== "on" && !isDark(roleHex(brand, fill))) fill = roleHex(brand, fill)

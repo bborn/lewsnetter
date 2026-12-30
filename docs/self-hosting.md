@@ -487,6 +487,10 @@ Campaigns your customers send never use these colours. Error pages, charts on th
 
 Not covered yet: billing pages, and the public landing, pricing and facts pages. The legal pages read `LEWSNETTER_COMPANY`, so set that too.
 
+### Fonts in emails
+
+The fonts your customers choose for their emails come from your server, at `/fonts/` on the host of the links in the email. Nothing is loaded from Google, and there is nothing to set up. If you put something in front of the app that lets only some paths through, let `/fonts/` through too, and let it be cached: the files never change. Emails already sent keep loading them, so don't remove any. Gmail and Outlook don't show fonts like these and use a similar one.
+
 ## Billing (optional)
 
 Leave the Stripe values empty and nobody is asked to pay. With `STRIPE_SECRET_KEY` set, a team needs a subscription to connect Amazon SES and to send, unless one of its members has a verified email listed in `BILLING_EXEMPT_EMAILS`.

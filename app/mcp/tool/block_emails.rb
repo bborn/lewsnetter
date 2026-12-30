@@ -12,7 +12,11 @@ module Mcp
       MAX_BYTES = 500_000
       LOOK = {
         colors: {type: "object", description: "By role: primary, accent, ink (text), muted (quiet text), paper, tint, canvas (behind the email), line. Each a hex color like #23408e. Dark mode follows by itself."},
-        fonts: {type: "object", description: "heading and body: Georgia, Helvetica or Courier New."},
+        fonts: {type: "object", description: "heading and body. Georgia, Helvetica and Courier New look the same in every mail app. " \
+          "Apple Mail and some others also show these, while Gmail and Outlook show the similar one after \"or\". " \
+          "For text and headings: Literata or Georgia, Instrument Sans or Helvetica, Nunito or Helvetica, Courier Prime or Courier New. " \
+          "For headings: Fraunces, Zilla Slab, Gloock or Young Serif, or Georgia; Bricolage Grotesque, Gabarito or Big Shoulders Display (narrow), or Helvetica. " \
+          "Gloock and Young Serif have one weight and no italic, so give them headingWeight 400."},
         sizes: {type: "object", description: "h1, h2, h3 and body, each 12 to 80."},
         button: {type: "object", description: "radius, size, padV and padH, each 0 to 80."},
         headingWeight: {type: %w[integer null], enum: [400, 700, nil], description: "400 for light headings, 700 for bold ones."}

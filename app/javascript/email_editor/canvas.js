@@ -6,6 +6,7 @@ import {BLOCKS} from "../email_blocks/registry.js"
 import {find} from "../email_blocks/document.js"
 import {toHtml, brandFor} from "../email_blocks/compile.js"
 import {roleHex} from "../email_blocks/brand.js"
+import {HERE} from "./fonts.jsx"
 import {mountText, toEditor} from "./richtext.js"
 
 const picture = (label) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640"><rect width="100%" height="100%" fill="#e4e4e7"/><text x="600" y="330" text-anchor="middle" font-family="Helvetica,Arial" font-size="38" fill="#52525b">${label}</text></svg>`)}`
@@ -23,7 +24,7 @@ body.noimg img{visibility:hidden}body.noimg td:has(>img),body.noimg td:has(>a>im
 body.noimg td[data-alt]::after{content:attr(data-alt);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:14px/1.4 Helvetica,Arial;padding:8px;color:#555}
 .ghosted{opacity:.35}`
 // Nothing in an email may run in the app's own page.
-const POLICY = "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'"
+const POLICY = `default-src 'none'; img-src https: http: data:; font-src ${location.origin}; style-src 'unsafe-inline'`
 
 export class Canvas {
   constructor(editor, mjml) { this.editor = editor; this.mjml = mjml; this.text = null; this.textFor = null; this.turn = 0 }
@@ -65,9 +66,9 @@ export class Canvas {
   async draw() {
     if (!this.frame) return
     this.syncText()
-    const turn = ++this.turn, {editor} = this, {dark, person, noImages} = editor.state
+    const turn = ++this.turn, {editor} = this, {dark, person, noImages, similarFonts} = editor.state
     const wrapTag = (value, name) => value ? `<span class="lw-tag">${value}</span>` : `<span class="lw-tag gap">${name.replace(/_/g, " ")} missing</span>`
-    const {html} = await toHtml(this.mjml, editor.doc, editor.brand, {preview: true, dark, asset, person: person.values, wrapTag})
+    const {html} = await toHtml(this.mjml, editor.doc, editor.brand, {preview: true, dark, similarFonts, fontsAt: HERE, asset, person: person.values, wrapTag})
     if (turn !== this.turn || !this.frame.isConnected) return
     const open = this.textFor === editor.state.selected && this.text?.state, caret = open && {from: open.selection.from, to: open.selection.to, focus: this.text.isFocused}
     this.stopText()

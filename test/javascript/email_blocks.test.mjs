@@ -9,7 +9,7 @@ import {BLOCKS, make} from "../../app/javascript/email_blocks/registry.js"
 import {compile, kitFrom, toHtml, bytes, CLIP} from "../../app/javascript/email_blocks/compile.js"
 import {check} from "../../app/javascript/email_blocks/checks.js"
 import {clean, fillTags, plain, reads, withoutTags} from "../../app/javascript/email_blocks/markup.js"
-import {FONTS, PLAIN, WEB_FONTS, contrast, fontStack, recolor, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
+import {FONTS, PLAIN, WEB_FONTS, buttonOn, contrast, fontStack, recolor, roleHex, textOn} from "../../app/javascript/email_blocks/brand.js"
 import {FONT_FILES} from "../../app/javascript/email_blocks/font_files.js"
 
 const mjml = mjmlModule.default || mjmlModule
@@ -352,6 +352,16 @@ test("a huge heading asks for a phone size", () => {
   const big = (mobile) => check({meta: {subject: "Hi"}, ...block("heading", {text: "Sale", level: 1}, {size: 120}, mobile)}, kit, "").some((c) => c.title === "This heading is too big for a phone")
   assert.ok(big()); assert.ok(big({size: 60})); assert.ok(!big({size: 44})); assert.ok(!big({hidden: true}))
   assert.match(wrong(block("heading", {text: "Sale", level: 1}, {size: 121})), /size/)
+})
+
+test("a button on a band in the main color has a shape of its own, by day and by night", () => {
+  for (const primary of ["#e0b040", "#ffee00", "#1f2937", "#777777"]) {
+    const brand = kitFrom(recolor("primary", primary, PLAIN))
+    for (const bg of ["primary", primary]) for (const dark of [false, true]) {
+      const {fill} = buttonOn(brand, bg, {})
+      assert.ok(contrast(roleHex(brand, fill, {dark, fill: true}), roleHex(brand, bg, {dark, fill: true})) > 2, `${fill} on ${bg} ${primary} dark ${dark}`)
+    }
+  }
 })
 
 test("headings are light or bold, in the kit or in one email", async () => {
