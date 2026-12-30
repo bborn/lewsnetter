@@ -130,6 +130,9 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
   end
 
   test "a chat with another provider's model goes on with Claude, and back when the key is removed" do
+    # Other tests can leave a list of models with only one in it.
+    models = RubyLLM.models
+    RubyLLM::Models.instance_variable_set(:@instance, RubyLLM::Models.new(RubyLLM::Models.models_from_bundle))
     openai = RubyLLM.config.openai_api_key
     RubyLLM.config.openai_api_key = "test-openai"
     env = {"ANTHROPIC_API_KEY" => "x", "LLM_PROVIDER" => "openai_compatible", "LLM_DEFAULT_MODEL" => "gpt-4o", "AI_MONTHLY_LIMIT_PER_TEAM" => "2"}
@@ -153,6 +156,7 @@ class OwnAIKeyChannelTest < ActionCable::Channel::TestCase
     assert_equal ["api.openai.com", "gpt-4o"], [on_wire.last.host, on_wire.last.body["model"]]
   ensure
     RubyLLM.config.openai_api_key = openai
+    RubyLLM::Models.instance_variable_set(:@instance, models)
   end
 
   test "a key that can't be read: the message goes back in the box" do
