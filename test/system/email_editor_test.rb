@@ -83,7 +83,13 @@ class EmailEditorTest < ApplicationSystemTestCase
 
     # What is sent has the real one, from the host of its links.
     assert_equal({"heading" => "Fraunces"}, saved.body_blocks["theme"]["fonts"])
-    assert_includes EmailBlocks.compile(@campaign).html, "src:url(https://#{UnsubscribeUrlHelper.host_for(team: @team)}/fonts/fraunces-"
+    assert js("E.state.html").include?("@font-face"), "the size counts them"
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now."
+    wait_until { @team.reload.brand_kit&.look == {"fonts" => {"heading" => "Fraunces"}} && js("!E.doc.theme || !Object.keys(E.doc.theme).length") }
+    wait_until { js("E.state.html").include?("@font-face") }
+    saved
+    assert_includes EmailBlocks.compile(Campaign.find(@campaign.id)).html, "src:url(https://#{UnsubscribeUrlHelper.host_for(team: @team)}/fonts/fraunces-"
     assert_empty errors_in_page
   end
 

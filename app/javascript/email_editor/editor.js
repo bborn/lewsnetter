@@ -225,8 +225,8 @@ export class Editor {
     this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
   }
   useKit(kit) {
-    const {name, address, logo} = this.brand
-    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, ...(logo && {logo})}); this.canvas.draw(); this.measure()
+    const {name, address, logo, fontsAt} = this.brand
+    this.page.kit = kit; this.brand = kitFrom({...kit.look, name, address, fontsAt, ...(logo && {logo})}); this.canvas.draw(); this.measure()
   }
 
   /* ---------- Choosing a block ---------- */
