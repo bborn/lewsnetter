@@ -11,6 +11,7 @@ Built on Rails 8 + [BulletTrain](https://bullettrain.co). MIT licensed.
 - [Setting up Amazon SES](docs/setup-ses.md) — IAM policy, domain verification, DKIM, DMARC
 - [MCP server + agent recipes](docs/mcp.md) — connect Claude / Cursor / your own agent
 - [`lewsnetter-rails` gem](docs/lewsnetter-rails.md) — live sync subscribers from a Rails app
+- [Email editor](docs/email-editor.md) — turning it on and off for a team
 - [Self-hosting](docs/self-hosting.md) — Kamal deploy walkthrough
 - [Architecture](docs/architecture.md) — stack, decisions, where to start reading
 

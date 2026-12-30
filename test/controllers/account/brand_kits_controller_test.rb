@@ -93,9 +93,14 @@ class Account::BrandKitsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "everything 404s while the team's switch is off" do
+  test "everything 404s while the team's switch is off and it has no block email" do
     @team.update!(email_builder_enabled: false)
     assert_shut_out(@team, 404)
+
+    @team.campaigns.create!(subject: "Bowls", body_blocks: EmailBlocks.starter)
+    sign_in @user
+    get account_team_brand_url(@team)
+    assert_response :ok, "it has an email that uses the brand"
   end
 
   test "another team's brand can't be opened or changed" do

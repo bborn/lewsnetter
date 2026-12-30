@@ -381,7 +381,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
       <div class="campaign-edit-actions__inner">
         <div class="campaign-edit-actions__hint">
           <% if campaign.persisted? %>
-            <% if blocks && campaign.team.email_builder_enabled? && campaign.content_editable? %>
+            <% if blocks && campaign.content_editable? %>
               <%= link_to "Edit the email itself", editor_account_campaign_path(campaign), class: "campaign-edit-actions__link", data: {turbo: false} %>.
             <% end %>
             Changes save on update. To send the campaign, go to <%= link_to "campaign overview", [:account, campaign], class: "campaign-edit-actions__link" %>.
