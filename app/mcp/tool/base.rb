@@ -138,6 +138,12 @@ module Mcp
         value.present? ? %("#{value}" (##{id})) : "##{id}"
       end
 
+      # A page for a person to open. Only a path when the app has no address.
+      def app_url(page, *records)
+        routes = Rails.application.routes
+        routes.url_helpers.public_send(routes.default_url_options[:host] ? :"#{page}_url" : :"#{page}_path", *records)
+      end
+
       # Roles change while sockets and tokens stay open, so build the Ability
       # from a freshly loaded user rather than the one the context carries.
       def authorize!(context)

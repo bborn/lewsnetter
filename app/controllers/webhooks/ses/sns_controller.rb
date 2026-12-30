@@ -80,7 +80,8 @@ class Webhooks::Ses::SnsController < ApplicationController
     topic_arn = payload["TopicArn"]
     # A shared topic has one subscription to this URL, so confirming it once
     # is right whichever team we attribute it to in the log.
-    config = configs_for_topic(topic_arn).first
+    configs = configs_for_topic(topic_arn)
+    config = configs.first
     return unless config
 
     # Confirming requires a GET to the SubscribeURL. Net::HTTP is fine here.
@@ -91,6 +92,8 @@ class Webhooks::Ses::SnsController < ApplicationController
     begin
       Net::HTTP.get(URI(subscribe_url))
       Rails.logger.info("[SNS] confirmed subscription for team=#{config.team_id} topic=#{topic_arn}")
+      # The topics are confirmed one by one, within seconds.
+      configs.each { Ses::FeedbackForwarding.turn_off_later(it.team, wait: 1.minute) }
     rescue => e
       Rails.logger.warn("[SNS] failed to confirm subscription for team=#{config.team_id} topic=#{topic_arn}: #{e.class}: #{e.message}")
     end
@@ -123,6 +126,11 @@ class Webhooks::Ses::SnsController < ApplicationController
     # We accept either key so the handler works for both wirings.
     event_type = message["eventType"] || message["notificationType"]
     Rails.logger.info("[SNS] received event_type=#{event_type.inspect} team=#{team.id} topic=#{topic_arn} message_id=#{message_id.inspect} tag=#{tag_check(team, mail, message_id)}")
+
+    if event_type == "Bounce" && Delivery.automatic_reply?(message.dig("bounce", "bounceType"), message.dig("bounce", "bounceSubType"))
+      Rails.logger.info("[SNS] team=#{team.id} message_id=#{message_id.inspect} is an automatic reply, so the email arrived")
+      event_type = "Delivery"
+    end
 
     find_unconfirmed_delivery(team, mail, message_id, message, event_type)
 

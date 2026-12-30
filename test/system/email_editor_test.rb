@@ -26,7 +26,8 @@ class EmailEditorTest < ApplicationSystemTestCase
 
   def wait_until(seconds = 10)
     limit = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
-    until (value = yield)
+    # A page that changed while it was read is read again on the next round.
+    until (value = begin; yield; rescue Selenium::WebDriver::Error::StaleElementReferenceError; end)
       flunk "Waited #{seconds} seconds at #{caller(1..1).first}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limit
       sleep 0.05
     end
@@ -63,6 +64,35 @@ class EmailEditorTest < ApplicationSystemTestCase
   # Chrome logs that it skipped our "Leave site?" question on a page nobody has
   # touched. That is not an error in the page.
   def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
+
+  # Which files the page and the email have asked for, by family.
+  def fonts_loaded = js("[...new Set([...F.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/['\"]/g, '')))].sort()")
+
+  test "a font of ours shows in the email, and the way Gmail shows it is one click away" do
+    open_editor
+    assert_no_selector "[aria-label='Fonts as in']"
+    js("(E.setTheme({fonts: {heading: 'Fraunces'}}), E.openPanel('look'), 1)")
+    wait_until { fonts_loaded == ["Fraunces"] }
+    assert_text "Apple Mail shows Fraunces. Gmail and Outlook show Georgia."
+
+    heading = "F.defaultView.getComputedStyle(F.querySelector('h1')).fontFamily"
+    assert_equal "Fraunces, Georgia, \"Times New Roman\", serif", js(heading)
+    within("[aria-label='Fonts as in']") { click_on "Gmail" }
+    wait_until { js(heading) == "Georgia, \"Times New Roman\", serif" }
+    click_on "Show your fonts"
+    wait_until { js(heading).start_with?("Fraunces") }
+
+    # What is sent has the real one, from the host of its links.
+    assert_equal({"heading" => "Fraunces"}, saved.body_blocks["theme"]["fonts"])
+    assert js("E.state.html").include?("@font-face"), "the size counts them"
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now."
+    wait_until { @team.reload.brand_kit&.look == {"fonts" => {"heading" => "Fraunces"}} && js("!E.doc.theme || !Object.keys(E.doc.theme).length") }
+    wait_until { js("E.state.html").include?("@font-face") }
+    saved
+    assert_includes EmailBlocks.compile(Campaign.find(@campaign.id)).html, "src:url(https://#{UnsubscribeUrlHelper.host_for(team: @team)}/fonts/fraunces-"
+    assert_empty errors_in_page
+  end
 
   test "with no AI key the editor is whole, and nothing points to an agent" do
     [[1440, 900], [390, 800]].each do |width, height|
@@ -540,5 +570,16 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal footer, js("E.state.selected")
     assert_equal [footer], doc["blocks"].select { |b| b["type"] == "footer" }.map { |b| b["id"] }
     assert_equal footer, saved.body_blocks["blocks"].last["id"]
+  end
+
+  test "a read while the page changes is read again" do
+    skip "Selenium only" if use_cuprite?
+    open_editor
+    http = page.driver.browser.send(:bridge).http
+    http.define_singleton_method(:call) do |*|
+      singleton_class.remove_method(:call)
+      raise Selenium::WebDriver::Error::WebDriverError, "aborted by navigation: Inspected target navigated or closed"
+    end
+    assert_equal 2, wait_until { js("1 + 1") }
   end
 end

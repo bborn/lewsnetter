@@ -16,7 +16,7 @@ class CampaignSetupTest < ActiveSupport::TestCase
 
   def live(&) = swapping(CampaignSendCheck, :pretend_sends_allowed?, -> { false }, &)
 
-  test "lists what a new team still has to do, in order, and a test waits for all but the address" do
+  test "lists what a new team still has to do, in order, and a test waits for the plan, SES and one confirmed sender" do
     live do
       assert_equal %i[ses verify address], left.steps.map(&:key)
       assert_equal %i[ses verify], left(@markdown).steps.map(&:key), "a Markdown email may hold its own address"
@@ -27,7 +27,7 @@ class CampaignSetupTest < ActiveSupport::TestCase
 
       sender = @team.sender_addresses.create!(email: "ruth@example.com", verified: true, ses_status: "verified")
       assert_equal %i[sender address], left.steps.map(&:key)
-      refute left.test?
+      assert left.test?, "it comes from the one address there is"
 
       @campaign.update!(sender_address: sender)
       assert_equal %i[address], left.steps.map(&:key)

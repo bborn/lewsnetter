@@ -32,9 +32,9 @@ module AllowedHosts
   # People also post to these: the unsubscribe button, a sign-up form, and the
   # button that confirms a sign-up.
   POST_PATHS = ["/unsubscribe/", "/f/", "/confirm/"].freeze
-  # And the tracking links, and images in emails. An image redirects to the
+  # And the tracking links, and the images and fonts in emails. An image redirects to the
   # disk path when uploads are kept on the server.
-  RECIPIENT_PATHS = [*POST_PATHS, "/track/", "/e/", "/rails/active_storage/disk/", "/assets/"].freeze
+  RECIPIENT_PATHS = [*POST_PATHS, "/track/", "/e/", "/fonts/", "/rails/active_storage/disk/", "/assets/"].freeze
   # No segment may start with a dot, so ".." can't climb out of public/.
   FILE_PATH = %r{\A(?:/[\w@-][\w@.-]*)+\z}
 

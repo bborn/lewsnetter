@@ -2,7 +2,8 @@
 // things, the look of this email, the checks, and earlier versions.
 import {useMemo, useEffect, useState, useId} from "react"
 import {BLOCKS, fieldsOf} from "../email_blocks/registry.js"
-import {COLOR_ROLES, FONTS, HEADING_WEIGHTS, roleHex} from "../email_blocks/brand.js"
+import {FontNote, FontOptions} from "./fonts.jsx"
+import {COLOR_ROLES, HEADING_WEIGHTS, roleHex} from "../email_blocks/brand.js"
 import {find} from "../email_blocks/document.js"
 import {reads} from "../email_blocks/markup.js"
 import {LAYOUTS} from "./layouts.js"
@@ -52,7 +53,7 @@ function Look() {
   const editor = useEditor(), {look, doc} = editor, id = useId()
   const number = (label, value, min, max, patch) => <NumberField key={label} field={{label, min, max, unit: "px"}} value={value} onSet={(v) => editor.setTheme(patch(v), `Changed ${label.toLowerCase()}`)} />
   const font = (key, label) => <div className="field"><span><label htmlFor={id + key}>{label}</label></span>
-    <select id={id + key} value={look.fonts[key]} onChange={(e) => editor.setTheme({fonts: {[key]: e.target.value}}, `Changed the ${label.toLowerCase()}`)}>{Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}</select></div>
+    <select id={id + key} value={look.fonts[key]} onChange={(e) => editor.setTheme({fonts: {[key]: e.target.value}}, `Changed the ${label.toLowerCase()}`)}><FontOptions /></select></div>
   return <>
     <p className="note">Colors and type for this email only. {editor.urls.brand && <><a href={editor.urls.brand} target="_blank" rel="noreferrer">Your brand</a> sets them for every email.</>}</p>
     {Object.keys(doc.theme || {}).length > 0 && <div className="look-actions"><button type="button" className="btn tiny" onClick={() => editor.resetTheme()}>Go back to your brand</button>
@@ -64,6 +65,7 @@ function Look() {
     <h2>Type</h2>{font("heading", "Heading font")}
     <div className="field"><Seg wide label="Heading weight" value={look.headingWeight} options={HEADING_WEIGHTS.map(([w, name]) => [w, `${name} headings`])} onPick={(headingWeight) => editor.setTheme({headingWeight}, "Changed the heading weight")} /></div>
     {font("body", "Body font")}
+    <FontNote fonts={look.fonts} similar={editor.state.similarFonts} onPick={(similarFonts) => editor.view({similarFonts})} />
     {number("Heading 1", look.sizes.h1, 20, 72, (v) => ({sizes: {h1: v}}))}{number("Heading 2", look.sizes.h2, 16, 56, (v) => ({sizes: {h2: v}}))}{number("Heading 3", look.sizes.h3, 14, 40, (v) => ({sizes: {h3: v}}))}{number("Body text", look.sizes.body, 13, 22, (v) => ({sizes: {body: v}}))}
     <h2>Buttons</h2>{number("Corner radius", look.button.radius, 0, 40, (v) => ({button: {radius: v}}))}{number("Height padding", look.button.padV, 6, 28, (v) => ({button: {padV: v}}))}{number("Side padding", look.button.padH, 10, 60, (v) => ({button: {padH: v}}))}
     <h2>Footer address</h2><p className="note">{look.address || "None saved yet. The law asks for one."} <a href={editor.urls.address} target="_blank" rel="noreferrer">{look.address ? "Change it" : "Add yours"}</a></p>

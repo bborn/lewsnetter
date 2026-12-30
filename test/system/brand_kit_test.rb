@@ -84,6 +84,17 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     assert_empty errors_in_page
   end
 
+  test "a font of ours shows in the samples, as Gmail shows it too" do
+    open_brand
+    select "Gloock", from: "Heading font"
+    wait_until { shot("h1", "fontFamily").start_with?("Gloock") }
+    assert_text "Apple Mail shows Gloock. Gmail and Outlook show Georgia."
+    within("[aria-label='Fonts as in']") { click_on "Gmail" }
+    wait_until { shot("h1", "fontFamily").start_with?("Georgia") }
+    assert_equal({"heading" => "Gloock"}, save.look["fonts"])
+    assert_empty errors_in_page
+  end
+
   test "an SVG logo is cut to size, turned into a PNG, and gets a white twin for dark mode" do
     open_brand
     upload "logo", WORDMARK, type: "image/svg+xml"
@@ -150,13 +161,14 @@ class BrandKitSystemTest < ApplicationSystemTestCase
   end
 
   test "a website fills in the page, and nothing is saved until Save" do
-    found = {"name" => "Northlight Pottery", "colors" => {"primary" => "#1d4ed8", "accent" => "#ea580c", "ink" => "#1c1917"}, "fonts" => {"heading" => "Georgia"}, "site_fonts" => {"heading" => "Playfair Display"},
+    found = {"name" => "Northlight Pottery", "colors" => {"primary" => "#1d4ed8", "accent" => "#ea580c", "ink" => "#1c1917"}, "fonts" => {"heading" => "Georgia", "body" => "Helvetica"}, "site_fonts" => {"heading" => "Playfair Display", "body" => "Nunito"},
              "radius" => 8, "logos" => ["data:image/png;base64,bm8=", "data:image/svg+xml;base64,#{Base64.strict_encode64(WORDMARK)}"]}
     swapping(ReadBrandJob, :perform_later, ->(reading) { reading.update!(status: "done", result: found) }) do
       open_brand
       fill_in "Start from your website", with: "northlight.example"
       click_on "Read it"
       assert_text "Your site uses Playfair Display."
+      assert_no_text "Your site uses Playfair Display and"
     end
     assert_field "Name", with: "Northlight Pottery"
     assert_field "Primary, as a hex value", with: "#1d4ed8"
@@ -166,7 +178,7 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     assert_nil @team.reload.brand_kit
 
     kit = save
-    assert_equal ["Northlight Pottery", "dark", 8, {"heading" => "Georgia", "body" => "Georgia"}], [kit.name, kit.logo_tone, kit.look.dig("button", "radius"), kit.look["fonts"]]
+    assert_equal ["Northlight Pottery", "dark", 8, {"heading" => "Georgia", "body" => "Nunito"}], [kit.name, kit.logo_tone, kit.look.dig("button", "radius"), kit.look["fonts"]]
     assert_equal %w[accent ink primary], kit.look["darkFill"].keys.sort
   end
 

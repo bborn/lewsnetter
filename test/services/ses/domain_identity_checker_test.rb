@@ -30,7 +30,7 @@ class Ses::DomainIdentityCheckerTest < ActiveSupport::TestCase
 
   test "flips status to verified, sets verified_at, and provisions a default sender on SUCCESS" do
     dkim = Struct.new(:tokens, :status).new(%w[tokenone tokentwo tokenthree], "SUCCESS")
-    identity = Struct.new(:verification_status, :dkim_attributes).new("SUCCESS", dkim)
+    identity = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("SUCCESS", dkim)
     install_client_stub(get_email_identity: identity)
 
     result = nil
@@ -51,7 +51,7 @@ class Ses::DomainIdentityCheckerTest < ActiveSupport::TestCase
   test "verifying the domain reuses a pending default sender with the same address" do
     sender = @team.sender_addresses.create!(email: "NoReply@hey.example.com", name: "News", ses_status: "pending")
     dkim = Struct.new(:tokens, :status).new(%w[a b c], "SUCCESS")
-    identity = Struct.new(:verification_status, :dkim_attributes).new("SUCCESS", dkim)
+    identity = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("SUCCESS", dkim)
     install_client_stub(get_email_identity: identity)
 
     assert_no_difference -> { @team.sender_addresses.count } do
@@ -64,7 +64,7 @@ class Ses::DomainIdentityCheckerTest < ActiveSupport::TestCase
 
   test "stays pending while DKIM is still propagating" do
     dkim = Struct.new(:tokens, :status).new(%w[tokenone tokentwo tokenthree], "PENDING")
-    identity = Struct.new(:verification_status, :dkim_attributes).new("PENDING", dkim)
+    identity = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("PENDING", dkim)
     install_client_stub(get_email_identity: identity)
 
     assert_no_difference -> { @team.sender_addresses.count } do
@@ -77,7 +77,7 @@ class Ses::DomainIdentityCheckerTest < ActiveSupport::TestCase
 
   test "marks as failed when DKIM reports FAILED" do
     dkim = Struct.new(:tokens, :status).new([], "FAILED")
-    identity = Struct.new(:verification_status, :dkim_attributes).new("PENDING", dkim)
+    identity = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("PENDING", dkim)
     install_client_stub(get_email_identity: identity)
 
     result = Ses::DomainIdentityChecker.new(ses_domain: @ses_domain).call
@@ -90,7 +90,7 @@ class Ses::DomainIdentityCheckerTest < ActiveSupport::TestCase
       verified: true, ses_status: "verified")
 
     dkim = Struct.new(:tokens, :status).new(%w[tokenone tokentwo tokenthree], "SUCCESS")
-    identity = Struct.new(:verification_status, :dkim_attributes).new("SUCCESS", dkim)
+    identity = Struct.new(:verification_status, :dkim_attributes, :feedback_forwarding_status).new("SUCCESS", dkim)
     install_client_stub(get_email_identity: identity)
 
     assert_no_difference -> { @team.sender_addresses.count } do
