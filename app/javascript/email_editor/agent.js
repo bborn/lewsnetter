@@ -19,14 +19,17 @@ export function reduce(agent, event) {
     return {...agent, items: at < 0 ? [...items, item] : items.with(at, {...items[at], ...item})}
   }
   switch (event.type) {
-    case "turn_start": return {...agent, status: "working"}
+    // After a restart, the half sentence and the step that never ended go.
+    case "turn_start": return {...agent, status: "working", problem: null, items: event.again ? items.filter((i) => !i.busy && (i.who !== "agent" || i.whole !== false)) : items}
+    case "waiting": return {...agent, problem: event.message}
+    case "message_gone": return {...agent, items: items.filter((i) => i.who !== "you" || i.id !== event.message_id)}
     case "message_full":
       if (event.role === "user") return {...put({id: event.message_id, who: "you", text: event.content}), asked: null}
       return {...put({id: event.message_id, who: "agent", text: event.content}), status: "idle"}
-    case "message_start": return put({id: event.message_id, who: "agent", text: ""})
+    case "message_start": return put({id: event.message_id, who: "agent", text: "", whole: false})
     case "chunk": {
       const now = items.find((i) => i.who === "agent" && i.id === event.message_id)
-      return now?.whole ? agent : put({id: event.message_id, who: "agent", text: (now?.text || "") + event.content_delta})
+      return now?.whole ? agent : put({id: event.message_id, who: "agent", text: (now?.text || "") + event.content_delta, whole: false})
     }
     case "message_end":
       if (event.aside) return {...agent, items: items.filter((i) => !(i.who === "agent" && i.id === event.message_id))}
@@ -42,7 +45,7 @@ export function reduce(agent, event) {
     case "approval_decided": return {...agent, items: items.filter((i) => !(i.who === "ask" && i.id === event.tool_call_id))}
     case "allowance": return {...agent, allowance: event.allowance ?? null}
     case "turn_end": {
-      const settled = {...agent, allowance: event.allowance ?? null, status: "idle", asked: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
+      const settled = {...agent, allowance: event.allowance ?? null, status: "idle", asked: null, problem: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
       return {...settled, items: [...settled.items, {id: event.turn, who: "turn", stopped: event.stopped, limit: event.limit}]}
     }
     default: return agent

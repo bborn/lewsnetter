@@ -104,9 +104,8 @@ class ChatChannelTest < ActionCable::Channel::TestCase
     Llm::Configuration.singleton_class.define_method(:current) { raise ActiveRecord::StatementInvalid, "no such column: internal_col" }
     perform :send_message, content: "hello"
 
-    reply = @chat.messages.order(:id).last
-    assert_equal "assistant", reply.role
-    assert_not_includes reply.content, "internal_col"
-    assert_not_includes reply.content, "StatementInvalid"
+    assert_equal ["error", "hello", ChatChannel::NOT_STARTED], transmissions.last.values_at("type", "content", "message")
+    assert_no_match(/internal_col|StatementInvalid/, transmissions.to_s)
+    assert_empty @chat.messages
   end
 end

@@ -151,7 +151,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   def chat_json(chat)
     left = {allowance: AI::Access.new(@team).notice}.compact
     return {id: nil, items: [], running: false, **left} if chat.nil?
-    {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.running?, **left}
+    {id: chat.id, items: EmailBlocks::EditorChat.new(chat).items, running: chat.replying?, **left}
   end
 
   # Who changed the email since the version an editor has. `agent` only when
