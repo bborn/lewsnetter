@@ -71,6 +71,9 @@ class EmailEditorTest < ApplicationSystemTestCase
       js("E.select(#{block("heading").to_json})")
       assert_no_text(/\bagent\b/i)
       assert_no_selector "[aria-label*=agent i], [placeholder*=agent i], #ask-here, .chat"
+      # The agent's shortcut doesn't open an agent that can't answer.
+      press(:control, "j")
+      assert_no_selector ".chat"
     end
 
     visit edit_account_campaign_path(@team.campaigns.create!(subject: "Notes", body_markdown: "Hi"))
