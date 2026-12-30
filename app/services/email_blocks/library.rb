@@ -54,9 +54,11 @@ module EmailBlocks
       campaign.valid? && campaign.save
     end
 
-    # The whole email as this team would send it. A frame shows it.
+    # The whole email as this team would send it. A frame shows it. One is kept
+    # for each team and template: a new look replaces it, because nothing clears
+    # old files out of the cache.
     def preview(template, team)
-      Rails.cache.fetch(["email-template", template.id, look_key(template, team)], expires_in: 1.week) do
+      Rails.cache.fetch(["email-template", template.id, team.id], version: look_key(template, team), expires_in: 1.week) do
         reply = in_brand(template, team)
         html = Campaign.new(team: team, subject: template.subject, preheader: template.preheader, body_blocks: reply.fetch("doc")).then do |campaign|
           CampaignRenderer.new(campaign: campaign, subscriber: Subscriber.new(team: team, email: "preview@example.com", name: "Sam", custom_attributes: {})).call.html

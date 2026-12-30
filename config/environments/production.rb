@@ -47,7 +47,9 @@ Rails.application.configure do
   config.active_support.report_deprecations = false
 
   # On-disk cache shared by every Puma worker (a memory store would be per
-  # process). Used for rate limiting; the app has no other Rails.cache use.
+  # process). It has no size limit and expired files stay until they are read
+  # again; a deploy starts with an empty one. So give what you keep here a key
+  # that is written over, not a new one for each change.
   config.cache_store = :file_store, Rails.root.join("tmp/cache").to_s
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
