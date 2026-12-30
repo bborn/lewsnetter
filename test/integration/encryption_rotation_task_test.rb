@@ -139,7 +139,7 @@ class EncryptionRotationTaskTest < ActiveSupport::TestCase
   test "nothing is pending while the public keys are configured, or with no encrypted data" do
     refute ActiveRecordEncryptionKeys::Rotation.pending?
 
-    [Subscriber, Suppression, Team::SesConfiguration].each(&:delete_all)
+    [Subscriber, Suppression, Team::SesConfiguration, AI::Key].each(&:delete_all)
     with_keys(NEW_KEYS) { refute ActiveRecordEncryptionKeys::Rotation.pending? }
   end
 
