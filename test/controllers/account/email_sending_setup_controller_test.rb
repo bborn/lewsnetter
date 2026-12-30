@@ -53,6 +53,10 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Company postal address/i, @response.body)
     # CAN-SPAM hint line.
     assert_match(/CAN-SPAM/i, @response.body)
+    # Nothing suggests that campaigns work without one, but the form lets you.
+    assert_match "your campaigns can't go out without one", CGI.unescapeHTML(@response.body)
+    assert_select "label", text: /optional/, count: 0
+    assert_select "textarea[name='team_ses_configuration[physical_postal_address]']:not([required])"
     # Loops-style subdomain advice.
     assert_match(/recommend a subdomain/i, @response.body)
   end
@@ -207,13 +211,30 @@ class Account::EmailSendingSetupControllerTest < ActionDispatch::IntegrationTest
     @team.create_ses_configuration!(region: "us-east-1",
       encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s",
       status: "verified",
-      last_test_sent_at: 1.minute.ago)
+      last_test_sent_at: 1.minute.ago, physical_postal_address: "1 Main St, Austin, TX 78701")
     @team.create_ses_domain!(domain: "hey.example.com", status: "verified",
       verified_at: 1.hour.ago)
 
     get account_team_setup_email_sending_path(@team)
     assert_response :success
-    assert_match(/You're set up to send/i, @response.body)
+    assert_select "h2", "You're set up to send."
+  end
+
+  test "the last page asks for a missing postal address before it says you're set up" do
+    @team.create_ses_configuration!(region: "us-east-1", encrypted_access_key_id: "AKIA", encrypted_secret_access_key: "s",
+      status: "verified", last_test_sent_at: 1.minute.ago)
+    @team.create_ses_domain!(domain: "hey.example.com", status: "verified", verified_at: 1.hour.ago)
+
+    get account_team_setup_email_sending_path(@team)
+    assert_select "h2", "One thing left: your postal address"
+    assert_no_match(/You're set up to send/, @response.body)
+    link = css_select("a").find { it.text == "Add your postal address" }["href"]
+
+    get link
+    assert_select "textarea##{URI(link).fragment}"
+    patch account_team_email_sending_path(@team), params: {team_ses_configuration: {physical_postal_address: "1 Main St, Austin, TX 78701"}}
+    get account_team_setup_email_sending_path(@team)
+    assert_select "h2", "You're set up to send."
   end
 
   test "submitting an already-verified SES domain provisions a sender so send_test succeeds" do
