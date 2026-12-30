@@ -100,6 +100,8 @@ class SequenceStepSendJob < ApplicationJob
     # instead of completing.
     # The column, not Mailkick's subscribed?(list) (opt-in, so always false here).
     return enrollment.exit!("unsubscribed", at: now) unless subscriber[:subscribed]
+    # Enrolled before sample people were kept out of sequences.
+    return enrollment.exit!("sample", at: now) if subscriber.sample?
     if Suppression.for_team_emails(sequence.team, [subscriber.email.to_s.downcase]).any?
       return enrollment.suppress!(at: now)
     end

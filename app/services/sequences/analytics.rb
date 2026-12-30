@@ -55,7 +55,8 @@ module Sequences
       "exit_segment" => "Matched the exit segment",
       "unsubscribed" => "Unsubscribed",
       "suppressed" => "Address suppressed",
-      "send_failed" => "Send failed 3 times"
+      "send_failed" => "Send failed 3 times",
+      "sample" => "Sample person, never mailed"
     }.freeze
 
     TTG_BUCKETS = [

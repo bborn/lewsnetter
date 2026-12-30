@@ -9,7 +9,8 @@ module Mcp
         tool_name "subscribers_count"
         read_only
         requires_ability :read, ::Subscriber
-        description "Returns the count of subscribers on the calling team, optionally filtered by subscribed status."
+        description "Returns the count of subscribers on the calling team, optionally filtered by subscribed status. " \
+          "The sample people a new team starts with are never mailed: they are left out of `count` and given as `sample_people`."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -21,7 +22,7 @@ module Mcp
         def call(arguments:, context:)
           scope = context.team.subscribers
           scope = scope.where(subscribed: arguments["subscribed"]) if arguments.key?("subscribed")
-          {count: scope.count}
+          {count: scope.real_people.count, sample_people: scope.samples.count}
         end
       end
     end

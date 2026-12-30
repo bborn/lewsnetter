@@ -174,6 +174,7 @@ class Sequence < ApplicationRecord
     return false unless subscriber.team_id == team_id
     # Not `subscribed?`: Mailkick redefines it as subscribed?(list).
     return false unless subscriber[:subscribed]
+    return false if subscriber.sample?
     return false if steps.empty?
     return false if enrollments.where(subscriber: subscriber, state: "active").exists?
     return false unless reentry_allowed?(subscriber, at: at)

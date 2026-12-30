@@ -60,12 +60,18 @@ class Subscriber < ApplicationRecord
     spellings = emails.flatten.flat_map { |email| email_spellings(email) }.uniq
     next none if spellings.empty?
 
-    # Quoted nodes skip the attribute's own type, which would normalize the
-    # value (undoing the spelling) and encrypt it a second time.
-    type = type_for_attribute("email").cast_type
-    values = (spellings + spellings.map { |spelling| type.serialize(spelling) }).uniq
-    where(arel_table[:email].in(values.map { |value| Arel::Nodes::Quoted.new(value) }))
+    where(stored_email_in(spellings))
   }
+
+  # The people Teams::SampleDataSeeder gives a new team, and everyone else.
+  # Campaigns and sequences only go to `real_people`. A sample whose address or
+  # external ID was changed is somebody's own by then, so it counts as real.
+  scope :samples, -> { where(external_id: SAMPLE_IDS).where(sample_email) }
+  scope :real_people, -> {
+    where(external_id: nil).or(where.not(external_id: SAMPLE_IDS)).or(where(sample_email.not))
+  }
+  SAMPLE_IDS = Teams::SampleDataSeeder::SAMPLE_SUBSCRIBERS.pluck(:external_id).freeze
+  SAMPLE_EMAILS = Teams::SampleDataSeeder::SAMPLE_SUBSCRIBERS.pluck(:email).freeze
   # 🚅 add scopes above.
 
   validates :email, presence: true
@@ -99,6 +105,18 @@ class Subscriber < ApplicationRecord
   def self.find_by_email(email)
     with_email(email).order(:id).first
   end
+
+  # Quoted nodes skip the attribute's own type, which would normalize the
+  # value (undoing the spelling) and encrypt it a second time.
+  def self.stored_email_in(spellings)
+    type = type_for_attribute("email").cast_type
+    values = (spellings + spellings.map { |spelling| type.serialize(spelling) }).uniq
+    arel_table[:email].in(values.map { |value| Arel::Nodes::Quoted.new(value) })
+  end
+
+  def self.sample_email = stored_email_in(SAMPLE_EMAILS)
+
+  def sample? = SAMPLE_IDS.include?(external_id) && SAMPLE_EMAILS.include?(email)
 
   # The spellings an address may be stored under: lowercase, as typed, upper
   # case, and the capitalizations a person types (`Jane@Example.com`,
