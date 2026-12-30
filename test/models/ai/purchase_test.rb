@@ -265,6 +265,19 @@ class AI::PurchaseTest < ActiveSupport::TestCase
     end
   end
 
+  test "a refund the bank turned away gives the AI back" do
+    FakeStripe.run do |stripe|
+      purchase, payment = buy(stripe)
+      completed(purchase)
+      stripe.refund(payment)
+      event("charge.refunded", {payment_intent: payment})
+      assert_equal 0, balance
+      stripe.payments[payment][:latest_charge][:amount_refunded] = 0
+      event("charge.refund.updated", {id: "re_1", object: "refund", payment_intent: payment, status: "failed"})
+      assert_equal [4, 0], [balance, purchase.reload.refunded_cents]
+    end
+  end
+
   test "a dispute takes the AI and stops buying until the bank decides" do
     FakeStripe.run do |stripe|
       purchase, payment = buy(stripe)

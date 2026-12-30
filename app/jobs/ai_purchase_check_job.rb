@@ -4,7 +4,7 @@ class AIPurchaseCheckJob < ApplicationJob
   queue_as :default
 
   def perform
-    return unless billing_enabled?
+    return unless AI::Pack.stripe?
 
     AI::Purchase.to_check.find_each do |purchase|
       purchase.sync

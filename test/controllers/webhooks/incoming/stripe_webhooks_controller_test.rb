@@ -38,6 +38,29 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     assert_response :created
   end
 
+  test "the log says which message came, and nothing about the person" do
+    log = StringIO.new
+    logger, ActionController::Base.logger = ActionController::Base.logger, ActiveSupport::Logger.new(log)
+    person = {name: "private name", email: "private@acme.example", phone: "private phone", address: {line1: "private street"}}
+    charge = {object: "charge", payment_intent: "pi_1", billing_details: person, receipt_url: "https://private.example",
+              payment_method_details: {card: {last4: "private 4242", fingerprint: "private print"}}}
+    {
+      "charge.refunded" => charge,
+      "charge.dispute.created" => {object: "dispute", payment_intent: "pi_1", evidence: {customer_purchase_ip: "private ip", customer_name: "private name"}},
+      "checkout.session.completed" => {object: "checkout.session", mode: "subscription", customer_details: person}
+    }.each_with_index do |(type, object), number|
+      log.truncate(0)
+      payload = {id: "evt_#{number}", object: "event", type:, data: {object:, previous_attributes: {name: "private old name"}}}.to_json
+      post_webhook(payload, signature_for(payload, SECRET))
+      assert_response :created
+      assert_includes log.string, type
+      assert_includes log.string, "evt_#{number}"
+      assert_not_includes log.string, "private", type
+    end
+  ensure
+    ActionController::Base.logger = logger
+  end
+
   test "webhooks require a configured signing secret" do
     [nil, ""].each do |secret|
       ENV["STRIPE_WEBHOOKS_ENDPOINT_SECRET"] = secret

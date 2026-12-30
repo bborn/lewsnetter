@@ -9,7 +9,10 @@ module AI
   # like the limits. `refund_days` is how long an unused pack can be given back.
   # `monthly_max` is the most a team can spend on packs in a month; nil for no most.
   Pack = Data.define(:price, :ai, :currency, :refund_days, :monthly_max) do
-    def self.for_sale = (Llm::Configuration.current.ai_pack if billing_enabled?)
+    def self.for_sale = (Llm::Configuration.current.ai_pack if stripe?)
+
+    # billing_enabled? is also true with Paddle alone.
+    def self.stripe? = billing_enabled? && ENV["STRIPE_SECRET_KEY"].present?
 
     # "$5", "$2.50", "CHF 5"
     def self.money(cents, currency)

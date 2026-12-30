@@ -109,7 +109,8 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
 
   # What a copy of the app shows that sells nothing.
   test "without packs or without Stripe there is no trace of buying" do
-    [-> { sell(**AIPacks::PACK.keys.index_with { nil }) }, -> { sell && ENV.delete("STRIPE_SECRET_KEY") }].each do |setting|
+    paddle = -> { ENV["PADDLE_SECRET_KEY"] = "made-up" }
+    [-> { sell(**AIPacks::PACK.keys.index_with { nil }) }, -> { sell && ENV.delete("STRIPE_SECRET_KEY") }, paddle].each do |setting|
       setting.call
       used_up
       assert_nil access.notice[:more]
@@ -121,6 +122,7 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
       assert_no_match(/extra AI/i, response.body)
     end
 
+    ENV.delete("PADDLE_SECRET_KEY")
     ENV["STRIPE_SECRET_KEY"] = "sk_test_unused"
     sell AI_MONTHLY_LIMIT_PER_TEAM: nil
     get account_team_ai_path(@team)
@@ -129,6 +131,8 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/extra AI|pack/i, response.body)
     get "/privacy"
     assert_no_match(/extra AI/i, response.body)
+  ensure
+    ENV.delete("PADDLE_SECRET_KEY")
   end
 
   test "with a key of its own a team sees nothing to buy" do

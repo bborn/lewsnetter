@@ -337,7 +337,7 @@ With a limit, and Stripe set up as under [Billing](#billing-optional), teams can
 
 In the credentials file they are `pack_price`, `pack_currency`, `pack_ai`, `pack_refund_days` and `pack_monthly_max`, under `llm`.
 
-In Stripe, add `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated` and `charge.dispute.closed` to your webhook endpoint. There is no product to create.
+In Stripe, add `charge.refunded`, `charge.refund.updated`, `charge.dispute.created`, `charge.dispute.updated` and `charge.dispute.closed` to your webhook endpoint. There is no product to create.
 
 - An admin pays once on Stripe's page. No card is saved, and it doesn't start a subscription.
 - The month's own AI is used first. Bought AI doesn't expire and doesn't count toward the limit for all teams.
