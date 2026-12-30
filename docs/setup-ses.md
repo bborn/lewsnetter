@@ -151,6 +151,7 @@ SES mails the sender a copy of every bounce, complaint and automatic reply until
 
 1. Add `ses:PutEmailIdentityFeedbackAttributes` and `ses:GetConfigurationSetEventDestinations` to your IAM policy (Step 1).
 2. Click **Set up SNS automatically** on the Email Sending page, or check a sender address again.
+3. Look in the worker's log for `[Ses::FeedbackForwarding]`. It says why the notices were left on. They stay on until bounces and complaints reach the address in `BASE_URL`.
 
 Email that another app sends from the same domain or address without this configuration set keeps its notices: SES goes on mailing them whenever it has no other way to report a bounce ([AWS](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html#monitor-sending-activity-using-notifications-email-disabling)). To turn the notices back on, use **Email feedback forwarding** on the identity's page in SES, but Lewsnetter turns it off again at the next check.
 

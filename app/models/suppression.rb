@@ -112,16 +112,8 @@ class Suppression < ApplicationRecord
   def self.suppress_after_repeated_soft_bounces(team:, subscriber:, threshold: SOFT_BOUNCE_THRESHOLD)
     return nil if subscriber.nil? || threshold.to_i < 1
 
-    recent = Delivery.joins(:campaign)
-      .where(campaigns: {team_id: team.id}, subscriber_id: subscriber.id)
-      .where.not(status: %w[suppressed failed skipped preparing sending])
-      .order(Arel.sql("COALESCE(deliveries.sent_at, deliveries.created_at) DESC"), id: :desc)
-      .limit(threshold)
-      .preload(:click_events)
-      .to_a
-
-    return nil if recent.size < threshold
-    return nil unless recent.all? { |d| soft_bounce?(d) }
+    recent = recent_deliveries(subscriber, limit: threshold)
+    return nil unless soft_bounces?(recent, threshold)
 
     suppress(
       team: team,
@@ -131,6 +123,18 @@ class Suppression < ApplicationRecord
       note: "Soft-bounced on #{threshold} consecutive campaigns"
     )
   end
+
+  # The newest emails that say something about the mailbox, newest first.
+  def self.recent_deliveries(subscriber, limit:, before: nil)
+    sent_at = "COALESCE(deliveries.sent_at, deliveries.created_at)"
+    recent = Delivery.joins(:campaign)
+      .where(campaigns: {team_id: subscriber.team_id}, subscriber_id: subscriber.id)
+      .where.not(status: %w[suppressed failed skipped preparing sending])
+    recent = recent.where("#{sent_at} <= ?", before) if before
+    recent.order(Arel.sql("#{sent_at} DESC"), id: :desc).limit(limit).preload(:click_events).to_a
+  end
+
+  def self.soft_bounces?(deliveries, threshold) = deliveries.size >= threshold && deliveries.all? { soft_bounce?(it) }
 
   # A delivery counts toward the streak when SES reported a Transient bounce
   # and the recipient never opened or clicked it. `delivered_at` alone

@@ -18,7 +18,7 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
     @team.sender_addresses.create!(email: "Own@Shop.example", verified: true)
     @team.sender_addresses.create!(email: "hi@shop.example", verified: true)
     Team::SesDomain.create!(team: @team, domain: "other.example", status: "verified")
-    @forwarding = {"own@shop.example" => true, "shop.example" => true, "other.example" => false}
+    @forwarding = {"Own@Shop.example" => true, "shop.example" => true, "other.example" => false}
     @destinations = [destination("BOUNCE", BOUNCES), destination("COMPLAINT", COMPLAINTS)]
     @subscriptions = {BOUNCES => [subscription], COMPLAINTS => [subscription]}
     @asked_for = []
@@ -32,8 +32,8 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
 
   test "turned off for the team's own identities once bounces and complaints reach the app" do
     turn_off
-    assert_equal({"own@shop.example" => false, "shop.example" => false, "other.example" => false}, @forwarding)
-    assert_equal %w[own@shop.example shop.example], @turned_off
+    assert_equal({"Own@Shop.example" => false, "shop.example" => false, "other.example" => false}, @forwarding)
+    assert_equal %w[Own@Shop.example shop.example], @turned_off
     assert_equal ["news"], @asked_for.uniq
 
     turn_off
@@ -68,6 +68,13 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
     end
     turn_off
     assert_equal 2, @turned_off.size
+  end
+
+  test "the log says why it stays on" do
+    @subscriptions[BOUNCES] = []
+    assert_includes logged { turn_off }, "don't both reach mail.example.test"
+    ENV["BASE_URL"] = nil
+    assert_includes logged { turn_off }, "BASE_URL isn't set"
   end
 
   test "keys that aren't allowed to leave it on, without an error" do
@@ -113,7 +120,6 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
       -> { Ses::DomainIdentityCreator.new(ses_domain: domain).call } => "other.example"
     }
     checks.each do |check, identity|
-      identity = identity.downcase
       @status = "SUCCESS"
       @forwarding[identity] = true
       assert_enqueued_jobs(1, only: TurnOffFeedbackForwardingJob, &check)
@@ -137,6 +143,15 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
 
   def turn_off = TurnOffFeedbackForwardingJob.new(@team.reload).perform(@team)
 
+  def logged
+    log = StringIO.new
+    before, Rails.logger = Rails.logger, ActiveSupport::Logger.new(log)
+    yield
+    log.string
+  ensure
+    Rails.logger = before
+  end
+
   def destination(event, topic, *more) = {name: event, enabled: true, matching_event_types: [event, *more], sns_destination: {topic_arn: topic}}
 
   def subscription(**attributes)
@@ -154,7 +169,7 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
         {event_destinations: @destinations}
       },
       get_email_identity: ->(context) {
-        identity = context.params[:email_identity].downcase
+        identity = context.params[:email_identity]
         next "NotFoundException" unless @forwarding.key?(identity)
         {verification_status: @status, feedback_forwarding_status: @forwarding[identity]}
       },

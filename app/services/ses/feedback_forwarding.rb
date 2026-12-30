@@ -30,7 +30,10 @@ module Ses
 
     def turn_off
       @ses = Ses::ClientFor.call(@team)
-      return unless reported?
+      unless reported?
+        Rails.logger.info("[Ses::FeedbackForwarding] team=#{@team.id} left on: bounces and complaints don't both reach #{own_hosts.join(" or ").presence || "this app, because BASE_URL isn't set"}")
+        return
+      end
 
       identities.each { turn_off_for(it) }
     rescue Aws::SESV2::Errors::TooManyRequestsException
@@ -71,10 +74,11 @@ module Ses
     def own_hosts = AllowedHosts::ADDRESS_SETTINGS.filter_map { |name| URI.parse(ENV[name]).host if ENV[name].present? }
 
     # An address that is an identity itself goes by its own setting, and any
-    # other by its domain's.
+    # other by its domain's. SES tells Jane@ from jane@, so addresses stay as
+    # they are.
     def identities
-      addresses = @team.sender_addresses.pluck(:email).map { it.to_s.strip.downcase }
-      (addresses + addresses.map { it.split("@").last } + Team::SesDomain.where(team: @team).pluck(:domain)).compact_blank.uniq
+      addresses = @team.sender_addresses.pluck(:email).map { it.to_s.strip }
+      (addresses + addresses.map { it.split("@").last.to_s.downcase } + Team::SesDomain.where(team: @team).pluck(:domain)).compact_blank.uniq
     end
 
     def turn_off_for(identity)
