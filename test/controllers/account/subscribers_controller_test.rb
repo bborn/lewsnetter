@@ -40,6 +40,20 @@ class Account::SubscribersControllerTest < ActionDispatch::IntegrationTest
     assert_equal({"feature_tags" => %w[billing crm]}, @subscriber.reload.custom_attributes)
   end
 
+  test "unticking Subscribed holds against a later sync, and ticking it brings them back" do
+    patch account_subscriber_url(@subscriber), params: {subscriber: {subscribed: "0"}}
+    assert @subscriber.reload.unsubscribed_at
+    assert Subscribers::Sync.save!(@subscriber, subscribed: true)
+    refute @subscriber.reload[:subscribed]
+
+    patch account_subscriber_url(@subscriber), params: {subscriber: {name: "Jane", subscribed: "0"}}
+    refute @subscriber.reload[:subscribed]
+
+    patch account_subscriber_url(@subscriber), params: {subscriber: {subscribed: "1"}}
+    assert @subscriber.reload[:subscribed]
+    assert_nil @subscriber.unsubscribed_at
+  end
+
   test "the external ID field can be left blank for more than one subscriber" do
     %w[first second].each do |name|
       post account_team_subscribers_url(@team), params: {subscriber: {email: "#{name}@example.com", external_id: ""}}

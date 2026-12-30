@@ -47,6 +47,9 @@ class Subscriber < ApplicationRecord
 
   scope :subscribed, -> { where(subscribed: true) }
   scope :unsubscribed, -> { where(subscribed: false) }
+  # Taken off the list here. Somebody a source app sent as `subscribed: false`
+  # has none of these dates.
+  scope :who_left, -> { unsubscribed.where("COALESCE(subscribers.unsubscribed_at, subscribers.bounced_at, subscribers.complained_at) IS NOT NULL") }
 
   # Subscribers whose email is any of `emails`, whatever the capitals.
   #
@@ -94,6 +97,15 @@ class Subscriber < ApplicationRecord
     end
   end
 
+  # Somebody on the team changes this one person, which is the only way besides
+  # a sign-up form to resubscribe them. Whoever they take off gets a date, so
+  # that a later sync leaves them off (see Subscribers::Sync).
+  def update_by_hand(attributes = {})
+    assign_attributes(attributes)
+    self.unsubscribed_at = (Time.current unless self[:subscribed]) if subscribed_changed?
+    save
+  end
+
   # The subscriber with this email (any capitals); the oldest if there are
   # several, so a legacy row and a lowercase twin resolve the same way each time.
   def self.find_by_email(email)
@@ -134,8 +146,8 @@ class Subscriber < ApplicationRecord
   # unsubscribed too, even when the caller sent `subscribed: true`. One person
   # can end up with several rows (a CSV import by email, then a source-app sync
   # by external_id), and campaigns mail any row that is subscribed, so a fresh
-  # row would otherwise undo their unsubscribe. Resubscribing means setting
-  # `subscribed: true` on an existing row, which this leaves alone.
+  # row would otherwise undo their unsubscribe. Rows that exist are up to
+  # Subscribers::Sync and `update_by_hand`.
   #
   # Read from the existing rows rather than a separate opt-out list, so the
   # fact goes away if every unsubscribed row for the address is deleted.

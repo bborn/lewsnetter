@@ -22,10 +22,11 @@ module LewsnetterRails
     end
 
     # Upsert many subscribers via the NDJSON bulk endpoint. Returns the
-    # summary {processed:, created:, updated:, errors:}. Idempotent on
-    # external_id — safe to retry.
+    # summary {processed:, created:, updated:, left_unsubscribed:, errors:}.
+    # `left_unsubscribed` counts people sent as subscribed who stay off because
+    # they left in Lewsnetter. Idempotent on external_id — safe to retry.
     def bulk(payloads)
-      return {processed: 0, created: 0, updated: 0, errors: []} if payloads.empty?
+      return {processed: 0, created: 0, updated: 0, left_unsubscribed: 0, errors: []} if payloads.empty?
       ndjson = payloads.map(&:to_json).join("\n")
       response = connection.post(bulk_path, ndjson, "Content-Type" => "application/x-ndjson")
       handle_response(response)
