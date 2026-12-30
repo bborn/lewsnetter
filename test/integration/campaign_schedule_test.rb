@@ -125,10 +125,15 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
   end
 
   test "Schedule checks what Send checks" do
-    c = campaign(scheduled_for: @at, sender_address: nil)
+    c = campaign(scheduled_for: @at)
     page_of c
+    c.update!(sender_address: nil)
     press_schedule c
     assert_equal "Not scheduled. #{CampaignSendCheck::NO_SENDER}", flash[:alert]
+
+    page_of c
+    assert_select "[data-note=setup]", /choose who it’s from/
+    assert_select "form[action='#{schedule_account_campaign_path(c)}']", 0
     c.update!(sender_address: @sender, body_markdown: "No footer")
     page_of c
     press_schedule c

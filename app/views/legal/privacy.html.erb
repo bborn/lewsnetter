@@ -64,7 +64,7 @@
 </p>
 <% if @own_ai_key %>
 <p>
-  If your team saves its own Anthropic key, these requests go<%= ", without Cloudflare AI Gateway," if @ai_gateway %> straight to Anthropic on your account, and your team's agreement with Anthropic applies to them. We store the key encrypted, use it only for your team's AI, and never show it again. It is deleted when you remove it or delete the team.
+  If your team saves its own Anthropic key, these requests go<%= ", without Cloudflare AI Gateway," if @ai_gateway %> straight to Anthropic on your account, and your team's agreement with Anthropic applies to them. We store the key encrypted, use it only for your team's AI, and never show it again. It is deleted when you remove it or delete the team. Encrypted copies stay in our database backups until those expire, after 7 days.
 </p>
 <% end %>
 <p>

@@ -219,10 +219,12 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
 
   test "a refused send doesn't drop the text" do
     sendable
-    @campaign.update!(sender_address: nil)
     open_editor
     fill_in "campaign_subject", with: "Typed subject"
     click_on "campaign overview"
+    assert_button "Send to 1 subscriber"
+    # Without a callback, or the page would take the button away.
+    @campaign.update_columns(sender_address_id: nil)
     confirm { click_on "Send to 1 subscriber" }
     assert_text "Not sent."
     assert_kept "Typed subject"

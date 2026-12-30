@@ -1,7 +1,9 @@
 require "test_helper"
+require "support/swaps_methods"
 
 class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include SwapsMethods
 
   setup do
     @user = FactoryBot.create(:onboarded_user)
@@ -41,7 +43,11 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     @campaign.update_columns(status: "sent", sent_at: 1.hour.ago)
 
     get account_campaign_url(@campaign)
+    assert_response :ok
+    assert_select "#postmortem", {count: 0}, "there is no AI key"
 
+    keyed = Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key"})
+    swapping(Llm::Configuration, :current, -> { keyed }) { get account_campaign_url(@campaign) }
     assert_response :ok
     assert_select "turbo-frame#postmortem:not([src]) a[href=?][data-turbo-prefetch=false]",
       postmortem_account_campaign_path(@campaign)

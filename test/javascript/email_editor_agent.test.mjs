@@ -128,3 +128,23 @@ test("what is left of the AI comes with the end of a turn, and goes when there i
   assert.equal(reduce(agent, {type: "turn_end", turn: "b"}).allowance, null)
   assert.equal(reduce(agent, {type: "allowance", allowance: {...low, state: "out"}}).allowance.state, "out")
 })
+
+test("a reply that was cut off goes on without its half sentence and its unfinished step", () => {
+  const before = [
+    {type: "message_full", message_id: 1, role: "user", content: "Shorter"}, {type: "turn_start", turn: "1"},
+    {type: "tool_call", tool_call_id: "a", name: "emails_edit", arguments: {label: "Shortened it"}}, {type: "tool_result", ok: true},
+    {type: "tool_call", tool_call_id: "b", name: "emails_edit", arguments: {label: "Something else"}},
+    {type: "message_start", message_id: 2}, {type: "chunk", message_id: 2, content_delta: "I have sho"}
+  ].reduce(reduce, {status: "working", items: []})
+  const {items, status} = reduce(before, {type: "turn_start", turn: "1", again: true})
+  assert.deepEqual(items.map((i) => i.text || i.label), ["Shorter", "Shortened it"]); assert.equal(status, "working")
+  assert.equal(reduce(before, {type: "turn_start", turn: "1"}).items.length, before.items.length)
+})
+
+test("a message that couldn't be passed on goes, and a reply nobody has started says so until it starts", () => {
+  let agent = reduce({status: "working", items: []}, {type: "message_full", message_id: 1, role: "user", content: "Shorter"})
+  agent = reduce(agent, {type: "waiting", message: "Not started yet"}); assert.equal(agent.problem, "Not started yet"); assert.equal(agent.status, "working")
+  assert.equal(reduce(agent, {type: "turn_end", turn: "x", stopped: true}).problem, null)
+  assert.equal(reduce(agent, {type: "turn_start", turn: "1"}).problem, null)
+  assert.deepEqual(reduce(agent, {type: "message_gone", message_id: 1}).items, [])
+})

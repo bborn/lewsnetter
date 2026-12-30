@@ -122,7 +122,7 @@ class PhoneLayoutTest < ApplicationSystemTestCase
   end
 
   test "Preview as is stacked on a phone, inside its card" do
-    @campaign.update!(status: "draft", scheduled_for: nil)
+    @campaign.update!(status: "draft", scheduled_for: nil, sender_address: create(:sender_address, team: @campaign.team, verified: true))
     phone(390, 844)
     visit account_campaign_path(@campaign)
     input, button = find("[name=preview_as]"), find("input[value='Send as']")

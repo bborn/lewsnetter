@@ -397,7 +397,7 @@ class BrandTest < ActionDispatch::IntegrationTest
     end
 
     context = Mcp::Tool::Context.new(user: @user, team: @team)
-    refute_match(/lewsnetter/i, ChatChannel.allocate.send(:system_prompt, context))
+    refute_match(/lewsnetter/i, Chats::Runner.allocate.send(:instructions, context))
   end
 
   # The cookie name and Avo's logo are fixed at boot, so this needs a boot of

@@ -187,6 +187,14 @@ class Account::SearchControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a team with the email editor starts an email there, and Markdown is the second choice" do
+    @team.update!(email_builder_enabled: true)
+    get account_team_search_url(@team, format: :json)
+    first, second = JSON.parse(response.body)["groups"].find { |g| g["label"] == "Actions" }["items"]
+    assert_equal ["New email", "post", editor_account_team_campaigns_path(@team)], first.values_at("title", "method", "url")
+    assert_equal ["Write a campaign in Markdown", nil, new_account_team_campaign_path(@team)], second.values_at("title", "method", "url")
+  end
+
   test "actions are filtered by case-insensitive substring on title or subtitle" do
     get account_team_search_url(@team, q: "campaign", format: :json)
     assert_response :success
