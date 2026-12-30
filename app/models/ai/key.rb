@@ -14,10 +14,13 @@ module AI
 
     belongs_to :team
 
+    around_destroy ->(_, delete) { self.class.wiping(&delete) }
+
     FORMAT = /\Ask-ant-[\w-]{10,300}\z/
     CHECK_TIMEOUT = 15
     # At debug level RubyLLM logs whole answers.
     NO_LOG = Logger.new(nil)
+    UNREADABLE = "Your team's saved key can't be read."
 
     # What stops a key from working until somebody does something about it.
     PROBLEMS = {
@@ -54,6 +57,17 @@ module AI
         end
       end
 
+      # SQLite leaves the old bytes of a row in its file when the row is deleted
+      # or moved, and every new backup copies them. Adding a row can move other
+      # teams' rows. Inside this it wipes them, so a removed key is gone once the
+      # backups from before have expired, as the privacy page says.
+      def wiping
+        connection.execute("PRAGMA secure_delete = ON")
+        yield
+      ensure
+        connection.execute("PRAGMA secure_delete = OFF")
+      end
+
       private
 
       def store(team, value)
@@ -61,8 +75,10 @@ module AI
         # that fails for one that can't be read.
         transaction do
           Team.lock.where(id: team.id).pick(:id)
-          where(team_id: team.id).delete_all
-          create!(team: team, api_key: value, saved_at: Time.current)
+          wiping do
+            where(team_id: team.id).delete_all
+            create!(team: team, api_key: value, saved_at: Time.current)
+          end
         end
       end
     end
@@ -113,22 +129,23 @@ module AI
       end
     end
 
-    # Why the key can't be used at all, in words for the person. Nil when it can.
-    def unreadable
-      api_key.blank?
-      nil
+    def readable?
+      api_key.present?
     rescue ActiveRecord::Encryption::Errors::Base
-      "Your team's saved key can't be read. A team admin can save it again on the AI page."
+      false
     end
+
+    # Why the key can't be used at all, in words for the person. Nil when it can.
+    def unreadable = ("#{UNREADABLE} A team admin can save it again on the AI page." unless readable?)
 
     # Remembered for the AI page, unless the key was replaced meanwhile.
     def failed(error)
       problem = self.class.problem(error)
-      this_key.update_all(problem: problem, problem_at: Time.current) if problem
+      note(problem: problem, problem_at: Time.current) if problem
     end
 
     def worked
-      this_key.update_all(problem: nil, problem_at: nil) if problem
+      note(problem: nil, problem_at: nil) if problem
     end
 
     # to_json would otherwise write the key out.
@@ -136,6 +153,6 @@ module AI
 
     private
 
-    def this_key = self.class.where(id: id)
+    def note(**values) = self.class.wiping { self.class.where(id: id).update_all(values) }
   end
 end

@@ -68,6 +68,15 @@ module AI
       @config.default_model
     end
 
+    # The model a saved chat has to change to, because the one it has is another
+    # provider's than the key it goes on with. Nil when it can keep it.
+    def model_for(chat)
+      claude = chat.provider.to_s == "anthropic"
+      return (default_model unless claude) if @own_key
+
+      default_model if claude && !@config.anthropic_model? && chat.model_id != default_model
+    end
+
     # A new chat with the model, on the right key.
     def chat(model: default_model)
       @own_key ? context.chat(model: model, provider: :anthropic) : RubyLLM.chat(model: model)
