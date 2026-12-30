@@ -120,4 +120,18 @@ class AvoAdminAccessTest < ActionDispatch::IntegrationTest
     get "/admin/avo/resources/teams/#{user.current_team.id}"
     assert_includes response.body, "$0.00 used this month, $3.00 a month, $5.00 bought and left"
   end
+
+  test "an admin takes somebody off for good, and can put them back" do
+    ENV["DEVELOPER_EMAILS"] = "admin@example.com"
+    sign_in create(:onboarded_user, email: "admin@example.com")
+    reader = create(:team).subscribers.create!(email: "reader@example.com")
+
+    patch "/admin/avo/resources/subscribers/#{reader.id}", params: {subscriber: {subscribed: "0"}}
+    refute reader.reload[:subscribed]
+    assert reader.unsubscribed_at
+
+    patch "/admin/avo/resources/subscribers/#{reader.id}", params: {subscriber: {subscribed: "1"}}
+    assert reader.reload[:subscribed]
+    assert_nil reader.unsubscribed_at
+  end
 end

@@ -71,6 +71,8 @@ end
 
 Every save → enqueues a background job → POSTs to Lewsnetter's bulk subscriber endpoint. Idempotent on `external_id`, so retries are safe.
 
+`subscribed: true` never resubscribes someone who left in Lewsnetter: with the unsubscribe link, a complaint, a permanent bounce, or because your team took them off. The rest of the row is still saved, and `left_unsubscribed` in the answer counts them. They come back when they confirm a sign-up form, or when someone on your team ticks **Subscribed** on that one person (or sends `PATCH /api/v1/subscribers/:id`). Someone you synced as `subscribed: false` yourself can be synced back.
+
 ## Track events
 
 ```ruby

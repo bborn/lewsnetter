@@ -70,7 +70,7 @@ class Account::SubscribersController < Account::ApplicationController
   # POST /account/teams/:team_id/subscribers.json
   def create
     respond_to do |format|
-      if @subscriber.save
+      if @subscriber.update_by_hand
         format.html { redirect_to [:account, @subscriber], notice: I18n.t("subscribers.notifications.created") }
         format.json { render :show, status: :created, location: [:account, @subscriber] }
       else
@@ -84,7 +84,7 @@ class Account::SubscribersController < Account::ApplicationController
   # PATCH/PUT /account/subscribers/:id.json
   def update
     respond_to do |format|
-      if @subscriber.update(subscriber_params)
+      if @subscriber.update_by_hand(subscriber_params)
         format.html { redirect_to [:account, @subscriber], notice: I18n.t("subscribers.notifications.updated") }
         format.json { render :show, status: :ok, location: [:account, @subscriber] }
       else

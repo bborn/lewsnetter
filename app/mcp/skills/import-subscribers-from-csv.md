@@ -14,13 +14,13 @@ when_to_use: When the user wants to import subscribers in bulk from a CSV, sprea
 ## The MCP path (no UI)
 
 1. **Map the CSV columns to subscriber fields.** Required: `email`. Recommended: `external_id` (your source system's stable ID — enables idempotent re-runs). Optional: `name`, `subscribed`, `custom_attributes` (any JSON-serializable hash).
-2. **Dry-run with a small batch first.** Call `subscribers_bulk_upsert(records: [first 10 rows])`. Inspect the `created`, `updated`, and `errors` arrays. Fix CSV parsing problems before running the rest.
+2. **Dry-run with a small batch first.** Call `subscribers_bulk_upsert(records: [first 10 rows])`. Inspect `created`, `updated`, `left_unsubscribed` and `errors`. Fix CSV parsing problems before running the rest.
 3. **Run the full batch in chunks of ≤ 500 records.** `subscribers_bulk_upsert` wraps in a transaction per call; smaller chunks mean a parse error in row 47,213 doesn't roll back the prior 47k. Iterate the CSV, batch, call.
 4. **Verify the count.** `subscribers_count` should now match (existing + new from CSV) minus any in-CSV duplicates that resolved to upserts.
 
 ## The UI path (also valid)
 
-The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the <%= Brand.name %> UI to upload a CSV directly. It also understands the files of Mailchimp, Kit, Flodesk and Substack: names, tags and who has unsubscribed. Unlike `subscribers_bulk_upsert`, an upload never subscribes someone again who unsubscribed, bounced or complained. Use it if the user has a CSV file rather than data already in memory.
+The team can also use `/account/teams/<team_id>/subscribers/imports/new` in the <%= Brand.name %> UI to upload a CSV directly. It also understands the files of Mailchimp, Kit, Flodesk and Substack: names, tags and who has unsubscribed. Use it if the user has a CSV file rather than data already in memory.
 
 ## Idempotent on `external_id`
 
@@ -37,4 +37,5 @@ If `external_id` is present, the upsert finds-or-creates: subsequent imports of 
 
 - **Email format errors** — the model validates email format; rows with bad email come back as per-record errors (don't abort the batch).
 - **Subscribed defaulting** — if `subscribed` is omitted, the model default applies (currently `true`). If your CSV has unsubscribed users, set `subscribed: false` explicitly.
+- **People who left stay off** — neither `subscribers_bulk_upsert` nor an upload resubscribes someone who unsubscribed, bounced or complained, even with `subscribed: true`. `left_unsubscribed` says how many. It isn't an error, so don't retry them or switch to `subscribers_update`. Tell the user the number.
 - **Hash custom_attributes vs string** — `custom_attributes: '{"plan":"pro"}'` (string) gets stored as a string, not a hash; predicates won't work. Pass a real hash.

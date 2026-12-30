@@ -23,30 +23,30 @@ if defined?(Api::V1::ApplicationController)
     # Idempotent upsert when external_id is present and matches an existing
     # subscriber on this team — the row is updated in place and 200 is
     # returned. Otherwise this falls back to vanilla create (201).
+    #
+    # `subscribed: true` never puts back somebody who left (see
+    # Subscribers::Sync). The answer then has `subscribed: false`.
     def create
       if subscriber_params[:external_id].present?
         existing = @team.subscribers.find_by(external_id: subscriber_params[:external_id])
         if existing
           @subscriber = existing
-          if @subscriber.update(subscriber_params.except(:external_id))
-            render :show, status: :ok, location: [:api, :v1, @subscriber]
-          else
-            render json: @subscriber.errors, status: :unprocessable_entity
-          end
-          return
+          ::Subscribers::Sync.save!(@subscriber, subscriber_params.except(:external_id))
+          return render :show, status: :ok, location: [:api, :v1, @subscriber]
         end
       end
 
-      if @subscriber.save
-        render :show, status: :created, location: [:api, :v1, @subscriber]
-      else
-        render json: @subscriber.errors, status: :unprocessable_entity
-      end
+      ::Subscribers::Sync.save!(@subscriber)
+      render :show, status: :created, location: [:api, :v1, @subscriber]
+    rescue ActiveRecord::RecordInvalid
+      render json: @subscriber.errors, status: :unprocessable_entity
     end
 
     # PATCH/PUT /api/v1/subscribers/:id
+    #
+    # About one person, so this can resubscribe them.
     def update
-      if @subscriber.update(subscriber_params)
+      if @subscriber.update_by_hand(subscriber_params)
         render :show
       else
         render json: @subscriber.errors, status: :unprocessable_entity
@@ -62,12 +62,13 @@ if defined?(Api::V1::ApplicationController)
     #
     # NDJSON streaming upsert — one subscriber payload per line. Designed for
     # backfill from a source app. Each row is atomic; partial batch success
-    # is normal.
+    # is normal. `left_unsubscribed` counts the people sent as subscribed who
+    # stay off because they left (see Subscribers::Sync); that isn't an error.
     def bulk
       @team = Team.find(params[:team_id])
       authorize! :create, @team.subscribers.new
 
-      summary = {processed: 0, created: 0, updated: 0, errors: []}
+      summary = {processed: 0, created: 0, updated: 0, left_unsubscribed: 0, errors: []}
       body = request.body
       body.rewind if body.respond_to?(:rewind)
       body.each_line.with_index(1) do |raw, line_number|
@@ -83,20 +84,19 @@ if defined?(Api::V1::ApplicationController)
             row[:custom_attributes] = ::Subscribers::AttributeNormalizer.call(row[:custom_attributes])
           end
 
-          outcome = Subscriber.transaction(requires_new: true) do
+          outcome, left = Subscriber.transaction(requires_new: true) do
             company = upsert_company(row.delete(:company))
             fields = row.slice(:email, :name, :subscribed, :custom_attributes)
             fields[:company] = company if company
 
             if row[:external_id].present? && (existing = @team.subscribers.find_by(external_id: row[:external_id]))
-              existing.update!(fields)
-              :updated
+              [:updated, ::Subscribers::Sync.save!(existing, fields)]
             else
-              @team.subscribers.create!(fields.merge(external_id: row[:external_id]))
-              :created
+              [:created, ::Subscribers::Sync.save!(@team.subscribers.new, fields.merge(external_id: row[:external_id]))]
             end
           end
           summary[outcome] += 1
+          summary[:left_unsubscribed] += 1 if left
         rescue JSON::ParserError => e
           summary[:errors] << {line: line_number, error: "Invalid JSON: #{e.message}"}
         rescue ActiveRecord::RecordInvalid => e

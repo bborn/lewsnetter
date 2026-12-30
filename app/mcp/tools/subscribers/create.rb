@@ -9,7 +9,7 @@ module Mcp
         tool_name "subscribers_create"
 
         requires_ability :create, ::Subscriber
-        description "Creates a subscriber on the calling team, or updates the existing one if external_id matches."
+        description "Creates a subscriber on the calling team, or updates the existing one if external_id matches. Never resubscribes somebody who unsubscribed, bounced or complained: left_unsubscribed is then true. If that person asked to come back, use subscribers_update."
         arguments_schema(
           type: "object",
           additionalProperties: false,
@@ -30,11 +30,12 @@ module Mcp
             context.team.subscribers.find_by(external_id: attrs["external_id"])
           end
           if existing
-            existing.update!(attrs.except("external_id"))
-            {subscriber: serialize_subscriber(existing), upserted: true}
+            left = ::Subscribers::Sync.save!(existing, attrs.except("external_id"))
+            {subscriber: serialize_subscriber(existing), upserted: true, left_unsubscribed: left}
           else
-            sub = context.team.subscribers.create!(attrs)
-            {subscriber: serialize_subscriber(sub), upserted: false}
+            sub = context.team.subscribers.new
+            left = ::Subscribers::Sync.save!(sub, attrs)
+            {subscriber: serialize_subscriber(sub), upserted: false, left_unsubscribed: left}
           end
         end
       end

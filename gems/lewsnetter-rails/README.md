@@ -58,6 +58,8 @@ end
 
 Every save → fires `LewsnetterRails::SyncJob` → POSTs to `/api/v1/teams/:slug/subscribers/bulk`. Idempotent on `external_id`, so retries are safe.
 
+`subscribed: true` never resubscribes someone who left in Lewsnetter (the unsubscribe link, a complaint, a permanent bounce, or your team took them off), so your app doesn't need to know about those. The rest of the row is still saved, and `left_unsubscribed` in the answer counts them. Someone you synced as `subscribed: false` yourself can be synced back.
+
 If Lewsnetter rejects the row (a blank email, say), the job raises `LewsnetterRails::Error`. The job itself doesn't retry that error, but your queue backend may. A mapper that returns `nil` skips the record, here and in `Backfill`.
 
 ## Nightly catch-up
