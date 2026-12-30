@@ -29,6 +29,11 @@ class Avo::Resources::Team < Avo::BaseResource
     field :signups_per_day, as: :number
     # Per-team gate for the block email editor.
     field :email_builder_enabled, as: :boolean
+    # Dollars of AI a month for this team; blank = the app's setting (AI::Allowance).
+    field :ai_monthly_limit, as: :number, step: 0.01
+    field :ai_use, as: :text, only_on: :show do
+      AI::Allowance.new(record).summary
+    end
     # Minimum hours between marketing emails to one subscriber; blank = off.
     field :marketing_send_gap_hours, as: :number
     field :send_window_enabled, as: :boolean

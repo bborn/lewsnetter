@@ -25,7 +25,7 @@ module EmailBlocks
         tags: tags,
         images: images,
         you: @user&.first_name.presence,
-        agent: {ready: Llm::Configuration.current.usable?},
+        agent: {ready: access.usable?, allowance: access.notice}.compact,
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {
           save: @routes.editor_account_campaign_path(@campaign),
@@ -70,6 +70,8 @@ module EmailBlocks
     end
 
     private
+
+    def access = @access ||= AI::Access.new(@team)
 
     # The names of the details this email uses. The page starts with only these,
     # and asks for the rest when someone wants to add one.

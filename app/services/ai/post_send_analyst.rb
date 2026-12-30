@@ -30,6 +30,9 @@ module AI
     def call
       return stub_markdown if stub_mode?
       return stub_markdown unless @campaign
+      if (why = access.refusal)
+        return why
+      end
 
       parsed = ask_llm(system: system_prompt, user: user_prompt, schema: AnalysisSchema)
       return stub_markdown unless parsed.is_a?(Hash)
@@ -44,6 +47,8 @@ module AI
     end
 
     private
+
+    def team = @campaign&.team
 
     def system_prompt
       <<~PROMPT
@@ -162,7 +167,7 @@ module AI
       # Only blame a missing key when the LLM genuinely isn't configured. When
       # it IS configured, this fallback means the AI call failed for some other
       # reason — don't send the author chasing an API key that's already set.
-      note = if Llm::Configuration.current.usable?
+      note = if access.usable?
         "*Automated summary — the AI postmortem couldn't be generated this time, so here are the numbers directly.*"
       else
         "*Stub-mode analysis — set `ANTHROPIC_API_KEY` for a real LLM postmortem.*"

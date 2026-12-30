@@ -21,7 +21,8 @@
 #   {type: "approval_request",  tool_call_id, html}                   — Approve/Decline card
 #   {type: "approval_decided",  tool_call_id, approved}               — the card's buttons go
 #   {type: "turn_start"}                                              — editor chats only
-#   {type: "turn_end",       stopped, limit}                          — editor chats only
+#   {type: "turn_end",       stopped, limit, allowance}               — editor chats only
+#   {type: "allowance",      html}                                    — the panel's line about what is left (AI::Allowance)
 #   {type: "error",          html, message, content}                  — the message wasn't taken; content goes back in the box
 #
 # A chat about an email (EmailBlocks::EditorChat) runs the same way in the
@@ -108,10 +109,36 @@ class ChatChannel < ApplicationCable::Channel
     false
   end
 
+  # Read fresh each time: what a team may use can change while a chat is open.
+  def access = AI::Access.new(Team.find_by!(id: @chat.team_id))
+
+  # A turn that stops for an approval carries on as the same request, and a
+  # request that is running may finish. So only a new message is checked.
+  def spend(&)
+    access.spend("chat", id: "chat-#{@chat.id}-#{@turn}", &)
+  end
+
+  # What the page says about what is left. Empty when there is no limit.
+  def allowance_shown
+    now = access
+    return {} unless now.limited?
+    return {allowance: now.notice} if editor
+
+    {html: ApplicationController.render(partial: "account/chats/allowance", locals: {notice: now.notice})}
+  rescue => e
+    Rails.logger.error("[chat] couldn't say what is left: #{e.class}: #{e.message}")
+    {}
+  end
+
   def take_turn(content, selected:, line: nil, undone: nil)
     start_turn
 
-    unless ::Llm::Configuration.current.usable?
+    if (why = access.refusal)
+      refuse(why, content)
+      return transmit({type: "allowance", **allowance_shown})
+    end
+
+    unless access.usable?
       user_msg = @chat.messages.create!(role: "user", content: content)
       broadcast_full_message(user_msg)
       not_configured = @chat.messages.create!(
@@ -212,13 +239,15 @@ class ChatChannel < ApplicationCable::Channel
     register_broadcast_callbacks
     broadcast(type: "turn_start") if editor
 
-    yield method(:broadcast_chunk)
+    spend { yield method(:broadcast_chunk) }
 
     pending_approvals.each { |question| broadcast(approval_request(question)) }
   rescue RubyLLM::CancelledError
     stopped = true
   ensure
-    broadcast(type: "turn_end", stopped: stopped == true, limit: @steps.to_i > EmailBlocks::EditorChat::MAX_STEPS) if editor
+    broadcast(type: "turn_end", stopped: stopped == true, limit: @steps.to_i > EmailBlocks::EditorChat::MAX_STEPS, **allowance_shown) if editor
+    shown = editor ? {} : allowance_shown
+    broadcast(type: "allowance", **shown) if shown.any?
   end
 
   # Chunk-by-chunk streaming. Each chunk has .content (text delta). The

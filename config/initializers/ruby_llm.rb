@@ -11,6 +11,9 @@
 # Anthropic-compatible URL.
 Rails.application.config.after_initialize do
   config = Llm::Configuration.current
+  # Raises if one is set to something that isn't an amount.
+  config.ai_monthly_limit_per_team
+  config.ai_monthly_limit_all_teams
 
   RubyLLM.configure do |c|
     c.anthropic_api_key = config.api_key if config.api_key.present?

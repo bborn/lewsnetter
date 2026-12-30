@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_233500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_120000) do
   create_table "account_onboarding_invitation_lists", force: :cascade do |t|
     t.integer "team_id", null: false
     t.json "invitations"
@@ -79,6 +79,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_233500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["addressable_type", "addressable_id"], name: "index_addresses_on_addressable"
+  end
+
+  create_table "ai_credits", force: :cascade do |t|
+    t.integer "team_id"
+    t.bigint "amount_micros", null: false
+    t.bigint "used_micros", default: 0, null: false
+    t.bigint "taken_back_micros", default: 0, null: false
+    t.string "reference", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reference"], name: "index_ai_credits_on_reference", unique: true
+    t.index ["team_id"], name: "index_ai_credits_on_team_id"
+    t.check_constraint "amount_micros > 0 AND used_micros >= 0 AND taken_back_micros >= 0 AND used_micros + taken_back_micros <= amount_micros"
+  end
+
+  create_table "ai_spends", force: :cascade do |t|
+    t.integer "team_id"
+    t.bigint "usage_id", null: false
+    t.string "request"
+    t.date "month", null: false
+    t.bigint "monthly_micros", default: 0, null: false
+    t.bigint "bought_micros", default: 0, null: false
+    t.bigint "over_micros", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["month"], name: "index_ai_spends_on_month"
+    t.index ["team_id", "month"], name: "index_ai_spends_on_team_id_and_month"
+    t.index ["usage_id"], name: "index_ai_spends_on_usage_id", unique: true
+    t.check_constraint "monthly_micros >= 0 AND bought_micros >= 0 AND over_micros >= 0"
   end
 
   create_table "billing_external_subscriptions", force: :cascade do |t|
@@ -977,6 +1006,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_233500) do
     t.integer "signups_per_day"
     t.datetime "signup_limit_told_at"
     t.boolean "email_builder_enabled", default: false, null: false
+    t.decimal "ai_monthly_limit", precision: 10, scale: 2
   end
 
   create_table "users", force: :cascade do |t|
@@ -1114,6 +1144,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_233500) do
   add_foreign_key "account_onboarding_invitation_lists", "teams"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "ai_credits", "teams", on_delete: :nullify
+  add_foreign_key "ai_spends", "teams", on_delete: :nullify
   add_foreign_key "billing_external_subscriptions", "teams"
   add_foreign_key "billing_stripe_subscriptions", "teams"
   add_foreign_key "billing_subscriptions", "teams"

@@ -79,7 +79,27 @@ module Llm
       @env["LLM_DEFAULT_MODEL"].presence || llm_namespace[:default_model].presence || DEFAULT_MODEL
     end
 
+    # Limits on what teams may use, in dollars a month (AI::Allowance). Nil, the
+    # default, is no limit. A value that isn't an amount stops the app from
+    # starting (config/initializers/ruby_llm.rb), so a typo isn't "no limit".
+    def ai_monthly_limit_per_team = dollars("AI_MONTHLY_LIMIT_PER_TEAM", :monthly_limit_per_team)
+
+    def ai_monthly_limit_all_teams = dollars("AI_MONTHLY_LIMIT_ALL_TEAMS", :monthly_limit_all_teams)
+
+    # Who hears that a team, or all of them, used 80% and 100%.
+    def ai_limit_notes_to
+      @env["AI_LIMIT_NOTES_TO"].presence || llm_namespace[:limit_notes_to].presence
+    end
+
     private
+
+    def dollars(name, key)
+      raw = @env[name].presence || llm_namespace[key].to_s.presence
+      return if raw.nil?
+      raise ArgumentError, "#{name} must be an amount in dollars, like 5 or 2.50" unless raw.to_s.strip.match?(/\A\d+(\.\d+)?\z/)
+
+      BigDecimal(raw.to_s.strip)
+    end
 
     def llm_namespace
       @credentials[:llm] || {}

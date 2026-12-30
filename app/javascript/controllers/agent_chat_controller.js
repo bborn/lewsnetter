@@ -8,7 +8,7 @@ import { escapeHtml } from "../html_escape"
 // `send_message` action; received events render styled bubbles via the
 // server-rendered HTML in the payload.
 export default class extends Controller {
-  static targets = ["messages", "input", "panel"]
+  static targets = ["messages", "input", "panel", "send", "allowance"]
   static values = { chatId: Number }
 
   connect() {
@@ -34,6 +34,15 @@ export default class extends Controller {
 
   toggle() {
     if (this.hasPanelTarget) this.panelTarget.toggleAttribute("hidden")
+  }
+
+  // What is left of the AI (account/chats/_allowance). At nothing the box is off.
+  allowanceTargetConnected() { this.applyAllowance() }
+
+  applyAllowance() {
+    const out = this.allowanceTarget.querySelector("[data-ai-out]") !== null
+    if (this.hasInputTarget) this.inputTarget.disabled = out
+    if (this.hasSendTarget) this.sendTarget.disabled = out
   }
 
   submit(e) {
@@ -81,6 +90,7 @@ export default class extends Controller {
   //   tool_result     {result_excerpt}                            — "← result"
   //   approval_request {tool_call_id, html}                       — Approve/Decline card for a paused call
   //   approval_decided {tool_call_id, approved}                   — swap the card's buttons for the decision
+  //   allowance       {html}                                      — the line about how much AI is left
   handleEvent(event) {
     if (!this.hasMessagesTarget) return
 
@@ -108,6 +118,11 @@ export default class extends Controller {
         break
       case "approval_decided":
         this.markDecided(event.tool_call_id, event.approved)
+        break
+      case "allowance":
+        if (!this.hasAllowanceTarget) break
+        this.allowanceTarget.innerHTML = event.html
+        this.applyAllowance()
         break
       case "error":
         this.appendHtml(event.html || `<div class="text-rose-700 text-sm">error</div>`)

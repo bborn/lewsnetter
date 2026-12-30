@@ -1,0 +1,3 @@
+<h1><%= @who %> used <%= @percent %>% of this month's AI</h1>
+<p style="margin: 0 0 12px;"><% if @percent < 100 %>Nothing has stopped yet.<% else %>New AI requests have stopped, except for teams that still have AI they bought. They start again on the first of next month, UTC.<% end %></p>
+<p style="margin: 0 0 12px;">To give more now, raise the limit<%= " for this team on its admin page, or" if @team %> in the app's settings.</p>

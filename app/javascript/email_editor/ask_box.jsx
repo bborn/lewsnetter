@@ -43,7 +43,7 @@ export function BoxInside() {
   const fieldOf = (group, name) => def[group === "props" ? "content" : "style"][name]
   const quick = (QUICK[block.type] || []).map((path) => path.split(".")).filter(([group, name]) => group === "shape" || !fieldOf(group, name).when || fieldOf(group, name).when(block, editor.look))
   return <>
-    {page.agent.ready && <AskLine label={`Ask the agent about the ${def.label.toLowerCase()}`} />}
+    {page.agent.ready && !editor.agent.out && <AskLine label={`Ask the agent about the ${def.label.toLowerCase()}`} />}
     {(quick.length > 0 || state.small) && <div className="quick-set">{quick.map(([group, name]) => group === "shape" ? <Shape key="shape" block={block} />
       : <Control key={block.id + name} block={block} group={group} name={name} field={fieldOf(group, name)} />)}
       <button type="button" className="link" onClick={() => editor.openPanel("block")}>All settings</button></div>}

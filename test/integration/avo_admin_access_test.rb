@@ -105,4 +105,19 @@ class AvoAdminAccessTest < ActionDispatch::IntegrationTest
     assert_not response.successful?,
       "Unauthenticated visitor should not get a 200 from /admin/avo (got #{response.status})"
   end
+
+  test "a team's page says what it may use of the AI and what it used" do
+    user = create(:onboarded_user)
+    ENV["DEVELOPER_EMAILS"] = user.email
+    user.update_columns(email_verified_at: Time.current)
+    sign_in user
+
+    get "/admin/avo/resources/teams/#{user.current_team.id}"
+    assert_includes response.body, "No limit"
+
+    user.current_team.update!(ai_monthly_limit: 3)
+    AI::Allowance.new(user.current_team).add(5, reference: "stripe:pi_1")
+    get "/admin/avo/resources/teams/#{user.current_team.id}"
+    assert_includes response.body, "$0.00 used this month, $3.00 a month, $5.00 bought and left"
+  end
 end

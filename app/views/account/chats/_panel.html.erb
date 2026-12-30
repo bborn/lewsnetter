@@ -34,13 +34,14 @@
       <% end %>
     </div>
 
+    <div data-agent-chat-target="allowance" class="px-3"><%= render "account/chats/allowance", notice: AI::Access.new(current_team).notice %></div>
     <form data-action="submit->agent-chat#submit"
           class="border-t border-zinc-100 p-3 flex gap-2">
       <textarea data-agent-chat-target="input" rows="2"
                 data-action="keydown->agent-chat#keydown"
                 placeholder="What should I do? (⌘+Enter to send)"
-                class="flex-1 border border-zinc-200 rounded px-2 py-1 text-sm font-sans focus:border-orange-600 focus:ring-0"></textarea>
-      <button type="submit" class="button button-smaller">Send</button>
+                class="flex-1 border border-zinc-200 rounded px-2 py-1 text-sm font-sans disabled:bg-zinc-50 focus:border-orange-600 focus:ring-0"></textarea>
+      <button type="submit" data-agent-chat-target="send" class="button button-smaller disabled:opacity-40 disabled:cursor-not-allowed">Send</button>
     </form>
   </div>
 </aside>

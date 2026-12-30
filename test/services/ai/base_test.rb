@@ -5,6 +5,9 @@ require "test_helper"
 module AI
   class BaseTest < ActiveSupport::TestCase
     class Plain < AI::Base
+      private
+
+      def team = @team ||= FactoryBot.create(:team)
     end
 
     class PinnedModel < AI::Base
