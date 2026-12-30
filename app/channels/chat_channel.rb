@@ -102,17 +102,18 @@ class ChatChannel < ApplicationCable::Channel
 
   # Stops the reply that waits or runs, whoever started it and wherever it runs.
   # What it already changed stays. A running one stops at the next word it
-  # writes or the next step it takes.
+  # writes, the next step it takes or the next time it tries a provider that
+  # doesn't answer.
   def stop
     return unless still_authorized?
 
     reply = ChatReply.find_by(chat_id: @chat.id)
-    # In a web process from before replies were jobs.
-    return Chat.where(id: @chat.id, claimed_until: Time.current..).update_all(cancelled: true) if reply.nil?
-
-    ChatReply.where(id: reply.id).update_all(stopped: true)
-    # Nobody has it, so end it here.
-    Chats::Runner.new(reply.reload).call if reply.run_token.nil?
+    reply&.update_columns(stopped: true)
+    # ruby_llm looks at this one, also in a web process from before replies were
+    # jobs. Only on a chat that runs, or it would stop the next reply.
+    Chat.where(id: @chat.id, claimed_until: Time.current..).update_all(cancelled: true)
+    # Ends it here when nobody has it, or whoever had it died.
+    Chats::Runner.new(reply).call if reply
   rescue ActiveRecord::RecordNotFound
     # It ended by itself.
   end
@@ -183,7 +184,7 @@ class ChatChannel < ApplicationCable::Channel
 
     told = events(turn: reply.turn)
     Concurrent::ScheduledTask.execute(PATIENCE) do
-      Rails.application.executor.wrap { nobody_took(told) if ChatReply.exists?(id: reply.id, runs: 0) }
+      Rails.application.executor.wrap { nobody_took(told) if ChatReply.exists?(id: reply.id, started_at: nil) }
     end
   end
 

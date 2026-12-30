@@ -170,6 +170,25 @@ class ChatReplyChannelTest < ActionCable::Channel::TestCase
     assert_empty ChatReply.all
   end
 
+  test "Stop long after the worker died ends it at once" do
+    say
+    ChatReply.sole.claim
+    ChatReply.update_all(claimed_at: 2.minutes.ago)
+    perform :stop
+    assert_empty ChatReply.all
+    assert_empty saved("assistant")
+  end
+
+  test "a reply that is handed over many times goes on, and the page hears of each" do
+    say
+    reply = ChatReply.sole
+    waiting.clear
+    (ChatReply::RUNS + 2).times { assert_equal :handed_over, Chats::Runner.new(reply.reload, stopping: -> { true }).call }
+    ChatReplyJob.perform_now(reply.id)
+    assert_equal ["Hello."], saved("assistant")
+    assert_equal ChatReply::RUNS + 2, events.count { |event| event["type"] == "again" }
+  end
+
   test "Stop during a call keeps what it did, and the next message is answered" do
     stub_replies track, "Noted."
     say
@@ -188,6 +207,14 @@ class ChatReplyChannelTest < ActionCable::Channel::TestCase
     assert_equal ["Yes?"], saved("assistant")
   ensure
     Mcp::Tools::Events::Track.define_method(:call, original)
+  end
+
+  test "Stop also reaches a run that waits for the provider" do
+    say
+    ChatReply.sole.claim
+    Chat.where(id: @chat.id).update_all(claim_token: "run", claimed_until: 1.minute.from_now)
+    perform :stop
+    assert Chat.find(@chat.id).cancelled
   end
 
   test "Stop when nothing runs does nothing to the next reply" do

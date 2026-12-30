@@ -179,6 +179,8 @@ module Chats
         @events << {type: "tool_call", tool_call_id: call.id, name: call.name, arguments: call.arguments}
       end
 
+      # ruby_llm saves the result after this. An error in here would lose what
+      # the tool did, so there is none.
       @chat.after_tool_result do |result|
         # A worker that woke up in here finds out when ruby_llm saves the result.
         next unless @reply.hold
@@ -186,6 +188,8 @@ module Chats
         # The raw value the tool returned. The whole of it is in the saved message.
         excerpt = result.is_a?(String) ? result : result.to_json
         @events << {type: "tool_result", result_excerpt: excerpt.to_s.truncate(200), ok: !EmailBlocks::EditorChat.failed?(result)}
+      rescue => e
+        Rails.logger.error("[chat] couldn't show a result: #{e.class}")
       end
     end
 

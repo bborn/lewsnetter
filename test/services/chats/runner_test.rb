@@ -3,6 +3,7 @@
 require "test_helper"
 require "support/ai_limits"
 require "support/anthropic_wire"
+require "support/swaps_methods"
 
 # What a run asks the provider for, and with whose key, when a reply takes more
 # than one of them.
@@ -10,6 +11,7 @@ class Chats::RunnerTest < ActiveSupport::TestCase
   include ScriptedAgent
   include AILimits
   include AnthropicWire
+  include SwapsMethods
 
   setup do
     @app_key = RubyLLM.config.anthropic_api_key
@@ -68,6 +70,31 @@ class Chats::RunnerTest < ActiveSupport::TestCase
     anthropic { says(nil, track("one")) }
     run_once(stopping: -> { ChatReply.update_all(stopped: true) if noted.any? })
     assert_equal 1, on_wire.size
+  end
+
+  test "Stop while the provider doesn't answer: it isn't asked again" do
+    chat = @chat
+    anthropic do
+      # ruby_llm looks once a second.
+      sleep 1.1
+      ChatReply.update_all(stopped: true)
+      Chat.where(id: chat.id, claimed_until: Time.current..).update_all(cancelled: true)
+      refuses(529, "overloaded_error", "Overloaded")
+    end
+    assert_equal :over, run_once
+    assert_equal 1, on_wire.size
+    assert_empty ChatReply.all
+    assert_empty @chat.messages.where(role: "assistant").pluck(:content).compact_blank
+    assert_not Chat.find(@chat.id).cancelled
+  end
+
+  test "a page that can't be told what a tool did doesn't lose it" do
+    anthropic { |sent| sent.body["messages"].to_s.include?("tool_result") ? says("Noted.") : says(nil, track("one")) }
+    original = ChatChannel.method(:broadcast_to)
+    swapping(ChatChannel, :broadcast_to, ->(key, payload) { (payload[:type] == "tool_result") ? raise(ActiveRecord::StatementTimeout) : original.call(key, payload) }) { run_once }
+    assert_equal ["one"], noted
+    assert_equal 1, results.size
+    assert_equal "Noted.", @chat.messages.where(role: "assistant").order(:id).last.content
   end
 
   test "a key saved while the reply waits for its next run is the one that run uses" do

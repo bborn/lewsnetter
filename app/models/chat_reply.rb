@@ -60,13 +60,13 @@ class ChatReply < ApplicationRecord
   # What a run needs to know while it goes on: nil when it lost the reply.
   def stopped_now = self.class.uncached { still_mine.pick(:stopped) }
 
-  # Lets another run carry on.
-  def release = still_mine.update_all(run_token: nil, updated_at: Time.current)
+  # Lets another run carry on. This one didn't die, so it doesn't count.
+  def release = still_mine.update_all(["run_token = NULL, runs = runs - 1, updated_at = ?", Time.current])
 
   # Ends the reply. False when another run has it.
   def finish = still_mine.delete_all == 1
 
-  def restarted? = runs > 1
+  def restarted? = started_at != claimed_at
 
   def worn_out? = runs > RUNS
 

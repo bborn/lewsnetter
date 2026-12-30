@@ -144,6 +144,7 @@ test("a reply that was cut off goes on without its half sentence and its unfinis
 test("a message that couldn't be passed on goes, and a reply nobody has started says so until it starts", () => {
   let agent = reduce({status: "working", items: []}, {type: "message_full", message_id: 1, role: "user", content: "Shorter"})
   agent = reduce(agent, {type: "waiting", message: "Not started yet"}); assert.equal(agent.problem, "Not started yet"); assert.equal(agent.status, "working")
+  assert.equal(reduce(agent, {type: "turn_end", turn: "x", stopped: true}).problem, null)
   assert.equal(reduce(agent, {type: "turn_start", turn: "1"}).problem, null)
   assert.deepEqual(reduce(agent, {type: "message_gone", message_id: 1}).items, [])
 })

@@ -45,7 +45,7 @@ export function reduce(agent, event) {
     case "approval_decided": return {...agent, items: items.filter((i) => !(i.who === "ask" && i.id === event.tool_call_id))}
     case "allowance": return {...agent, allowance: event.allowance ?? null}
     case "turn_end": {
-      const settled = {...agent, allowance: event.allowance ?? null, status: "idle", asked: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
+      const settled = {...agent, allowance: event.allowance ?? null, status: "idle", asked: null, problem: null, items: items.filter((i) => i.who !== "turn" || i.id !== event.turn).map((i) => i.busy ? {...i, busy: false} : i)}
       return {...settled, items: [...settled.items, {id: event.turn, who: "turn", stopped: event.stopped, limit: event.limit}]}
     }
     default: return agent
