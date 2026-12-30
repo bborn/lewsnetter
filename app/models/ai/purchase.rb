@@ -38,11 +38,9 @@ module AI
       # Returns the address of the Stripe page to pay on, or nil when the last
       # checkout turns out to be paid. Raises Refused.
       def checkout(team, email:, return_to:, back_to:)
-        pack = Pack.for_sale
-        close_last(team, pack)&.then { |last| return last.paid_at ? nil : last.checkout_url }
-
-        purchase = reserve(team, pack)
-        purchase.open_checkout(email: email, return_to: return_to.call(purchase), back_to: back_to)
+        # Within a request Rails answers a repeated query from memory, and
+        # another click may have opened a checkout meanwhile. The same in #sync.
+        uncached { open_or_reuse(team, email: email, return_to: return_to, back_to: back_to) }
       end
 
       # Nobody should pay for a team that is being deleted. Whoever still does
@@ -52,6 +50,14 @@ module AI
       end
 
       private
+
+      def open_or_reuse(team, email:, return_to:, back_to:)
+        pack = Pack.for_sale
+        close_last(team, pack)&.then { |last| return last.paid_at ? nil : last.checkout_url }
+
+        purchase = reserve(team, pack)
+        purchase.open_checkout(email: email, return_to: return_to.call(purchase), back_to: back_to)
+      end
 
       # A team has one checkout at a time. Returns the last one when it was paid,
       # or can still be used for the same pack. Otherwise it is gone after this.
@@ -135,7 +141,22 @@ module AI
 
     # Returns :paid, :open, :waiting (Stripe hasn't got the money yet) or :gone
     # (it was never paid, and can't be any more; the row is deleted).
-    def sync
+    def sync = self.class.uncached { compare_with_stripe }
+
+    # Makes sure it can't be paid any more. Returns what #sync does.
+    def close
+      return give_up if checkout_session_id.nil?
+
+      ::Stripe::Checkout::Session.expire(checkout_session_id)
+      give_up
+    rescue ::Stripe::InvalidRequestError
+      # Only an open one can be closed.
+      sync
+    end
+
+    private
+
+    def compare_with_stripe
       reload
       asked_for = check_at
       return give_up if checkout_session_id.nil?
@@ -160,19 +181,6 @@ module AI
       Rails.logger.warn("[ai] Stripe has no #{checkout_session_id} (purchase #{id})")
       paid_at ? update_columns(check_at: nil) && :paid : give_up
     end
-
-    # Makes sure it can't be paid any more. Returns what #sync does.
-    def close
-      return give_up if checkout_session_id.nil?
-
-      ::Stripe::Checkout::Session.expire(checkout_session_id)
-      give_up
-    rescue ::Stripe::InvalidRequestError
-      # Only an open one can be closed.
-      sync
-    end
-
-    private
 
     def give_up
       self.class.unpaid.where(id: id).delete_all
