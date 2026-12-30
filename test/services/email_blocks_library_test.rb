@@ -7,7 +7,11 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
   # Soft and pale, near black, loud, almost no color, and a team without a brand.
   BRANDS = JSON.parse(Rails.root.join("test/fixtures/files/email_blocks/brands.json").read).merge("none" => nil).freeze
 
-  setup { @team = create(:team) }
+  # The cache outlives a test, and team ids start again in each.
+  setup do
+    Rails.cache.clear
+    @team = create(:team)
+  end
 
   def brand(look)
     @team.brand_kit&.destroy!
@@ -82,7 +86,7 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
     start("class", create(:team))
     assert @started
   ensure
-    Rails.cache.delete("email-templates/started/#{@team.id}")
+    Rails.cache.clear
   end
 
   test "a drawing that takes too long is given up, and its process is gone" do
