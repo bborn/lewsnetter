@@ -14,8 +14,8 @@ module ReplyWorkers
   }.freeze
 
   def self.included(base)
-    base.include ScriptedAgent
     base.use_transactional_tests = false
+    # Before ScriptedAgent's setup, so the rows it makes are removed too.
     base.setup do
       @had = tables.index_with { |table| db.select_value("SELECT MAX(rowid) FROM #{table}").to_i }
       @folder = Pathname(Dir.mktmpdir)
@@ -35,6 +35,7 @@ module ReplyWorkers
       @folder.rmtree
       db.disable_referential_integrity { @had.each { |table, last| db.execute("DELETE FROM #{table} WHERE rowid > #{last}") } }
     end
+    base.include ScriptedAgent
   end
 
   # Starts a worker on the reply. With `at`, returns once it waits at that point.
