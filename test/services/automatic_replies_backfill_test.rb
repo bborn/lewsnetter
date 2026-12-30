@@ -42,7 +42,9 @@ class AutomaticRepliesBackfillTest < ActiveSupport::TestCase
       suppressed(FULL, FULL, FULL),
       suppressed(UNKNOWN, UNKNOWN, UNKNOWN),
       # The reply was before the bounces that counted.
-      suppressed(REPLY, FULL, FULL, FULL)
+      suppressed(REPLY, FULL, FULL, FULL),
+      # It was to an email that was on its way already.
+      suppressed(FULL, FULL, FULL).tap { bounce(person(it), 3, REPLY) }
     ]
     assert_equal lifted.size, run_it[:suppressions]
     assert_equal kept, @team.suppressions.order(:id).to_a

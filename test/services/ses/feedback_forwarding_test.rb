@@ -38,6 +38,12 @@ class Ses::FeedbackForwardingTest < ActiveSupport::TestCase
 
     turn_off
     assert_equal 2, @turned_off.size
+
+    # A domain is the same in any spelling.
+    @team.sender_addresses.find_by!(email: "hi@shop.example").destroy!
+    @forwarding["shop.example"] = true
+    turn_off
+    assert_equal false, @forwarding["shop.example"]
   end
 
   test "one topic for both is enough" do
