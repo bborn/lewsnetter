@@ -385,9 +385,10 @@ class ChatChannel < ApplicationCable::Channel
 
     @chat.before_tool_call do |tool_call|
       @steps += 1
+      # A turn can go on for many calls after the team's last cent. This charges
+      # the reply that asked for the tool, so its text is needed until then.
+      @chat.cancel if !@answering && (@access.overrun? || many_steps?)
       @request&.reply_done
-      # A turn can go on for many calls after the team's last cent.
-      @chat.cancel if !@answering && (many_steps? || @access.overrun?)
       broadcast(
         type: "tool_call",
         tool_call_id: tool_call.id,

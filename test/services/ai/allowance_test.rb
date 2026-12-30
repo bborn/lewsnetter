@@ -214,6 +214,7 @@ module AI
       used nil, status: "cancelled"
       used nil, input_tokens: 0, output_tokens: 0, status: "failed"
       used nil, status: "pending"
+      travel 1.minute
       with_prices { allowance.settle }
       assert_equal [45_000, 20_000, 0], spends.map(&:first)
     end
@@ -278,6 +279,54 @@ module AI
       end
       # 5,000 tokens in at $3 a million, 10,000 out at $15.
       assert_equal [15_000, 165_000], spends.map(&:first)
+    end
+
+    test "a reply that broke off counts for its text, and earlier calls of the request don't" do
+      limits per_team: "2"
+      with_prices do
+        allowance.spend("chat", id: "chat-1") do |request|
+          used 0.015, workflow_id: "chat-1"
+          request.heard(RubyLLM::Chunk.new(role: :assistant, content: "a" * 40_000))
+          used 0.015, workflow_id: "chat-1", input_tokens: 5_000, output_tokens: 1
+        end
+      end
+      assert_equal [15_000, 165_000], spends.map(&:first)
+    end
+
+    test "a stopped reply is charged by its own request, whoever looks first" do
+      limits per_team: "2"
+      with_prices do
+        allowance.spend("chat", id: "chat-1") do |request|
+          request.heard(RubyLLM::Chunk.new(role: :assistant, content: "a" * 40_000))
+          used 0.015, status: "cancelled", workflow_id: "chat-1", input_tokens: 5_000, output_tokens: 1
+          Thread.new { ApplicationRecord.connection_pool.with_connection { allowance.settle } }.join
+          assert_empty spends
+        end
+        assert_equal [165_000], spends.map(&:first)
+
+        # Its process died before it could.
+        used 0.015, status: "cancelled", workflow_id: "chat-2"
+        allowance.settle
+        assert_equal 1, spends.size
+        travel 1.minute
+        allowance.settle
+        assert_equal [165_000, 15_000], spends.map(&:first)
+      end
+    end
+
+    test "text counts for about as many tokens as its language takes" do
+      heard = lambda do |text|
+        Request.new(id: "a", team: @team).tap { |request| request.heard(RubyLLM::Chunk.new(role: :assistant, content: text)) }.tokens_heard
+      end
+      assert_equal 100, heard["word" * 100]
+      assert_in_delta 100, heard["春" * 100], 10
+      assert_in_delta 65, heard["ж" * 100], 10
+    end
+
+    test "an amount no payment can have is refused" do
+      limits per_team: "2"
+      assert_raises(ArgumentError) { allowance.take_back(reference: "stripe:pi_1", total: 10**15) }
+      assert_raises(ArgumentError) { allowance.add(10**15, reference: "stripe:pi_1") }
     end
 
     test "what is running stops once the team is more than 10% over" do

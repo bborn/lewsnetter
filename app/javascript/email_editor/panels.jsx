@@ -97,7 +97,7 @@ function Design() {
 export function Issues({issues}) {
   const editor = useEditor()
   return <ul className="checks">{issues.map((i, n) => <li key={i.title + i.id + n}>{i.title === "No postal address"
-    ? <a className="check stop" href={editor.urls.address} target="_blank" rel="noreferrer"><b>{i.title}</b><span>{i.detail}</span></a>
+    ? <a className="check stop" href={editor.urls.address} target="_blank" rel="noreferrer"><b>{i.title}</b><span className="go">{i.detail}</span></a>
     : <button type="button" className={`check ${i.level}`} onClick={() => editor.goTo(i)}><b>{i.title}</b><span>{i.detail}</span></button>}</li>)}</ul>
 }
 function Checks() {
