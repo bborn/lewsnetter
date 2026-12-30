@@ -392,3 +392,21 @@ test("a word that would break in the middle is pointed out, on a computer or a p
   assert.deepEqual([code("BOWLS20"), code("{{ coupon_code_of_this_person }}"), code("WELCOMESPRING2027XY"), code("WELCOMESPRING2027XY", {size: 14})], [[], [], ["“WELCOMESPRING2027XY” is too wide on phones"], []])
   assert.ok((await render(block("coupon", {text: "A"}, {}, {size: 14}))).html.match(/\.cpn\.m-\w+ p\{font-size:14px!important\}/))
 })
+
+test("words joined by a space that doesn't break count as one word", () => {
+  const wide = (text) => check({meta: {subject: "Hi"}, ...block("heading", {text, level: 1}, {size: 80}, {size: 30})}, kit, "").map((c) => c.title).filter((t) => t.includes("too wide"))
+  assert.deepEqual(wide("Come and pick something up"), [])
+  for (const joined of ["&nbsp;", "\u00a0", "&#160;", "\u202f"]) assert.deepEqual(wide(`Come and pick something${joined}up`), ["“something up” is too wide"], joined)
+})
+
+test("a word is measured in the font Gmail shows, and in its weight", () => {
+  const wide = (text, heading, headingWeight, size = 44) => check({meta: {subject: "Hi"}, ...block("heading", {text, level: 1}, {size}, {size: 20})}, {...kit, fonts: {...kit.fonts, heading}, headingWeight}, "").some((c) => c.title.includes("too wide"))
+  // The place is 520 wide. The word is 7.1 times the size in Georgia, 8.4 in bold, and 7.7 in bold Helvetica.
+  assert.deepEqual([wide("Congratulations", "Literata", 400, 65), wide("Congratulations", "Literata", 700, 65), wide("<strong>Congratulations</strong>", "Literata", 400, 65)], [false, true, true])
+  assert.deepEqual([wide("Congratulations", "Georgia", 700, 65), wide("Congratulations", "Helvetica", 700, 65)], [true, false])
+  assert.equal(wide("Congrátulátions", "Georgia", 400, 65), false)
+  assert.equal(wide("Congratulations <strong>all</strong>", "Literata", 400, 65), false, "only the bold word is bold")
+  assert.equal(wide("<strong>Hi</strong> Congratulations", "Literata", 400, 65), false)
+  assert.equal(wide("</strong>Hi <strong>Congratulations</strong>", "Literata", 400, 65), true, "a stray closing tag doesn't undo the next bold")
+  assert.equal(wide("새로운컬렉션출시새로운컬렉션출시", "Helvetica", 700, 65), false, "these break after any letter")
+})

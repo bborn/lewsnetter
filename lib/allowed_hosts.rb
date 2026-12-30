@@ -238,8 +238,13 @@ module AllowedHosts
       # A host saved by an older release while a deploy runs isn't in the list,
       # but it is still the team's link host. In the list it has its teams, and
       # a setting alone adds no other.
-      teams = LinkHost.where(host: host).pluck(:team_id).presence ||
-        Team::SesConfiguration.where("RTRIM(LOWER(unsubscribe_host), '.') = ?", host).pluck(:team_id)
+      teams = LinkHost.where(host: host).pluck(:team_id)
+      if teams.none?
+        in_settings = Team::SesConfiguration.where("RTRIM(LOWER(unsubscribe_host), '.') = ?", host).pluck(:team_id)
+        # Listed without a team, it was a deleted team's, and nobody else could
+        # have saved it. So the one team that has it lost its row's team.
+        teams += in_settings if teams.empty? || in_settings.one?
+      end
       request.set_header(LINK_HOST_TEAMS, teams)
       !teams.empty?
     end

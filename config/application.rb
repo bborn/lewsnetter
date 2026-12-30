@@ -21,9 +21,9 @@ module Lewsnetter
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    # AllowedHosts, Brand, EmailFonts, ServiceSettings, WatchJobs and the encryption keys are required
+    # AllowedHosts, Brand, EmailFonts, SafeTableRebuilds, ServiceSettings, WatchJobs and the encryption keys are required
     # before autoloading is ready.
-    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb email_fonts email_fonts.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb])
+    config.autoload_lib(ignore: %w[assets tasks allowed_hosts.rb brand brand.rb email_fonts email_fonts.rb service_settings.rb active_record_encryption_keys.rb watch_jobs.rb safe_table_rebuilds.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #
