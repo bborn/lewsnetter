@@ -7,13 +7,35 @@ import {walk} from "./document.js"
 import {BLOCKS} from "./registry.js"
 import {clean, plain, TAG} from "./markup.js"
 
-// The first word that is wider than its place. An estimate: letters differ, and
-// so do the fonts people have. A detail filled in for each reader isn't counted.
+// How wide the letters from space to ~ are, in hundredths of the font size.
+// Measured in Gelasio and Arimo, which are made to be as wide as these two.
+const widths = (list) => list.split(" ").map((n) => n / 100)
+const LETTERS = {
+  Georgia: {
+    400: widths("24 33 41 64 61 82 71 22 38 38 47 64 27 37 27 47 61 43 56 55 56 53 57 50 60 57 31 31 64 64 64 48 93 67 65 64 75 65 60 73 81 39 52 69 60 93 77 74 61 74 70 56 62 76 67 98 71 62 60 38 47 38 64 64 50 50 56 45 57 48 33 51 58 29 29 54 29 88 59 54 57 56 41 43 35 58 50 74 50 49 44 43 38 43 64"),
+    700: widths("25 38 51 70 64 88 80 27 45 45 48 70 33 38 33 47 70 49 63 62 65 60 65 55 68 65 37 37 70 70 70 55 97 76 76 72 83 72 67 81 91 45 60 82 69 102 84 82 70 82 80 65 68 83 76 113 81 73 69 45 47 45 70 70 50 60 65 53 66 57 39 58 68 35 35 63 34 102 69 64 66 65 52 51 40 68 57 86 59 56 53 50 39 50 70")
+  },
+  Helvetica: {
+    400: widths("28 28 35 56 56 89 67 19 33 33 39 58 28 33 28 28 56 56 56 56 56 56 56 56 56 56 28 28 58 58 58 56 102 67 67 72 72 67 61 78 72 28 50 67 56 83 72 78 67 78 72 67 61 72 67 94 67 67 61 28 28 28 47 56 33 56 56 50 56 56 28 56 56 22 22 50 22 83 56 56 56 56 33 50 28 56 50 72 50 50 50 33 26 33 58"),
+    700: widths("28 33 47 56 56 89 72 24 33 33 39 58 28 33 28 28 56 56 56 56 56 56 56 56 56 56 33 33 58 58 58 61 98 72 72 72 72 67 61 78 72 28 56 72 61 83 72 78 67 78 72 67 61 72 67 94 67 67 61 33 28 33 58 56 33 56 61 56 61 56 33 61 61 28 28 56 28 89 61 61 61 61 39 56 33 61 56 78 56 56 50 39 28 39 58")
+  }
+}
+
+const JOINED = "\u0001"
+
+// The first word that is wider than its place, in the font Gmail and Outlook
+// show. The brand's own font can be a little wider or narrower. Words joined by
+// a space that doesn't break are one word. A detail filled in for each reader
+// isn't counted.
 function tooLong(b, brand, size, width) {
-  const mono = b.type === "coupon" || similarFont(brand.fonts.heading) === "Courier New", gap = b.type === "coupon" ? 2 : 0
-  const wide = (letter) => mono ? 0.6 : /[A-Z@%&mwMW]/.test(letter) ? 0.72 : /[iljtfrI.,:;'’!|()\-]/.test(letter) ? 0.32 : 0.54
-  const words = plain((b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ")).split(" ")
-  return words.find((word) => [...word].reduce((sum, letter) => sum + wide(letter) * size + gap, 0) > width)
+  const coupon = b.type === "coupon", gap = coupon ? 2 : 0, weight = brand.headingWeight === 400 && !/<(strong|b)\b/.test(b.props.text) ? 400 : 700
+  // Every letter of a coupon and of Courier New is as wide.
+  const letters = coupon ? null : LETTERS[similarFont(brand.fonts.heading)]?.[weight]
+  const wide = (letter) => letters ? letters[letter.charCodeAt(0) - 32] ?? 0.6 : 0.6
+  const text = (b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ").replace(/\u00a0|&nbsp;|&#160;|&#xa0;/gi, JOINED)
+  const words = plain(text).split(" ").map((word) => word.replaceAll(JOINED, " ").trim())
+  // An accent sits on its letter and takes no room.
+  return words.find((word) => [...word.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'")].reduce((sum, letter) => sum + wide(letter) * size + gap, 0) > width)
 }
 
 export function check(doc, baseBrand, html = "") {
