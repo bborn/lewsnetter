@@ -35,6 +35,9 @@ billing: &billing
   card_declined:
     class: CardDeclinedJob
     schedule: every hour at minute 22
+  clear_stripe_messages:
+    class: ClearStripeMessagesJob
+    schedule: every day at 3:52am
   ai_purchase_check:
     class: AIPurchaseCheckJob
     schedule: every hour at minute 37

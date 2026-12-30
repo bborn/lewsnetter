@@ -120,6 +120,9 @@
 <% if @ai_features %>
   <li>Agent conversations: until you delete the conversation or the team. Deleting a subscriber does not remove them from a past conversation.</li>
 <% end %>
+<% if billing_enabled? %>
+  <li>Stripe payment notifications: contents deleted after 30 days.</li>
+<% end %>
   <li>Backup snapshots: 7 days of WAL history on R2.</li>
   <li>Subscriber import files: until you delete the team. Deleting a subscriber does not remove them from an import file.</li>
   <li>Images you put in emails: kept, even after you delete the campaign or the team, because emails already sent still show them. Write to us and we'll remove them.</li>

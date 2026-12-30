@@ -12,6 +12,8 @@ module AI
     # Also in ActiveRecordEncryptionKeys::ENCRYPTED_ATTRIBUTES.
     encrypts :api_key
 
+    extend WipesOldBytes
+
     belongs_to :team
 
     around_destroy ->(_, delete) { self.class.wiping(&delete) }
@@ -55,17 +57,6 @@ module AI
         when RubyLLM::BadRequestError then "spending_limit" if error.provider_message.to_s.match?(/usage limits/i)
         when RubyLLM::Error then "not_allowed" if error.response.respond_to?(:status) && error.response.status == 404
         end
-      end
-
-      # SQLite leaves the old bytes of a row in its file when the row is deleted
-      # or moved, and every new backup copies them. Adding a row can move other
-      # teams' rows. Inside this it wipes them, so a removed key is gone once the
-      # backups from before have expired, as the privacy page says.
-      def wiping
-        connection.execute("PRAGMA secure_delete = ON")
-        yield
-      ensure
-        connection.execute("PRAGMA secure_delete = OFF")
       end
 
       private
