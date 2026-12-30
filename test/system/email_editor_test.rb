@@ -26,7 +26,8 @@ class EmailEditorTest < ApplicationSystemTestCase
 
   def wait_until(seconds = 10)
     limit = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
-    until (value = yield)
+    # A page that changed while it was read is read again on the next round.
+    until (value = begin; yield; rescue Selenium::WebDriver::Error::StaleElementReferenceError; end)
       flunk "Waited #{seconds} seconds at #{caller(1..1).first}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limit
       sleep 0.05
     end
@@ -540,5 +541,16 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal footer, js("E.state.selected")
     assert_equal [footer], doc["blocks"].select { |b| b["type"] == "footer" }.map { |b| b["id"] }
     assert_equal footer, saved.body_blocks["blocks"].last["id"]
+  end
+
+  test "a read while the page changes is read again" do
+    skip "Selenium only" if use_cuprite?
+    open_editor
+    http = page.driver.browser.send(:bridge).http
+    http.define_singleton_method(:call) do |*|
+      singleton_class.remove_method(:call)
+      raise Selenium::WebDriver::Error::WebDriverError, "aborted by navigation: Inspected target navigated or closed"
+    end
+    assert_equal 2, wait_until { js("1 + 1") }
   end
 end

@@ -304,6 +304,19 @@ test("a huge heading asks for a phone size", () => {
   assert.match(wrong(block("heading", {text: "Sale", level: 1}, {size: 121})), /size/)
 })
 
+test("a heading as big as the brand's stops at 48 on phones, without a word", async () => {
+  const large = {...kit, sizes: {...kit.sizes, h1: 72}}, h = (style, mobile, brand = large) => {
+    const doc = {meta: {subject: "Hi"}, ...block("heading", {text: "Sale", level: 1}, style, mobile)}
+    return [compile(doc, brand).match(/h3,[^{]*a,[^{]*\{font-size:(\d+)px/)?.[1], check(doc, brand, "").some((c) => c.title === "This heading is too big for a phone")]
+  }
+  assert.deepEqual(h(), ["48", false])
+  assert.deepEqual(h({}, {align: "center"}), ["48", false])
+  assert.deepEqual(h({}, {size: 40}), ["40", false])
+  assert.deepEqual(h({}, {size: 60}), ["60", true])
+  assert.deepEqual(h({size: 72}), [undefined, true])
+  assert.deepEqual(h({}, undefined, kit), [undefined, false])
+})
+
 test("headings are light or bold, in the kit or in one email", async () => {
   const h = {...block("heading", {text: "Sale", level: 1}), theme: {headingWeight: 400}}
   assert.deepEqual(validate(h), []); assert.match((await render(h)).html, /<h1[^>]*font-weight:400/)

@@ -24,6 +24,15 @@ export function resolve(block, brand) {
   return {...out, ...block.style}
 }
 
+// What a block has on phones. A heading as big as the brand's headings stops at
+// 48 there. A size set on the block is kept as it is, and the checks speak up.
+export const BIGGEST_ON_PHONES = 48
+export function onPhones(block, brand) {
+  const own = block.mobile || {}
+  if (block.type !== "heading" || own.size !== undefined || block.style?.size !== undefined || resolve(block, brand).size <= BIGGEST_ON_PHONES) return own
+  return {...own, size: BIGGEST_ON_PHONES}
+}
+
 // What is behind a block inside a column: the column's own background, or the
 // whole row's.
 export const behind = (style, column, bg) => { const own = style[`bg${column + 1}`]; return own && own !== "none" ? own : bg }
@@ -67,10 +76,10 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
     }
     return c
   }
-  const hasPhone = (b) => Object.keys(b.mobile || {}).length > 0
+  const hasPhone = (b) => Object.keys(onPhones(b, brand)).length > 0
 
   const phoneRules = (b, top) => {
-    const m = b.mobile || {}, sel = `.m-${b.id}`
+    const m = onPhones(b, brand), sel = `.m-${b.id}`
     if (m.hidden) return phone.push(`${sel}{display:none!important}`)
     const css = []
     if (m.size) css.push(`${sel}>div,${sel} h1,${sel} h2,${sel} h3,${sel} a,.cpn${sel} p{font-size:${m.size}px!important}`)
