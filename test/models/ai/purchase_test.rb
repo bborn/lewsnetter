@@ -48,7 +48,7 @@ class AI::PurchaseTest < ActiveSupport::TestCase
       assert_equal :paid, purchase.sync
       AIPurchaseCheckJob.perform_now
       assert_equal 4, balance
-      assert_equal [payment, nil], purchase.reload.values_at(:payment_intent_id, :check_at)
+      assert_equal payment, purchase.reload.payment_intent_id
       assert_equal ["stripe:#{payment}"], AI::Credit.pluck(:reference)
     end
   end
@@ -282,7 +282,7 @@ class AI::PurchaseTest < ActiveSupport::TestCase
       # The hourly job keeps an eye on it.
       stripe.dispute(payment, "won")
       travel(2.days) { AIPurchaseCheckJob.perform_now }
-      assert_equal [4, false, nil], [balance, *purchase.reload.values_at(:disputed, :check_at)]
+      assert_equal [4, false], [balance, purchase.reload.disputed]
       2.times { dispute.call("won") }
       assert_equal 4, balance
 
@@ -401,7 +401,44 @@ class AI::PurchaseTest < ActiveSupport::TestCase
       }}
       travel(2.days) { AIPurchaseCheckJob.perform_now }
       assert_nil stripe.meanwhile
-      assert_equal [4, false, nil], [balance, *purchase.reload.values_at(:disputed, :check_at)]
+      assert_equal [4, false], [balance, purchase.reload.disputed]
+    end
+  end
+
+  test "a refund or dispute no event told us about is found within a day, for 120 days" do
+    refund = ->(stripe, payment) { stripe.refund(payment) }
+    dispute = ->(stripe, payment) { stripe.dispute(payment, "needs_response") }
+    [refund, dispute].each do |change|
+      FakeStripe.run do |stripe|
+        purchase, payment = buy(stripe)
+        completed(purchase)
+        calls = -> { stripe.paths.grep(/GET/).size }
+        asked = calls.call
+        travel(118.days) do
+          2.times { AIPurchaseCheckJob.perform_now }
+          assert_equal [4, asked + 1], [balance, calls.call], "Once a day"
+        end
+        change.call(stripe, payment)
+        travel(119.days + 1.hour) { AIPurchaseCheckJob.perform_now }
+        assert_equal 0, balance
+        AI::Purchase.delete_all
+        AI::Credit.delete_all
+      end
+    end
+  end
+
+  test "nobody asks about a payment after 120 days, or once all of it went back" do
+    FakeStripe.run do |stripe|
+      purchase, _ = buy(stripe)
+      completed(purchase)
+      travel(121.days) { AIPurchaseCheckJob.perform_now }
+      assert_nil purchase.reload.check_at
+
+      purchase, payment = buy(stripe)
+      completed(purchase)
+      stripe.refund(payment)
+      travel(2.days) { AIPurchaseCheckJob.perform_now }
+      assert_nil purchase.reload.check_at
     end
   end
 

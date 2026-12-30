@@ -23,6 +23,10 @@ module AI
     OPEN_FOR = 1.hour
     # When the hourly job starts to ask about a checkout nobody came back from.
     FIRST_CHECK = 5.minutes
+    # How long the hourly job keeps asking about a payment, once a day, in case
+    # Stripe's event about a refund or dispute got lost. Most banks take disputes
+    # for 120 days.
+    WATCHED_FOR = 120.days
     # A dispute that is over. With any other status, now or in a later version of
     # Stripe, the bank has the money and may still decide either way.
     LOST = "lost"
@@ -243,9 +247,10 @@ module AI
         next if check_at != asked_for || (paid_at.nil? && team.nil? && refunded + taken == 0)
 
         allowance.add(dollars(ai_micros), reference: "stripe:#{intent.id}") if paid_at.nil? && team
-        update!(paid_at: paid_at || Time.current, payment_intent_id: intent.id, refunded_cents: refunded,
-          disputed: unsettled, check_at: (1.day.from_now if unsettled))
         gone = [refunded + taken, price_cents].min
+        self.paid_at ||= Time.current
+        watched = unsettled || (team && gone < price_cents && paid_at > WATCHED_FOR.ago)
+        update!(payment_intent_id: intent.id, refunded_cents: refunded, disputed: unsettled, check_at: (1.day.from_now if watched))
         allowance.take_back(reference: "stripe:#{intent.id}", total: dollars(ai_micros * gone / price_cents)) if team
         :paid
       end
