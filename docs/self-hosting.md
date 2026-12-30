@@ -589,6 +589,68 @@ bundle exec kamal deploy
 
 Migrations run automatically as part of the deploy. Roll back with `kamal rollback` if something goes wrong; SQLite + Litestream means you can also restore to a point-in-time if you really need to.
 
+### If you upgraded on December 29 or 30, 2026
+
+Two migrations from December 29 changed rows they should have left alone:
+
+- Link hosts and uploaded pictures lost their team. With `ALLOWED_HOSTS` set, links in emails that use a team's own link host answered 404.
+- Entries of sign-up forms were deleted, with the record of what people agreed to.
+
+Subscribers, campaigns and sequences weren't touched.
+
+**Are you affected?** Only if you deployed a commit from `b9e87026` (December 29) up to, but not including, `3b5a04fb` (December 30). Coming from an older version, upgrade straight to the newest one: it runs the same migrations safely. Sign-ups can only be missing if you also ran a version from December 29 before that, because forms were new that day.
+
+**What the upgrade repairs.** Deploy the newest version. It gives link hosts and pictures their team back and logs a line like `2 link hosts and 14 images have their team again`. It leaves two things alone, because nothing says for certain whose they were:
+
+- A picture that no email, template, sequence or brand kit uses, or that several teams use. It still opens in emails you sent. It's only missing from the team's pictures in the editor.
+- With `CUSTOMER_DOMAIN`, a name the app gave to a team.
+
+For the rest, open a console with `bundle exec kamal app exec -i --reuse "bin/rails console"`.
+
+**Names under `CUSTOMER_DOMAIN`.** List the names without a team:
+
+```ruby
+LinkHost.where(team_id: nil).where.not(customer_domain: nil).pluck(:host)
+```
+
+A deleted team's name is in there too, and should stay that way. If you know whose a name is, this makes the links in that team's sent emails work again. New emails may use a new name.
+
+```ruby
+LinkHost.find_by!(host: "acme.example.net", team_id: nil).update!(team: Team.find_by!(name: "Acme"), customer_domain: nil)
+```
+
+**Are sign-ups missing?**
+
+```ruby
+ActiveRecord::Base.connection.select_value("SELECT seq FROM sqlite_sequence WHERE name = 'signups'")
+Signup.minimum(:id)
+```
+
+If the first answers `nil`, there never was a sign-up. If the second answers `1`, none are missing. Otherwise the ones before that number are gone. That can also be because you deleted a form or a team, or because a sign-up nobody confirmed was cleaned up after 30 days.
+
+**Getting them back** takes a backup from before the upgrade. Litestream keeps 7 days, so do this soon. Restore it next to the live database, never over it, with a time shortly before your upgrade:
+
+```sh
+bundle exec kamal app exec -r web --reuse "litestream restore -config /etc/litestream.yml -timestamp 2026-12-29T20:00:00Z -o /rails/storage/before-upgrade.sqlite3 /rails/storage/lewsnetter_production.sqlite3"
+```
+
+If you set `LITESTREAM_REPLICA_PREFIX`, put it in front as described under [Backups + restore](#backups--restore). With a backup of your own, copy the file to that place. Back up the live database too, then paste this in the console. It adds what is missing and changes nothing else. Nobody gets an email because of it.
+
+```ruby
+db = ActiveRecord::Base.connection
+db.execute("ATTACH '/rails/storage/before-upgrade.sqlite3' AS old")
+columns = (db.select_values("SELECT name FROM pragma_table_info('signups', 'old')") & Signup.column_names - ["next_try_at"]).join(", ")
+db.update(<<~SQL)
+  INSERT INTO signups (#{columns}) SELECT #{columns} FROM old.signups
+  WHERE state <> 'received' AND id NOT IN (SELECT id FROM signups)
+  AND team_id IN (SELECT id FROM teams) AND signup_form_id IN (SELECT id FROM signup_forms)
+  AND (subscriber_id IS NULL OR subscriber_id IN (SELECT id FROM subscribers))
+SQL
+db.execute("DETACH old")
+```
+
+The number after the `INSERT` is how many came back. A sign-up you deleted on purpose since the backup comes back too, so delete that one again. Then delete `before-upgrade.sqlite3`: it holds everybody's data.
+
 ### Rotating off the public encryption keys
 
 Installs set up before the encryption key check may have run on the public development keys. If yours did, the app still boots, and on every boot it logs an error (sent to Sentry too, if you set `SENTRY_DSN`) that starts with `[encryption] This database was encrypted with the public development keys`. To move your data onto your own keys:
