@@ -14,8 +14,8 @@
  "preheader": "Oysters, a whole fish for two, and the lemon thing is back.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Georgia"
+   "heading": "Gloock",
+   "body": "Literata"
   },
   "headingWeight": 400,
   "button": {
@@ -111,7 +111,7 @@
    "id": "heading4",
    "type": "heading",
    "props": {
-    "text": "<em>from Thursday</em>",
+    "text": "from Thursday",
     "level": 2
    },
    "style": {

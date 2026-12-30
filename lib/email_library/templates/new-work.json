@@ -15,8 +15,8 @@
  "preheader": "Twenty photos, most of them cold.",
  "look": {
   "fonts": {
-   "heading": "Helvetica",
-   "body": "Helvetica"
+   "heading": "Instrument Sans",
+   "body": "Instrument Sans"
   },
   "headingWeight": 700,
   "button": {

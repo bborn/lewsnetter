@@ -1,0 +1,613 @@
+{
+ "order": 27,
+ "title": "Five walks",
+ "family": "Garden",
+ "purpose": "guide",
+ "for": [
+  "tourism",
+  "creator"
+ ],
+ "sender": {
+  "name": "Fernhill Valley",
+  "address": "Old Station, Fernhill, OR 97400"
+ },
+ "subject": "Five walks before the leaves go",
+ "preheader": "The shortest takes half an hour. The longest needs lunch.",
+ "look": {
+  "fonts": {
+   "heading": "Young Serif",
+   "body": "Literata"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#2f6b3c",
+   "accent": "#e8c66a",
+   "ink": "#17291d",
+   "muted": "#52655a",
+   "paper": "#fbfaf3",
+   "tint": "#e4ebdc",
+   "canvas": "#17291d",
+   "line": "#cfdac6"
+  },
+  "dark": {
+   "paper": "#131f17",
+   "tint": "#1e2f24",
+   "canvas": "#0b130e",
+   "ink": "#e8eae8",
+   "primary": "#789f80",
+   "accent": "#e8c66a",
+   "muted": "#8f9b94",
+   "line": "#cfdac6"
+  },
+  "darkFill": {
+   "ink": "#233428",
+   "primary": "#2f6b3c",
+   "accent": "#746335",
+   "muted": "#52655a"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 54,
+   "h2": 28,
+   "h3": 21,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "ink",
+    "size": 22,
+    "padTop": 32,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Five walks before the leaves go",
+    "level": 1
+   },
+   "style": {
+    "bg": "ink",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 12,
+    "padBottom": 36
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/walk-giants",
+    "alt": "A walker on a path between enormous redwood trees",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 24,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading5",
+      "type": "heading",
+      "props": {
+       "text": "1",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 44
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "Among the giants",
+       "level": 2
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     },
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>2 miles, flat</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "muted",
+       "padTop": 6,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>The trees are six hundred years old and very quiet. So is everybody else, after a minute.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image9",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/walk-track",
+    "alt": "Two wheel tracks through dark green forest",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns10",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 24,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 44
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "The timber road",
+       "level": 2
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>3 miles, easy</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "muted",
+       "padTop": 6,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text14",
+      "type": "text",
+      "props": {
+       "text": "<p>Straight as a ruler for a mile. Look back at the end.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image15",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/walk-bridge",
+    "alt": "A wooden bridge in a forest",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns16",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 24,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 44
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Cooper’s bridge",
+       "level": 2
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>4 miles, easy</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "muted",
+       "padTop": 6,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text20",
+      "type": "text",
+      "props": {
+       "text": "<p>Eat your sandwich in the middle. There’s sun until two.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image21",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/walk-pass",
+    "alt": "A mountain path past golden larches in the mist",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns22",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 24,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading23",
+      "type": "heading",
+      "props": {
+       "text": "4",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 44
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "The high pass",
+       "level": 2
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     },
+     {
+      "id": "text25",
+      "type": "text",
+      "props": {
+       "text": "<p>7 miles, steep</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "muted",
+       "padTop": 6,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>Go early, take a coat, and turn round if the cloud comes down.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image27",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/walk-night",
+    "alt": "A hillside path beside a fence under the stars",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns28",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 24,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading29",
+      "type": "heading",
+      "props": {
+       "text": "5",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.9,
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 44
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading30",
+      "type": "heading",
+      "props": {
+       "text": "Stars from the fence",
+       "level": 2
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 24
+      }
+     },
+     {
+      "id": "text31",
+      "type": "text",
+      "props": {
+       "text": "<p>1 mile, after dark</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "muted",
+       "padTop": 6,
+       "padBottom": 6
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text32",
+      "type": "text",
+      "props": {
+       "text": "<p>Bring a flashlight for the way up. Turn it off when you get there.</p>"
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading33",
+   "type": "heading",
+   "props": {
+    "text": "Take the map with you",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text34",
+   "type": "text",
+   "props": {
+    "text": "<p>All five on one page, with the bus stops. It works without a signal.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button35",
+   "type": "button",
+   "props": {
+    "text": "Get the free map",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer36",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for walks in the valley."
+   },
+   "style": {
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

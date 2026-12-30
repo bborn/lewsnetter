@@ -55,8 +55,9 @@ export const paint = (svg, brand) => { const c = inks(brand); return svg.replace
 // them, only its sizes. Settings this version doesn't know are left out.
 const themeOf = ({look, shape}, branded) => Object.fromEntries(Object.entries(branded ? shape : merge(look, shape)).filter(([group, values]) => !validateTheme({[group]: values}).length))
 
-// A color too light to read as words gives way to the ink.
-const settle = (blocks, ids) => blocks.map((b) => ids.has(b.id) ? {...b, style: {...b.style, ...(b.type === "button" ? {variant: "solid"} : {color: "ink"})}} : b.columns ? {...b, columns: b.columns.map((c) => settle(c, ids))} : b)
+// A color too light to read as words gives way to the band's own text color.
+const plain = ({color, ...style}) => style
+const settle = (blocks, ids) => blocks.map((b) => ids.has(b.id) ? {...b, style: b.type === "button" ? {...b.style, variant: "solid"} : plain(b.style)} : b.columns ? {...b, columns: b.columns.map((c) => settle(c, ids))} : b)
 
 // Rules from before the narrow column get the wide one.
 const RATIOS = BLOCKS.columns.style.ratio.options.map((o) => Array.isArray(o) ? o[0] : o)

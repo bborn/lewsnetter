@@ -1,0 +1,578 @@
+{
+ "order": 21,
+ "title": "Five dinners",
+ "family": "Table",
+ "purpose": "newsletter",
+ "for": [
+  "creator"
+ ],
+ "sender": {
+  "name": "Half Past Six",
+  "address": "9 Mercer Row, Asheville, NC 28801"
+ },
+ "subject": "Five dinners, one shopping list",
+ "preheader": "Monday is easy. Friday has cheese.",
+ "look": {
+  "fonts": {
+   "heading": "Young Serif",
+   "body": "Nunito"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 30
+  },
+  "colors": {
+   "primary": "#a63a1e",
+   "accent": "#f4cf73",
+   "ink": "#2c2a1c",
+   "muted": "#666249",
+   "paper": "#fffdf6",
+   "tint": "#e9efd6",
+   "canvas": "#e9efd6",
+   "line": "#d3dbb8"
+  },
+  "dark": {
+   "paper": "#1d1c13",
+   "tint": "#2b2b1c",
+   "canvas": "#13120c",
+   "ink": "#eaeae8",
+   "primary": "#ca8978",
+   "accent": "#f4cf73",
+   "muted": "#9c9989",
+   "line": "#d3dbb8"
+  },
+  "darkFill": {
+   "ink": "#373527",
+   "primary": "#a63a1e",
+   "accent": "#7a683a",
+   "muted": "#666249"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 52,
+   "h2": 30,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 24,
+    "padTop": 32,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/dinner-table",
+    "alt": "Three plates of spaghetti and two glasses of red wine on a white tablecloth",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Five dinners, one shopping list",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 40,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Half an hour each, no basil wasted.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 36,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "image6",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/dinner-pesto",
+       "alt": "Bow tie pasta in pesto with cherry tomatoes",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text7",
+      "type": "text",
+      "props": {
+       "text": "<p>Monday</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "Green pasta, cold tomatoes",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text9",
+      "type": "text",
+      "props": {
+       "text": "<p>Make too much pesto. You need it on Thursday. <a href=\"\">The recipe</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns10",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Tuesday</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "Beans in the small pan",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text13",
+      "type": "text",
+      "props": {
+       "text": "<p>One pan, one spoon, no plates if nobody’s looking. <a href=\"\">The recipe</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image14",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/dinner-skillet",
+       "alt": "Beans in a cast iron pan on a wooden table",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "image16",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/dinner-sage",
+       "alt": "Wide noodles with mushrooms and sage leaves",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>Wednesday</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "Mushrooms and fried sage",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>The sage does all the work. Fry it until it’s loud. <a href=\"\">The recipe</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns20",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>Thursday</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading22",
+      "type": "heading",
+      "props": {
+       "text": "Whatever’s left, on toast",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text23",
+      "type": "text",
+      "props": {
+       "text": "<p>Monday’s pesto, an egg, and the end of the bread. <a href=\"\">The recipe</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image24",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/dinner-toast",
+       "alt": "A round toast with greens on a blue plate",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns25",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 14,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "image26",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/dinner-gnocchi",
+       "alt": "Pasta with lemon, herbs and shaved cheese",
+       "href": ""
+      },
+      "style": {
+       "radius": 60,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text27",
+      "type": "text",
+      "props": {
+       "text": "<p>Friday</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading28",
+      "type": "heading",
+      "props": {
+       "text": "Lemon, butter, a lot of cheese",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text29",
+      "type": "text",
+      "props": {
+       "text": "<p>Put on some music. This one deserves a real plate. <a href=\"\">The recipe</a></p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading30",
+   "type": "heading",
+   "props": {
+    "text": "The list",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 40,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns31",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "gap": 24,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "columns": [
+    [
+     {
+      "id": "text32",
+      "type": "text",
+      "props": {
+       "text": "<p>Basil, two bunches<br>Sage<br>Three lemons<br>Mushrooms<br>Cherry tomatoes</p>"
+      },
+      "style": {
+       "lineHeight": 1.8,
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text33",
+      "type": "text",
+      "props": {
+       "text": "<p>Pasta, two shapes<br>White beans<br>Six eggs<br>Butter<br>A big piece of cheese</p>"
+      },
+      "style": {
+       "lineHeight": 1.8,
+       "padTop": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "button34",
+   "type": "button",
+   "props": {
+    "text": "Print it for the fridge",
+    "href": ""
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer35",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for the weekly dinners."
+   },
+   "style": {
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

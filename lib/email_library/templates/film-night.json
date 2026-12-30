@@ -1,0 +1,358 @@
+{
+ "order": 31,
+ "title": "Film night",
+ "family": "Poster",
+ "purpose": "event",
+ "for": [
+  "nonprofit",
+  "tourism"
+ ],
+ "sender": {
+  "name": "Alder Park Films",
+  "address": "Alder Park, Tacoma, WA 98400"
+ },
+ "subject": "Film night in the park, Friday",
+ "preheader": "Bring a blanket. We’ll bring the popcorn.",
+ "look": {
+  "fonts": {
+   "heading": "Big Shoulders Display",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#e8452c",
+   "accent": "#ffd23e",
+   "ink": "#15182e",
+   "muted": "#565a78",
+   "paper": "#fff8e6",
+   "tint": "#ffeeb8",
+   "canvas": "#ffd23e",
+   "line": "#ecd48a"
+  },
+  "dark": {
+   "paper": "#14172b",
+   "tint": "#20243f",
+   "canvas": "#0c0e1c",
+   "ink": "#e8e8ea",
+   "primary": "#ed6a56",
+   "accent": "#ffd23e",
+   "muted": "#9194a7",
+   "line": "#ecd48a"
+  },
+  "darkFill": {
+   "ink": "#2c2f43",
+   "primary": "#e8452c",
+   "accent": "#735f1c",
+   "muted": "#565a78"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 80,
+   "h2": 38,
+   "h3": 26,
+   "body": 18
+  },
+  "button": {
+   "size": 18,
+   "padV": 18,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "left",
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Film",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "size": 120,
+    "lineHeight": 0.9,
+    "padTop": 12,
+    "padBottom": 0
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "night",
+    "level": 1
+   },
+   "style": {
+    "bg": "accent",
+    "size": 120,
+    "lineHeight": 0.9,
+    "padTop": 0,
+    "padBottom": 28
+   },
+   "mobile": {
+    "size": 48
+   }
+  },
+  {
+   "id": "image4",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/film",
+    "alt": "Drawing of people on the grass in front of a big outdoor screen that counts down from three",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "ink",
+    "gap": 20,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "columns": [
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p>When</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "accent",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Friday, 9 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ],
+    [
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Where</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "accent",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "Alder Park",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ],
+    [
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Price</p>"
+      },
+      "style": {
+       "kind": "label",
+       "color": "accent",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "Free",
+       "level": 3
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 17
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "The Great Umbrella Robbery",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 8
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>1931, 74 minutes, black and white. A thief, a parade, and four hundred umbrellas. There’s one joke in it that still nobody can explain.</p>"
+   },
+   "style": {
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button14",
+   "type": "button",
+   "props": {
+    "text": "Tell us you’re coming",
+    "href": ""
+   },
+   "style": {
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "bg1": "tint",
+    "bg2": "tint",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Bring",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>A blanket<br>A sweater<br>Somebody loud</p>"
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "We have",
+       "level": 3
+      },
+      "style": {
+       "padTop": 24
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text19",
+      "type": "text",
+      "props": {
+       "text": "<p>Popcorn, $3<br>Hot chocolate, $3<br>A tent, if it rains</p>"
+      },
+      "style": {
+       "padTop": 2,
+       "padBottom": 24
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "footer20",
+   "type": "footer",
+   "props": {
+    "reason": "You came to a film night, or asked about one."
+   },
+   "style": {
+    "align": "left",
+    "bg": "accent",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

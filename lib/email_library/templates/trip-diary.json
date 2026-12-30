@@ -1,0 +1,397 @@
+{
+ "order": 18,
+ "title": "Trip diary",
+ "family": "Postcard",
+ "purpose": "newsletter",
+ "for": [
+  "creator",
+  "tourism"
+ ],
+ "sender": {
+  "name": "June Goes Slowly",
+  "address": "PO Box 31, Burlington, VT 05401"
+ },
+ "subject": "Nine hours by train, on purpose",
+ "preheader": "What I packed, what I saw, and where I’d get off again.",
+ "look": {
+  "fonts": {
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 4
+  },
+  "colors": {
+   "primary": "#2c4aa0",
+   "accent": "#f0a35e",
+   "ink": "#1c2340",
+   "muted": "#5a6080",
+   "paper": "#fffaf2",
+   "tint": "#f8e6d2",
+   "canvas": "#f8e6d2",
+   "line": "#e3cdb4"
+  },
+  "dark": {
+   "paper": "#171b30",
+   "tint": "#222845",
+   "canvas": "#0f1222",
+   "ink": "#e8e9ec",
+   "primary": "#8092c6",
+   "accent": "#f0a35e",
+   "muted": "#9498ac",
+   "line": "#e3cdb4"
+  },
+  "darkFill": {
+   "ink": "#272e4a",
+   "primary": "#2c4aa0",
+   "accent": "#845a34",
+   "muted": "#5a6080"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 50,
+   "h2": 30,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 21,
+    "padTop": 32,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Nine hours by train, <em>on&nbsp;purpose</em>",
+    "level": 1
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "lineHeight": 1.05,
+    "padTop": 8,
+    "padBottom": 32
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/trip-train",
+    "alt": "An old blue train carriage with wooden seats, seen from the back row",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>The plane takes fifty minutes. I took the train anyway, with two sandwiches and a book I didn’t open once.</p>"
+   },
+   "style": {
+    "size": 19,
+    "padTop": 40,
+    "padBottom": 28
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 20
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "7:40",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "Platform two",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>The coffee kiosk opens at eight. This is the only thing wrong with the 7:40.</p>"
+      },
+      "style": {
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns9",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 20,
+    "padBottom": 20
+   },
+   "columns": [
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "11:15",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "The good side",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>Sit on the left. The river stays with you for an hour, and nobody tells you.</p>"
+      },
+      "style": {
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image13",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/trip-window",
+    "alt": "Trees rushing past a train window",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 12,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 32,
+    "padBottom": 32
+   },
+   "columns": [
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "4:50",
+       "level": 3
+      },
+      "style": {
+       "color": "primary",
+       "padTop": 0
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Get off here",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text17",
+      "type": "text",
+      "props": {
+       "text": "<p>One hotel, one lake, two red boats you can take out if you ask at the bar. I stayed a day longer than I’d planned.</p>"
+      },
+      "style": {
+       "padTop": 4,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "image18",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/trip-canoe",
+    "alt": "A red boat on a wooden dock by a misty mountain lake",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "If you want to go",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 44,
+    "padBottom": 10
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<ul><li>Buy the ticket at the station. It’s the same price, and you get a paper one.</li><li>Bring lunch. The trolley runs out by eleven.</li><li>Leave the headphones in your bag for the first hour.</li></ul>"
+   },
+   "style": {
+    "bg": "primary",
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button21",
+   "type": "button",
+   "props": {
+    "text": "See the whole route",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text22",
+   "type": "text",
+   "props": {
+    "text": "<p>Next month I try the night boat. Press reply if you’ve been on it. I’d like to know about the beds.</p><p>June</p>"
+   },
+   "style": {
+    "padTop": 40,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer23",
+   "type": "footer",
+   "props": {
+    "reason": "You asked for my travel letters."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

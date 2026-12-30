@@ -16,10 +16,10 @@
  "preheader": "Five stories from the week, eight minutes in all.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Georgia"
+   "heading": "Gloock",
+   "body": "Literata"
   },
-  "headingWeight": 700,
+  "headingWeight": 400,
   "button": {
    "radius": 0
   },

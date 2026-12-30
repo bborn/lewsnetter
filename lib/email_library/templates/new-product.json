@@ -14,8 +14,8 @@
  "preheader": "Four glazes, 60 bottles, and no two necks the same.",
  "look": {
   "fonts": {
-   "heading": "Georgia",
-   "body": "Helvetica"
+   "heading": "Fraunces",
+   "body": "Instrument Sans"
   },
   "headingWeight": 400,
   "button": {
