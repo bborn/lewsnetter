@@ -18,7 +18,7 @@ const greeting = () => hour() < 5 || hour() > 17 ? "Good evening" : hour() < 12 
 
 export function Chat() {
   const editor = useEditor(), {agent, state, page} = editor, {items, status, asked, problem, draft, allowance} = state.agent, end = useRef(null), near = useRef(true), box = useRef(null)
-  const working = status === "working", last = items.at(-1), empty = items.length === 0 && !asked, {ready} = page.agent
+  const working = status === "working", last = items.at(-1), empty = items.length === 0 && !asked
   useEffect(() => { if (near.current) end.current?.scrollTo({top: end.current.scrollHeight}) }, [items, asked, working])
   const dashes = dashed(editor.doc)
   const send = (e) => { e?.preventDefault(); near.current = true; agent.send() }
@@ -26,7 +26,6 @@ export function Chat() {
   return <aside className="chat" aria-label="Agent">
     <header><h2>Agent</h2>{items.length > 0 && !working && <button type="button" className="link" onClick={() => agent.startOver()}>Start over</button>}
       <button type="button" className="close" aria-label="Close the agent" onClick={() => editor.closeChat()}><Cross /></button></header>
-    {!ready ? <p className="note off">The agent writes and changes emails when you ask it to. Whoever runs this app can turn it on by adding an AI provider’s key.</p> : <>
       <div className="talk" ref={end} role="log" aria-label="Conversation" aria-busy={working} onScroll={(e) => { const t = e.currentTarget; near.current = t.scrollHeight - t.scrollTop - t.clientHeight < 60 }}>
         {empty && <div className="start"><p className="hello">{greeting()}{page.you ? `, ${page.you}` : ""}.<br /><span>What should this email do?</span></p>
           {!agent.out && <div className="ideas">{ideas(editor.doc, state.issues).map((idea) => <button key={idea.text} type="button" onClick={() => start(idea)}>{idea.text}</button>)}</div>}</div>}
@@ -43,7 +42,7 @@ export function Chat() {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
           <div className="row"><span className="hint">{!state.small && editor.about.length === 1 ? "Shift-click a block to add it" : ""}</span>
             {working ? <button key="stop" type="button" className="btn tiny" onClick={() => agent.stop()}>Stop</button> : <button key="send" className="send" aria-label="Send" title="Send (Enter)" disabled={!draft.trim() || agent.out}><Send /></button>}</div></div>
-      </form></>}
+      </form>
   </aside>
 }
 const Cross = () => <Svg w={14}><path d="M3 3l8 8M11 3l-8 8" /></Svg>

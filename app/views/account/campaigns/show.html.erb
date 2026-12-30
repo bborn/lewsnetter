@@ -23,7 +23,9 @@
   edited_since = schedulable && @campaign.unscheduled_reason.in?([Campaign::EDITED_AFTER_SCHEDULING, Campaign::EDITED_WHILE_WAITING])
   date_passed = @campaign.draft? && @campaign.scheduled_for&.past?
   zero_recipients = !recipient_count.nil? && recipient_count.zero?
-  send_disabled = !@campaign.sendable? || zero_recipients
+  setup = CampaignSetup.new(@campaign, routes: self, may: method(:can?))
+  setup_left = @campaign.draft? && setup.steps.any?
+  send_disabled = !@campaign.sendable? || zero_recipients || setup_left
   sender_label = @campaign.sender_address ? "from #{@campaign.sender_address.email}" : "no sender address"
   template_label = @campaign.email_template&.name.presence || "No template"
   count_for_label = recipient_count || 0
@@ -84,7 +86,7 @@
           <% elsif @campaign.scheduled? && scheduled_label %>
             Scheduled for <%= scheduled_label %>, <%= person_time.zone.name %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
-            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %> · using <%= template_label %>
+            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %><%= " · using #{template_label}" unless @campaign.body_blocks? %>
           <% end %>
         </p>
 
@@ -95,7 +97,7 @@
                 <button type="button"
                         class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
-                        title="<%= zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
+                        title="<%= setup_left ? "What is missing is listed below." : zero_recipients ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'This campaign is not in a sendable state.' %>">
                   <%= schedulable ? schedule_text : send_label %>
                 </button>
               <% else %>
@@ -182,7 +184,7 @@
                     form: { class: "inline" } %>
             <% end %>
 
-            <% if can?(:update, @campaign) %>
+            <% if can?(:update, @campaign) && setup.test? %>
               <%= button_to "Send test to me",
                     test_send_account_campaign_path(@campaign),
                     method: :post,
@@ -314,7 +316,11 @@
       <% end %>
 
       <% if @campaign.draft? %>
-        <% if zero_recipients %>
+        <% if setup_left %>
+          <aside class="campaign-show-callout campaign-show-callout--warn" data-note="setup">
+            Before you can send, <%= setup_sentence(setup) %>.
+          </aside>
+        <% elsif zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
             <strong>No recipients yet.</strong> This campaign's segment matches 0 subscribers. Pick a different segment, or remove the segment to send to everyone subscribed.
           </aside>
@@ -467,7 +473,7 @@
             <% if @campaign.body_blocks? %>
               <span class="flex gap-2">
                 <%= link_to "Audience and sender", [:edit, :account, @campaign], class: "button-secondary" %>
-                <% if @campaign.team.email_builder_enabled? && @campaign.content_editable? %>
+                <% if @campaign.content_editable? %>
                   <%= link_to "Edit email", editor_account_campaign_path(@campaign), class: "button", data: {turbo: false} %>
                 <% end %>
               </span>
@@ -500,16 +506,18 @@
             <dt>Sender</dt>
             <dd><span class="campaign-show-meta__mono"><%= @campaign.sender_address&.email || "No sender address" %></span></dd>
           </div>
-          <div class="campaign-show-meta__row">
-            <dt>Template</dt>
-            <dd>
-              <% if @campaign.email_template %>
-                <%= template_label %>
-              <% else %>
-                <span class="campaign-show-meta__empty">No template</span>
-              <% end %>
-            </dd>
-          </div>
+          <% unless @campaign.body_blocks? %>
+            <div class="campaign-show-meta__row">
+              <dt>Template</dt>
+              <dd>
+                <% if @campaign.email_template %>
+                  <%= template_label %>
+                <% else %>
+                  <span class="campaign-show-meta__empty">No template</span>
+                <% end %>
+              </dd>
+            </div>
+          <% end %>
           <div class="campaign-show-meta__row">
             <dt>Scheduled for</dt>
             <dd>
@@ -562,7 +570,7 @@
         </div>
       </section>
 
-      <% if @campaign.sent? %>
+      <% if @campaign.sent? && AI::Access.new(@campaign.team).usable? %>
         <%# The analysis sends the campaign to the AI provider, so it runs when
             asked, never on page view. No prefetch: hovering would run it. %>
         <%= turbo_frame_tag "postmortem" do %>

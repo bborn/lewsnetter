@@ -22,6 +22,9 @@ module Teams
       return if ENV["LEWSNETTER_SKIP_SEEDING"] == "true"
       return if @team.subscribers.any? || @team.campaigns.any?
 
+      # Checked before the transaction, because the rules for blocks run in Node.
+      @email = sample_email if @team.email_builder_enabled?
+
       ActiveRecord::Base.transaction do
         seed_subscribers
         template = seed_email_template
@@ -48,6 +51,9 @@ module Teams
        attrs: {"plan" => "growth", "tenant_type" => "talent_manager"}}
     ].freeze
 
+    SUBJECT = -> { "Hello from #{Brand.name} 👋" }
+    PREHEADER = "A sample campaign to get you started."
+
     def seed_subscribers
       SAMPLE_SUBSCRIBERS.each do |row|
         @team.subscribers.create!(
@@ -67,11 +73,27 @@ module Teams
       )
     end
 
+    # The sample as the team will make its own emails. Nil when it can't be
+    # checked just now: then the team gets the Markdown one.
+    def sample_email
+      doc = EmailBlocks.starter
+      words = {
+        "heading" => "Welcome, {{ first_name | default: \"friend\" }}.",
+        "text" => "<p>This is a sample email. Click any part to change it. The name above comes from each reader’s details, and so can anything else you know about them.</p>"
+      }
+      doc["blocks"].reject! { |block| block["type"] == "button" }
+      doc["blocks"].each { |block| block["props"]["text"] = words[block["type"]] if words.key?(block["type"]) }
+      email = Campaign.new(team: @team, body_blocks: doc, subject: SUBJECT.call, preheader: PREHEADER)
+      email if email.valid?
+    end
+
     def seed_campaign(template)
+      return @email.save! if @email
+
       @team.campaigns.create!(
         email_template: template,
-        subject: "Hello from #{Brand.name} 👋",
-        preheader: "A sample campaign to get you started.",
+        subject: SUBJECT.call,
+        preheader: PREHEADER,
         body_markdown: sample_markdown,
         status: "draft"
       )

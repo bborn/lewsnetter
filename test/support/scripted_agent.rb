@@ -18,6 +18,14 @@ module ScriptedAgent
   end
   RubyLLM::Provider.prepend(ThinksAloud)
 
+  # A reply that some worker is busy with, for the length of the block.
+  def working(chat)
+    row = ChatReply.create!(chat: chat, user_id: chat.user_id, team_id: chat.team_id, message: chat.messages.last, run_token: "elsewhere", runs: 1, claimed_at: Time.current)
+    yield row
+  ensure
+    row&.delete
+  end
+
   def aloud(words, call) = call.tap { ALOUD[call.id] = words }
 
   def self.included(base)

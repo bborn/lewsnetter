@@ -45,8 +45,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 <%# An email made of blocks is written in its own editor. This page then holds
     only who gets it, who it's from and when. %>
 <% blocks = campaign.body_blocks? %>
+<% ai = AI::Access.new(campaign.team || @team).usable? %>
 
-<% unless blocks %>
+<% if ai && !blocks %>
 <%# ============================================================
     AI Drafter — its own card. Lives outside the main campaign form
     so we don't nest two forms in the DOM. The endpoint applies the
@@ -300,7 +301,11 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   {include_blank: "— Choose a verified sender —"},
                   class: "campaign-edit-select" %>
             <p class="campaign-edit-field-hint">
-              Only verified sender addresses appear here. Add or verify in <em>Sender addresses</em>.
+              <% if @campaign.valid_sender_addresses.exists? %>
+                Only verified addresses are listed. <%= link_to "Add or verify one", [:account, campaign.team, :sender_addresses], class: "underline" %>
+              <% else %>
+                No address is verified yet. <%= link_to "Verify one", [:account, campaign.team, :sender_addresses], class: "underline" %>, then choose it here.
+              <% end %>
             </p>
           </div>
         </div>
@@ -381,7 +386,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
       <div class="campaign-edit-actions__inner">
         <div class="campaign-edit-actions__hint">
           <% if campaign.persisted? %>
-            <% if blocks && campaign.team.email_builder_enabled? && campaign.content_editable? %>
+            <% if blocks && campaign.content_editable? %>
               <%= link_to "Edit the email itself", editor_account_campaign_path(campaign), class: "campaign-edit-actions__link", data: {turbo: false} %>.
             <% end %>
             Changes save on update. To send the campaign, go to <%= link_to "campaign overview", [:account, campaign], class: "campaign-edit-actions__link" %>.

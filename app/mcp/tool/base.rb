@@ -79,7 +79,7 @@ module Mcp
         end
 
         # Limits the tool to teams the block returns true for, e.g.
-        # `available_to(&:email_builder_enabled?)`. Other teams don't see it
+        # `available_to(&:block_emails?)`. Other teams don't see it
         # listed and can't call it.
         def available_to(&condition)
           @_available_to = condition

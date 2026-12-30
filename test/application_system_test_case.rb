@@ -78,10 +78,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
   delegate :deprecator, to: :class
 
+  WINDOW = [1400, 1400].freeze
+
   if use_cuprite?
     driven_by :bt_cuprite
   else
-    driven_by :selenium, using: :chrome, screen_size: [1400, 1400]
+    driven_by :selenium, using: :chrome, screen_size: WINDOW
   end
   include ActiveJob::TestHelper
   include MagicTest::Support
@@ -107,11 +109,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     ENV["BASE_URL"] = "http://localhost:#{Capybara.server_port}"
     Capybara.use_default_driver
     Capybara.reset_sessions!
+    put_window_back # Some Chromes open smaller than they were asked to.
   end
 
   teardown do
     Capybara.use_default_driver
     Capybara.reset_sessions!
+    put_window_back
+  end
+
+  # The next test uses the same window, and may count on its size.
+  def put_window_back
+    return if use_cuprite?
+
+    window = page.driver.browser.manage.window
+    window.resize_to(*WINDOW) unless window.size.to_a == WINDOW
   end
 
   @@test_devices = {
@@ -467,16 +479,20 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       class Bridge
         @@execute_sleep_time = 0
         # When a page replaces itself while a test reads it, Chrome sometimes
-        # answers with this unknown error instead of a stale element. Capybara
-        # only looks again for a stale element.
+        # answers with one of these instead of a stale element. Capybara only
+        # looks again for a stale element.
         REPLACED_PAGE = "Node with given id does not belong to the document"
+        CHANGED_PAGE = "aborted by navigation"
+        # These may have happened before the page changed, and mustn't happen twice.
+        ACTS = %i[element_click element_send_keys actions].freeze
 
         alias_method :patched_execute, :execute
-        def execute(*)
+        def execute(command, *)
           sleep @@execute_sleep_time
-          patched_execute(*)
-        rescue ::Selenium::WebDriver::Error::UnknownError => e
-          raise unless e.message.include?(REPLACED_PAGE)
+          patched_execute(command, *)
+        rescue ::Selenium::WebDriver::Error::WebDriverError => e
+          again = e.message.include?(REPLACED_PAGE) || (e.message.start_with?(CHANGED_PAGE) && ACTS.exclude?(command))
+          raise unless again
           raise ::Selenium::WebDriver::Error::StaleElementReferenceError, e.message
         end
 

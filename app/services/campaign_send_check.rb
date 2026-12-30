@@ -56,9 +56,13 @@ class CampaignSendCheck
 
     def team_problem(team)
       return NOT_PAID unless team.sending_paid_for?
-      return if pretend_sends_allowed? || team.ses_configuration&.configured?
-      NO_SES
+      NO_SES unless ses_ready?(team)
     end
+
+    def ses_ready?(team) = pretend_sends_allowed? || !!team.ses_configuration&.configured?
+
+    # The one the renderer and the Footer block print.
+    def saved_address(campaign) = campaign.team.ses_configuration&.physical_postal_address
 
     # SES needs a From address, so without one every recipient would fail.
     def sender_problem(campaign)
@@ -156,8 +160,6 @@ class CampaignSendCheck
       end
       shown ? [] : [FOOTER_LOST]
     end
-
-    def saved_address(campaign) = campaign.team.ses_configuration&.physical_postal_address
   end
 
   def initialize(campaign)

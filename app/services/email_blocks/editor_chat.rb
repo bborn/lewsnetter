@@ -59,17 +59,17 @@ module EmailBlocks
       @chat = chat
     end
 
-    # The team can lose the editor while a chat is open.
+    # The person can lose the right to change the email while a chat is open.
     def open?
       campaign = Campaign.find_by(id: @chat.campaign_id, team_id: @chat.team_id)
-      campaign.present? && campaign.body_blocks? && campaign.team.email_builder_enabled? &&
+      campaign.present? && campaign.body_blocks? &&
         Ability.new(User.find(@chat.user_id)).can?(:update, campaign)
     end
 
-    def tools(context)
+    def tools(context, again: nil)
       Mcp::Tool::Loader.load_all
         .select { |tool| tool.tool_name.in?(TOOLS) && tool.available_to?(context.team) && !tool.hidden_from_in_app_agent? }
-        .map { |tool| Chats::ToolAdapter.adapt(tool, context: context, fixed: tool.tool_name.in?(THIS_EMAIL) ? {"id" => @chat.campaign_id} : {}, withheld: WITHHELD.fetch(tool.tool_name, [])) }
+        .map { |tool| Chats::ToolAdapter.adapt(tool, context: context, fixed: tool.tool_name.in?(THIS_EMAIL) ? {"id" => @chat.campaign_id} : {}, withheld: WITHHELD.fetch(tool.tool_name, []), again: again) }
     end
 
     # What the model gets for a request: the person's words, then where they
@@ -136,7 +136,7 @@ module EmailBlocks
 
     def failed_calls
       @chat.messages.where(role: "tool").includes(:ruby_llm_parent_tool_call)
-        .select { |message| self.class.failed?(message.content) || message.content.to_s.in?([ChatChannel::DECLINED_NOTE, ChatChannel::MOVED_ON_NOTE]) }
+        .select { |message| self.class.failed?(message.content) || message.content.to_s.in?(ChatChannel::NOT_RUN) }
         .filter_map { |message| message.ruby_llm_parent_tool_call&.tool_call_id }
     end
 

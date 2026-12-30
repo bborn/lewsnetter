@@ -1,4 +1,4 @@
-<% if current_team&.email_builder_enabled? && can?(:update, BrandKit.for(current_team)) %>
+<% if current_team&.block_emails? && can?(:update, BrandKit.for(current_team)) %>
   <%= render 'account/shared/menu/item', {
     url: main_app.account_team_brand_path(current_team),
     label: "Brand",

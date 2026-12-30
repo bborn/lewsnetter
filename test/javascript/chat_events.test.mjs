@@ -18,3 +18,9 @@ test("a lost event holds a reply that keeps streaming up for one second, not unt
   for (let n = 2; n <= 6; n++) { take({turn: "a", n}); t.mock.timers.tick(250) }
   assert.deepEqual(got, [0, 2, 3, 4, 5, 6])
 })
+
+test("a second run of the same turn counts from 0, and what the first one still sends is left out", () => {
+  const got = [], take = inOrder((e) => got.push(`${e.run}.${e.n}`)), send = (run, ...ns) => ns.forEach((n) => take({turn: "a", run, n}))
+  send(1, 0, 1); send(2, 1, 0); send(1, 2, 3); send(2, 2)
+  assert.deepEqual(got, ["1.0", "1.1", "2.0", "2.1", "2.2"])
+})

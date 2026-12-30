@@ -12,13 +12,15 @@ module Chats
 
     module_function
 
-    def adapt_all(context:)
-      Mcp::Tool::Loader.load_all.select { |t| t.available_to?(context.team) && !t.hidden_from_in_app_agent? }.map { |t| adapt(t, context: context) }
+    def adapt_all(context:, again: nil)
+      Mcp::Tool::Loader.load_all.select { |t| t.available_to?(context.team) && !t.hidden_from_in_app_agent? }.map { |t| adapt(t, context: context, again: again) }
     end
 
     # `fixed` arguments are set here. The model isn't told about them and can't
-    # change them. A call with a `withheld` one is refused.
-    def adapt(tool_class, context:, fixed: {}, withheld: [])
+    # change them. A call with a `withheld` one is refused. `again` says whether
+    # a call repeats one that was cut off after it may have changed something.
+    # Such a call waits for a Yes, whatever the tool.
+    def adapt(tool_class, context:, fixed: {}, withheld: [], again: nil)
       our_tool = tool_class
       ctx = context
 
@@ -37,7 +39,7 @@ module Chats
         # yes, the call is saved as pending instead of run, and waits for
         # ChatChannel#approve or #decline.
         define_method(:requires_approval?) do |tool_call = nil|
-          our_tool.requires_approval?(ToolAdapter.string_arguments(tool_call))
+          our_tool.requires_approval?(ToolAdapter.string_arguments(tool_call)) || (!our_tool.read_only? && !!again&.call(tool_call))
         end
 
         # ruby_llm passes the arguments as keywords. A bare **args accepts
@@ -65,7 +67,10 @@ module Chats
       tool_class = Mcp::Tool::Loader.load_all.find { |t| t.tool_name == tool_call.name }
       return "Run #{tool_call.name}" if tool_class.nil?
 
-      tool_class.new.approval_summary(arguments: string_arguments(tool_call), context: context)
+      arguments = string_arguments(tool_call)
+      return "Run #{tool_call.name} again. It was cut off, and may have worked already." unless tool_class.requires_approval?(arguments)
+
+      tool_class.new.approval_summary(arguments: arguments, context: context)
     end
 
     def string_arguments(tool_call)
