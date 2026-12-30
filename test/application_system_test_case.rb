@@ -78,10 +78,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
   delegate :deprecator, to: :class
 
+  WINDOW = [1400, 1400].freeze
+
   if use_cuprite?
     driven_by :bt_cuprite
   else
-    driven_by :selenium, using: :chrome, screen_size: [1400, 1400]
+    driven_by :selenium, using: :chrome, screen_size: WINDOW
   end
   include ActiveJob::TestHelper
   include MagicTest::Support
@@ -112,6 +114,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   teardown do
     Capybara.use_default_driver
     Capybara.reset_sessions!
+    put_window_back
+  end
+
+  # The next test uses the same window, and may count on its size.
+  def put_window_back
+    return if use_cuprite?
+
+    window = page.driver.browser.manage.window
+    window.resize_to(*WINDOW) unless window.size.to_a == WINDOW
   end
 
   @@test_devices = {
