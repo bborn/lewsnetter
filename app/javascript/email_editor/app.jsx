@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from "react"
+import {Fragment, useCallback, useEffect, useRef, useState} from "react"
 import {BLOCKS} from "../email_blocks/registry.js"
 import {bytes, CLIP} from "../email_blocks/compile.js"
 import {find} from "../email_blocks/document.js"
@@ -41,7 +41,7 @@ function Top() {
       {small && <button type="button" className="btn ghost" onClick={() => editor.view({dark: !dark})}>{dark ? "Light" : "Dark"}</button>}
       {!small && <button type="button" className="btn ghost" aria-pressed={state.left === "versions"} onClick={() => editor.openPanel("versions")}>Versions</button>}
       {!small && page.agent.ready && <button type="button" className="btn" aria-pressed={state.chat} onClick={() => state.chat ? editor.closeChat() : editor.openChat({focus: true})}>Agent</button>}
-      <button type="button" className="btn primary" onClick={() => editor.update({review: true, pop: null})}>Review{stops.length > 0 && <span className="count" aria-label={`, ${stops.length} to fix`}>{stops.length}</span>}</button>
+      <button type="button" className="btn primary" onClick={() => editor.openReview()}>Review{stops.length > 0 && <span className="count" aria-label={`, ${stops.length} to fix`}>{stops.length}</span>}</button>
     </div>
   </header>
 }
@@ -90,7 +90,7 @@ function MetaRow() {
 }
 
 function Envelope() {
-  const editor = useEditor(), {meta} = editor.doc, {from} = editor.page, subject = useRef(null)
+  const editor = useEditor(), {meta} = editor.doc, {from, setup} = editor.page, subject = useRef(null)
   const field = (key, label, hint, ref) => <input ref={ref} aria-label={label} value={meta[key] || ""} placeholder={hint} spellCheck onFocus={() => editor.aboutLine(key)} onChange={(e) => editor.setMeta(key, e.target.value)} />
   const personalize = (e) => {
     const el = subject.current, at = el.selectionStart ?? el.value.length
@@ -99,9 +99,9 @@ function Envelope() {
       editor.setMeta("subject", el.value.slice(0, at) + t + el.value.slice(at)); el.focus(); setTimeout(() => el.setSelectionRange(to, to))
     }})
   }
-  const {line, small} = editor.state
+  const {line, small} = editor.state, first = setup.steps.find((s) => s.url && s.key !== "sender"), sender = first ? {url: first.url, text: "Set up sending"} : {url: editor.urls.audience, text: "Choose a sender"}
   return <div className="env">
-    <div><span>From</span><span>{from || <a href={editor.urls.audience} onClick={(e) => { e.preventDefault(); editor.leave(editor.urls.audience) }}>Choose a sender</a>}</span></div>
+    <div><span>From</span><span>{from || <a href={sender.url} onClick={(e) => { e.preventDefault(); editor.leave(sender.url) }}>{sender.text}</a>}</span></div>
     <div><span aria-hidden="true">Subject</span>{field("subject", "Subject", "What is this email about?", subject)}<button type="button" className="link quiet" aria-haspopup="dialog" aria-label="Personalize the subject" onClick={personalize}>Personalize</button></div>
     <div><span aria-hidden="true">Preview text</span>{field("preheader", "Preview text", "The line after the subject in the inbox")}</div>
     {line && !small && editor.page.agent.ready && !editor.agent.out && <div className="ask-box line"><AskLine key={line} label={`Ask the agent about the ${line === "subject" ? "subject" : "preview text"}`} /></div>}
@@ -166,17 +166,25 @@ function People() {
 /* ---------- Dialogs ---------- */
 
 function Review() {
-  const editor = useEditor(), {stops} = editor, [test, setTest] = useState({}), close = () => editor.update({review: false})
+  const editor = useEditor(), {stops, page: {setup}} = editor, left = setup.steps.length > 0, [test, setTest] = useState({}), close = () => editor.update({review: false})
   const send = async () => { setTest({busy: true}); try { setTest({text: await editor.sendTest()}) } catch (e) { setTest({text: e.message, bad: true}) } }
   return <Dialog label="Review" onClose={close}>
-    <h2>{stops.length ? `${stops.length} thing${stops.length > 1 ? "s" : ""} to fix first` : "Ready for a test"}</h2>
-    <p>{stops.length ? "This email can’t go out until these are done. You can still send yourself a test." : "Send yourself a copy and read it on your phone. Then choose who gets it."}</p>
+    <h2>{stops.length ? `${stops.length} thing${stops.length > 1 ? "s" : ""} to fix first` : left ? "The email is ready" : "Ready for a test"}</h2>
+    {stops.length > 0 && !left && <p>{`This email can’t go out until ${stops.length > 1 ? "these are" : "this is"} done.${setup.test ? " You can still send yourself a test." : ""}`}</p>}
+    {!left && !stops.length && <p>Send yourself a copy and read it on your phone. Then choose who gets it.</p>}
     {stops.length > 0 && <Issues issues={stops} />}
+    {left && <SetUp steps={setup.steps} also={stops.length > 0} />}
     {test.text && <p className={test.bad ? "problem" : "good"} role="status">{test.text}</p>}
     <div className="row end"><button type="button" className="btn ghost" onClick={close}>Keep editing</button>
-      <button type="button" className="btn" disabled={test.busy} onClick={send}>{test.busy ? "Sending" : "Send me a test"}</button>
+      {setup.test && <button type="button" className="btn" disabled={test.busy} onClick={send}>{test.busy ? "Sending" : "Send me a test"}</button>}
       <button type="button" className="btn primary" onClick={() => { close(); editor.leave(editor.urls.audience) }}>Choose who gets it</button></div>
   </Dialog>
+}
+
+// What the team still has to do, as one sentence with a link for each.
+function SetUp({steps, also}) {
+  const joint = (i) => i === 0 ? "" : i === steps.length - 1 ? " and " : ", "
+  return <p className="set-up">Before you can send, {also && "also "}{steps.map(({key, text, url}, i) => <Fragment key={key}>{joint(i)}{url ? <a href={url} target="_blank" rel="noreferrer">{text}</a> : text}</Fragment>)}.</p>
 }
 
 function Conflict() {
