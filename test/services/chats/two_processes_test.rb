@@ -101,6 +101,25 @@ class Chats::TwoProcessesTest < ActiveSupport::TestCase
     end
   end
 
+  test "Stop soon after a worker died in a call: the reply ends without an error" do
+    %i[called changed].each do |point|
+      reply = ask
+      stub_replies track, "Noted."
+      kill(worker(reply, at: point))
+      # As ChatChannel#stop does while the dead run still counts as alive.
+      reply.update_columns(stopped: true)
+      assert_equal 1, Chat.where(id: @chat.id, claimed_until: Time.current..).update_all(cancelled: true), point
+
+      before = noted
+      the_check_runs
+      assert_empty said, point
+      assert_equal [before, true], [noted, ChatReply.none?], point
+    end
+    stub_replies "Hello."
+    result_of(worker(ask("Hi")))
+    assert_equal ["Hello."], said
+  end
+
   test "killed in the middle of the words: they are written again, once" do
     reply = ask("Hello")
     stub_replies "Hello there, Ada", interval: 0.15

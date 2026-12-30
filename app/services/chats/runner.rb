@@ -235,6 +235,9 @@ module Chats
     # Ends the reply without asking the model. What waits or was allowed but
     # didn't start never runs.
     def cut_short(words = nil, stopped: words.nil?)
+      # Stop leaves this behind when the worker had just died, and ruby_llm
+      # would stop at it below.
+      Chat.where(id: @chat.id).update_all(cancelled: false)
       if OpenCalls.any?(@chat)
         @chat = Setup.ready(@chat, @access)
         OpenCalls.close(@chat, ChatChannel::STOPPED_NOTE).each { |id| @events << {type: "approval_decided", tool_call_id: id, approved: false} }
