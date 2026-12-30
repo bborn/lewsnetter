@@ -2,7 +2,7 @@
 // function, so what you edit is what goes out.
 import {BLOCKS} from "./registry.js"
 import {esc, token, fillTags} from "./markup.js"
-import {PLAIN, isDark, fontStack, roleHex, textOn, linkOn} from "./brand.js"
+import {PLAIN, isDark, fontStack, fontFaces, ALL_KINDS, isWebFont, similarFont, roleHex, textOn, linkOn} from "./brand.js"
 import {walk, merge} from "./document.js"
 
 export const WIDTH = 600
@@ -52,8 +52,11 @@ export function roomFor(parent, brand) {
   return {computer: width, phone: (PHONE - (s.bleed ? 0 : EDGE * 2)) * (s.stack === "keep" ? share : 1) - side * 2}
 }
 
-export function compile(doc, baseBrand, {preview = false, dark = false, asset = (s) => s} = {}) {
-  const brand = brandFor(baseBrand, doc)
+export function compile(doc, baseBrand, {preview = false, dark = false, similarFonts = false, fontsAt = baseBrand.fontsAt, asset = (s) => s} = {}) {
+  let brand = brandFor(baseBrand, doc)
+  // As Gmail and Outlook show it.
+  if (similarFonts) brand = {...brand, fonts: {heading: similarFont(brand.fonts.heading), body: similarFont(brand.fonts.body)}}
+  const webFonts = isWebFont(brand.fonts.heading) || isWebFont(brand.fonts.body), kinds = {heading: new Set(), body: new Set()}
   const used = new Set(), phone = [], alts = {}
 
   const context = (block, bg, width, padX) => {
@@ -64,15 +67,24 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
       on: (fill) => textOn(brand, fill),
       link: linkOn(brand, bg),
       hex: (r) => { if (!r.startsWith("#")) used.add(r); return roleHex(brand, r) },
-      font: (role) => fontStack(brand.fonts[role]),
+      // With the words set in it, for the kinds of the font they need: italic, and
+      // bold inside regular.
+      font: (role, weight = 400, html = "") => {
+        const bold = /<(strong|b)\b/.test(html), own = weight > 500 ? "700" : "400", add = (kind) => kinds[role].add(kind)
+        add(own); if (bold) add("700")
+        if (/<(em|i)\b/.test(html)) { add(`${own}i`); if (bold) add("700i") }
+        return fontStack(brand.fonts[role])
+      },
       // Alt text takes the image's color. Without one it is black, even on black.
       alt: () => { alts[token(ink)] = c.hex(ink); return c.cls(`alt-${token(ink)}`) },
       cls: (extra = "") => {
         const names = [preview && `lwb b-${block.id}`, hasPhone(block) && `m-${block.id}`, extra].filter(Boolean).join(" ")
         return names ? `css-class="${names}"` : ""
       },
-      text: ({size, lineHeight, align, font, color, html, padTop = 0, plain: extra, caps}) =>
-        `<mj-text ${extra && padTop ? `css-class="k-${token(color)}"` : c.cls(`tx k-${token(color)}`)} font-size="${size}px" line-height="${lineHeight}" align="${align}" color="${c.hex(color)}" font-family="${c.font(font)}" ${font === "heading" && brand.headingWeight ? `font-weight="${brand.headingWeight}"` : ""} ${caps ? 'text-transform="uppercase" letter-spacing="1.5px" font-weight="600"' : ""} padding="${padTop}px 0 0">${html}</mj-text>`
+      text: ({size, lineHeight, align, font, color, html, padTop = 0, plain: extra, caps}) => {
+        const own = `k-${token(color)}${webFonts && font === "heading" ? " fh" : ""}`
+        return `<mj-text ${extra && padTop ? `css-class="${own}"` : c.cls(`tx ${own}`)} font-size="${size}px" line-height="${lineHeight}" align="${align}" color="${c.hex(color)}" font-family="${c.font(font, font === "heading" ? brand.headingWeight : caps ? 600 : 400, html)}" ${font === "heading" && brand.headingWeight ? `font-weight="${brand.headingWeight}"` : ""} ${caps ? 'text-transform="uppercase" letter-spacing="1.5px" font-weight="600"' : ""} padding="${padTop}px 0 0">${html}</mj-text>`
+      }
     }
     return c
   }
@@ -138,7 +150,21 @@ export function compile(doc, baseBrand, {preview = false, dark = false, asset = 
   const altCss = Object.entries(alts).map(([r, hex]) => `.alt-${r} img{color:${hex};font-family:${fontStack(brand.fonts.body)}}`).join("")
   const phoneCss = `.px>table>tbody>tr>td{padding-left:${EDGE}px!important;padding-right:${EDGE}px!important}.col>table>tbody>tr>td{padding-left:0!important;padding-right:0!important;padding-bottom:28px!important}.col-last>table>tbody>tr>td{padding-bottom:0!important}${phone.join("")}`
 
-  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.slice(0, 10000).replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>${altCss}@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style></mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
+  return `<mjml lang="en"><mj-head>${doc.meta?.subject ? `<mj-title>${esc(doc.meta.subject.slice(0, 10000).replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, "").replace(/[{}]/g, ""))}</mj-title>` : ""}<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /></mj-raw><mj-style>${altCss}@media (max-width:479px){${phoneCss}}${dark ? darkCss : preview ? "" : `@media (prefers-color-scheme:dark){${darkCss}}`}</mj-style>${webFonts ? fontStyles(brand, preview ? {heading: ALL_KINDS, body: ALL_KINDS} : kinds, fontsAt) : ""}</mj-head><mj-body css-class="body-bg" width="${WIDTH}px" background-color="${brand.colors.canvas}">${body}</mj-body></mjml>`
+}
+
+// Fonts of ours, in style blocks of their own: Gmail drops a whole block when it
+// doesn't like something in it, and the phone and dark rules must stay. Outlook
+// on Windows turns text into Times when it meets @font-face, so it doesn't see
+// that, and is told which font to use instead.
+const FONTS_AT = /^https?:\/\/[a-z0-9.-]+(:\d+)?\/fonts\/$/i
+function fontStyles(brand, kinds, at) {
+  if (!FONTS_AT.test(at || "")) return ""
+  const {heading, body} = brand.fonts, families = {}
+  for (const [role, name] of Object.entries({heading, body})) families[name] = [...new Set([...families[name] || [], ...kinds[role]])].sort()
+  const only = (name) => `{font-family:${fontStack(name)}!important}`
+  const outlook = `${isWebFont(body) ? `*${only(similarFont(body))}.cpn *${only("Courier New")}` : ""}.fh *${only(similarFont(heading))}`
+  return `<mj-raw><!--[if !mso]><!--><style type="text/css">${fontFaces(families, at)}</style><!--<![endif]--><!--[if mso]><style type="text/css">${outlook}</style><![endif]--></mj-raw>`
 }
 
 // Vertical space inside a column goes on the MJML element itself.

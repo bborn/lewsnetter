@@ -8,6 +8,7 @@ import {Issues, LeftPanel} from "./panels.jsx"
 import {Chat} from "./agent_panel.jsx"
 import {AskLine, BoxInside} from "./ask_box.jsx"
 import {BlockBar, Overlay} from "./overlay.jsx"
+import {MailApp} from "./fonts.jsx"
 
 export const App = ({editor}) => <EditorProvider value={editor}><Shell /></EditorProvider>
 
@@ -34,7 +35,7 @@ function Top() {
       {!small && <span className="pill" title={when ? "Changing it takes it off the schedule" : undefined}>{when ? `Goes out ${when}` : page.status}</span>}
       <SaveState />
     </div>
-    {!small && <div className="top-c"><Seg label="Screen" options={[[false, "Computer"], [true, "Phone"]]} value={phone} onPick={(v) => editor.view({phone: v})} /><Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={dark} onPick={(v) => editor.view({dark: v})} /></div>}
+    {!small && <div className="top-c"><Seg label="Screen" options={[[false, "Computer"], [true, "Phone"]]} value={phone} onPick={(v) => editor.view({phone: v})} /><Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={dark} onPick={(v) => editor.view({dark: v})} /><MailApp fonts={editor.look.fonts} similar={state.similarFonts} onPick={(v) => editor.view({similarFonts: v})} /></div>}
     <div className="top-r">
       <button type="button" className="btn ghost" disabled={!history.canUndo} title="Undo (Ctrl or Cmd Z)" onClick={() => editor.step("undo")}>Undo</button>
       <button type="button" className="btn ghost" disabled={!history.canRedo} title="Redo (Ctrl or Cmd Shift Z)" onClick={() => editor.step("redo")}>Redo</button>

@@ -65,6 +65,35 @@ class EmailEditorTest < ApplicationSystemTestCase
   # touched. That is not an error in the page.
   def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
+  # Which files the page and the email have asked for, by family.
+  def fonts_loaded = js("[...new Set([...F.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/['\"]/g, '')))].sort()")
+
+  test "a font of ours shows in the email, and the way Gmail shows it is one click away" do
+    open_editor
+    assert_no_selector "[aria-label='Fonts as in']"
+    js("(E.setTheme({fonts: {heading: 'Fraunces'}}), E.openPanel('look'), 1)")
+    wait_until { fonts_loaded == ["Fraunces"] }
+    assert_text "Apple Mail shows Fraunces. Gmail and Outlook show Georgia."
+
+    heading = "F.defaultView.getComputedStyle(F.querySelector('h1')).fontFamily"
+    assert_equal "Fraunces, Georgia, \"Times New Roman\", serif", js(heading)
+    within("[aria-label='Fonts as in']") { click_on "Gmail" }
+    wait_until { js(heading) == "Georgia, \"Times New Roman\", serif" }
+    click_on "Show your fonts"
+    wait_until { js(heading).start_with?("Fraunces") }
+
+    # What is sent has the real one, from the host of its links.
+    assert_equal({"heading" => "Fraunces"}, saved.body_blocks["theme"]["fonts"])
+    assert js("E.state.html").include?("@font-face"), "the size counts them"
+    click_on "Make this your brand"
+    assert_text "Your brand has this look now."
+    wait_until { @team.reload.brand_kit&.look == {"fonts" => {"heading" => "Fraunces"}} && js("!E.doc.theme || !Object.keys(E.doc.theme).length") }
+    wait_until { js("E.state.html").include?("@font-face") }
+    saved
+    assert_includes EmailBlocks.compile(Campaign.find(@campaign.id)).html, "src:url(https://#{UnsubscribeUrlHelper.host_for(team: @team)}/fonts/fraunces-"
+    assert_empty errors_in_page
+  end
+
   test "with no AI key the editor is whole, and nothing points to an agent" do
     [[1440, 900], [390, 800]].each do |width, height|
       open_editor(width: width, height: height)

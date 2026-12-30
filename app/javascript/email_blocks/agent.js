@@ -154,7 +154,7 @@ function build(raw, at, inside = false) {
 
 const LOOK = {
   colors: [ROLES, (v) => typeof v === "string" && HEX.test(v), "a hex color like #23408e"],
-  fonts: [["heading", "body"], (v) => Object.hasOwn(FONTS, v), `one of ${list(Object.keys(FONTS))}`],
+  fonts: [["heading", "body"], (v) => FONTS.includes(v), `one of ${list(FONTS)}`],
   sizes: [["h1", "h2", "h3", "body"], (v) => v >= 12 && v <= 80, "12 to 80"],
   button: [["radius", "size", "padV", "padH"], (v) => v >= 0 && v <= 80, "0 to 80"],
   headingWeight: [null, (v) => HEADING_WEIGHTS.some(([w]) => w === v), "400 or 700"]

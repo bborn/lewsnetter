@@ -2,7 +2,7 @@
 // "stop" blocks a send (CampaignSendCheck in Rails). "fix" is worth a look.
 // Rails judges `legal` ones on the finished email instead, by its own rules.
 import {brandFor, resolve, onPhones, BIGGEST_ON_PHONES, behind, roomFor, CLIP, bytes} from "./compile.js"
-import {contrast, isDark, roleHex, textOn, quietOn, buttonOn} from "./brand.js"
+import {contrast, isDark, roleHex, similarFont, textOn, quietOn, buttonOn} from "./brand.js"
 import {walk} from "./document.js"
 import {BLOCKS} from "./registry.js"
 import {clean, plain, TAG} from "./markup.js"
@@ -10,7 +10,7 @@ import {clean, plain, TAG} from "./markup.js"
 // The first word that is wider than its place. An estimate: letters differ, and
 // so do the fonts people have. A detail filled in for each reader isn't counted.
 function tooLong(b, brand, size, width) {
-  const mono = b.type === "coupon" || brand.fonts.heading === "Courier New", gap = b.type === "coupon" ? 2 : 0
+  const mono = b.type === "coupon" || similarFont(brand.fonts.heading) === "Courier New", gap = b.type === "coupon" ? 2 : 0
   const wide = (letter) => mono ? 0.6 : /[A-Z@%&mwMW]/.test(letter) ? 0.72 : /[iljtfrI.,:;'’!|()\-]/.test(letter) ? 0.32 : 0.54
   const words = plain((b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ")).split(" ")
   return words.find((word) => [...word].reduce((sum, letter) => sum + wide(letter) * size + gap, 0) > width)
