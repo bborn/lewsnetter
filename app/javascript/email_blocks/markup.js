@@ -116,7 +116,7 @@ export function withoutTags(value) {
 // Takes the em dashes out of words a model wrote. It likes them more than
 // people do, and asking it not to isn't enough. Merge tags and tags, with the
 // links in them, stay as they are.
-export const undash = (text) => text.replace(/\{\{[^]*?\}\}|\{%[^]*?%\}|<[^>]*>|[ \t\u00a0]*(?:—|&mdash;|&#8212;)[ \t\u00a0]*/g, (found, at) => {
+export const undash = (text) => text.replace(/\{\{[^]*?\}\}|\{%[^]*?%\}|<[^>]*>|(?:[ \t\u00a0]*(?:—|&mdash;|&#8212;))+[ \t\u00a0]*/g, (found, at) => {
   if (found.startsWith("{") || found.startsWith("<")) return found
   const before = text.slice(0, at), after = text.slice(at + found.length)
   if (/(?:^|\n|<(?:p|li)(?:\s[^>]*)?>|<br\s*\/?>)(?:<[a-z][^>]*>)*$/i.test(before) || /^(?:<\/[a-z]+>)*(?:$|\n|<\/(?:p|li)>|<br\s*\/?>)/i.test(after)) return ""

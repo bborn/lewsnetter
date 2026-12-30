@@ -40,7 +40,7 @@ test("taking em dashes out leaves links alone and sees through bold and italics"
   for (const [was, now] of [
     ['<p><a href="https://a.example/a—b">Read — more</a></p>', '<p><a href="https://a.example/a—b">Read, more</a></p>'],
     ["<p><em>— Ruth</em></p>", "<p><em>Ruth</em></p>"], ["<p><strong>Wait —</strong></p>", "<p><strong>Wait</strong></p>"],
-    ["<p>Hi<br><em>— Ruth</em></p>", "<p>Hi<br><em>Ruth</em></p>"]
+    ["<p>Hi<br><em>— Ruth</em></p>", "<p>Hi<br><em>Ruth</em></p>"], ["Wait —— now", "Wait, now"], ["Wait — &mdash; now", "Wait, now"]
   ]) assert.equal(undash(was), now)
 })
 
