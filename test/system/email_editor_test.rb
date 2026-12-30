@@ -347,6 +347,26 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal "Hello", @campaign.reload.subject
   end
 
+  test "review says once what the team has to set up, and offers a test only when it can go out" do
+    open_editor
+    click_on "Review"
+    within("dialog") do
+      assert_text "Before you can send, also verify a sender address."
+      assert_link "verify a sender address", href: account_team_sender_addresses_path(@team)
+      assert_no_button "Send me a test"
+      click_on "Keep editing"
+    end
+
+    # Done in another tab.
+    @campaign.update_columns(sender_address_id: @team.sender_addresses.create!(email: "ruth@example.com", verified: true, ses_status: "verified").id)
+    click_on "Review"
+    within("dialog") do
+      assert_button "Send me a test"
+      assert_no_text "Before you can send"
+    end
+    assert_selector ".env", text: "ruth@example.com"
+  end
+
   test "on a phone, the same email can be changed from the sheets" do
     open_editor(width: 500, height: 844)
     within(".dock") { click_on "Look" }

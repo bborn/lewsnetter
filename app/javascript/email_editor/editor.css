@@ -28,6 +28,7 @@ h1,h2,p,ol,ul{margin:0}
 .seg button[aria-pressed=true]{background:#fff;color:var(--text);box-shadow:0 0 0 1px var(--strong)}
 .seg.wide{display:flex}.seg.wide button{flex:1;padding:5px 4px;white-space:nowrap}
 .thumb{overflow:hidden}
+.set-up a{color:var(--accent-text);text-decoration:underline;text-underline-offset:3px}
 .problem{color:#9f1239;font-size:13px;margin:6px 0}.good{color:#065f46;font-size:13px;margin:6px 0}
 
 .editor{height:100dvh;display:grid;grid-template:52px minmax(0,1fr)/296px minmax(0,1fr);grid-template-areas:"top top" "left stage"}

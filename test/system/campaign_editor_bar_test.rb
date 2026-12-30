@@ -22,10 +22,10 @@ class CampaignEditorBarTest < ApplicationSystemTestCase
       click_on "Edit campaign"
       assert_opens_on_subject(width)
 
-      [["campaign_subject", "campaign_preheader"], ["campaign_sender_address_id", "campaign_delivery_format"]].each do |from, to|
+      [["#campaign_subject", "campaign_preheader"], ["#campaign_sender_address_id + p a", "campaign_delivery_format"]].each do |from, to|
         # Put the field under the bar, then tab into it.
         page.execute_script(<<~JS, from, to)
-          const [from, to] = [...arguments].map((id) => document.getElementById(id))
+          const from = document.querySelector(arguments[0]), to = document.getElementById(arguments[1])
           window.scrollBy(0, to.getBoundingClientRect().bottom - window.innerHeight + 20)
           from.focus({preventScroll: true})
         JS
