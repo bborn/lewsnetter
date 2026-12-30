@@ -39,7 +39,7 @@ module Mcp
                   props: {type: "object", description: "update: content settings to change."},
                   style: {type: "object", description: "update: look settings to change. null goes back to the brand."},
                   mobile: {type: "object", description: "update: look settings on phones only, plus hidden."},
-                  patch: {type: "object", description: "meta: {subject, preheader}. theme: {colors, fonts, sizes, button}, as in brand_update, for this email only. null goes back to the brand."}
+                  patch: {type: "object", description: "meta: {subject, preheader}. theme: {colors, fonts, sizes, button, headingWeight}, as in brand_update, for this email only. null goes back to the brand."}
                 }
               }
             }

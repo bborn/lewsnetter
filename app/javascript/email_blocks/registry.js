@@ -2,7 +2,7 @@
 // inspector form, validation of human and agent edits, and the agent's tools.
 // `compile` returns MJML for the inside of a column.
 import {esc, richText, inlineText, token} from "./markup.js"
-import {quietOn, buttonOn} from "./brand.js"
+import {quietOn, buttonOn, fontStack} from "./brand.js"
 
 const ALIGN = {type: "seg", options: [["left", "Left"], ["center", "Center"], ["right", "Right"]]}
 const n = (label, min, max, unit = "px", extra = {}) => ({type: "number", label, min, max, unit, ...extra})
@@ -60,7 +60,7 @@ export const BLOCKS = {
       level: {type: "seg", label: "Level", required: true, options: [[1, "H1"], [2, "H2"], [3, "H3"]]}
     },
     style: {
-      size: n("Text size", 12, 80, "px", {mobile: true, inherit: (b, brand) => brand.sizes[`h${b.props.level}`]}),
+      size: n("Text size", 12, 120, "px", {mobile: true, inherit: (b, brand) => brand.sizes[`h${b.props.level}`]}),
       lineHeight: n("Line height", 0.9, 2, "", {step: 0.05, mobile: true}),
       align: {...ALIGN, label: "Align", mobile: true},
       color: {type: "color", label: "Text color"}
@@ -81,14 +81,16 @@ export const BLOCKS = {
     text: "block",
     content: {text: {type: "richtext", label: "Text", required: true, max: 20000}},
     style: {
-      size: n("Text size", 12, 40, "px", {mobile: true, inherit: (b, brand) => brand.sizes.body}),
+      kind: {type: "seg", label: "Kind", options: [["plain", "Text"], ["label", "Label"]]},
+      size: n("Text size", 12, 40, "px", {mobile: true, inherit: (b, brand) => b.style?.kind === "label" ? 13 : brand.sizes.body}),
       lineHeight: n("Line height", 1, 2.4, "", {step: 0.05, mobile: true}),
       align: {...ALIGN, label: "Align", mobile: true},
       color: {type: "color", label: "Text color"}
     },
-    defaults: {props: {text: "<p>Write something here.</p>"}, style: {lineHeight: 1.6, align: "left", ...pad(4, 16)}},
+    defaults: {props: {text: "<p>Write something here.</p>"}, style: {kind: "plain", lineHeight: 1.6, align: "left", ...pad(4, 16)}, kinds: {label: {padBottom: 4}}},
+    // A label's capitals are only how it looks. The words stay as written.
     compile: (b, c) => c.text({
-      size: b.style.size, lineHeight: b.style.lineHeight, align: b.style.align, font: "body", color: b.style.color || c.ink,
+      caps: b.style.kind === "label", size: b.style.size, lineHeight: b.style.lineHeight, align: b.style.align, font: "body", color: b.style.color || c.ink,
       html: richText(b.props.text, c)
     })
   },
@@ -144,10 +146,11 @@ export const BLOCKS = {
     container: true,
     content: {},
     style: {
-      ratio: {type: "seg", label: "Widths", options: [["even", "Even"], ["wide-left", "2 : 1"], ["wide-right", "1 : 2"]]},
+      ratio: {type: "seg", label: "Widths", options: [["even", "Even"], ["wide-left", "2 : 1"], ["wide-right", "1 : 2"], ["narrow-left", "1 : 4"], ["narrow-right", "4 : 1"]]},
       gap: n("Gap", 0, 60),
       valign: {type: "seg", label: "Line up", options: [["top", "Top"], ["middle", "Middle"]]},
-      stack: {type: "seg", label: "Arrange on phones", options: [["stack", "Stack"], ["reverse", "Last first"], ["keep", "Side by side"]]}
+      stack: {type: "seg", label: "Arrange on phones", options: [["stack", "Stack"], ["reverse", "Last first"], ["keep", "Side by side"]]},
+      ...Object.fromEntries([1, 2, 3, 4].map((i) => [`bg${i}`, {type: "color", label: `Column ${i} background`, allowNone: true, when: (b) => b.columns?.length >= i}]))
     },
     defaults: {props: {}, style: {ratio: "even", gap: 24, valign: "top", stack: "stack", ...pad(16, 16)}}
   },
@@ -170,6 +173,25 @@ export const BLOCKS = {
     }) + (b.props.by ? c.text({
       size: 14, lineHeight: 1.4, align: b.style.align, font: "body", color: quiet(c), html: esc(b.props.by), padTop: 14, plain: true
     }) : "")
+  },
+
+  coupon: {
+    label: "Coupon",
+    hint: "A code to copy, in a dashed frame",
+    text: "plain",
+    content: {text: {type: "text", label: "Code", required: true, max: 30}},
+    style: {
+      align: {...ALIGN, label: "Align", mobile: true},
+      size: n("Text size", 14, 40, "px", {mobile: true}),
+      color: {type: "color", label: "Color"},
+      full: {type: "toggle", label: "Full width", mobile: true}
+    },
+    defaults: {props: {text: "YOURCODE"}, style: {align: "center", size: 22, full: false, ...pad(12, 16)}},
+    // Without a link, a button is words in a frame.
+    compile: (b, c) => {
+      const s = b.style, color = s.color || c.ink
+      return `<mj-button ${c.cls(`btn cpn k-${token(color)} bd-${token(color)}`)} align="${s.align}" padding="0" inner-padding="14px 28px" border-radius="4px" font-size="${s.size}px" font-weight="700" letter-spacing="2px" line-height="1.25" font-family="${fontStack("Courier New")}" color="${c.hex(color)}" background-color="transparent" border="2px dashed ${c.hex(color)}" ${s.full ? 'width="100%"' : ""}>${esc(b.props.text)}</mj-button>`
+    }
   },
 
   divider: {

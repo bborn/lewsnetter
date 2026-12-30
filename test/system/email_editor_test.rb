@@ -488,6 +488,38 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal "name", js("E.hit.block.props.show")
   end
 
+  test "a coupon is typed in place, and columns take a background and a narrow side" do
+    open_editor
+    click_block(block("heading"))
+    find("[role=tab]", text: "Add").click
+    within(".blocks") { click_on "Coupon" }
+    wait_until { js("F.activeElement.getAttribute('aria-label')") == "Coupon text" }
+    press("BOWLS20")
+    wait_until { doc["blocks"].find { |b| b["type"] == "coupon" }&.dig("props", "text") == "BOWLS20" }
+
+    # The tag itself is edited, never the code of the person in the preview.
+    coupon = block("coupon")
+    js("(E.edit([{op: 'update', id: arguments[0], props: {text: '{{ plan }}'}}], {label: 'Tag'}), 1)", coupon)
+    js("(E.select(null), 1)")
+    wait_until { js("E.canvas.node(arguments[0]).innerText.trim()", coupon) == "Pro" }
+    click_block(coupon, "p")
+    wait_until { js("E.canvas.textFor === arguments[0] && E.canvas.text?.isFocused || F.activeElement.innerText === '{{ plan }}'", coupon) }
+    press(:end)
+    press("X")
+    wait_until { doc["blocks"].find { |b| b["id"] == coupon }.dig("props", "text") == "{{ plan }}X" }
+
+    pair = block("columns", 1)
+    choose(pair)
+    click_on "1 : 4", match: :first
+    fill_in "Column 1 background, your own color", with: "#23408e\t"
+    wait_until { js("[...E.canvas.node(arguments[0]).querySelectorAll('table')].some((el) => F.defaultView.getComputedStyle(el).backgroundColor === 'rgb(35, 64, 142)')", pair) }
+    js("(E.edit([{op: 'update', id: arguments[0], style: {bg2: 'tint', bg3: 'tint'}}], {label: 'Colors'}), E.setColumns(E.hit.block, 3), E.setColumns(E.hit.block, 2), 1)", pair)
+    style = saved.body_blocks["blocks"].find { |b| b["id"] == pair }["style"]
+    assert_equal ["narrow-left", "#23408e"], style.values_at("ratio", "bg1")
+    assert_equal ["tint", nil], style.values_at("bg2", "bg3")
+    assert_empty errors_in_page
+  end
+
   test "the footer stays last, and there is only one" do
     open_editor
     footer = block("footer")
