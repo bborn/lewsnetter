@@ -1,0 +1,427 @@
+{
+ "order": 52,
+ "title": "One new thing",
+ "family": "Night",
+ "purpose": "launch",
+ "for": [
+  "software company"
+ ],
+ "sender": {
+  "name": "Hushbell",
+  "address": "77 Mercer Street, Pittsburgh, PA 15203"
+ },
+ "subject": "Your phone can go to bed now",
+ "preheader": "Quiet hours are here. Emergencies still get through.",
+ "look": {
+  "fonts": {
+   "heading": "Gabarito",
+   "body": "Nunito"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 40
+  },
+  "colors": {
+   "primary": "#ffb454",
+   "accent": "#e2583e",
+   "ink": "#f6f1e6",
+   "muted": "#a5b4c8",
+   "paper": "#10213a",
+   "tint": "#1a3152",
+   "canvas": "#0b1729",
+   "line": "#2c4870"
+  },
+  "dark": {
+   "paper": "#10213a",
+   "tint": "#1a3152",
+   "canvas": "#0b1729",
+   "ink": "#f6f1e6",
+   "primary": "#ffb454",
+   "accent": "#e87965",
+   "muted": "#a5b4c8",
+   "line": "#8b9ab0"
+  },
+  "darkFill": {
+   "ink": "#f6f1e6",
+   "primary": "#ffb454",
+   "accent": "#e2583e",
+   "muted": "#a5b4c8"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 60,
+   "h2": 32,
+   "h3": 23,
+   "body": 17
+  },
+  "button": {
+   "size": 18,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/quiet",
+    "alt": "Drawing of a phone asleep in bed in a nightcap, with a cat beside it",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Say hello to quiet&nbsp;hours",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "lineHeight": 1,
+    "padTop": 44,
+    "padBottom": 12
+   },
+   "mobile": {
+    "size": 42
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>Pick a time. After it, Hushbell stops ringing and starts writing things down. You’ll have it all with your coffee.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 19,
+    "padBottom": 24
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Pick your hours",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading6",
+   "type": "heading",
+   "props": {
+    "text": "What happens at night",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 44,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns7",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 8,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading8",
+      "type": "heading",
+      "props": {
+       "text": "10 pm",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 21,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "The ringing stops",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Calls go to a message you write yourself.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider11",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns12",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 12
+   },
+   "columns": [
+    [
+     {
+      "id": "heading13",
+      "type": "heading",
+      "props": {
+       "text": "2 am",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 21,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Something is really wrong",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>Three calls in five minutes from one number, and we wake you.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider16",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns17",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "narrow-left",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 12,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading18",
+      "type": "heading",
+      "props": {
+       "text": "7 am",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "size": 21,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 18
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "One list",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text20",
+      "type": "text",
+      "props": {
+       "text": "<p>Who called, what they said, who needs you first.</p>"
+      },
+      "style": {
+       "size": 16,
+       "padTop": 3,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "quote21",
+   "type": "quote",
+   "props": {
+    "text": "<p>I slept until seven. I thought something was broken.</p>",
+    "by": "Dee, runs a plumbing company"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 27,
+    "padTop": 44,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading22",
+   "type": "heading",
+   "props": {
+    "text": "It’s on every plan",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>It takes a minute to set up, and it’s off until you turn it on.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button24",
+   "type": "button",
+   "props": {
+    "text": "Turn it on",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "variant": "outline",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer25",
+   "type": "footer",
+   "props": {
+    "reason": "You have a Hushbell account."
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

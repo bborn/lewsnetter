@@ -1,0 +1,449 @@
+{
+ "order": 58,
+ "title": "New on the market",
+ "family": "Studio",
+ "purpose": "launch",
+ "for": [
+  "real estate agent"
+ ],
+ "sender": {
+  "name": "Linden & Rye Homes",
+  "address": "88 Court Street, Savannah, GA 31401"
+ },
+ "subject": "New: 14 Linden Road, with the red door",
+ "preheader": "Three bedrooms, one red door, open on Sunday from 1 to 4.",
+ "look": {
+  "fonts": {
+   "heading": "Gloock",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#274b3f",
+   "accent": "#e8c9a0",
+   "ink": "#1b2a25",
+   "muted": "#5d6b65",
+   "paper": "#fdfbf6",
+   "tint": "#f0eadd",
+   "canvas": "#f0eadd",
+   "line": "#d9cfbb"
+  },
+  "dark": {
+   "paper": "#17231f",
+   "tint": "#22322c",
+   "canvas": "#0e1613",
+   "ink": "#e8eae9",
+   "primary": "#889c95",
+   "accent": "#e8c9a0",
+   "muted": "#969f9b",
+   "line": "#d9cfbb"
+  },
+  "darkFill": {
+   "ink": "#263530",
+   "primary": "#274b3f",
+   "accent": "#746550",
+   "muted": "#5d6b65"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 60,
+   "h2": 34,
+   "h3": 23,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 17,
+   "padH": 36
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 24,
+    "padTop": 32,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/house-front",
+    "alt": "A white house with a red door and a picket fence, in fall",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "14 Linden Road",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "lineHeight": 1,
+    "padTop": 44,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 42
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>The one with the red door. You’ve driven past it slowly.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 19,
+    "padBottom": 28
+   },
+   "mobile": {
+    "size": 18
+   }
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "primary",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p>Price</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "$485k",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 34,
+       "lineHeight": 1.1,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ],
+    [
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Bedrooms</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 34,
+       "lineHeight": 1.1,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ],
+    [
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>Baths</p>"
+      },
+      "style": {
+       "kind": "label",
+       "align": "center",
+       "padTop": 0,
+       "padBottom": 2
+      },
+      "mobile": {
+       "size": 12
+      }
+     },
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 2
+      },
+      "style": {
+       "align": "center",
+       "size": 34,
+       "lineHeight": 1.1,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading12",
+   "type": "heading",
+   "props": {
+    "text": "What it’s like in there",
+    "level": 2
+   },
+   "style": {
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>The kitchen gets the sun until eleven. The stairs creak on the fourth step, so you’ll always know when somebody’s home. There’s room for a long table, and there has been one since 1931.</p>"
+   },
+   "style": {
+    "size": 18,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns14",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "image15",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/house-kitchen",
+       "alt": "A bright kitchen with a blue island and three stools",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 10
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Blue island, three stools</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "image17",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/house-room",
+       "alt": "A leather chair in front of two tall windows",
+       "href": ""
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 10
+      },
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>The room with the chair</p>"
+      },
+      "style": {
+       "size": 15,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "The honest part",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>The roof has about five years left, and the garage fits a car if the car is small. Both are in the price.</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 18,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text21",
+   "type": "text",
+   "props": {
+    "text": "<p>Open house</p>"
+   },
+   "style": {
+    "kind": "label",
+    "bg": "accent",
+    "align": "center",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading22",
+   "type": "heading",
+   "props": {
+    "text": "Sunday, 1 to 4",
+    "level": 2
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 42,
+    "lineHeight": 1.05,
+    "padTop": 0,
+    "padBottom": 8
+   },
+   "mobile": {
+    "size": 34
+   }
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>Come and knock on the red door. Vera will be there with the keys and a lemon cake.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button24",
+   "type": "button",
+   "props": {
+    "text": "See it on Sunday",
+    "href": ""
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer25",
+   "type": "footer",
+   "props": {
+    "reason": "You asked about homes in Savannah."
+   },
+   "style": {
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

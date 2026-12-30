@@ -42,8 +42,10 @@ export function BoxInside() {
   const {block} = hit, def = BLOCKS[block.type]
   const fieldOf = (group, name) => def[group === "props" ? "content" : "style"][name]
   const quick = (QUICK[block.type] || []).map((path) => path.split(".")).filter(([group, name]) => group === "shape" || !fieldOf(group, name).when || fieldOf(group, name).when(block, editor.look))
+  const asks = page.agent.ready && !editor.agent.out
+  if (!asks && !quick.length && !state.small) return null
   return <>
-    {page.agent.ready && !editor.agent.out && <AskLine label={`Ask the agent about the ${def.label.toLowerCase()}`} />}
+    {asks && <AskLine label={`Ask the agent about the ${def.label.toLowerCase()}`} />}
     {(quick.length > 0 || state.small) && <div className="quick-set">{quick.map(([group, name]) => group === "shape" ? <Shape key="shape" block={block} />
       : <Control key={block.id + name} block={block} group={group} name={name} field={fieldOf(group, name)} />)}
       <button type="button" className="link" onClick={() => editor.openPanel("block")}>All settings</button></div>}
@@ -60,5 +62,7 @@ export function AskBox({rect}) {
     el.style.top = `${side.current.above ? rect.y - 54 - h : rect.y + rect.h + 14}px`
     el.style.left = `${Math.max(8, Math.min(rect.x, paper.width - el.offsetWidth - 8))}px`
   })
+  // Without an agent there is nothing in it for a text. An empty box would be a
+  // line across the block below, and take the presses there.
   return <div className="ask-box" ref={ref} role="group" aria-label="Change this block"><BoxInside /></div>
 }

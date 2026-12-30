@@ -1,0 +1,168 @@
+{
+ "order": 50,
+ "title": "Still want these?",
+ "family": "Plain",
+ "purpose": "win back",
+ "for": [
+  "writer",
+  "creator",
+  "shop",
+  "nonprofit",
+  "business"
+ ],
+ "sender": {
+  "name": "The Slow Sunday",
+  "address": "18 Orchard Lane, Hudson, NY 12534"
+ },
+ "subject": "Should I stop writing to you?",
+ "preheader": "One click either way. No hard feelings.",
+ "look": {
+  "fonts": {
+   "heading": "Courier Prime",
+   "body": "Courier Prime"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#a8321f",
+   "accent": "#f3efe4",
+   "ink": "#26221d",
+   "muted": "#626262",
+   "paper": "#fffdf8",
+   "tint": "#f5f3ee",
+   "canvas": "#fffdf8",
+   "line": "#dedbd3"
+  },
+  "dark": {
+   "paper": "#181818",
+   "tint": "#232323",
+   "canvas": "#181818",
+   "ink": "#dededd",
+   "primary": "#cb8479",
+   "accent": "#f3efe4",
+   "muted": "#919191",
+   "line": "#dedbd3"
+  },
+  "darkFill": {
+   "ink": "#312d28",
+   "primary": "#a8321f",
+   "accent": "#61605b",
+   "muted": "#626262"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 30,
+   "h2": 22,
+   "h3": 18,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 28
+  }
+ },
+ "blocks": [
+  {
+   "id": "text1",
+   "type": "text",
+   "props": {
+    "text": "<p>Hi {{ first_name | default: \"there\" }},</p><p>You haven’t opened one of my letters since the summer.</p><p>That’s fine. People get busy, or they get a dog. But I don’t want to be one more thing in your inbox that you feel a bit bad about.</p><p>So, two buttons:</p>"
+   },
+   "style": {
+    "lineHeight": 1.6,
+    "padTop": 40,
+    "padBottom": 16
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button2",
+   "type": "button",
+   "props": {
+    "text": "Keep them coming",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button3",
+   "type": "button",
+   "props": {
+    "text": "Stop, but nicely",
+    "href": ""
+   },
+   "style": {
+    "variant": "outline",
+    "padTop": 0,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>If you don’t press either, I’ll take that as a no, and this will be the last one. On the first of the month I’ll take you off the list.</p><p>If you stay, here’s what you missed:</p>"
+   },
+   "style": {
+    "lineHeight": 1.6,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<ul><li><a href=\"\">The bread that takes three days</a></li><li><a href=\"\">Why I got rid of the good chairs</a></li><li><a href=\"\">A very long walk to buy one lemon</a></li></ul>"
+   },
+   "style": {
+    "lineHeight": 1.6,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text6",
+   "type": "text",
+   "props": {
+    "text": "<p>Either way, thank you for reading the ones you read.</p><p>Ruth</p>"
+   },
+   "style": {
+    "lineHeight": 1.6,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider7",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer8",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up at my website."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 24
+   },
+   "mobile": {}
+  }
+ ]
+}

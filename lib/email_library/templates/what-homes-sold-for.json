@@ -1,0 +1,559 @@
+{
+ "order": 60,
+ "title": "What homes sold for",
+ "family": "Papercut",
+ "purpose": "guide",
+ "for": [
+  "real estate agent"
+ ],
+ "sender": {
+  "name": "Nutmeg & Main",
+  "address": "12 Market Square, Knoxville, TN 37902"
+ },
+ "subject": "What your neighbors’ homes sold for",
+ "preheader": "31 sales this spring, and what they say about yours.",
+ "look": {
+  "fonts": {
+   "heading": "Bricolage Grotesque",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 10
+  },
+  "colors": {
+   "primary": "#1f4e8c",
+   "accent": "#ffb27a",
+   "ink": "#17294a",
+   "muted": "#536280",
+   "paper": "#fffcf6",
+   "tint": "#e6eef9",
+   "canvas": "#ffb27a",
+   "line": "#cddbee"
+  },
+  "dark": {
+   "paper": "#142138",
+   "tint": "#1e2f4d",
+   "canvas": "#0c1524",
+   "ink": "#e8eaed",
+   "primary": "#849ec0",
+   "accent": "#ffb27a",
+   "muted": "#8f99ac",
+   "line": "#cddbee"
+  },
+  "darkFill": {
+   "ink": "#233453",
+   "primary": "#1f4e8c",
+   "accent": "#80593d",
+   "muted": "#536280"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 22,
+   "body": 17
+  },
+  "button": {
+   "size": 17,
+   "padV": 16,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 21,
+    "padTop": 28,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "What homes sold for this&nbsp;spring",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 1,
+    "padTop": 0,
+    "padBottom": 28
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/street",
+    "alt": "Drawing of a street of houses, each one taller than the last",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "accent",
+    "valign": "middle",
+    "gap": 20,
+    "padTop": 36,
+    "padBottom": 36
+   },
+   "columns": [
+    [
+     {
+      "id": "heading5",
+      "type": "heading",
+      "props": {
+       "text": "$342k",
+       "level": 1
+      },
+      "style": {
+       "size": 72,
+       "lineHeight": 0.95,
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 48
+      }
+     }
+    ],
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p>Half sold for more, half for less. Last spring it was $328k.</p>"
+      },
+      "style": {
+       "size": 18,
+       "padTop": 6,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading7",
+   "type": "heading",
+   "props": {
+    "text": "Street by street",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44,
+    "padBottom": 14
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "Market Square",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>6 sold</p>"
+      },
+      "style": {
+       "size": 15,
+       "color": "muted",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "$298k",
+       "level": 2
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider12",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "Old North",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text15",
+      "type": "text",
+      "props": {
+       "text": "<p>11 sold</p>"
+      },
+      "style": {
+       "size": 15,
+       "color": "muted",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "$331k",
+       "level": 2
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider17",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 14
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "Riverside",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text20",
+      "type": "text",
+      "props": {
+       "text": "<p>9 sold</p>"
+      },
+      "style": {
+       "size": 15,
+       "color": "muted",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading21",
+      "type": "heading",
+      "props": {
+       "text": "$367k",
+       "level": 2
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider22",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns23",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "valign": "middle",
+    "padTop": 14,
+    "padBottom": 44
+   },
+   "columns": [
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "The Hill",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 19
+      }
+     },
+     {
+      "id": "text25",
+      "type": "text",
+      "props": {
+       "text": "<p>5 sold</p>"
+      },
+      "style": {
+       "size": 15,
+       "color": "muted",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading26",
+      "type": "heading",
+      "props": {
+       "text": "$452k",
+       "level": 2
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 26
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading27",
+   "type": "heading",
+   "props": {
+    "text": "What sold fast",
+    "level": 2
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text28",
+   "type": "text",
+   "props": {
+    "text": "<ul><li>Homes with one freshly painted room. It doesn’t matter which.</li><li>Homes listed on a Thursday.</li><li>Homes that didn’t smell of a candle.</li></ul>"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 18,
+    "lineHeight": 1.6,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading29",
+   "type": "heading",
+   "props": {
+    "text": "And yours?",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padTop": 48,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text30",
+   "type": "text",
+   "props": {
+    "text": "<p>I’ll come by, walk through it, and give you a number on paper. It takes twenty minutes and you don’t have to tidy up.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button31",
+   "type": "button",
+   "props": {
+    "text": "Ask what mine is worth",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text32",
+   "type": "text",
+   "props": {
+    "text": "<p>Prices are from the county’s public records, March to May.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 15,
+    "color": "muted",
+    "padTop": 28,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer33",
+   "type": "footer",
+   "props": {
+    "reason": "You live in Knoxville, or you’d like to."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

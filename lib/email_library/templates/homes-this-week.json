@@ -1,0 +1,418 @@
+{
+ "order": 59,
+ "title": "Homes this week",
+ "family": "Harbor",
+ "purpose": "newsletter",
+ "for": [
+  "real estate agent"
+ ],
+ "sender": {
+  "name": "Bayberry Homes",
+  "address": "140 Bay Street, Traverse City, MI 49684"
+ },
+ "subject": "Three homes, and the one I’d buy",
+ "preheader": "Small, medium, and one with a very large tree.",
+ "look": {
+  "fonts": {
+   "heading": "Zilla Slab",
+   "body": "Instrument Sans"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 6
+  },
+  "colors": {
+   "primary": "#b5412a",
+   "accent": "#bfdde6",
+   "ink": "#1d3440",
+   "muted": "#566b75",
+   "paper": "#fffdf9",
+   "tint": "#e8f2f4",
+   "canvas": "#bfdde6",
+   "line": "#cfdfe3"
+  },
+  "dark": {
+   "paper": "#15262f",
+   "tint": "#203540",
+   "canvas": "#0d181e",
+   "ink": "#f4f5f5",
+   "primary": "#d38d7f",
+   "accent": "#bfdde6",
+   "muted": "#919fa5",
+   "line": "#cfdfe3"
+  },
+  "darkFill": {
+   "ink": "#283e4a",
+   "primary": "#b5412a",
+   "accent": "#606f73",
+   "muted": "#566b75"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 56,
+   "h2": 32,
+   "h3": 23,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "align": "left",
+    "size": 22,
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "Three homes I’d show my&nbsp;sister",
+    "level": 1
+   },
+   "style": {
+    "lineHeight": 1,
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "text3",
+   "type": "text",
+   "props": {
+    "text": "<p>I looked at nineteen this week. These are the ones I went back into.</p>"
+   },
+   "style": {
+    "size": 18,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image4",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/house-small",
+    "alt": "A small white house with green shutters in the dunes",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 16,
+    "padBottom": 2
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "Birch Street",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "$289,000",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text8",
+   "type": "text",
+   "props": {
+    "text": "<p>Two bedrooms. Small, dry and warm, like a good boat. Four minutes to the lake on foot.</p>"
+   },
+   "style": {
+    "size": 16,
+    "padTop": 2,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image9",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/house-tree",
+    "alt": "A shingled house beside a huge tree on a hill",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns10",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 16,
+    "padBottom": 2
+   },
+   "columns": [
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "Mission Road",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading12",
+      "type": "heading",
+      "props": {
+       "text": "$415,000",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text13",
+   "type": "text",
+   "props": {
+    "text": "<p>Three bedrooms, and a tree older than the state. The tree is not for sale separately.</p>"
+   },
+   "style": {
+    "size": 16,
+    "padTop": 2,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image14",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/house-modern",
+    "alt": "A stone and white house among tall trees",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 16,
+    "padBottom": 2
+   },
+   "columns": [
+    [
+     {
+      "id": "heading16",
+      "type": "heading",
+      "props": {
+       "text": "Garland Court",
+       "level": 3
+      },
+      "style": {
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "$560,000",
+       "level": 3
+      },
+      "style": {
+       "align": "right",
+       "color": "primary",
+       "padTop": 0,
+       "padBottom": 0
+      },
+      "mobile": {
+       "size": 20
+      }
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text18",
+   "type": "text",
+   "props": {
+    "text": "<p>Four bedrooms, a lot of trees, and a kitchen nobody has cooked in yet.</p>"
+   },
+   "style": {
+    "size": 16,
+    "padTop": 2,
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading19",
+   "type": "heading",
+   "props": {
+    "text": "The one I’d buy",
+    "level": 2
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 44,
+    "padBottom": 6
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text20",
+   "type": "text",
+   "props": {
+    "text": "<p>Birch Street. It needs paint and somebody who likes it. It won’t be there next week.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 18,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button21",
+   "type": "button",
+   "props": {
+    "text": "See Birch Street",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading22",
+   "type": "heading",
+   "props": {
+    "text": "Just looking?",
+    "level": 3
+   },
+   "style": {
+    "bg": "tint",
+    "padTop": 36,
+    "padBottom": 4
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text23",
+   "type": "text",
+   "props": {
+    "text": "<p>So is everybody, until they aren’t. <a href=\"\">Tell me what you’d like</a> and I’ll only write when I find it.</p><p>Nora</p>"
+   },
+   "style": {
+    "bg": "tint",
+    "padBottom": 36
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer24",
+   "type": "footer",
+   "props": {
+    "reason": "You told me you were just looking."
+   },
+   "style": {
+    "align": "left",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

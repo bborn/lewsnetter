@@ -14,7 +14,7 @@ const EMPTY = picture("Choose a picture")
 export const asset = (src) => src || EMPTY
 
 // Styles only the editor adds to the email while you work on it.
-const EDIT_CSS = `html{overflow:hidden}body{margin:0;-webkit-font-smoothing:antialiased;cursor:default}
+const EDIT_CSS = `html{overflow:hidden}body{margin:0;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;cursor:default}
 .lw-tag{background:rgba(234,88,12,.13);border-radius:3px;box-shadow:0 0 0 2px rgba(234,88,12,.13);cursor:default}
 .lw-tag.gap{background:rgba(225,29,72,.16);box-shadow:0 0 0 2px rgba(225,29,72,.16)}
 .tx{cursor:text}.ProseMirror{outline:none;white-space:pre-wrap;word-break:break-word;caret-color:#ea580c}.ProseMirror p{margin:0 0 1em}.ProseMirror p:last-child{margin-bottom:0}
@@ -79,7 +79,9 @@ export class Canvas {
     // Sections that did not change are kept, so images and scroll stay still.
     const wrap = next.body.querySelector(".body-bg, [role=article]") || next.body
     let host = this.host
-    if (!host) { host = fd.createElement("div"); host.id = "host"; host.style.padding = "24px 0"; fd.body.append(host) }
+    // An iPhone sends a tap on as a press only inside something that listens for
+    // one, and the document itself doesn't count.
+    if (!host) { host = fd.createElement("div"); host.id = "host"; host.style.padding = "24px 0"; host.addEventListener("click", () => {}); fd.body.append(host) }
     const old = new Map([...host.children].map((n) => [n.lwSource, n]))
     host.replaceChildren(...[...wrap.children].map((n) => {
       const source = n.outerHTML, keep = old.get(source)
