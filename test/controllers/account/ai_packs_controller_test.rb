@@ -28,7 +28,7 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
 
   test "an admin buys a pack, comes back, and sees it" do
     assert_match "$5 for about 200 more requests", ai_page
-    assert_match "Not used any of it? We refund it within 30 days", ai_page
+    assert_match "One-time purchase. Unused packs are refundable within 30 days.", ai_page
     assert_select "#extra-ai form[action='#{account_team_ai_packs_path(@team)}'][data-turbo=false] button", "Buy for $5"
 
     FakeStripe.run do |stripe|
@@ -140,18 +140,28 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
     assert_empty ai_page
   end
 
-  test "the terms say how packs work, with the days that are set" do
-    sell AI_PACK_REFUND_DAYS: "14"
-    get "/terms"
-    assert_match "never charged without subscribing or buying extra AI", response.body
-    assert_match "within 14 days of the payment", response.body
+  test "the terms on packs, with the days that are set, only while they are for sale" do
+    fees = lambda do
+      get "/terms"
+      css_select("main, body").first.text.squish[/5\. Fees.*?6\. /]
+    end
+    without = "The price is shown before you subscribe, and you are never charged without subscribing."
+    assert_includes fees.call, "All prices are shown before purchase. Additional AI usage may be purchased separately. " \
+      "Purchases are one-time, non-recurring charges and do not expire. Unused purchases are refundable within 30 days of payment. " \
+      "Partially used purchases are non-refundable. When a subscription ends"
+    assert_not_includes fees.call, without
     get "/privacy"
     assert_match "the paid plan and extra AI", response.body
 
+    sell AI_PACK_REFUND_DAYS: "14"
+    assert_match "refundable within 14 days of payment", fees.call
     sell AI_PACK_REFUND_DAYS: "0"
-    get "/terms"
-    assert_match "We don't refund packs", response.body
-    assert_no_match(/We refund it/, ai_page)
+    assert_match "do not expire. Purchases are non-refundable. When", fees.call
+    assert_match "One-time purchase. Packs are not refundable.", ai_page
+
+    sell(**AIPacks::PACK.keys.index_with { nil })
+    assert_includes fees.call, without
+    assert_no_match(/All prices|Additional AI/, fees.call)
   end
 
   test "deleting a team warns about extra AI that is left" do

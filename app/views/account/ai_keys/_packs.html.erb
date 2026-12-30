@@ -10,9 +10,6 @@
   <div class="mb-8" id="extra-ai">
     <%= render 'account/shared/box', divider: true do |box| %>
       <% box.title "Extra AI" %>
-      <% box.description do %>
-        Your team's monthly AI is used first. What you buy stays until it's used.
-      <% end %>
 
       <% box.body do %>
         <% if notice || left.positive? %>
@@ -23,15 +20,11 @@
         <% end %>
 
         <% if pack %>
-          <p class="text-sm text-zinc-900 dark:text-zinc-100">
-            <strong class="font-semibold"><%= pack.price_text %> for about <%= pluralize(number_with_delimiter(allowance.requests_in(pack.ai_micros)), "more request") %>.</strong>
-            How many you get depends on how long they are.
+          <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <%= pack.price_text %> for about <%= pluralize(number_with_delimiter(allowance.requests_in(pack.ai_micros)), "more request") %>.
           </p>
-          <p class="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-            You pay once, on Stripe's page, and we don't keep your card.
-            <% if pack.refund_days.positive? %>
-              Not used any of it? We refund it within <%= pluralize(pack.refund_days, "day") %><% if (address = ENV["LEWSNETTER_LEGAL_EMAIL"].presence) %>: write to <%= mail_to address, address, class: "underline" %><% end %>.
-            <% end %>
+          <p class="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+            One-time purchase. <%= pack.refund_days.positive? ? "Unused packs are refundable within #{pluralize(pack.refund_days, "day")}." : "Packs are not refundable." %>
           </p>
           <% unless manages %>
             <p class="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Only a team admin can buy it.</p>

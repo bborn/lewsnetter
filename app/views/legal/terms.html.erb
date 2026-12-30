@@ -34,19 +34,11 @@
 <h2>5. Fees</h2>
 <% if billing_enabled? %>
 <p>
-  The hosted Service is a paid service. You need a subscription to connect your sending account and to send emails through it; the rest of the Service can be used without one. The price is shown before you subscribe, and you are never charged without subscribing<%= " or buying extra AI" if @ai_pack %>.
+  The hosted Service is a paid service. You need a subscription to connect your sending account and to send emails through it; the rest of the Service can be used without one. <%= @ai_pack ? "All prices are shown before purchase." : "The price is shown before you subscribe, and you are never charged without subscribing." %>
 </p>
 <% if @ai_pack %>
 <p>
-  Each team can use a limited amount of AI a month. You can buy more in packs. A pack is one payment, made by a team admin, at the price shown before you pay. It never renews by itself. The number of requests we show for it is an estimate, because longer requests use more. The month's own AI is used first, and what you bought doesn't expire.
-</p>
-<p>
-  <% if @ai_pack.refund_days.positive? %>
-  If you haven't used any of a pack, we refund it in full within <%= @ai_pack.refund_days %> days of the payment. Write to us at the address below. Once some of it is used, we don't refund it, unless the law where you live says we must.
-  <% else %>
-  We don't refund packs, unless the law where you live says we must.
-  <% end %>
-  If a payment is refunded or taken back by the bank, what is left of its AI goes too. Extra AI belongs to the team it was bought for, and it is lost when you delete that team.
+  Additional AI usage may be purchased separately. Purchases are one-time, non-recurring charges and do not expire. <%= @ai_pack.refund_days.positive? ? "Unused purchases are refundable within #{pluralize(@ai_pack.refund_days, "day")} of payment. Partially used purchases are non-refundable." : "Purchases are non-refundable." %>
 </p>
 <% end %>
 <p>
