@@ -48,7 +48,7 @@ module Mcp
           before = revision(@campaign)
           message = assert_raises(Mcp::Tool::ArgumentError) { edit({op: "meta", patch: {subject: "New"}}, {op: "update", id: first_heading["id"], style: {size: 900}}) }.message
 
-          assert_match(/\ANothing was changed\. ops\[1\] .*must be between 12 and 80px/, message)
+          assert_match(/\ANothing was changed\. ops\[1\] .*must be between 12 and 120px/, message)
           assert_equal before, revision(@campaign)
         end
 

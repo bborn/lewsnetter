@@ -302,6 +302,25 @@ class Webhooks::Incoming::StripeWebhooksControllerTest < ActionDispatch::Integra
     end
   end
 
+  test "canceled in Stripe's customer portal, then resumed, then ended" do
+    subscription = create_stripe_subscription(create(:team), status: "active", stripe_subscription_id: "sub_1")
+    month_end = 1.month.from_now.to_i
+    # Also when only the event says so, because Stripe doesn't answer.
+    [true, false].each do |answers|
+      {{cancel_at: month_end} => "canceling", {cancel_at: nil} => "active", {status: "past_due", cancel_at: month_end} => "overdue"}.each do |attributes, expected|
+        stub_stripe(*([stripe_subscription("sub_1", **attributes)] if answers))
+        deliver_subscription("sub_1", **attributes)
+        assert_status expected, subscription
+      end
+    end
+    # What the hourly CardDeclinedJob asks.
+    stub_stripe(stripe_subscription("sub_1", cancel_at: month_end))
+    subscription.refresh_status
+    assert_status "canceling", subscription
+    deliver("customer.subscription.deleted", id: "sub_1", object: "subscription", status: "canceled")
+    assert_status "canceled", subscription
+  end
+
   test "a late event doesn't undo what Stripe says now" do
     {"past_due" => "active", "incomplete" => "active", "active" => "past_due"}.each do |late, now|
       subscription = create_stripe_subscription(create(:team), status: "active", stripe_subscription_id: "sub_#{SecureRandom.hex(4)}")

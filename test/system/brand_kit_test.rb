@@ -65,8 +65,11 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     fill_in "Name", with: "Northlight"
     fill_in "Primary, as a hex value", with: "#1D4ED8\t"
     select "Georgia", from: "Heading font"
+    assert_equal "700", shot("h1", "fontWeight")
+    click_on "Regular headings"
     click_on "Square"
 
+    wait_until { shot("h1", "fontWeight") == "400" }
     wait_until { shot(".btn td", "backgroundColor") == "rgb(29, 78, 216)" }
     wait_until { shot(".btn td", "backgroundColor", nth: 1) == "rgb(29, 78, 216)" }
     assert_match "Georgia", shot("h1", "fontFamily")
@@ -74,7 +77,7 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     assert_nil @team.reload.brand_kit
 
     kit = save
-    assert_equal ["Northlight", "#1d4ed8", {"heading" => "Georgia"}, {"radius" => 0}], [kit.name, kit.look.dig("colors", "primary"), kit.look["fonts"], kit.look["button"]]
+    assert_equal ["Northlight", "#1d4ed8", {"heading" => "Georgia"}, {"radius" => 0}, 400], [kit.name, kit.look.dig("colors", "primary"), kit.look["fonts"], kit.look["button"], kit.look["headingWeight"]]
 
     campaign = @team.campaigns.create!(subject: "Hi", body_blocks: EmailBlocks.starter)
     assert_includes EmailBlocks.compile(campaign).html, "#1d4ed8"
