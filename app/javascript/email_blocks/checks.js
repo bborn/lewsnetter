@@ -21,21 +21,31 @@ const LETTERS = {
   }
 }
 
-const JOINED = "\u0001"
+const JOINED = "\u0001", BOLD = "\u0002", LIGHT = "\u0003"
+// Chinese, Japanese and Korean can go to a new line after any letter.
+const BREAKS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
 
 // The first word that is wider than its place, in the font Gmail and Outlook
 // show. The brand's own font can be a little wider or narrower. Words joined by
 // a space that doesn't break are one word. A detail filled in for each reader
 // isn't counted.
 function tooLong(b, brand, size, width) {
-  const coupon = b.type === "coupon", gap = coupon ? 2 : 0, weight = brand.headingWeight === 400 && !/<(strong|b)\b/.test(b.props.text) ? 400 : 700
   // Every letter of a coupon and of Courier New is as wide.
-  const letters = coupon ? null : LETTERS[similarFont(brand.fonts.heading)]?.[weight]
-  const wide = (letter) => letters ? letters[letter.charCodeAt(0) - 32] ?? 0.6 : 0.6
-  const text = (b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ").replace(/\u00a0|&nbsp;|&#160;|&#xa0;/gi, JOINED)
-  const words = plain(text).split(" ").map((word) => word.replaceAll(JOINED, " ").trim())
-  // An accent sits on its letter and takes no room.
-  return words.find((word) => [...word.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'")].reduce((sum, letter) => sum + wide(letter) * size + gap, 0) > width)
+  const coupon = b.type === "coupon", gap = coupon ? 2 : 0, letters = coupon ? null : LETTERS[similarFont(brand.fonts.heading)]
+  const text = plain((b.props.text || "").replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, " ").replace(/[\u00a0\u202f]|&nbsp;|&#160;|&#xa0;/gi, JOINED)
+    .replace(/<(strong|b)\b[^<>]*>/gi, BOLD).replace(/<\/(strong|b)>/gi, LIGHT))
+  let bold = 0
+  const measure = (word) => {
+    let sum = 0
+    // An accent sits on its letter and takes no room.
+    for (const letter of word.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'").replaceAll(JOINED, " ")) {
+      if (letter === BOLD) bold++
+      else if (letter === LIGHT) bold--
+      else sum += (letters?.[bold > 0 || brand.headingWeight !== 400 ? 700 : 400][letter.charCodeAt(0) - 32] ?? 0.6) * size + gap
+    }
+    return sum
+  }
+  return text.replace(BREAKS, " ").split(" ").find((word) => measure(word) > width)?.replaceAll(JOINED, " ").replaceAll(BOLD, "").replaceAll(LIGHT, "").trim()
 }
 
 export function check(doc, baseBrand, html = "") {
