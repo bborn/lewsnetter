@@ -1,5 +1,4 @@
 require "support/ai_limits"
-require "support/billing_test_helper"
 require "support/fake_stripe"
 
 # A team with an AI limit, on an app that sells packs, and a Stripe to pay at.
@@ -13,6 +12,8 @@ module AIPacks
       @current = Llm::Configuration.singleton_class.instance_method(:current)
       @stripe_env = ENV.to_h.slice("STRIPE_SECRET_KEY")
       ENV["STRIPE_SECRET_KEY"] = "sk_test_unused"
+      # Ability leaves this out when no Stripe key was set at boot.
+      Ability.include(Billing::AbilitySupport)
       sell
     end
     base.teardown do
