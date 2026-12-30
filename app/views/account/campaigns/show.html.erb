@@ -467,7 +467,7 @@
             <% if @campaign.body_blocks? %>
               <span class="flex gap-2">
                 <%= link_to "Audience and sender", [:edit, :account, @campaign], class: "button-secondary" %>
-                <% if @campaign.team.email_builder_enabled? && @campaign.content_editable? %>
+                <% if @campaign.content_editable? %>
                   <%= link_to "Edit email", editor_account_campaign_path(@campaign), class: "button", data: {turbo: false} %>
                 <% end %>
               </span>

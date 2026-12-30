@@ -1,5 +1,6 @@
 # The block email editor (app/javascript/email_editor), a React page of its
-# own. Behind the team's email_builder_enabled switch.
+# own. The team's email_builder_enabled switch is for starting an email. One
+# that exists always opens.
 class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
@@ -49,7 +50,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   # Starts a new email and opens it.
   def create
     @team = current_user.teams.find(params[:team_id])
-    require_builder!
+    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
     campaign = @team.campaigns.new(body_blocks: EmailBlocks.starter)
     authorize! :create, campaign
 
@@ -81,11 +82,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     @campaign = Campaign.find(params[:id])
     authorize! :update, @campaign
     @team = @campaign.team
-    require_builder!
-  end
-
-  def require_builder!
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
+    raise ActionController::RoutingError, "Not Found" unless @team.block_emails?
   end
 
   # `subject` and `preheader` are text; the rules in email_blocks check the rest.

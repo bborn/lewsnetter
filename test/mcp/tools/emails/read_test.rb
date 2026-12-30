@@ -37,9 +37,13 @@ module Mcp
           assert_match(/isn't made of blocks/, refusal(Read, id: markdown.id))
         end
 
-        test "not for a team without the editor" do
+        test "with the switch off, for the emails a team has and never for a new one" do
           campaign = draft
           @team.update!(email_builder_enabled: false)
+          assert_equal campaign.id, call(Read, id: campaign.id).dig(:email, :id)
+          assert_raises(Mcp::Tool::NotAvailable) { call(Create, subject: "New") }
+          assert_raises(Mcp::Tool::NotAvailable) { call(Create, subject: "Copy", copy_from: campaign.id) }
+          campaign.destroy!
           assert_raises(Mcp::Tool::NotAvailable) { call(Read, id: campaign.id) }
         end
       end

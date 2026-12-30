@@ -59,10 +59,10 @@ module EmailBlocks
       @chat = chat
     end
 
-    # The team can lose the editor while a chat is open.
+    # The person can lose the right to change the email while a chat is open.
     def open?
       campaign = Campaign.find_by(id: @chat.campaign_id, team_id: @chat.team_id)
-      campaign.present? && campaign.body_blocks? && campaign.team.email_builder_enabled? &&
+      campaign.present? && campaign.body_blocks? &&
         Ability.new(User.find(@chat.user_id)).can?(:update, campaign)
     end
 

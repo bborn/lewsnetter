@@ -22,18 +22,18 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     @campaign.body_blocks.deep_dup.tap { |doc| doc["blocks"].find { |b| b["type"] == "heading" }["props"]["text"] = text }
   end
 
-  test "everything 404s while the team's switch is off" do
+  test "with the team's switch off, the emails it has still open and save, and no new one starts" do
     @team.update!(email_builder_enabled: false)
 
     get editor_account_campaign_url(@campaign)
-    assert_response :not_found
-    sign_in @user
+    assert_response :ok
     save(subject: "Changed")
-    assert_response :not_found
-    sign_in @user
+    assert_response :ok
+    assert_equal "Changed", @campaign.reload.subject
+    post editor_chat_account_campaign_url(@campaign)
+    assert_response :created
     assert_no_difference("Campaign.count") { post editor_account_team_campaigns_url(@team) }
     assert_response :not_found
-    assert_equal "Bowls", @campaign.reload.subject
   end
 
   # Every way in, by someone who may not. A refused request also signs them out.
@@ -235,13 +235,14 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_select "tr a[href=?]", editor_account_campaign_path(@campaign)
   end
 
-  test "no way into the editor shows while the team's switch is off" do
+  test "with the team's switch off, the ways to its emails show, and none to a new one" do
     @team.update!(email_builder_enabled: false)
 
     [account_campaign_url(@campaign), edit_account_campaign_url(@campaign), account_team_campaigns_url(@team)].each do |page|
       get page
       assert_response :ok
-      refute_includes response.body, "/editor", page
+      assert_select "a[href=?]", editor_account_campaign_path(@campaign)
+      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), count: 0
     end
     @team.campaigns.destroy_all
     get account_team_campaigns_url(@team)

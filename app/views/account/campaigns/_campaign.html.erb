@@ -51,7 +51,7 @@
     <td class="buttons max-[480px]:hidden">
       <% unless hide_actions %>
         <% if can? :edit, campaign %>
-          <% in_editor = campaign.body_blocks? && campaign.team.email_builder_enabled? && campaign.content_editable? %>
+          <% in_editor = campaign.body_blocks? && campaign.content_editable? %>
           <%= link_to t('.buttons.shorthand.edit'), (in_editor ? editor_account_campaign_path(campaign) : [:edit, :account, campaign]), class: 'button-secondary button-smaller', data: ({turbo: false} if in_editor) %>
         <% end %>
         <% if can? :destroy, campaign %>
