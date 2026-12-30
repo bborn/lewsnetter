@@ -26,8 +26,7 @@ module Subscribers::Sync
     rows = Subscriber.where(team_id: subscriber.team_id).unsubscribed
     left = rows.with_email(addresses).who_left
     left = left.or(rows.with_email(subscriber.email)) if new_address
-    gone = (was_off && subscriber.left?) || left.exists? || Suppression.for_team_emails(subscriber.team, addresses).any?
-    return unless gone
+    return unless left.exists? || Suppression.for_team_emails(subscriber.team, addresses).any?
 
     subscriber.subscribed = false
     subscriber.unsubscribed_at ||= left.minimum(:unsubscribed_at)

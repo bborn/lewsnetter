@@ -51,7 +51,7 @@ class Subscribers::SyncTest < ActiveSupport::TestCase
     refute reader.reload[:subscribed]
   end
 
-  test "somebody who left stays off when their row has an address no lookup finds" do
+  test "somebody who left stays off when their row still has odd capitals" do
     reader = create_legacy_subscriber(@team, "jAnE@example.com", subscribed: false, unsubscribed_at: 1.day.ago)
 
     assert sync(reader, subscribed: true)

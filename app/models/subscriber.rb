@@ -97,8 +97,6 @@ class Subscriber < ApplicationRecord
     end
   end
 
-  def left? = (unsubscribed_at || bounced_at || complained_at).present?
-
   # Somebody on the team changes this one person, which is the only way besides
   # a sign-up form to resubscribe them. Whoever they take off gets a date, so
   # that a later sync leaves them off (see Subscribers::Sync).
