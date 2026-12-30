@@ -102,8 +102,8 @@
    },
    "style": {
     "bg": "accent",
-    "size": 96,
-    "lineHeight": 0.9,
+    "size": 86,
+    "lineHeight": 0.92,
     "padTop": 36,
     "padBottom": 12
    },
@@ -165,7 +165,7 @@
        "color": "primary"
       },
       "mobile": {
-       "size": 28
+       "size": 23
       }
      }
     ],
@@ -235,7 +235,7 @@
        "color": "primary"
       },
       "mobile": {
-       "size": 28
+       "size": 23
       }
      }
     ],
@@ -305,7 +305,7 @@
        "color": "primary"
       },
       "mobile": {
-       "size": 28
+       "size": 23
       }
      }
     ],
@@ -375,7 +375,7 @@
        "color": "primary"
       },
       "mobile": {
-       "size": 28
+       "size": 23
       }
      }
     ],
@@ -445,7 +445,7 @@
        "color": "primary"
       },
       "mobile": {
-       "size": 28
+       "size": 23
       }
      }
     ],
