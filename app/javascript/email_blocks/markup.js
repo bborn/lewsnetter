@@ -114,11 +114,12 @@ export function withoutTags(value) {
 }
 
 // Takes the em dashes out of words a model wrote. It likes them more than
-// people do, and asking it not to isn't enough. Merge tags stay as they are.
-export const undash = (text) => text.replace(/\{\{[^]*?\}\}|\{%[^]*?%\}|[ \t\u00a0]*(?:—|&mdash;|&#8212;)[ \t\u00a0]*/g, (found, at) => {
-  if (found.startsWith("{")) return found
+// people do, and asking it not to isn't enough. Merge tags and tags, with the
+// links in them, stay as they are.
+export const undash = (text) => text.replace(/\{\{[^]*?\}\}|\{%[^]*?%\}|<[^>]*>|[ \t\u00a0]*(?:—|&mdash;|&#8212;)[ \t\u00a0]*/g, (found, at) => {
+  if (found.startsWith("{") || found.startsWith("<")) return found
   const before = text.slice(0, at), after = text.slice(at + found.length)
-  if (/(?:^|\n|<(?:p|li)(?:\s[^>]*)?>|<br\s*\/?>)$/.test(before) || /^(?:$|\n|<\/(?:p|li)>|<br\s*\/?>)/.test(after)) return ""
+  if (/(?:^|\n|<(?:p|li)(?:\s[^>]*)?>|<br\s*\/?>)(?:<[a-z][^>]*>)*$/i.test(before) || /^(?:<\/[a-z]+>)*(?:$|\n|<\/(?:p|li)>|<br\s*\/?>)/i.test(after)) return ""
   if (/\d$/.test(before) && /^\d/.test(after) && found.trim() === found) return "–"
   return /[.,:;!?]$/.test(before) || /^[.,:;!?]/.test(after) ? " ".repeat(/^[.,:;!?]/.test(after) ? 0 : 1) : ", "
 })

@@ -36,6 +36,14 @@ test("em dashes come out of what a model wrote, and the sentence still reads", (
   ]) assert.equal(undash(was), now)
 })
 
+test("taking em dashes out leaves links alone and sees through bold and italics", () => {
+  for (const [was, now] of [
+    ['<p><a href="https://a.example/a—b">Read — more</a></p>', '<p><a href="https://a.example/a—b">Read, more</a></p>'],
+    ["<p><em>— Ruth</em></p>", "<p><em>Ruth</em></p>"], ["<p><strong>Wait —</strong></p>", "<p><strong>Wait</strong></p>"],
+    ["<p>Hi<br><em>— Ruth</em></p>", "<p>Hi<br><em>Ruth</em></p>"]
+  ]) assert.equal(undash(was), now)
+})
+
 test("an edit writes none everywhere words go, when asked to, unless the email has some", () => {
   const ops = [{op: "meta", patch: {subject: "Blue — back"}}, {op: "insert", index: 0, block: {id: "row", type: "columns", columns: [[{id: "said", type: "quote", props: {text: "<p>Lovely — truly</p>", by: "Ada — Leeds"}}], [text("beside", "x")]]}}, {op: "insert", index: 0, block: {id: "pic", type: "image", props: {src: "https://a.example/a—b.png", alt: "A cup — blue"}}}]
   const doc = edit(shop(), ops, PLAIN, {plainly: true}).doc
