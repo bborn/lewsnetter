@@ -140,9 +140,19 @@ class AI::PurchaseTest < ActiveSupport::TestCase
   test "two clicks at the same moment open one checkout" do
     FakeStripe.run do |stripe|
       stripe.slow = {only: %r{POST /v1/checkout/sessions\z}, seconds: 0.4}
-      pages = Array.new(2) { Thread.new { Rails.application.executor.wrap { checkout(Team.find(@team.id)) } } }.map(&:value)
-      assert_equal ["https://checkout.example.test/cs_1"], pages.uniq
+      click = lambda do
+        checkout(Team.find(@team.id))
+      rescue AI::Purchase::Refused => refused
+        refused
+      end
+      pages = Array.new(2) { Thread.new { Rails.application.executor.wrap(&click) } }.map(&:value)
+      # Stripe turns the second away while it works on the first.
+      opened, refused = pages.partition { |page| page.is_a?(String) }
+      assert_equal ["https://checkout.example.test/cs_1"], opened
+      assert_match "Another payment is being opened", refused.sole.message
       assert_equal [1, 1], [stripe.sessions.size, AI::Purchase.count]
+      assert_equal ["open"], stripe.sessions.values.pluck(:status)
+      assert_equal "https://checkout.example.test/cs_1", checkout, "The next click gets it"
     end
   end
 

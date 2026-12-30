@@ -49,6 +49,8 @@ class FakeStripe
     @sessions = {}
     @payments = {}
     @refunds = []
+    @working_on = Set.new
+    @lock = Mutex.new
   end
 
   # Somebody pays for an open checkout. Returns the payment's id.
@@ -95,8 +97,18 @@ class FakeStripe
   def call(env)
     request = Rack::Request.new(env)
     line = "#{request.request_method} #{request.path}"
-    requests << {line:, params: request.params, idempotency_key: env["HTTP_IDEMPOTENCY_KEY"]}
-    answer(line, request).tap { sleep slow[:seconds] if slow && line.match?(slow[:only]) }
+    key = env["HTTP_IDEMPOTENCY_KEY"]
+    requests << {line:, params: request.params, idempotency_key: key}
+    # Stripe answers a request whose key is still being worked on with a conflict.
+    unless key.nil? || @lock.synchronize { @working_on.add?(key) }
+      return error(409, type: "invalid_request_error", code: "idempotency_key_in_use", message: "Another request with this key is in progress.")
+    end
+
+    begin
+      answer(line, request).tap { sleep slow[:seconds] if slow && line.match?(slow[:only]) }
+    ensure
+      @lock.synchronize { @working_on.delete(key) } if key
+    end
   end
 
   private

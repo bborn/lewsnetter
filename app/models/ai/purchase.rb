@@ -134,7 +134,10 @@ module AI
 
       ::Stripe::Checkout::Session.expire(session.id)
       raise Refused, "The payment page couldn't be opened. Try again."
-    rescue ::Stripe::StripeError
+    rescue ::Stripe::StripeError => error
+      # Stripe is still opening it for the other click, which keeps the row.
+      raise Refused, "Another payment is being opened. Try again in a minute." if error.http_status == 409
+
       self.class.unpaid.where(id: id, checkout_session_id: nil).delete_all
       raise
     end
