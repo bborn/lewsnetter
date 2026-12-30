@@ -208,6 +208,26 @@ class CustomerHostsTest < ActionDispatch::IntegrationTest
     assert_response :found, "not in the list yet"
   end
 
+  test "a host whose row lost its team still opens for the one team that has it in its settings" do
+    host_for(@brand)
+    links = [unsubscribe_link(@brand), image_path(@brand)]
+    LinkHost.where(host: OWN_HOST).update_all(team_id: nil)
+    orphan = image_path(@brand)
+    EmailImage.last.update!(team: nil)
+
+    [*links, orphan].each { |path| assert_operator 400, :>, status_of(path) }
+    assert_equal 404, status_of(image_path(@acme)), "not for any other team"
+
+    # Two teams that say so are one too many.
+    @acme.create_ses_configuration!(region: "us-east-1").update_columns(unsubscribe_host: OWN_HOST)
+    assert_equal 404, status_of(links.last)
+
+    # A team in the list is all that counts.
+    LinkHost.create!(team: @acme, host: OWN_HOST, duplicate: true)
+    @acme.ses_configuration.update_columns(unsubscribe_host: "")
+    assert_equal 404, status_of(links.last)
+  end
+
   test "a deleted team's links keep opening on a host that has gone to another team" do
     links = [unsubscribe_link(@brand), image_path(@brand)]
     @brand.destroy!
@@ -331,6 +351,11 @@ class CustomerHostsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def status_of(path)
+    ask :get, path, OWN_HOST
+    response.status
+  end
 
   def host_for(team, **) = UnsubscribeUrlHelper.host_for(team: team, **)
 
