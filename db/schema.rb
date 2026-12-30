@@ -238,6 +238,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
     t.index ["team_id"], name: "index_campaigns_on_team_id"
   end
 
+  create_table "chat_replies", force: :cascade do |t|
+    t.integer "chat_id", null: false
+    t.integer "user_id", null: false
+    t.integer "team_id", null: false
+    t.integer "message_id"
+    t.string "run_token"
+    t.integer "runs", default: 0, null: false
+    t.boolean "stopped", default: false, null: false
+    t.datetime "started_at"
+    t.datetime "claimed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chat_id"], name: "index_chat_replies_on_chat_id", unique: true
+    t.index ["message_id"], name: "index_chat_replies_on_message_id"
+    t.index ["team_id"], name: "index_chat_replies_on_team_id"
+    t.index ["user_id"], name: "index_chat_replies_on_user_id"
+  end
+
   create_table "chats", force: :cascade do |t|
     t.integer "team_id", null: false
     t.integer "user_id", null: false
@@ -1193,6 +1211,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_150000) do
   add_foreign_key "campaigns", "segments"
   add_foreign_key "campaigns", "sender_addresses"
   add_foreign_key "campaigns", "teams"
+  add_foreign_key "chat_replies", "chats", on_delete: :cascade
+  add_foreign_key "chat_replies", "messages", on_delete: :cascade
+  add_foreign_key "chat_replies", "teams", on_delete: :cascade
+  add_foreign_key "chat_replies", "users", on_delete: :cascade
   add_foreign_key "chats", "ruby_llm_models"
   add_foreign_key "chats", "teams"
   add_foreign_key "chats", "users"

@@ -4,8 +4,10 @@ module AI
   # One request to the AI while it runs, however many calls it takes
   # (Allowance#spend).
   class Request
-    # About how much text a token is.
-    CHARACTERS_PER_TOKEN = 4
+    # About how many tokens a character is: a quarter in English, and one in
+    # Japanese or Chinese, whose characters take two more bytes.
+    PER_CHARACTER = 0.25
+    PER_EXTRA_BYTE = 0.4
 
     attr_reader :id
 
@@ -16,7 +18,7 @@ module AI
     def initialize(id:, team:)
       @id = id
       @team_id = team.id
-      @characters = 0
+      @tokens = 0.0
     end
 
     def for?(team) = @team_id == team.id
@@ -36,13 +38,17 @@ module AI
     # Text of the reply that is arriving, tool calls included. Not needed once
     # the provider has said how long the reply was, which it does at the end.
     def heard(chunk)
-      return reply_done if @characters.positive? && chunk.tokens&.output
-      @characters += chunk.content.to_s.length + chunk.tool_calls.to_h.values.sum { |call| call.arguments.then { |a| a.is_a?(String) ? a : a.to_json }.length }
+      return reply_done if @tokens.positive? && chunk.tokens&.output
+      @tokens += tokens_in(chunk.content.to_s) + chunk.tool_calls.to_h.values.sum { |call| tokens_in(call.arguments.then { |a| a.is_a?(String) ? a : a.to_json }) }
     end
 
     # The reply is there, so the provider has said how long it was.
-    def reply_done = @characters = 0
+    def reply_done = @tokens = 0.0
 
-    def tokens_heard = @characters / CHARACTERS_PER_TOKEN
+    def tokens_heard = @tokens.round
+
+    private
+
+    def tokens_in(text) = text.length * PER_CHARACTER + (text.bytesize - text.length) * PER_EXTRA_BYTE
   end
 end

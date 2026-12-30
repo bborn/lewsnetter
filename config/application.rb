@@ -17,10 +17,6 @@ module Lewsnetter
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.0
 
-    # Threads that run the agent's turns and deliver live updates. Chats::Turns
-    # keeps turns from taking them all.
-    config.action_cable.worker_pool_size = 16
-
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
