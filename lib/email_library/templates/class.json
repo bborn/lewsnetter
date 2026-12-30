@@ -1,0 +1,326 @@
+{
+ "order": 12,
+ "title": "Class announcement",
+ "family": "Garden",
+ "purpose": "event",
+ "for": [
+  "creator",
+  "nonprofit",
+  "shop"
+ ],
+ "sender": {
+  "name": "Fern & Paper",
+  "address": "5 Glasshouse Lane, Hudson, NY 12534"
+ },
+ "subject": "A new class: printing with sunlight",
+ "preheader": "One Saturday, twelve places, your own ferns.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Georgia"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 2
+  },
+  "colors": {
+   "primary": "#123f86",
+   "accent": "#f0d9c0",
+   "ink": "#11284f",
+   "muted": "#4e5f7e",
+   "paper": "#fdf9f1",
+   "tint": "#f5e8d8",
+   "canvas": "#ece4d6",
+   "line": "#cdbfa8"
+  },
+  "dark": {
+   "paper": "#0e1a30",
+   "tint": "#172744",
+   "canvas": "#081020",
+   "ink": "#e7eaed",
+   "primary": "#7d95bc",
+   "accent": "#f0d9c0",
+   "muted": "#8c97ab",
+   "line": "#cdbfa8"
+  },
+  "darkFill": {
+   "ink": "#1d3358",
+   "primary": "#123f86",
+   "accent": "#6c6256",
+   "muted": "#4e5f7e"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 48,
+   "h2": 30,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 30
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "primary",
+    "size": 22,
+    "padTop": 36,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/ferns",
+    "alt": "White prints of fern leaves on deep blue paper",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "padTop": 0,
+    "padBottom": 0,
+    "width": 100
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Printing with sunlight",
+    "level": 1
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padTop": 36,
+    "padBottom": 10,
+    "lineHeight": 1.05
+   },
+   "mobile": {
+    "size": 40
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>A one-day class in making blue prints from leaves. You need a window, some water and nothing else.</p>"
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "size": 18,
+    "padBottom": 26
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button5",
+   "type": "button",
+   "props": {
+    "text": "Save a place",
+    "href": ""
+   },
+   "style": {
+    "bg": "primary",
+    "align": "center",
+    "padBottom": 52
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns6",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 20,
+    "padTop": 40,
+    "padBottom": 40,
+    "bg": "tint"
+   },
+   "columns": [
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "When",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Saturday, May 9<br>10 to 4, with lunch</p>"
+      },
+      "style": {
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading9",
+      "type": "heading",
+      "props": {
+       "text": "Where",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text10",
+      "type": "text",
+      "props": {
+       "text": "<p>The glasshouse<br>5 Glasshouse Lane</p>"
+      },
+      "style": {
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "How much",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>$95, all paper<br>and soup included</p>"
+      },
+      "style": {
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading13",
+   "type": "heading",
+   "props": {
+    "text": "What we’ll do",
+    "level": 2
+   },
+   "style": {
+    "padTop": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text14",
+   "type": "text",
+   "props": {
+    "text": "<ol><li>Walk the garden and pick what you like the look of.</li><li>Coat the paper in the dark room, which is the broom cupboard.</li><li>Lay out your leaves and let the sun do the rest.</li><li>Rinse, watch it turn blue, and gasp. Everyone does.</li></ol>"
+   },
+   "style": {
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns15",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 24,
+    "padTop": 0,
+    "padBottom": 44,
+    "ratio": "wide-right",
+    "stack": "keep"
+   },
+   "columns": [
+    [
+     {
+      "id": "image16",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/garden-spores",
+       "alt": "A page of pressed ferns with long roots, printed in green",
+       "href": ""
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading17",
+      "type": "heading",
+      "props": {
+       "text": "Your teacher is June",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text18",
+      "type": "text",
+      "props": {
+       "text": "<p>She has printed every fern in the county and has opinions about most of them. No drawing, no experience, ages 12 and up.</p>"
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "text19",
+   "type": "text",
+   "props": {
+    "text": "<p>Can’t make it in May? <a href=\"\">Tell me about the next one</a>.</p>"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "padTop": 28,
+    "padBottom": 28
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer20",
+   "type": "footer",
+   "props": {
+    "reason": "You asked to hear about classes."
+   },
+   "style": {
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

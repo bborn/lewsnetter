@@ -1,0 +1,346 @@
+{
+ "order": 3,
+ "title": "Thank you for your order",
+ "family": "Kiln",
+ "purpose": "thank you",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Field & Kiln",
+  "address": "14 Orchard Lane, Marlow Falls, VT 05000"
+ },
+ "subject": "Thank you. We’re wrapping it now",
+ "preheader": "What happens next, and how to look after it.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Helvetica"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 30
+  },
+  "colors": {
+   "primary": "#1d5f78",
+   "accent": "#f2c84b",
+   "ink": "#1b2f38",
+   "muted": "#56666c",
+   "paper": "#ffffff",
+   "tint": "#ecd9d2",
+   "canvas": "#f6eeea",
+   "line": "#e2cfc8"
+  },
+  "dark": {
+   "paper": "#16211f",
+   "tint": "#22302f",
+   "canvas": "#0e1615",
+   "ink": "#e8eaeb",
+   "primary": "#779fae",
+   "accent": "#f2c84b",
+   "muted": "#919c9f",
+   "line": "#e2cfc8"
+  },
+  "darkFill": {
+   "ink": "#263942",
+   "primary": "#1d5f78",
+   "accent": "#796426",
+   "muted": "#56666c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 30,
+   "h3": 20,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "size": 22,
+    "padTop": 36,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image2",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/parcel",
+    "alt": "Drawing of a packing table with an open box, a jug in straw and a parcel tied with a bow",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading3",
+   "type": "heading",
+   "props": {
+    "text": "Thank you, {{ first_name | default: \"friend\" }}",
+    "level": 1
+   },
+   "style": {
+    "align": "center",
+    "padTop": 40,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 38
+   }
+  },
+  {
+   "id": "text4",
+   "type": "text",
+   "props": {
+    "text": "<p>You bought something made by three people in a barn in Vermont. We did a small dance.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 36,
+    "size": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns5",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "wide-right",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 40,
+    "padBottom": 10
+   },
+   "columns": [
+    [
+     {
+      "id": "heading6",
+      "type": "heading",
+      "props": {
+       "text": "1",
+       "level": 2
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "color": "primary",
+       "align": "center"
+      },
+      "mobile": {
+       "size": 46
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading7",
+      "type": "heading",
+      "props": {
+       "text": "We wrap it",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text8",
+      "type": "text",
+      "props": {
+       "text": "<p>Paper, straw and a second box. It takes us a day or two.</p>"
+      },
+      "style": {
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns9",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "wide-right",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 10,
+    "padBottom": 10
+   },
+   "columns": [
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 2
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "color": "primary",
+       "align": "center"
+      },
+      "mobile": {
+       "size": 46
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading11",
+      "type": "heading",
+      "props": {
+       "text": "It travels",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text12",
+      "type": "text",
+      "props": {
+       "text": "<p>You get a link to follow it. Most parcels take four days.</p>"
+      },
+      "style": {
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "bg": "tint",
+    "ratio": "wide-right",
+    "gap": 16,
+    "stack": "keep",
+    "padTop": 10,
+    "padBottom": 40
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 2
+      },
+      "style": {
+       "size": 54,
+       "lineHeight": 1,
+       "color": "primary",
+       "align": "center"
+      },
+      "mobile": {
+       "size": 46
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "You use it",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>Every day, please. It was never meant for the good cupboard.</p>"
+      },
+      "style": {
+       "padTop": 2
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "heading17",
+   "type": "heading",
+   "props": {
+    "text": "Looking after it",
+    "level": 2
+   },
+   "style": {
+    "padTop": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text18",
+   "type": "text",
+   "props": {
+    "text": "<ul><li>The dishwasher is fine. The microwave is too.</li><li>Don’t take it from the fridge straight to a hot oven.</li><li>A gray mark from a fork comes off with baking soda.</li></ul>"
+   },
+   "style": {
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button19",
+   "type": "button",
+   "props": {
+    "text": "See your order",
+    "href": ""
+   },
+   "style": {
+    "variant": "outline",
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer20",
+   "type": "footer",
+   "props": {
+    "reason": "You’re getting this because you ordered from us."
+   },
+   "style": {
+    "bg": "accent",
+    "padTop": 28
+   },
+   "mobile": {}
+  }
+ ]
+}

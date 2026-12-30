@@ -1,0 +1,518 @@
+{
+ "order": 11,
+ "title": "Five stories",
+ "family": "Gazette",
+ "purpose": "newsletter",
+ "for": [
+  "writer",
+  "nonprofit",
+  "agency"
+ ],
+ "sender": {
+  "name": "The Harbor Gazette",
+  "address": "9 Printers Row, Port Ellery, ME 04000"
+ },
+ "subject": "The fish nobody wanted, and four more",
+ "preheader": "Five stories from the week, eight minutes in all.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Georgia"
+  },
+  "headingWeight": 700,
+  "button": {
+   "radius": 0
+  },
+  "colors": {
+   "primary": "#b3261e",
+   "accent": "#f3d9a4",
+   "ink": "#1a1a1a",
+   "muted": "#5a5650",
+   "paper": "#fbf7ee",
+   "tint": "#efe8d8",
+   "canvas": "#e8dfcb",
+   "line": "#1a1a1a"
+  },
+  "dark": {
+   "paper": "#191816",
+   "tint": "#262421",
+   "canvas": "#100f0e",
+   "ink": "#dddddd",
+   "primary": "#d17d78",
+   "accent": "#f3d9a4",
+   "muted": "#94918d",
+   "line": "#989898"
+  },
+  "darkFill": {
+   "ink": "#313131",
+   "primary": "#b3261e",
+   "accent": "#615742",
+   "muted": "#5a5650"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 40,
+   "h2": 25,
+   "h3": 20,
+   "body": 17
+  },
+  "button": {
+   "size": 15,
+   "padV": 13,
+   "padH": 24
+  }
+ },
+ "blocks": [
+  {
+   "id": "divider1",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "thickness": 5,
+    "padTop": 32,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "logo2",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "name"
+   },
+   "style": {
+    "size": 46,
+    "padTop": 0,
+    "padBottom": 10
+   },
+   "mobile": {
+    "size": 33
+   }
+  },
+  {
+   "id": "divider3",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 7
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns4",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "gap": 0,
+    "stack": "keep",
+    "padTop": 0,
+    "padBottom": 7
+   },
+   "columns": [
+    [
+     {
+      "id": "text5",
+      "type": "text",
+      "props": {
+       "text": "<p>Friday, March 6</p>"
+      },
+      "style": {
+       "size": 13,
+       "lineHeight": 1.4
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "text6",
+      "type": "text",
+      "props": {
+       "text": "<p>No. 212</p>"
+      },
+      "style": {
+       "size": 13,
+       "lineHeight": 1.4,
+       "align": "right"
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider7",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 24
+   },
+   "mobile": {}
+  },
+  {
+   "id": "image8",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/gazette-lead",
+    "alt": "Silver fish on ice",
+    "href": ""
+   },
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading9",
+   "type": "heading",
+   "props": {
+    "text": "The fish nobody wanted",
+    "level": 1
+   },
+   "style": {
+    "padTop": 24,
+    "padBottom": 8,
+    "lineHeight": 1.05
+   },
+   "mobile": {
+    "size": 33
+   }
+  },
+  {
+   "id": "text10",
+   "type": "text",
+   "props": {
+    "text": "<p>Ten years ago the boats threw it back. Now two chefs and a school kitchen argue over it every Tuesday at the dock. We went to see who wins.</p>"
+   },
+   "style": {},
+   "mobile": {}
+  },
+  {
+   "id": "button11",
+   "type": "button",
+   "props": {
+    "text": "Read the story",
+    "href": ""
+   },
+   "style": {
+    "padTop": 4,
+    "padBottom": 32
+   },
+   "mobile": {}
+  },
+  {
+   "id": "divider12",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "thickness": 3,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns13",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 22,
+    "padBottom": 22
+   },
+   "columns": [
+    [
+     {
+      "id": "heading14",
+      "type": "heading",
+      "props": {
+       "text": "2",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.95,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 52
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading15",
+      "type": "heading",
+      "props": {
+       "text": "A bridge with no road",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text16",
+      "type": "text",
+      "props": {
+       "text": "<p>The county built it in 1974. The road is expected next year, again. <a href=\"\">Read it</a></p>"
+      },
+      "style": {
+       "padTop": 2,
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider17",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns18",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 22,
+    "padBottom": 22
+   },
+   "columns": [
+    [
+     {
+      "id": "heading19",
+      "type": "heading",
+      "props": {
+       "text": "3",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.95,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 52
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading20",
+      "type": "heading",
+      "props": {
+       "text": "What the tide brought in",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text21",
+      "type": "text",
+      "props": {
+       "text": "<p>Four hundred rubber ducks, one love letter and a good chair. <a href=\"\">Read it</a></p>"
+      },
+      "style": {
+       "padTop": 2,
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider22",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns23",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 22,
+    "padBottom": 22
+   },
+   "columns": [
+    [
+     {
+      "id": "heading24",
+      "type": "heading",
+      "props": {
+       "text": "4",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.95,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 52
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading25",
+      "type": "heading",
+      "props": {
+       "text": "The last piano tuner",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text26",
+      "type": "text",
+      "props": {
+       "text": "<p>He is 83, has 212 clients and would like an apprentice. <a href=\"\">Read it</a></p>"
+      },
+      "style": {
+       "padTop": 2,
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "divider27",
+   "type": "divider",
+   "props": {},
+   "style": {
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns28",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "ratio": "wide-right",
+    "gap": 12,
+    "stack": "keep",
+    "padTop": 22,
+    "padBottom": 22
+   },
+   "columns": [
+    [
+     {
+      "id": "heading29",
+      "type": "heading",
+      "props": {
+       "text": "5",
+       "level": 1
+      },
+      "style": {
+       "size": 60,
+       "lineHeight": 0.95,
+       "color": "primary"
+      },
+      "mobile": {
+       "size": 52
+      }
+     }
+    ],
+    [
+     {
+      "id": "heading30",
+      "type": "heading",
+      "props": {
+       "text": "Your questions, answered",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text31",
+      "type": "text",
+      "props": {
+       "text": "<p>Why the church clock is four minutes fast, and who decided that. <a href=\"\">Read it</a></p>"
+      },
+      "style": {
+       "padTop": 2,
+       "size": 16
+      },
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "quote32",
+   "type": "quote",
+   "props": {
+    "text": "<p>I read it on the ferry. It’s exactly one ferry long.</p>",
+    "by": "Dana, who takes the 7:40"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 24,
+    "padTop": 40,
+    "padBottom": 40
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text33",
+   "type": "text",
+   "props": {
+    "text": "<p>Did somebody send you this? <a href=\"\">Get your own on Fridays</a>.</p>"
+   },
+   "style": {
+    "align": "center",
+    "size": 16,
+    "padTop": 32,
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer34",
+   "type": "footer",
+   "props": {
+    "reason": "You signed up for the Friday Gazette."
+   },
+   "style": {},
+   "mobile": {}
+  }
+ ]
+}

@@ -273,6 +273,9 @@ Rails.application.routes.draw do
           # by teams.email_builder_enabled.
           collection do
             post :editor, to: "campaigns/editors#create"
+            # What a new email can start from, and how one template looks in the team's brand.
+            get "editor/new", to: "campaigns/editors#new", as: :new_editor
+            get "editor/templates/:template", to: "campaigns/editors#template", as: :editor_template
           end
           member do
             get :editor, to: "campaigns/editors#show"

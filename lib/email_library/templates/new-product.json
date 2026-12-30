@@ -1,0 +1,242 @@
+{
+ "order": 1,
+ "title": "New product",
+ "family": "Kiln",
+ "purpose": "launch",
+ "for": [
+  "shop"
+ ],
+ "sender": {
+  "name": "Field & Kiln",
+  "address": "14 Orchard Lane, Marlow Falls, VT 05000"
+ },
+ "subject": "The bottle vases are out of the kiln",
+ "preheader": "Four glazes, 60 bottles, and no two necks the same.",
+ "look": {
+  "fonts": {
+   "heading": "Georgia",
+   "body": "Helvetica"
+  },
+  "headingWeight": 400,
+  "button": {
+   "radius": 30
+  },
+  "colors": {
+   "primary": "#1d5f78",
+   "accent": "#f2c84b",
+   "ink": "#1b2f38",
+   "muted": "#56666c",
+   "paper": "#ffffff",
+   "tint": "#ecd9d2",
+   "canvas": "#f6eeea",
+   "line": "#e2cfc8"
+  },
+  "dark": {
+   "paper": "#16211f",
+   "tint": "#22302f",
+   "canvas": "#0e1615",
+   "ink": "#e8eaeb",
+   "primary": "#779fae",
+   "accent": "#f2c84b",
+   "muted": "#919c9f",
+   "line": "#e2cfc8"
+  },
+  "darkFill": {
+   "ink": "#263942",
+   "primary": "#1d5f78",
+   "accent": "#796426",
+   "muted": "#56666c"
+  }
+ },
+ "shape": {
+  "sizes": {
+   "h1": 46,
+   "h2": 30,
+   "h3": 20,
+   "body": 16
+  },
+  "button": {
+   "size": 16,
+   "padV": 15,
+   "padH": 32
+  }
+ },
+ "blocks": [
+  {
+   "id": "logo1",
+   "type": "logo",
+   "props": {
+    "href": "",
+    "show": "picture"
+   },
+   "style": {
+    "bg": "tint",
+    "size": 22,
+    "padTop": 32,
+    "padBottom": 20
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading2",
+   "type": "heading",
+   "props": {
+    "text": "The bottle vases are out of the kiln",
+    "level": 1
+   },
+   "style": {
+    "bg": "tint",
+    "align": "center",
+    "padTop": 12,
+    "padBottom": 28,
+    "lineHeight": 1.08
+   },
+   "mobile": {
+    "size": 36
+   }
+  },
+  {
+   "id": "image3",
+   "type": "image",
+   "props": {
+    "src": "https://templates.invalid/kiln-hero",
+    "alt": "Rows of glazed bottle vases in pale blue, sea green and moss",
+    "href": ""
+   },
+   "style": {
+    "bleed": true,
+    "padTop": 0,
+    "padBottom": 0
+   },
+   "mobile": {}
+  },
+  {
+   "id": "heading4",
+   "type": "heading",
+   "props": {
+    "text": "One flower is plenty",
+    "level": 2
+   },
+   "style": {
+    "align": "center",
+    "padTop": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text5",
+   "type": "text",
+   "props": {
+    "text": "<p>Each bottle is thrown and glazed by hand, so no two necks are the same height. Put in one stem from the yard and it looks like you tried.</p>"
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 12
+   },
+   "mobile": {}
+  },
+  {
+   "id": "text6",
+   "type": "text",
+   "props": {
+    "text": "<p><strong>$38 small, $56 tall</strong></p>"
+   },
+   "style": {
+    "align": "center",
+    "padTop": 0,
+    "padBottom": 18
+   },
+   "mobile": {}
+  },
+  {
+   "id": "button7",
+   "type": "button",
+   "props": {
+    "text": "Choose your bottle",
+    "href": ""
+   },
+   "style": {
+    "align": "center",
+    "padBottom": 48
+   },
+   "mobile": {}
+  },
+  {
+   "id": "columns8",
+   "type": "columns",
+   "props": {},
+   "style": {
+    "valign": "middle",
+    "gap": 32,
+    "padTop": 0,
+    "padBottom": 48
+   },
+   "columns": [
+    [
+     {
+      "id": "image9",
+      "type": "image",
+      "props": {
+       "src": "https://templates.invalid/kiln-hands",
+       "alt": "Two hands opening a ball of clay on a potter’s wheel",
+       "href": ""
+      },
+      "style": {
+       "radius": 6
+      },
+      "mobile": {}
+     }
+    ],
+    [
+     {
+      "id": "heading10",
+      "type": "heading",
+      "props": {
+       "text": "Made by three people",
+       "level": 3
+      },
+      "style": {},
+      "mobile": {}
+     },
+     {
+      "id": "text11",
+      "type": "text",
+      "props": {
+       "text": "<p>Ana throws the bottles, Joel mixes the glaze, and Wren checks every rim. <a href=\"\">See how one is made</a></p>"
+      },
+      "style": {},
+      "mobile": {}
+     }
+    ]
+   ],
+   "mobile": {}
+  },
+  {
+   "id": "quote12",
+   "type": "quote",
+   "props": {
+    "text": "<p>I bought one for me. Then I bought one for everybody I know.</p>",
+    "by": "Priya, customer since 2021"
+   },
+   "style": {
+    "bg": "accent",
+    "align": "center",
+    "size": 24,
+    "padTop": 44,
+    "padBottom": 44
+   },
+   "mobile": {}
+  },
+  {
+   "id": "footer13",
+   "type": "footer",
+   "props": {
+    "reason": "You bought from us or asked for our news."
+   },
+   "style": {
+    "padTop": 32
+   },
+   "mobile": {}
+  }
+ ]
+}

@@ -36,6 +36,17 @@ module Mcp
           assert_equal [sender.id, segment.id], @team.campaigns.find(call(Create, subject: "Hi", sender_address_id: sender.id, segment_id: segment.id)[:email][:id]).values_at(:sender_address_id, :segment_id)
         end
 
+        test "starts from a template, with its own words unless others are given" do
+          ids = call(Templates, purpose: "event", for: "tourism")[:templates].pluck(:id)
+          assert_includes ids, "festival"
+
+          made = call(Create, subject: "The Plum Fair", template: "festival")[:email]
+          campaign = @team.campaigns.find(made[:id])
+          assert_equal ["The Plum Fair", EmailBlocks::Library.find("festival").preheader], [campaign.subject, campaign.preheader]
+          assert_match(/There is no template “nope”/, refusal(Create, subject: "Hi", template: "nope"))
+          assert_match(/not both/, refusal(Create, subject: "Hi", template: "festival", blocks: [{type: "footer"}]))
+        end
+
         test "refuses what an email can't hold, and saves nothing" do
           assert_no_difference -> { Campaign.count } do
             assert_match(/blocks\[0\]\.type: must be one of logo/, refusal(Create, subject: "Hi", blocks: [{type: "video"}]))

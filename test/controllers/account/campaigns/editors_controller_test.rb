@@ -34,6 +34,10 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_response :created
     assert_no_difference("Campaign.count") { post editor_account_team_campaigns_url(@team) }
     assert_response :not_found
+    get new_editor_account_team_campaigns_url(@team)
+    assert_response :not_found
+    get editor_template_account_team_campaigns_url(@team, "festival")
+    assert_response :not_found
   end
 
   # Every way in, by someone who may not. A refused request also signs them out.
@@ -46,7 +50,9 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
       chat: -> { get editor_chat_account_campaign_url(campaign) },
       start_chat: -> { post editor_chat_account_campaign_url(campaign) },
       save: -> { save(campaign, subject: "Taken over", preheader: "Taken over") },
-      create: -> { post editor_account_team_campaigns_url(campaign.team) }
+      create: -> { post editor_account_team_campaigns_url(campaign.team) },
+      gallery: -> { get new_editor_account_team_campaigns_url(campaign.team) },
+      template: -> { get editor_template_account_team_campaigns_url(campaign.team, "festival") }
     }
     requests.each do |name, request|
       sign_in @user
@@ -68,7 +74,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
   test "another team's email can't be opened or saved" do
     other = FactoryBot.create(:onboarded_user).current_team
     other.update!(email_builder_enabled: true)
-    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404}
+    assert_shut_out other.campaigns.create!(subject: "Theirs #{SecureRandom.hex}", body_blocks: @campaign.body_blocks), {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 404, gallery: 404, template: 404}
   end
 
   test "someone who may only read campaigns can't open, save or create" do
@@ -77,7 +83,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     get account_campaign_url(@campaign)
     assert_response :ok
 
-    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302}
+    assert_shut_out @campaign, {open: 302, people: 302, email: 302, chat: 302, start_chat: 302, save: 406, create: 302, gallery: 302, template: 302}
   end
 
   test "a new email opens in the editor without a subject" do
@@ -94,6 +100,46 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     refute campaign.update(status: "scheduled", scheduled_for: 1.day.from_now)
     get account_team_campaigns_url(@team)
     assert_select "a[href=?]", account_campaign_path(campaign), text: "(no subject yet)"
+  end
+
+  test "a new email starts from a template, the last email or nothing" do
+    get new_editor_account_team_campaigns_url(@team)
+    assert_response :ok
+    assert_select "iframe", EmailBlocks::Library.all.size
+    assert_select "p", text: "Bowls"
+
+    get new_editor_account_team_campaigns_url(@team, purpose: "sale", for: "shop")
+    assert_equal ["Sale", "Sale, in words"], css_select("iframe").pluck("title")
+    get new_editor_account_team_campaigns_url(@team, purpose: "welcome", for: "tourism")
+    assert_select "iframe", 0
+    assert_select "a", text: "Show them all"
+
+    assert_difference({"@team.campaigns.count" => 1, "@team.email_images.count" => 1}) { post editor_account_team_campaigns_url(@team, template: "festival") }
+    assert_equal "festival.png", @team.email_images.last.original_filename
+    assert_difference("@team.campaigns.count") { post editor_account_team_campaigns_url(@team, from: @campaign.id) }
+    copy = @team.campaigns.order(:id).last
+    assert_equal ["Bowls", @campaign.body_blocks, "draft"], [copy.subject, copy.body_blocks, copy.status]
+  end
+
+  test "nothing starts from another team's email or a template that isn't there" do
+    other = FactoryBot.create(:onboarded_user).current_team
+    theirs = other.campaigns.create!(subject: "Theirs", body_blocks: @campaign.body_blocks)
+    assert_no_difference("Campaign.count") do
+      post editor_account_team_campaigns_url(@team, from: theirs.id)
+      assert_response :not_found
+      sign_in @user
+      post editor_account_team_campaigns_url(@team, template: "../../config/database")
+      assert_response :not_found
+    end
+  end
+
+  test "a template's preview is a page of its own that can't run scripts" do
+    get editor_template_account_team_campaigns_url(@team, "festival")
+    assert_response :ok
+    assert_equal "sandbox; frame-ancestors 'self'", response.headers["Content-Security-Policy"]
+    assert_includes response.body, "The Apple Fair is back"
+    get editor_template_account_team_campaigns_url(@team, "festival"), headers: {"If-None-Match" => response.headers["ETag"]}
+    assert_response :not_modified
   end
 
   test "the page carries people to view the email as, without their unsubscribe links" do
@@ -224,12 +270,12 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     @team.campaigns.destroy_all
     [account_team_campaigns_url(@team), account_team_url(@team)].each do |page|
       get page
-      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), {count: 1}, page
+      assert_select "a[href=?]", new_editor_account_team_campaigns_path(@team), {count: 1}, page
     end
     @team.update!(email_builder_enabled: false)
     [account_team_campaigns_url(@team), account_team_url(@team)].each do |page|
       get page
-      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), {count: 0}, page
+      assert_select "a[href=?]", new_editor_account_team_campaigns_path(@team), {count: 0}, page
       assert_select "a[href=?]", new_account_team_campaign_path(@team)
     end
   end
@@ -246,7 +292,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_select "[name=?]", "campaign[subject]", count: 0
 
     get account_team_campaigns_url(@team)
-    assert_select "form[action=?] button", editor_account_team_campaigns_path(@team), text: "New email", count: 1
+    assert_select "a[href=?]", new_editor_account_team_campaigns_path(@team), text: "New email", count: 1
     assert_select "a[href=?]", new_account_team_campaign_path(@team), text: "Write in Markdown", count: 1
     assert_select "tr a[href=?]", editor_account_campaign_path(@campaign)
   end
@@ -258,7 +304,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
       get page
       assert_response :ok
       assert_select "a[href=?]", editor_account_campaign_path(@campaign)
-      assert_select "form[action=?]", editor_account_team_campaigns_path(@team), count: 0
+      assert_select "a[href=?]", new_editor_account_team_campaigns_path(@team), count: 0
     end
     @team.campaigns.destroy_all
     get account_team_campaigns_url(@team)

@@ -5,6 +5,7 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   layout "email_editor"
 
   before_action :load_campaign, only: [:show, :people, :email, :chat, :start_chat, :update]
+  before_action :load_team, only: [:new, :template, :create]
 
   # GET /account/campaigns/:id/editor
   def show
@@ -45,13 +46,35 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
     render json: chat_json(chat), status: :created
   end
 
+  # GET /account/teams/:team_id/campaigns/editor/new
+  #
+  # The templates in the team's brand, its last email, or a blank one.
+  def new
+    @purpose = params[:purpose].presence_in(EmailBlocks::Library.purposes)
+    @sender = params[:for].presence_in(EmailBlocks::Library.senders)
+    @templates = EmailBlocks::Library.all.select { |t| [nil, t.purpose].include?(@purpose) && (@sender.nil? || t.for.include?(@sender)) }
+    @branded = EmailBlocks.brand_for(@team)[:colors].present?
+    @last = last_emails.first
+    render layout: "account"
+  end
+
+  # GET /account/teams/:team_id/campaigns/editor/templates/:template
+  #
+  # One template as an email from this team, for the frames on the page above.
+  def template
+    template = EmailBlocks::Library.find(params[:template]) or raise ActionController::RoutingError, "Not Found"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'"
+    return unless stale?(etag: [template.id, EmailBlocks::Library.look_key(template, @team)], public: false)
+    render html: EmailBlocks::Library.preview(template, @team).html_safe, layout: false
+  end
+
   # POST /account/teams/:team_id/campaigns/editor
   #
-  # Starts a new email and opens it.
+  # Starts a new email and opens it: from a `template`, from the email `from`,
+  # or blank.
   def create
-    @team = current_user.teams.find(params[:team_id])
-    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
-    campaign = @team.campaigns.new(body_blocks: EmailBlocks.starter)
+    campaign = @team.campaigns.new(starting_point)
     authorize! :create, campaign
 
     # Checked before the save opens a transaction, like Autosave does.
@@ -77,6 +100,25 @@ class Account::Campaigns::EditorsController < Account::ApplicationController
   end
 
   private
+
+  def load_team
+    @team = current_user.teams.find(params[:team_id])
+    raise ActionController::RoutingError, "Not Found" unless @team.email_builder_enabled?
+    authorize! :create, @team.campaigns.new
+  end
+
+  def last_emails = @team.campaigns.visible.where.not(body_blocks: nil).order(updated_at: :desc)
+
+  def starting_point
+    if params[:from]
+      last_emails.find_by!(id: params[:from]).slice(:subject, :preheader, :body_blocks, :sender_address_id)
+    elsif params[:template]
+      template = EmailBlocks::Library.find(params[:template]) or raise ActionController::RoutingError, "Not Found"
+      EmailBlocks::Library.start(template, @team)
+    else
+      {body_blocks: EmailBlocks.starter}
+    end
+  end
 
   def load_campaign
     @campaign = Campaign.find(params[:id])
