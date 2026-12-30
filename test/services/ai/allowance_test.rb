@@ -15,17 +15,6 @@ module AI
 
     def allowance(now: Time.current) = Allowance.new(Team.find_by!(id: @team.id), now: now)
 
-    # The registry in tests has no prices. The one RubyLLM ships does: $3 and $15 per million.
-    def with_prices
-      priced = RubyLLM::Models.models_from_bundle.find { |model| model.id == "claude-sonnet-4-6" && model.provider == "anthropic" }
-      registry = Object.new.tap { |r| r.define_singleton_method(:find) { |*| priced } }
-      original = RubyLLM.method(:models)
-      RubyLLM.define_singleton_method(:models) { registry }
-      yield
-    ensure
-      RubyLLM.define_singleton_method(:models, original)
-    end
-
     def spends = @team.ai_spends.order(:id).pluck(:monthly_micros, :bought_micros, :over_micros)
 
     test "with a key and no limit set, nothing is limited, counted or shown" do
