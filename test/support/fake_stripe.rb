@@ -4,7 +4,8 @@ require "rack"
 
 # A small Stripe that runs on this machine, so the real stripe gem makes real
 # HTTP calls in tests without ever leaving 127.0.0.1. It knows subscriptions
-# and Checkout Sessions, and records every request.
+# and Checkout Sessions, single payments with their refunds and disputes, and
+# records every request.
 class FakeStripe
   # Not a StandardError, so no rescue in the app can hide it.
   class RealNetworkCall < Exception; end # rubocop:disable Lint/InheritException
@@ -19,7 +20,7 @@ class FakeStripe
     end
   end
 
-  attr_reader :requests, :subscriptions, :sessions
+  attr_reader :requests, :subscriptions, :sessions, :payments, :refunds
   # Set to a Rack response to make every matching request fail.
   attr_accessor :failure
   # {only: /DELETE/, seconds: 1} does the work, then keeps the answer back.
@@ -46,6 +47,32 @@ class FakeStripe
     @requests = []
     @subscriptions = {}
     @sessions = {}
+    @payments = {}
+    @refunds = []
+  end
+
+  # Somebody pays for an open checkout. Returns the payment's id.
+  def pay(session_id)
+    session = sessions.fetch(session_id)
+    raise "#{session_id} is #{session[:status]}" unless session[:status] == "open"
+
+    id = "pi_#{payments.size + 1}"
+    payments[id] = {id:, object: "payment_intent", metadata: session[:metadata],
+                    latest_charge: {id: "ch_#{id}", object: "charge", payment_intent: id, amount: session[:amount_total], amount_refunded: 0, disputed: false}, disputes: []}
+    session.merge!(status: "complete", payment_status: "paid", payment_intent: id, url: nil)
+    id
+  end
+
+  def refund(payment_id, cents = nil)
+    charge = payments.fetch(payment_id)[:latest_charge]
+    charge[:amount_refunded] = cents ? charge[:amount_refunded] + cents : charge[:amount]
+  end
+
+  # Opens a dispute, or changes the one there is.
+  def dispute(payment_id, status)
+    payment = payments.fetch(payment_id)
+    payment[:latest_charge][:disputed] = true
+    payment[:disputes] = [{id: "dp_#{payment_id}", object: "dispute", payment_intent: payment_id, status:}]
   end
 
   def add_subscription(id, status: "active", customer: "cus_1", **attributes)
@@ -91,17 +118,33 @@ class FakeStripe
     when "GET /v1/checkout/sessions"
       raise RealNetworkCall, "a test listed every checkout on the Stripe account"
     when %r{\AGET /v1/checkout/sessions/(\w+)\z}
-      sessions[$1] ? json(sessions[$1]) : missing("checkout.session", $1)
+      return missing("checkout.session", $1) unless sessions[$1]
+      session = sessions[$1]
+      session = session.merge(payment_intent: payments[session[:payment_intent]].except(:disputes)) if session[:payment_intent] && request.params["expand"]
+      json(session)
     when "POST /v1/checkout/sessions"
       # The same key gets the first answer again, for a day.
       id = replays[requests.last[:idempotency_key]] ||= "cs_#{sessions.size + 1}"
       sessions[id] || add_session(id, client_reference_id: request.params["client_reference_id"])
-      json(sessions[id].merge(url: "https://checkout.example.test/#{id}"))
+      url = "https://checkout.example.test/#{id}"
+      if request.params["mode"] == "payment"
+        price = request.params.dig("line_items", 0, "price_data") || request.params.dig("line_items", "0", "price_data")
+        sessions[id].merge!(mode: "payment", payment_status: "unpaid", amount_total: price["unit_amount"].to_i, currency: price["currency"],
+          metadata: request.params["metadata"], payment_intent: nil, url:)
+      end
+      json(sessions[id].merge(url:))
     when %r{\APOST /v1/checkout/sessions/(\w+)/expire\z}
       session = sessions[$1]
       return error(400, type: "invalid_request_error", message: "Only open sessions can be expired.") unless session[:status] == "open"
       session[:status] = "expired"
       json(session)
+    when "GET /v1/disputes"
+      list(payments.fetch(request.params["payment_intent"])[:disputes], request)
+    when "POST /v1/refunds"
+      id = request.params["payment_intent"]
+      refunds << id
+      refund(id)
+      json(id: "re_#{refunds.size}", object: "refund", payment_intent: id, status: "succeeded")
     else
       raise "FakeStripe doesn't know #{line}"
     end

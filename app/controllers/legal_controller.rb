@@ -53,6 +53,7 @@ class LegalController < Public::ApplicationController
     @error_tracking_location = sentry_location
     @account_mail_location = ses_location
     @bot_check = Signups::BotCheck.on?
+    @ai_pack = AI::Pack.for_sale
     @uploads_on_r2 = Rails.application.config.active_storage.service == :amazon
   end
 

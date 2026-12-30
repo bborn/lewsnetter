@@ -35,6 +35,9 @@ billing: &billing
   card_declined:
     class: CardDeclinedJob
     schedule: every hour at minute 22
+  ai_purchase_check:
+    class: AIPurchaseCheckJob
+    schedule: every hour at minute 37
 
 imports: &imports
   interrupted_imports:

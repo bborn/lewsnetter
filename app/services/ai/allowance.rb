@@ -135,6 +135,13 @@ module AI
     # Bought and not used yet.
     def balance = @team.ai_credits.left
 
+    # About how many requests this much AI is, at what the team's own cost so far.
+    def requests_in(micros)
+      count = [(micros / average_request).floor, 1].max
+      # Two digits say enough for a guess.
+      count.floor(2 - count.digits.size)
+    end
+
     # What the page says: nil until 80% is used. `state` is "low" or "out".
     def notice
       return unless limited?
@@ -150,7 +157,7 @@ module AI
 
     # Where a team gets more, and where it saves a key of its own. Nil hides the
     # link.
-    def more_url = nil
+    def more_url = (own_key_url if Pack.for_sale)
 
     def own_key_url = Rails.application.routes.url_helpers.account_team_ai_path(@team)
 

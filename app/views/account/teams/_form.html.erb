@@ -20,7 +20,7 @@
     <%= form.submit (form.object.persisted? ? t('.buttons.update') : t('.buttons.create')), class: "button" %>
     <% if controller.action_name == "edit" %>
       <% only_team = team.only_team_of?(current_user) %>
-      <%= link_to t('account.teams.buttons.destroy'), account_team_path(team, only_team: only_team || nil), data: { turbo_method: :delete, turbo_confirm: t("account.teams.buttons.confirmations.destroy#{"_only_team" if only_team}") } %>
+      <%= link_to t('account.teams.buttons.destroy'), account_team_path(team, only_team: only_team || nil), data: { turbo_method: :delete, turbo_confirm: [t("account.teams.buttons.confirmations.destroy#{"_only_team" if only_team}"), (t("account.teams.buttons.confirmations.extra_ai") if team.ai_credits.left.positive?)].compact.join(" ") } %>
     <% end %>
     <%= link_to t('global.buttons.cancel'), form.object.persisted? ? [:account, team] : [:account, :teams], class: "button-secondary" %>
   </div>

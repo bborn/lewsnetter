@@ -325,6 +325,29 @@ Months are UTC. The amounts are what the calls cost at your provider's list pric
 
 Anyone who can sign up can create more teams, each with its own amount. If your copy has open sign-up, set the limit for all teams too.
 
+### Selling more AI (optional)
+
+With a limit, and Stripe set up as under [Billing](#billing-optional), teams can buy more AI from you in packs. Set all of these, or none. While they are empty, or without a limit or Stripe, nothing about buying shows anywhere.
+
+- `AI_PACK_PRICE`: what a pack costs, like `5` or `7.50`
+- `AI_PACK_CURRENCY`: the currency of that price, like `usd` (only ones with cents)
+- `AI_PACK_AI`: dollars of AI in a pack, counted at your provider's list price like the limits. Leave room below the price for Stripe's fee.
+- `AI_PACK_REFUND_DAYS`: how long you refund a pack nobody used, in days, or `0` for no refunds. The AI page and the terms say this number.
+- `AI_PACK_MONTHLY_MAX`: optional, the most one team can spend on packs in a month. It keeps the damage small when somebody pays with a stolen card.
+
+In the credentials file they are `pack_price`, `pack_currency`, `pack_ai`, `pack_refund_days` and `pack_monthly_max`, under `llm`.
+
+In Stripe, add `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated` and `charge.dispute.closed` to your webhook endpoint. There is no product to create.
+
+- An admin pays once on Stripe's page. No card is saved, and it doesn't start a subscription.
+- The month's own AI is used first. Bought AI doesn't expire and doesn't count toward the limit for all teams.
+- Refund a payment in the Stripe Dashboard, and the app takes back what is left of its AI. The app doesn't check whether the pack was used or how old it is. The team's page in the instance admin shows how much is left.
+- When a payment is disputed, its AI is taken back and the team can't buy until the bank has decided. If you win, the AI comes back.
+- An hourly job catches payments whose webhook got lost.
+- A payment for a team that was deleted meanwhile is refunded by itself.
+
+Your terms (`/terms`) and privacy page mention packs while they are for sale. Read them before you start.
+
 ## Answer only on your own hosts (optional)
 
 | Setting | What it does | Default |
