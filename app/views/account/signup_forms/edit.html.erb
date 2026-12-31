@@ -13,7 +13,7 @@
   row = "flex items-center gap-3 px-3 py-2 mb-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 text-[14px] text-zinc-700 dark:text-zinc-300"
   seg = "inline-flex rounded-md border border-zinc-300 dark:border-zinc-700 overflow-hidden"
   segment = "px-3 py-1.5 text-[13px] font-medium text-zinc-600 dark:text-zinc-400 cursor-pointer aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-950 dark:aria-pressed:text-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700 dark:has-[:checked]:bg-orange-950 dark:has-[:checked]:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-orange-600"
-  afterwards = form.confirmation_required ? "After they confirm" : "After they sign up"
+  afterwards = form.asks_everybody? ? "After they confirm" : "After they sign up"
   # Where the app takes payments, nobody is added without the check.
   no_bot_check = "No bot check is set up on this install, so a script can add hundreds of addresses to your list. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY first." unless Signups::BotCheck.on? || Signups::BotCheck.missing?
   after = params[:after].presence_in(%w[message url]) || (form.redirect_url ? "url" : "message")
@@ -115,11 +115,11 @@
                       data: {confirm_label: "Turn it off", turbo_confirm: "Turn off the confirmation email? #{"#{no_bot_check} " if no_bot_check}Mistyped and fake addresses will get on your list, and people can sign up somebody else. If too many of your emails bounce or are marked as spam, Amazon can stop all of your email."} %>
               <% end %>
             <% else %>
-              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">New people are added right away. This email only goes to people who unsubscribed before, and to the ones we aren't sure about.</p>
+              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400"><%= form.asks_everybody? ? "You turned this email off, but new people get it for now, because the check for bots isn't available. They're added when they press its button." : "New people are added right away. This email only goes to people who unsubscribed before, and to the ones we aren't sure about." %></p>
               <%= button_tag "Turn on", form: "signup_form", name: "then", value: "confirmation_on", class: "button-secondary button-smaller shrink-0", aria: {label: "Turn on the confirmation email"} %>
             <% end %>
           </div>
-          <% unless form.confirmation_required %>
+          <% unless form.asks_everybody? %>
             <div class="px-4 py-3 rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-[14px] text-amber-800 dark:text-amber-200">
               <% if no_bot_check %><p class="mb-2 font-medium"><%= no_bot_check %></p><% end %>
               <p>Nobody checks that an address belongs to the person who typed it. If too many emails bounce or are marked as spam, we turn this email back on and tell you.</p>
@@ -180,7 +180,7 @@
                 <% if sequences.empty? %>
                   There's no sequence for forms yet. <%= link_to "Make one", new_account_team_sequence_path(form.team, trigger: "form"), class: "text-orange-700 dark:text-orange-400 underline" %> with the trigger "Signs up with a form".
                 <% else %>
-                  It starts when they <%= form.confirmation_required ? "confirm" : "sign up" %>.<%= " Your send window is on, so an email due outside it goes out when it opens." if form.team.send_window_enabled? %>
+                  It starts when they <%= form.asks_everybody? ? "confirm" : "sign up" %>.<%= " Your send window is on, so an email due outside it goes out when it opens." if form.team.send_window_enabled? %>
                 <% end %>
               </p>
             </div>

@@ -42,7 +42,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     assert_match %r{\A/f/#{@form.slug}/welcome\?go=}, response.location
     follow_redirect!
     assert_select "h1", "You're in."
-    assert_select ".small", /been on this list before/
+    assert_select ".small", "If you unsubscribed before, check your email to confirm."
     assert_empty @calls
     assert last_signup.added?
     assert_nil last_signup.checked_at, "nothing was checked"
@@ -230,7 +230,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     confirm last_signup
     assert left.all? { it.reload.subscribed }
     follow_redirect!
-    assert_not_includes response.body, "been on this list before"
+    assert_not_includes response.body, "unsubscribed before"
 
     # One of their rows bounced or complained, or they're suppressed.
     left.first.update!(subscribed: false)
@@ -259,12 +259,20 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     sign_in @user
     get edit_account_signup_form_url(form)
     assert_response :ok
-    assert_no_match "a script can add", response.body
+    ["a script can add", "added right away", "Nobody checks", "After they sign up"].each { assert_no_match it, response.body }
+    assert_select "p", /new people get it for now, because the check for bots isn't available/
+    post preview_account_signup_form_url(form), params: {signup_form: {headline: "H"}}
+    assert_not_includes response.parsed_body["done"]["html"], "unsubscribed before"
     sign_out @user
     assert_raises(ActiveRecord::RecordInvalid) { SignupForm.find(form.id).confirm!(false) }
 
     turnstile { sure }
     assert SignupForm.find(form.id).confirmation_can_be_off?
+    sign_in @user
+    get edit_account_signup_form_url(form)
+    assert_select "p", /New people are added right away/
+    assert_no_match "for now, because", response.body
+    sign_out @user
     assert_match "/check", go_to_check("three@list.example")
   ensure
     Signups::BotCheck.singleton_class.remove_method(:billing_enabled?)

@@ -155,8 +155,8 @@ Any doubt leads to the ordinary confirmation email, never to adding somebody:
 | Subscribed | Nothing. No tags, no answers, no sequence |
 | Bounced, reported as spam, or on the suppression list | Nothing |
 
-The page says the same in every case: "You're in", and a line that people who have been
-on the list before should check their email.
+The page says the same in every case: "You're in", and a line that people who
+unsubscribed before should check their email.
 
 | Limit for adding people | |
 |---|---|
@@ -175,7 +175,7 @@ also not by closing the form and publishing it again.
 The two keys are in [self-hosting.md](self-hosting.md#sign-up-forms-without-a-confirmation-email).
 Without them people are added unchecked, `signups.checked_at` stays empty, and the setup
 page warns about it. The limits above still count. Where the app takes payments, it adds nobody
-unchecked: the switch isn't there, and forms that have it off send the email.
+unchecked: the switch isn't there, and forms that have it off send the email and say so on their setup page.
 
 ## Records
 
