@@ -73,8 +73,8 @@ module EmailBlocks
       block = ->(id, type, props, style = {}) { {"id" => id, "type" => type, "props" => props, "style" => style, "mobile" => {}} }
       {"v" => 1, "theme" => {}, "blocks" => [
         block.call("logo1", "logo", {"href" => ""}),
-        block.call("heading1", "heading", {"text" => "Say the main thing here", "level" => 1}),
-        block.call("text1", "text", {"text" => "<p>Hi {{ first_name | default: &quot;there&quot; }}, write two or three sentences on why this matters today.</p>"}),
+        block.call("heading1", "heading", {"text" => "Your headline", "level" => 1}),
+        block.call("text1", "text", {"text" => "<p>Hi {{ first_name | default: &quot;there&quot; }}, your text.</p>"}),
         block.call("button1", "button", {"text" => "Read more", "href" => ""}),
         block.call("footer1", "footer", {"reason" => "You signed up for our emails."})
       ]}

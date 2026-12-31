@@ -42,7 +42,7 @@ class CampaignSetup
 
   def sender
     return unless CampaignSendCheck.sender_problem(@campaign)
-    step(:sender, "choose who it’s from", @routes.edit_account_campaign_path(@campaign, anchor: "campaign_sender_address_id"), @may.call(:update, @campaign))
+    step(:sender, "choose a sender", @routes.edit_account_campaign_path(@campaign, anchor: "campaign_sender_address_id"), @may.call(:update, @campaign))
   end
 
   # A Markdown campaign can carry an address of its own, so only the send can

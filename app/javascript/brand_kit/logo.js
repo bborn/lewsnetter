@@ -9,14 +9,14 @@ const WIDEST = 800, NEEDS = 2
 const open = (file) => new Promise((done, fail) => {
   const url = URL.createObjectURL(file), image = new Image()
   image.onload = () => { URL.revokeObjectURL(url); done(image) }
-  image.onerror = () => { URL.revokeObjectURL(url); fail(new Error("This browser can’t read that picture. Try a PNG, JPG or SVG.")) }
+  image.onerror = () => { URL.revokeObjectURL(url); fail(new Error("Can’t read this image. Try a PNG, JPG or SVG.")) }
   image.src = url
 })
 const sheet = (width, height) => {
   const canvas = Object.assign(document.createElement("canvas"), {width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height))})
   return [canvas, canvas.getContext("2d", {willReadFrequently: true})]
 }
-const png = (canvas, name) => new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(new File([blob], `${name}.png`, {type: "image/png"})) : fail(new Error("That picture is too large for this browser to resize."))))
+const png = (canvas, name) => new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(new File([blob], `${name}.png`, {type: "image/png"})) : fail(new Error("This image is too large."))))
 
 // What is left after cutting off empty edges, or null for an empty picture.
 export function box({data, width, height}) {
@@ -43,7 +43,7 @@ export function toneOf({data}, brand) {
 
 // Returns {file, tone, width}: the width that suits it in an email.
 export async function prepareLogo(file, brand) {
-  if (!file.type.startsWith("image/")) throw new Error("That isn’t a picture.")
+  if (!file.type.startsWith("image/")) throw new Error("Not an image.")
   const image = await open(file), svg = file.type === "image/svg+xml"
   // An SVG without a size of its own has none in some browsers.
   const wide = image.naturalWidth || 400, tall = image.naturalHeight || 200
@@ -51,7 +51,7 @@ export async function prepareLogo(file, brand) {
   const [canvas, ink] = sheet(wide * scale, tall * scale)
   ink.imageSmoothingQuality = "high"; ink.drawImage(image, 0, 0, canvas.width, canvas.height)
   const cut = box(ink.getImageData(0, 0, canvas.width, canvas.height))
-  if (!cut) throw new Error("That picture is empty.")
+  if (!cut) throw new Error("This image is empty.")
   const [out, pen] = sheet(cut.width, cut.height)
   pen.drawImage(canvas, -cut.left, -cut.top)
   // About the same area for a wide wordmark and a square mark.

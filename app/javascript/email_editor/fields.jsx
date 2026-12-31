@@ -59,13 +59,13 @@ function ImageField({field, value, onSet}) {
   return <div className="field"><span id={id}>{field.label}</span>
     <div className={over ? "drop-zone over" : "drop-zone"} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
       <button type="button" className="btn tiny" disabled={busy} aria-describedby={id} onClick={() => picker.current.click()}>{busy ? "Uploading" : value ? "Replace" : "Upload"}</button>
-      <span>{busy ? "One moment" : "or drop a picture here"}</span>
-      <input ref={picker} type="file" accept="image/*" hidden aria-label="Upload a picture" onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
+      <span>{busy ? "" : "or drop an image"}</span>
+      <input ref={picker} type="file" accept="image/*" hidden aria-label="Upload an image" onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
     </div>
     {problem && <p className="problem" role="alert">{problem}</p>}
-    <DraftInput inputMode="url" placeholder="or paste an address, https://" aria-label="Picture address" value={value || ""} onApply={(v) => onSet(v.trim())} />
-    {images.length > 0 && <div className="photos" role="group" aria-label="Pictures you have used">{images.map(({url, name}) =>
-      <button key={url} type="button" aria-pressed={url === value} aria-label={name || "Picture"} title={name} onClick={() => onSet(url)}><img src={url} alt="" loading="lazy" /></button>)}</div>}
+    <DraftInput inputMode="url" placeholder="Image URL" aria-label="Image URL" value={value || ""} onApply={(v) => onSet(v.trim())} />
+    {images.length > 0 && <div className="photos" role="group" aria-label="Your images">{images.map(({url, name}) =>
+      <button key={url} type="button" aria-pressed={url === value} aria-label={name || "Image"} title={name} onClick={() => onSet(url)}><img src={url} alt="" loading="lazy" /></button>)}</div>}
   </div>
 }
 
@@ -87,7 +87,7 @@ export function Control({block, group, name, field, everywhere = false}) {
   const own = phones ? block.mobile?.[name] !== undefined : group === "style" && block.style[name] !== undefined
   const value = group === "props" ? block.props[name] : (phones ? onPhones(block, editor.look)[name] : undefined) ?? resolve(block, editor.look)[name]
   const set = (v, merge = null) => editor.edit([{op: "update", id: block.id, [phones ? "mobile" : group]: {[name]: v}}], {label: `Changed ${label.toLowerCase()}${phones ? " on phones" : ""}`, merge})
-  const reset = own && <Reset label={label} title={phones ? "Different on phones. Go back to the same as on computers." : "Changed here. Go back to the look."} onClick={() => set(null)} />
+  const reset = own && <Reset label={label} title={phones ? "Use the computer setting" : "Use the email’s look"} onClick={() => set(null)} />
   const id = useId()
   switch (field.type) {
     case "number": return <NumberField field={field} value={value} onSet={set} reset={reset} />

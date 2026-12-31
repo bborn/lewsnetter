@@ -143,9 +143,9 @@ export class Editor {
       this.history.seal()
       try { this.history.commit([{op: "replace", doc}], {label: label || (agent ? "An agent changed the email" : `${by || "Someone else"} changed the email`), by: agent ? "agent" : "someone", run}) } catch (e) { if (e instanceof InvalidEdit) return false; throw e }
       this.redraw(); this.point(was, doc)
-      if (!run && !kept.length) this.say(agent ? "An agent changed this email. Its changes are in." : `${by === "you" ? "You" : by || "Someone else"} changed this email somewhere else. The changes are in.`)
+      if (!run && !kept.length) this.say(agent ? "Updated by an agent" : by === "you" ? "Updated from another tab" : `Updated by ${by || "someone else"}`)
     }
-    if (kept.length) this.say("An agent changed something you changed too. Yours stayed.")
+    if (kept.length) this.say("An agent edited the same text. Your version was kept.")
     this.autosave.adopt(email, !same(saveable(this.doc), saveable(to)))
     return true
   }
@@ -180,7 +180,7 @@ export class Editor {
   undoTurn(run) {
     this.agent.tookBack(this.history.entries.filter((e, i) => i <= this.history.index && e.run === run))
     this.canvas.stopText(); const {kept} = this.history.undoRun(run); this.changed()
-    this.say(kept.length ? "Undone, except for what you changed since" : "Undone")
+    this.say(kept.length ? "Undone. Your later edits were kept." : "Undone")
   }
 
   openChat({focus = false} = {}) {
@@ -211,7 +211,7 @@ export class Editor {
   setMeta(key, value) { this.edit([{op: "meta", patch: {[key]: value}}], {label: key === "subject" ? "Changed the subject" : "Changed the preview text", merge: `meta-${key}`, typing: true}) }
   setTheme(patch, label) { this.edit([{op: "theme", patch}], {label, merge: `theme-${label}`}) }
   setColor(role, value, label) { this.setTheme(recolor(role, value, this.look), `Changed ${label.toLowerCase()}`) }
-  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Went back to your brand"}) }
+  resetTheme() { this.edit([{op: "theme", patch: Object.fromEntries(Object.keys(this.doc.theme || {}).map((k) => [k, null]))}], {label: "Reset to brand"}) }
 
   // Makes this email's look the one every email has.
   async saveToBrand() {
@@ -220,9 +220,9 @@ export class Editor {
     const reply = await fetch(this.urls.brand, {method: "PATCH", credentials: "same-origin", headers: {Accept: "application/json", "Content-Type": "application/json", "X-CSRF-Token": this.autosave.token}, body: JSON.stringify({look, lock_version: kit.lock_version})}).catch(() => null)
     const answer = await reply?.json().catch(() => null)
     this.update({savingBrand: false})
-    if (reply?.status === 409 && answer?.kit) { this.useKit(answer.kit); return this.say("Someone changed your brand just now, so this email shows theirs. Try again to replace it.") }
-    if (!reply?.ok || !answer?.kit) return this.say(answer?.errors?.[0] || "That didn’t save. Check your connection and try again.")
-    this.useKit(answer.kit); this.resetTheme(); this.say("Your brand has this look now. Emails with a look of their own keep it.")
+    if (reply?.status === 409 && answer?.kit) { this.useKit(answer.kit); return this.say("Not saved. Someone else just changed your brand. Try again to replace theirs.") }
+    if (!reply?.ok || !answer?.kit) return this.say(answer?.errors?.[0] || "Not saved. Check your connection and try again.")
+    this.useKit(answer.kit); this.resetTheme(); this.say("Brand saved")
   }
   useKit(kit) {
     const {name, address, logo, fontsAt} = this.brand
@@ -260,6 +260,7 @@ export class Editor {
   }
   goTo(issue) {
     this.update({review: false})
+    if (issue.title === "No unsubscribe link") return this.openPanel("add")
     if (!issue.id) { if (issue.title === "No subject") setTimeout(() => document.querySelector(".env input")?.focus()); return }
     this.select(issue.id); this.reveal(issue.id)
     this.openPanel("block")
@@ -324,7 +325,7 @@ export class Editor {
       const ready = await prepare(file, this.page.maxImageBytes), body = new FormData(); body.append("file", ready)
       const reply = await fetch(this.urls.upload, {method: "POST", body, credentials: "same-origin", headers: {Accept: "application/json", "X-CSRF-Token": this.autosave.token}}).catch(() => null)
       const answer = await reply?.json().catch(() => null)
-      if (!reply?.ok || !answer?.url) throw new Error(answer?.error || "That didn’t upload. Check your connection and try again.")
+      if (!reply?.ok || !answer?.url) throw new Error(answer?.error || "Upload failed. Check your connection and try again.")
       this.update({images: [{url: answer.url, name: answer.name}, ...this.state.images]})
       return answer.url
     } finally { this.update({uploading: this.state.uploading - 1}) }
@@ -344,11 +345,11 @@ export class Editor {
   async addPictures(files, to, fill = null) {
     try {
       for (const file of files) {
-        this.say("Uploading the picture")
+        this.say("Uploading image")
         const src = await this.upload(file)
-        if (fill && find(this.doc, fill)) this.edit([{op: "update", id: fill, props: {src}}], {label: "Changed the picture"})
+        if (fill && find(this.doc, fill)) this.edit([{op: "update", id: fill, props: {src}}], {label: "Changed the image"})
         else { this.insert([make("image", {src})], to); to = {...to, index: to.index + 1} }
-        this.say("Added. Say what’s in it under Alt text.")
+        this.say("Image added. Add alt text.")
       }
     } catch (e) { this.say(e.message) }
   }
@@ -388,10 +389,10 @@ export class Editor {
   async leave(url) { await this.autosave.flush(); location.href = url }
 
   async sendTest() {
-    if (!await this.autosave.flush()) throw new Error("The latest changes aren’t saved yet, so no test was sent.")
+    if (!await this.autosave.flush()) throw new Error("Test not sent. Your changes aren’t saved yet.")
     const reply = await fetch(this.urls.test, {method: "POST", credentials: "same-origin", headers: {Accept: "application/json", "X-CSRF-Token": this.autosave.token}}).catch(() => null)
     const answer = await reply?.json().catch(() => null)
-    if (!reply?.ok) throw new Error(answer?.message || "The test didn’t go out. Try again in a minute.")
+    if (!reply?.ok) throw new Error(answer?.message || "Test not sent. Try again in a minute.")
     return answer.message
   }
 

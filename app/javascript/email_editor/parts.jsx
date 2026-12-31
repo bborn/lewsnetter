@@ -27,6 +27,15 @@ const GLYPH = {
   footer: [line(12, 8, 24, 1.5), line(8, 13, 32, 1.5), line(18, 18, 12, 1.5)]
 }
 export const Svg = ({w = 16, h = w, children}) => <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{children}</svg>
+// A thing to fix, inside its row. The shape says how bad it is too, not only the
+// color: a filled circle stops a send, a triangle doesn't.
+const LEVEL = {
+  stop: <><circle cx="8" cy="8" r="7" fill="currentColor" stroke="none" /><path d="M8 4.5v4.2M8 10.6v1" stroke="#fff" /></>,
+  fix: <><path d="M8 2.2 14.5 13.5h-13z" strokeLinejoin="round" /><path d="M8 6.5v3.2M8 11.2v.8" /></>
+}
+export const Issue = ({level, title, detail, go}) => <>
+  <span className={`level ${level}`}><Svg>{LEVEL[level]}</Svg></span><span className="what"><b>{title}</b>{detail && <span>{detail}</span>}</span>
+  {go && <span className="to"><Svg><path d="M6 3.5 10.5 8 6 12.5" /></Svg></span>}</>
 export const Glyph = ({type}) => <Svg w={48} h={26}>{GLYPH[type]}</Svg>
 
 export const Seg = ({label, labelledBy, options, value, onPick, wide}) =>

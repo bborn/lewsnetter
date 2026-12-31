@@ -6,7 +6,7 @@ import {kitFrom, toHtml} from "../email_blocks/compile.js"
 import {merge} from "../email_blocks/document.js"
 import {check} from "../email_blocks/checks.js"
 import {COLOR_ROLES, HEADING_WEIGHTS, fontStack, recolor, roleHex} from "../email_blocks/brand.js"
-import {Dialog, Seg} from "../email_editor/parts.jsx"
+import {Dialog, Issue, Seg} from "../email_editor/parts.jsx"
 import {DraftInput, NumberField} from "../email_editor/fields.jsx"
 import {FontNote, FontOptions, HERE, MailApp} from "../email_editor/fonts.jsx"
 import {prepareLogo, whiteLogo} from "./logo.js"
@@ -14,13 +14,13 @@ import {SAMPLE} from "./sample.js"
 import {Website, lookFrom, pictureFrom} from "./website.jsx"
 
 const MAIN = ["primary", "accent", "ink"], SMALL = "(max-width: 859px)"
-const HELP = {primary: "Buttons and links", accent: "One thing to notice", ink: "Words"}
+const HELP = {primary: "Buttons and links", accent: "Highlights"}
 const FIELDS = ["name", "logo_url", "logo_dark_url", "logo_width", "logo_tone", "look"]
 const fields = (kit) => Object.fromEntries(FIELDS.map((k) => [k, kit[k] ?? (k === "look" ? {} : null)]))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const token = () => document.querySelector("meta[name=csrf-token]")?.content || ""
 const headers = () => ({Accept: "application/json", "X-CSRF-Token": token()})
-const DOWN = "That didn’t work. Check your connection and try again."
+const DOWN = "Something went wrong. Check your connection and try again."
 
 // The saved fields, as the compiler takes them.
 export const brandOf = ({name, logo_url, logo_dark_url, logo_width, logo_tone, look}, {teamName, address}) =>
@@ -57,27 +57,27 @@ export function BrandKit({page, mjml}) {
     const reply = await fetch(page.urls.save, {method: "PATCH", credentials: "same-origin", headers: {...headers(), "Content-Type": "application/json"}, body: JSON.stringify({...draft, lock_version: version})}).catch(() => null)
     const answer = await reply?.json().catch(() => null)
     if (reply?.status === 409 && answer?.kit) { setState({}); return setConflict(answer.kit) }
-    if (!reply?.ok || !answer?.kit) return setState({problem: answer?.errors?.join(". ") || (reply?.status === 406 || reply?.redirected ? "You’ve been signed out. Sign in in another tab, then save again." : DOWN)})
+    if (!reply?.ok || !answer?.kit) return setState({problem: answer?.errors?.join(". ") || (reply?.status === 406 || reply?.redirected ? "You’re signed out. Sign in in another tab, then save again." : DOWN)})
     setSaved(answer.kit); setDraft(fields(answer.kit)); setConflict(null); setState({done: true})
   }
 
   return <div className="brand-page">
     <header className="top">
       <div className="top-l"><a className="link" href={page.urls.back}>{small ? "Back" : "Campaigns"}</a><h1 className="subject">Your brand</h1>
-        <span className="save mono" data-save="saved" role="status">{state.busy ? "Saving" : state.done && !changed ? "Saved" : changed ? "Not saved yet" : ""}</span></div>
+        <span className="save mono" data-save="saved" role="status">{state.busy ? "Saving" : state.done && !changed ? "Saved" : changed ? "Not saved" : ""}</span></div>
       <div className="top-r">
         {changed && <button type="button" className="btn ghost" onClick={() => { setDraft(fields(saved)); setState({}) }}>Undo changes</button>}
         <button type="button" className="btn primary" disabled={!changed || state.busy} onClick={() => save()}>Save</button></div>
     </header>
     <aside className="left" aria-label="Settings"><div className="panel">
       {state.problem && <p className="problem" role="alert">{state.problem}</p>}
-      <p className="note">Every email you make starts with this look. {page.scheduled > 0 ? `Saving also changes ${page.scheduled === 1 ? "the email" : `the ${page.scheduled} emails`} you have scheduled.` : "Sent emails don’t change."} An email with a look of its own keeps it.</p>
+      {page.scheduled > 0 && <p className="note">Saving also changes {page.scheduled === 1 ? "1 scheduled email" : `${page.scheduled} scheduled emails`}.</p>}
       <Website urls={page.urls} headers={headers} onFound={found} />
       <h2>Name and logo</h2>
       <Name value={draft.name} teamName={page.teamName} onType={(name) => put({name})} />
       <Logo draft={draft} brand={brand} page={page} put={put} />
-      {logos.length > 1 && <div className="field"><span id="site-logos">Pictures from your website</span>
-        <div className="site-logos" role="group" aria-labelledby="site-logos">{logos.map((address, i) => <button key={address} type="button" disabled={!!taking} aria-label={`Use picture ${i + 1} as your logo`} onClick={() => takeLogo(address)}><img src={address} alt="" /></button>)}</div>
+      {logos.length > 1 && <div className="field"><span id="site-logos">Logos from your website</span>
+        <div className="site-logos" role="group" aria-labelledby="site-logos">{logos.map((address, i) => <button key={address} type="button" disabled={!!taking} aria-label={`Use logo ${i + 1}`} onClick={() => takeLogo(address)}><img src={address} alt="" /></button>)}</div>
         {problem && <p className="problem" role="alert">{problem}</p>}</div>}
       <Colors brand={brand} look={draft.look} setLook={setLook} />
       <h2>Type</h2>
@@ -87,12 +87,12 @@ export function BrandKit({page, mjml}) {
       {[["h1", "Large heading", 20, 72], ["body", "Body text", 13, 22]].map(([k, label, min, max]) => <NumberField key={k} field={{label, min, max, unit: "px"}} value={brand.sizes[k]} onSet={(v) => setLook({sizes: {[k]: v}})} />)}
       <h2>Buttons</h2>
       <div className="field"><Seg wide label="Button shape" value={brand.button.radius} options={[[0, "Square"], [6, "Rounded"], [40, "Pill"]]} onPick={(radius) => setLook({button: {radius}})} /></div>
-      <h2>Footer address</h2><p className="note">{page.address || "None saved yet. The law asks for one in every marketing email."} <a href={page.urls.address} target="_blank" rel="noreferrer">{page.address ? "Change it" : "Add yours"}</a></p>
-      {Object.keys(draft.look).length > 0 && <button type="button" className="btn tiny pad" onClick={() => put({look: {}})}>Start over from the plain look</button>}
+      <h2>Footer address</h2><p className="note">{page.address || "Required by law."} <a href={page.urls.address} target="_blank" rel="noreferrer">{page.address ? "Edit" : "Add address"}</a></p>
+      {Object.keys(draft.look).length > 0 && <button type="button" className="btn tiny pad" onClick={() => put({look: {}})}>Reset colors, fonts and buttons</button>}
     </div></aside>
     <Preview brand={brand} mjml={mjml} small={small} similar={similar} setSimilar={setSimilar} />
     {conflict && <Dialog label="Someone else changed your brand">
-      <h2>Someone saved your brand since you opened it</h2><p>Your changes aren’t saved yet. Load theirs, or keep yours, which replaces theirs.</p>
+      <h2>Someone else changed your brand</h2><p>Your changes aren’t saved. Keeping them replaces theirs.</p>
       <div className="row end"><button type="button" className="btn" disabled={state.busy} onClick={() => save(conflict.lock_version)}>Keep mine</button>
         <button type="button" className="btn primary" onClick={() => { setSaved(conflict); setDraft(fields(conflict)); setConflict(null) }}>Load theirs</button></div></Dialog>}
   </div>
@@ -114,12 +114,11 @@ function useWidth() {
 
 function Name({value, teamName, onType}) {
   const id = useId()
-  return <div className="field"><span><label htmlFor={id}>Name</label></span><input id={id} type="text" maxLength={100} placeholder={teamName} value={value || ""} onChange={(e) => onType(e.target.value)} />
-    <small>Shows when there is no logo, or pictures are off.</small></div>
+  return <div className="field"><span><label htmlFor={id}>Name</label></span><input id={id} type="text" maxLength={100} placeholder={teamName} value={value || ""} onChange={(e) => onType(e.target.value)} /></div>
 }
 
 async function upload(file, page) {
-  if (file.size > page.maxImageBytes) throw new Error("That picture is too large.")
+  if (file.size > page.maxImageBytes) throw new Error("This image is too large.")
   const body = new FormData(); body.append("file", file)
   const reply = await fetch(page.urls.upload, {method: "POST", body, credentials: "same-origin", headers: headers()}).catch(() => null)
   const answer = await reply?.json().catch(() => null)
@@ -145,9 +144,9 @@ function Logo({draft, brand, page, put}) {
     <LogoSlot label="Logo" src={logo_url} busy={busy === "main"} onFile={main} onRemove={() => put({logo_url: null, logo_dark_url: null, logo_tone: null, logo_width: null})} />
     {logo_url && <>
       <LogoSlot label="Logo for dark backgrounds" dark src={logo_dark_url} busy={busy === "dark"} onFile={dark} onRemove={() => put({logo_dark_url: null})}>
-        {!logo_dark_url && originals.has(logo_url) && logo_tone === "dark" && <button type="button" className="btn tiny" disabled={!!busy} onClick={white}>Make a white one</button>}
+        {!logo_dark_url && originals.has(logo_url) && logo_tone === "dark" && <button type="button" className="btn tiny" disabled={!!busy} onClick={white}>Make it white</button>}
       </LogoSlot>
-      {logo_tone === "dark" && !logo_dark_url && <p className="note">Your logo is dark, so it is hard to see for people who read in dark mode.</p>}
+      {logo_tone === "dark" && !logo_dark_url && <p className="note">Hard to see in dark mode.</p>}
       <NumberField field={{label: "Logo width", min: 40, max: 400, unit: "px"}} value={brand.logo.width || 160} onSet={(logo_width) => put({logo_width})} /></>}
     {problem && <p className="problem" role="alert">{problem}</p>}
   </>
@@ -161,7 +160,7 @@ function LogoSlot({label, src, dark, busy, onFile, onRemove, children}) {
       {src && <span className={dark ? "logo-shown dark" : "logo-shown"}><img src={src} alt="" /></span>}
       <button type="button" className="btn tiny" disabled={busy} aria-describedby={id} onClick={() => picker.current.click()}>{busy ? "Uploading" : src ? "Replace" : "Upload"}</button>
       {children}
-      {src ? <button type="button" className="link quiet" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove}>Remove</button> : !children && <span>or drop one here</span>}
+      {src ? <button type="button" className="link quiet" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove}>Remove</button> : !children && <span>or drop an image</span>}
       <input ref={picker} type="file" accept="image/*,.svg" hidden aria-label={`Upload ${label.toLowerCase()}`} onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
     </div></div>
 }
@@ -175,7 +174,7 @@ function Colors({brand, look, setLook}) {
 function Color({role, label, brand, onSet}) {
   const hex = brand.colors[role], put = (raw) => { let v = raw.trim().toLowerCase(); if (v[0] !== "#") v = `#${v}`; if (/^#[0-9a-f]{3}$/.test(v)) v = `#${[...v.slice(1)].map((c) => c + c).join("")}`; return /^#[0-9a-f]{6}$/.test(v) ? (onSet(v), v === raw) : false }
   return <div className="brand-color"><label className="color-row"><input type="color" value={hex} aria-label={label} onChange={(e) => onSet(e.target.value)} />
-    <i style={{background: hex}} /><i className="dk" style={{background: roleHex(brand, role, {dark: true})}} title="In dark mode" /><span>{label}{HELP[role] && <small>{HELP[role]}</small>}</span></label>
+    <i style={{background: hex}} /><i className="dk" style={{background: roleHex(brand, role, {dark: true})}} title="Dark mode" /><span>{label}{HELP[role] && <small>{HELP[role]}</small>}</span></label>
     <DraftInput className="hex" aria-label={`${label}, as a hex value`} value={hex} onApply={put} /></div>
 }
 
@@ -193,7 +192,7 @@ function Preview({brand, mjml, small, similar, setSimilar}) {
   const zoom = small ? 1 : Math.min(1, Math.max(0.5, (wide - 26) / 2 / width))
   return <main className="stage" aria-label="How your emails look">
     <div className="brand-bar">{small ? <Seg label="Mode" options={[[false, "Light"], [true, "Dark"]]} value={night} onPick={setNight} /> : <Seg label="Screen" options={[[true, "Phone"], [false, "Computer"]]} value={phone} onPick={setPhone} />}<MailApp fonts={brand.fonts} similar={similar} onPick={setSimilar} /></div>
-    {issues.length > 0 && <ul className="checks brand-issues">{issues.map((i) => <li key={i.title + i.id} className="check"><b>{i.title}</b><span>{i.detail}</span></li>)}</ul>}
+    {issues.length > 0 && <ul className="checks brand-issues">{issues.map((i) => <li key={i.title + i.id} className="check"><Issue {...i} /></li>)}</ul>}
     <div className="brand-shots" ref={shots}>{modes.map((dark) => <figure key={String(dark)}>{!small && <figcaption>{dark ? "Dark mode" : "Light mode"}</figcaption>}<Shot brand={brand} similar={similar} mjml={mjml} dark={dark} width={width} zoom={zoom} /></figure>)}</div>
   </main>
 }

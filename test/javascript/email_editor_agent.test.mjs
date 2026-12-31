@@ -114,10 +114,10 @@ test("an agent's new footer replaces the old one, below what the person added", 
 test("an empty conversation offers three things that fit this email", () => {
   const doc = shop(), all = (d, issues) => ideas(d, issues).map((i) => i.text)
   assert.equal(all(doc).length, 3); assert.equal(all(doc)[0], "Write the preview text")
-  assert.deepEqual(all(doc, [{title: "Image has no alt text"}, {title: "Image has no alt text"}, {title: "first_name has no fallback"}]), ["Write the preview text", "Describe the 2 pictures without alt text", "Add a fallback where a detail can be missing"])
+  assert.deepEqual(all(doc, [{title: "Image has no alt text"}, {title: "Image has no alt text"}, {title: "first_name has no fallback"}]), ["Write the preview text", "Describe the 2 images without alt text", "Add the missing fallbacks"])
   const done = {...doc, meta: {subject: "Bowls", preheader: "On Saturday"}}
   assert.ok(!all(done).includes("Write the preview text")); assert.equal(all(done).length, 3)
-  const empty = {blocks: [make("heading", {text: "Say the main thing here", level: 1})], meta: {}}
+  const empty = {blocks: [make("heading", {text: "Your headline", level: 1})], meta: {}}
   assert.ok(ideas(empty).every((i) => i.start && i.text)); assert.equal(ideas({blocks: [], meta: {}}).length, 3)
 })
 

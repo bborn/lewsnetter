@@ -5,12 +5,12 @@ export const SAMPLE = {
   v: 1, meta: {subject: "Sample"},
   blocks: [
     make("logo"),
-    make("heading", {text: "A heading in your brand", level: 1}),
-    make("text", {text: "<p>This is how your words look, with <a href=\"https://example.com\">a link</a> in them. Every new email starts like this.</p>"}),
+    make("heading", {text: "Heading", level: 1}),
+    make("text", {text: "<p>Body text with <a href=\"https://example.com\">a link</a>. The studio is open Tuesday to Saturday, 10 to 5.</p>"}),
     make("button", {text: "Read more", href: "https://example.com"}, {padBottom: 32}),
-    make("heading", {text: "On your accent color", level: 2}, {bg: "accent", padTop: 32}),
-    make("text", {text: "<p>Good for one thing people should notice.</p>"}, {bg: "accent", padBottom: 28}),
-    make("heading", {text: "On your main color", level: 3}, {bg: "primary", padTop: 28}),
+    make("heading", {text: "Accent color", level: 2}, {bg: "accent", padTop: 32}),
+    make("text", {text: "<p>Highlighted text</p>"}, {bg: "accent", padBottom: 28}),
+    make("heading", {text: "Primary color", level: 3}, {bg: "primary", padTop: 28}),
     make("button", {text: "Save a spot", href: "https://example.com"}, {bg: "primary", padBottom: 32}),
     make("footer", {reason: "You signed up for our emails."})
   ]

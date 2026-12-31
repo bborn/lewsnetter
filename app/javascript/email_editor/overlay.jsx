@@ -23,7 +23,7 @@ export function Overlay() {
     {chosen && !small && !dragging && <BlockBar style={barAt(canvas, chosen)} />}
     {chosen && !small && !dragging && <AskBox rect={chosen} />}
     {around && [[around.y, index], [around.y + around.h, index + 1]].filter(([, at]) => at <= editor.body.length).map(([y, at]) =>
-      <button key={at === index ? "above" : "below"} type="button" className="plus" style={{left: around.x + around.w / 2 - 11, top: y - 11}} title="Add a block here" aria-label={`Add a block ${at === index ? "above" : "below"}`} onClick={(e) => editor.openPop("add", e.currentTarget, {index: at})}><Svg><path d="M8 3v10M3 8h10" /></Svg></button>)}
+      <button key={at === index ? "above" : "below"} type="button" className="plus" style={{left: around.x + around.w / 2 - 11, top: y - 11}} title="Add block" aria-label={`Add a block ${at === index ? "above" : "below"}`} onClick={(e) => editor.openPop("add", e.currentTarget, {index: at})}><Svg><path d="M8 3v10M3 8h10" /></Svg></button>)}
     {dragging?.target && <div className="drop" style={{left: dragging.target.x, top: dragging.target.y - 1.5, width: dragging.target.w}} />}
   </div>
 }
@@ -36,7 +36,7 @@ function barAt(canvas, r) {
 
 function Grip({rect}) {
   const editor = useEditor()
-  return <div className="grip" style={{left: rect.x - 30, top: rect.y + Math.min(rect.h / 2, 60) - 14}} title="Drag to move. Alt with the arrow keys also works." onPointerDown={(e) => startDrag(editor, e, {move: editor.state.selected})}>
+  return <div className="grip" style={{left: rect.x - 30, top: rect.y + Math.min(rect.h / 2, 60) - 14}} title="Drag to move (Alt ↑ ↓)" onPointerDown={(e) => startDrag(editor, e, {move: editor.state.selected})}>
     <Svg><g fill="currentColor" stroke="none">{[3, 8, 13].flatMap((y) => [5, 11].map((x) => <circle key={`${x}.${y}`} cx={x} cy={y} r="1.3" />))}</g></Svg></div>
 }
 
