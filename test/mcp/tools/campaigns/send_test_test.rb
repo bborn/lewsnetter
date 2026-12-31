@@ -97,7 +97,7 @@ module Mcp
           result = SendTest.new.invoke(arguments: {"id" => @campaign.id}, context: @ctx)
           refute result[:sent]
           assert_equal 1, result[:errors].size
-          assert_match(%r{\AAdd a sender address and confirm it, then send the test again\. That is done at \S*/account/teams/#{@team.to_param}/sender_addresses, }, result[:errors].first)
+          assert_match(%r{\AAdd a sender address and confirm it first\. That is done at \S*/account/teams/#{@team.to_param}/sender_addresses, }, result[:errors].first)
           assert_empty client.api_requests
         ensure
           Ses::ClientFor.define_singleton_method(:call, original_client_for)
