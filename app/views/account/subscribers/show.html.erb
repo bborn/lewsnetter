@@ -14,9 +14,7 @@
       <%= render 'account/shared/box', divider: true do |box| %>
         <% box.title t('.header') %>
         <% box.description do %>
-          <% if page_subtitle %><span class="text-base-500 dark:text-base-400"><%= page_subtitle %></span><br><% end %>
-          <%= t('.description') %>
-          <%= t('.manage_description') if can? :manage, @subscriber %>
+          <% if page_subtitle %><span class="text-base-500 dark:text-base-400"><%= page_subtitle %></span><% end %>
         <% end %>
 
         <% box.body do %>

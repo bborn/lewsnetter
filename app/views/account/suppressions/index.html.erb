@@ -13,9 +13,7 @@
       <div class="font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400 mb-2">Compliance</div>
       <h1 class="text-[32px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-zinc-50 leading-tight"><%= page_title %></h1>
       <p class="mt-2 text-[15px] text-zinc-500 dark:text-zinc-400 max-w-2xl leading-relaxed">
-        Addresses we will never send to. Hard bounces and complaints land here
-        automatically; you can also paste addresses in manually. Removing a
-        row lets the next campaign re-add the address to its audience.
+        We never send to these addresses.
       </p>
     </div>
     <div class="font-mono text-[13px] tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
@@ -27,8 +25,7 @@
       one glance from the top. Single line of help text below. %>
   <section class="mb-10 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
     <div class="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800">
-      <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">Add an address manually</h2>
-      <p class="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">Use this for vendor opt-out requests or GDPR erasures.</p>
+      <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">Add an address</h2>
     </div>
 
     <%= form_with model: @suppression, url: account_team_suppressions_path(@team), local: true, class: "px-6 py-5" do |f| %>
@@ -136,12 +133,7 @@
     <% end %>
   <% else %>
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center py-16 px-6">
-      <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Nothing suppressed yet</div>
-      <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Clean slate</h3>
-      <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
-        Bounces and complaints will appear here automatically as SES reports
-        them. You can also paste an address into the form above.
-      </p>
+      <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100">No suppressed addresses</h3>
     </div>
   <% end %>
 

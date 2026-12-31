@@ -86,7 +86,7 @@
           <% elsif @campaign.scheduled? && scheduled_label %>
             Scheduled for <%= scheduled_label %>, <%= person_time.zone.name %> · <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %>
           <% else %>
-            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %><%= " · using #{template_label}" unless @campaign.body_blocks? %>
+            <%= count_for_label %> recipient<%= "s" unless count_for_label == 1 %> · <%= sender_label %><%= " · #{template_label}" unless @campaign.body_blocks? %>
           <% end %>
         </p>
 
@@ -97,7 +97,7 @@
                 <button type="button"
                         class="btn-editorial btn-editorial--primary max-md:whitespace-normal"
                         disabled
-                        title="<%= setup_left ? "What is missing is listed below." : zero_recipients ? (@campaign.segment_id ? 'Pick a segment with subscribers in it (or remove the segment) to enable sending.' : 'Add a subscriber first.') : 'This campaign is not in a sendable state.' %>">
+                        <%= tag.attributes(title: zero_recipients ? "No recipients" : "Can't send this campaign") unless setup_left %>>
                   <%= schedulable ? schedule_text : send_label %>
                 </button>
               <% else %>
@@ -230,7 +230,7 @@
         <% handled_count = @campaign.deliveries.where.not(status: "preparing").count %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="between-parts">
           <strong>Sending in parts.</strong>
-          <%= number_with_delimiter(handled_count) %><%= " of #{number_with_delimiter(handled_count + remaining_count)}" if remaining_count %> subscribers have been through the send. The next part goes out by itself <%= @campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute or so" %>, as far as your AWS account's daily limit allows. If you edit it, its template, sender or segment first, it waits for you to press Resume.
+          <%= number_with_delimiter(handled_count) %><%= " of #{number_with_delimiter(handled_count + remaining_count)}" if remaining_count %> subscribers processed. The next part goes out <%= @campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute or so" %>, up to your AWS account's daily limit. If you edit the campaign, its template, sender or segment, it waits for you to press Resume.
         </aside>
       <% elsif resumable %>
         <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -240,31 +240,30 @@
             <strong>This send has stopped making progress.</strong>
           <% end %>
           <% handled_count = @campaign.deliveries.where.not(status: "preparing").count %>
-          <%= handled_count %> subscriber<%= "s" unless handled_count == 1 %> already went through the send (sent, failed, suppressed or skipped).
+          <%= handled_count %> subscriber<%= "s" unless handled_count == 1 %> processed (sent, failed, suppressed or skipped).
           <% if @campaign.stats["blocked_reason"].present? %>
             <%= @campaign.stats["blocked_reason"] %>
           <% end %>
           <% if too_big && !Ses::DailyLimit.problem?(@campaign.stats["blocked_reason"]) %>
             <span data-note="too-big"><%= too_big %></span>
           <% end %>
-          Resuming only mails the <%= remaining_count || "remaining" %> who didn't, so nobody gets this campaign twice.
+          Resume mails only <%= remaining_count ? "the #{remaining_count} remaining" : "the rest" %>. Nobody gets it twice.
           <% if @campaign.failed? && @campaign.resume_at %>
-            <span data-note="automatic-resume">It carries on by itself <%= waiting_for_room ? "when one of the campaigns going out now has finished" : (@campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute") %>. If you edit it, its template, sender or segment first, it waits for you to press Resume.</span>
+            <span data-note="automatic-resume">It resumes automatically <%= waiting_for_room ? "when one of the campaigns going out now has finished" : (@campaign.resume_at.future? ? "in #{distance_of_time_in_words_to_now(@campaign.resume_at)}" : "within a minute") %>. If you edit the campaign, its template, sender or segment, it waits for you to press Resume.</span>
           <% end %>
         </aside>
       <% end %>
 
       <% if @campaign.send_due? && !waiting_for_room %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="starting">
-          <strong>Starting.</strong>
-          This campaign goes out within a minute or so.
+          <strong>Starting within a minute or so.</strong>
         </aside>
       <% end %>
 
       <% if @campaign.scheduled? && waiting_for_room %>
         <aside class="campaign-show-callout campaign-show-callout--accent" data-note="waiting-for-room">
           <strong>Waiting its turn.</strong>
-          Other campaigns are going out now. This one starts by itself when one of them has finished. If you edit it first, it goes back to draft. It uses its template, sender and segment as they are when it starts.
+          Starts when one of the campaigns going out now has finished. Editing it makes it a draft again. It uses its template, sender and segment as they are when it starts.
         </aside>
       <% end %>
 
@@ -305,7 +304,7 @@
       <% if date_passed %>
         <aside class="campaign-show-callout campaign-show-callout--warn" data-note="date-passed">
           <strong>The date you set has passed.</strong>
-          It was <%= scheduled_label %>, <%= person_time.zone.name %>. Send now, or edit the campaign and pick a later date to schedule it.
+          It was <%= scheduled_label %>, <%= person_time.zone.name %>.
         </aside>
       <% end %>
 
@@ -325,29 +324,28 @@
             <strong>No recipients yet.</strong>
             <% if can? :create, Subscriber.new(team: @campaign.team) %>
               <%= link_to "Add a subscriber", [:new, :account, @campaign.team, :subscriber], class: "underline" %> or
-              <%= link_to "import a CSV", new_account_team_subscribers_import_path(@campaign.team), class: "underline" %> before you send.
-            <% else %>
-              Your team needs a subscriber before you can send.
+              <%= link_to "import a CSV", new_account_team_subscribers_import_path(@campaign.team), class: "underline" %>.
             <% end %>
           </aside>
         <% elsif zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
-            <strong>No recipients yet.</strong> This campaign's segment matches 0 subscribers. Pick a different segment, or remove the segment to send to everyone subscribed.
+            <strong>No recipients yet.</strong> Its segment has no subscribed people.
           </aside>
         <% elsif recipient_count.nil? %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
-            <strong>Recipient count unavailable.</strong> The segment's predicate is invalid. Edit the segment to fix.
+            <strong>Recipient count unavailable.</strong> The segment's rules can't be run.
+            <%= link_to "Edit the segment", [:edit, :account, @campaign.segment], class: "underline" if can? :edit, @campaign.segment %>
           </aside>
         <% elsif schedulable %>
           <aside class="campaign-show-callout campaign-show-callout--accent" data-note="not-scheduled">
             <strong>Not scheduled <%= edited_since ? "any more" : "yet" %>.</strong>
             <%= "It was edited after it was scheduled." if edited_since %>
-            Nothing goes out until you press Schedule. It would go to <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.<%= " Your AWS account's daily limit spreads that over about #{days_then} days." if too_big_then %>
+            <%= number_with_delimiter(recipient_count) %> subscriber<%= "s" unless recipient_count == 1 %>: <%= audience_label %>.<%= " Your AWS account's daily limit spreads that over about #{days_then} days." if too_big_then %>
           </aside>
         <% elsif recipient_count > 0 && !too_big_then %>
           <aside class="campaign-show-callout campaign-show-callout--accent">
             <strong>About to send to <%= recipient_count %> subscriber<%= "s" unless recipient_count == 1 %>.</strong>
-            <%= audience_label %>. This cannot be undone — bounces and complaints flow through SES + SNS automatically.
+            <%= audience_label %>.
           </aside>
         <% end %>
       <% end %>
@@ -365,14 +363,11 @@
         <section class="campaign-show-stats" aria-label="Campaign engagement stats">
           <header class="campaign-show-stats__header">
             <h3 class="campaign-show-stats__title">Engagement</h3>
-            <span class="campaign-show-stats__hint">
-              Updated live as SES events arrive.
-            </span>
           </header>
           <% suppressed = @campaign.deliveries.where(status: "suppressed").count %>
           <% if attempts.zero? && stats[:skipped].to_i.zero? && suppressed.zero? %>
             <p class="campaign-show-stats__empty">
-              No deliveries recorded yet. If this campaign just sent, stats may take a moment to populate.
+              No deliveries yet.
             </p>
           <% else %>
             <dl class="campaign-show-stats__grid">
@@ -469,12 +464,6 @@
             Loading recipients…
           </aside>
         <% end %>
-      <% else %>
-        <section class="campaign-show-stats campaign-show-stats--empty" aria-label="Campaign engagement stats">
-          <p class="campaign-show-stats__empty">
-            No stats yet — this campaign hasn't been sent.
-          </p>
-        </section>
       <% end %>
 
       <%# ============================================================
@@ -552,12 +541,12 @@
       <section id="campaign-preview" class="campaign-show-preview">
         <header class="campaign-show-preview__header">
           <div class="campaign-show-preview__heading">
-            <div class="campaign-show-preview__eyebrow">Rendered preview</div>
+            <div class="campaign-show-preview__eyebrow">Preview</div>
             <p class="campaign-show-preview__caption">
               <% if preview_subscriber %>
                 As seen by <span class="campaign-show-preview__chip"><%= preview_subscriber.email %></span>
               <% else %>
-                Placeholder render — no subscribers yet (<span class="campaign-show-preview__chip">preview@example.com</span>)
+                As seen by <span class="campaign-show-preview__chip">preview@example.com</span>, because there are no subscribers yet
               <% end %>
             </p>
           </div>
@@ -578,7 +567,7 @@
                     title="Campaign preview"></iframe>
           <% else %>
             <p class="campaign-show-preview__empty">
-              Preview could not be rendered — either the campaign has no body and no email template, or the MJML failed to compile. Edit the campaign to fix.
+              No preview. Check the <%= @campaign.body_blocks? ? "email" : "body and the template" %>.
             </p>
           <% end %>
         </div>

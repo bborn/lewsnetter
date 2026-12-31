@@ -44,13 +44,13 @@
     <aside class="campaign-show-callout campaign-show-callout--warn" data-note="sending-blocked">
       <strong>Emails in this sequence are waiting.</strong>
       <%= @sequence.sending_blocked_reason %>
-      Nobody is dropped. We try again every hour.
+      We retry every hour.
     </aside>
   <% end %>
 
-  <%# 1. Is it working? %>
+  <%# 1. Summary: is it working? %>
   <section aria-labelledby="working-h" data-section="summary">
-    <h2 id="working-h" class="sr-only">Is it working?</h2>
+    <h2 id="working-h" class="sr-only">Summary</h2>
     <div class="grid grid-cols-4 <%= card %> divide-x divide-zinc-200 dark:divide-zinc-800">
       <div class="px-6 py-5" data-summary="rate">
         <div class="<%= label %>"><%= sequence_primary_label(a.primary) %><%= " · so far" if in_progress_share > 0.1 %></div>
@@ -78,24 +78,24 @@
         <div class="mt-1 font-mono text-[12px] <%= muted %>"><%= sequence_count(a.time_to_goal[:n]) %> goal exits</div>
       </div>
     </div>
-    <p class="mt-3 text-[13px] <%= muted %> max-w-[760px]" data-note="goal-honesty">
-      <% if a.goal_tracked? %>
-        Goal rate is the share of enrolled people who hit the goal after an email and left the sequence for it. There is no holdout group, so some of them would have converted anyway.
-      <% elsif @sequence.goal? %>
-        Goal hits are recorded by a step action that exits on goal, and none on this sequence can fire. The headline is the completion rate. Add a step action that exits on goal to track it; on the last step it also needs a finish wait.
-      <% else %>
-        This sequence has no goal. The headline is the share of enrollments that ran every step.
-      <% end %>
-      <% if in_progress_share > 0.1 %>
-        <%= number_to_percentage(in_progress_share * 100, precision: 0) %> of enrollments are still in progress, so the rate will move.
-      <% end %>
-    </p>
+    <% if a.goal_tracked? || @sequence.goal? || in_progress_share > 0.1 %>
+      <p class="mt-3 text-[13px] <%= muted %> max-w-[760px]" data-note="goal-honesty">
+        <% if a.goal_tracked? %>
+          Goal rate is the share of enrolled people who hit the goal after an email and left the sequence for it. No holdout group.
+        <% elsif @sequence.goal? %>
+          No step can record the goal. Add an action that exits on goal (on the last step it also needs a finish wait).
+        <% end %>
+        <% if in_progress_share > 0.1 %>
+          <%= number_to_percentage(in_progress_share * 100, precision: 0) %> of enrollments are still in progress.
+        <% end %>
+      </p>
+    <% end %>
   </section>
 
   <%# 2. Where do people drop out? The path. %>
   <section aria-labelledby="path-h" data-section="path">
     <div class="flex items-baseline justify-between mb-2">
-      <h2 id="path-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50">The path</h2>
+      <h2 id="path-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50">Steps</h2>
       <%= link_to "Add step", new_account_sequence_sequence_step_path(@sequence),
             class: "px-4 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-[14px] text-zinc-900 dark:text-zinc-100" %>
     </div>
@@ -203,7 +203,7 @@
       </ol>
 
       <details class="mt-6" data-table-view="path">
-        <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show the path as a table</summary>
+        <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show as a table</summary>
         <div class="mt-3 <%= card %> overflow-x-auto">
           <table class="w-full text-left">
             <thead>
@@ -248,12 +248,12 @@
 
   <%# 3. How are people leaving? %>
   <section aria-labelledby="exits-h" data-section="exits">
-    <h2 id="exits-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">How people left</h2>
+    <h2 id="exits-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">Exits</h2>
     <% if enrolled.zero? %>
       <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Nobody has enrolled yet.</div>
     <% else %>
       <% segments = sequence_exit_segments(a.exit_totals, enrolled) %>
-      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">Every enrollment is counted once. Exits by the exit segment or a click action are under Exit rule.</p>
+      <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">Exit rule: the exit segment or a click action.</p>
       <div class="<%= card %> p-5">
         <div class="flex h-4 gap-0.5" role="img"
              aria-label="<%= segments.select { |s| s[:n].positive? }.map { |s| "#{s[:label]} #{s[:n]}" }.join(", ") %>">
@@ -304,18 +304,17 @@
 
   <%# 4. Is it getting better? %>
   <section aria-labelledby="cohorts-h" data-section="cohorts">
-    <h2 id="cohorts-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">Is it getting better?</h2>
+    <h2 id="cohorts-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">By week</h2>
     <% if enrolled.zero? %>
-      <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Cohorts appear once people enroll.</div>
+      <div class="<%= card %> px-6 py-8 text-[14px] <%= muted %>">Nobody has enrolled yet.</div>
     <% else %>
-      <% maturity_days = (a.maturity_minutes / 1440.0).ceil %>
       <p class="mb-4 text-[13px] <%= muted %> max-w-[760px]">
-        <%= sequence_primary_label(a.primary) %> by the week people enrolled (Monday start, UTC). <% if maturity_days.positive? %>Compare a week once its last member has had <%= pluralize(maturity_days, "day") %> to finish the sequence; until then its bar is an outline and can still grow.<% else %>The newest week is an outline while people are still enrolling, and it can still grow.<% end %> Weeks under <%= Sequences::Analytics::MIN_COHORT %> people get a dot instead of a rate.
+        <%= sequence_primary_label(a.primary) %> by the week people enrolled (Monday start, UTC). Outlined bars can still change. Weeks under <%= Sequences::Analytics::MIN_COHORT %> people show a dot.
       </p>
       <div class="<%= card %> p-5">
         <%= sequence_cohort_chart(a.cohorts, a.primary) %>
         <details class="mt-4" data-table-view="cohorts">
-          <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show cohorts as a table</summary>
+          <summary class="cursor-pointer font-mono text-[12px] <%= muted %>">Show as a table</summary>
           <table class="mt-3 w-full text-left">
             <thead>
               <tr class="border-b border-zinc-200 dark:border-zinc-800">
@@ -349,13 +348,13 @@
 
   <%# 5. How long to goal? %>
   <section aria-labelledby="ttg-h" data-section="time-to-goal">
-    <h2 id="ttg-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">How long to goal</h2>
+    <h2 id="ttg-h" class="text-[24px] font-semibold tracking-[-0.015em] text-zinc-900 dark:text-zinc-50 mb-2">Time to goal</h2>
     <% ttg = a.time_to_goal %>
     <div class="<%= card %> p-5">
       <% if !a.goal_tracked? %>
-        <p class="text-[14px] <%= muted %>">Time to goal needs a step action that exits people when they hit the goal. Add one to start recording it.</p>
+        <p class="text-[14px] <%= muted %>">No step can record the goal.</p>
       <% elsif ttg[:n].zero? %>
-        <p class="text-[14px] <%= muted %>">Goal exits will appear here once someone hits the goal.</p>
+        <p class="text-[14px] <%= muted %>">No goal exits yet.</p>
       <% elsif ttg[:n] < Sequences::Analytics::MIN_GOAL_SAMPLE %>
         <p class="text-[14px] <%= muted %>" data-ttg="few"><%= pluralize(ttg[:n], "person") %> hit the goal so far, which is too few for a spread. Median <%= sequence_days(ttg[:median_days]) %>.</p>
       <% else %>

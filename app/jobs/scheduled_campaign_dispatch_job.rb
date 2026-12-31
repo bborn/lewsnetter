@@ -26,8 +26,8 @@ class ScheduledCampaignDispatchJob < ApplicationJob
 
   LEFT_BEHIND_AFTER = 1.hour
 
-  UNCONFIRMED_REASON = "This campaign was scheduled without a segment and without confirming it should go to " \
-    "every subscribed contact, so it wasn't sent. Add a segment, or schedule it again for all subscribers."
+  UNCONFIRMED_REASON = "This campaign has no segment, and nobody confirmed that it should go to " \
+    "every subscribed contact. Add a segment, or schedule it again for all subscribers."
 
   def perform(now: Time.current)
     # Half-sent ones first: they'd wait behind every new campaign otherwise.

@@ -1,7 +1,5 @@
 <%= render 'account/shared/page' do |page| %>
-  <% page.title t('.section') %>
-  <% page.body.render 'account/shared/box', divider: true do |box| %>
-    <% box.t :description, title: '.header' %>
-    <% box.body.render 'form', campaign: @campaign %>
-  <% end %>
+  <%# As on the edit page: the form has the title people see. %>
+  <% page.title content_tag(:span, t('.section'), class: "sr-only") %>
+  <% page.body.render 'form', campaign: @campaign %>
 <% end %>

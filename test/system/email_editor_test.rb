@@ -109,7 +109,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     end
 
     visit edit_account_campaign_path(@team.campaigns.create!(subject: "Notes", body_markdown: "Hi"))
-    assert_text(/Section 1 · Content/i)
+    assert_field "campaign_subject"
     assert_no_text(/\bagent\b|with AI/i)
   end
 
@@ -379,7 +379,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     click_on "Review"
     click_on "Choose recipients"
     assert_current_path edit_account_campaign_path(@campaign)
-    assert_text "Who receives this campaign"
+    assert_text "Audience"
     assert_equal "Hello", @campaign.reload.subject
   end
 

@@ -177,8 +177,8 @@ The sequence page answers five questions, all computed by
 | Question | Where |
 |---|---|
 | Is it working? | Summary strip: goal rate (or completion rate if no step exits on goal), enrolled, click rate, median time to goal |
-| Where do people drop out? | "The path": per step, reached, continued from the previous step, share of entrants, clicks, opens, bounces, unsubscribes; the step with the lowest continue rate is flagged |
-| How do people leave? | "How people left": goal, completed, unsubscribed, exit rule, suppressed or send failed, still in progress. Every enrollment counted once |
+| Where do people drop out? | "Steps": per step, reached, continued from the previous step, share of entrants, clicks, opens, bounces, unsubscribes; the step with the lowest continue rate is flagged |
+| How do people leave? | "Exits": goal, completed, unsubscribed, exit rule, suppressed or send failed, still in progress. Every enrollment counted once |
 | Is it getting better? | Goal (or completion) rate by the week people enrolled, last 26 weeks |
 | How long to goal? | Distribution, median and 90th percentile of enrollment to goal |
 
@@ -207,7 +207,7 @@ Things to know when reading the numbers:
   the send), so that person counts as reaching the step and as leaving before
   it. And deleting a step re-points only active enrollments, so people who had
   already exited or been suppressed keep the old step number (issue #178 tracks
-  the data fix; the page only reports it). The path shows a note when the
+  the data fix; the page only reports it). The page shows a note when the
   difference passes 1 person and 2% of those enrolled.
 
 `Sequence#step_stats` and `#enrollment_counts` remain for `sequences_stats`

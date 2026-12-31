@@ -13,7 +13,7 @@
     <%= render 'account/shared/box', pagy: pagy do |box| %>
       <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
       <% box.description do %>
-        <%= t(".contexts.#{context.class.name.underscore}.description#{"_empty" unless events.any?}") %>
+        <%= t(".contexts.#{context.class.name.underscore}.description_empty") unless events.any? %>
         <%= render "shared/limits/index", model: events.model %>
       <% end %>
 

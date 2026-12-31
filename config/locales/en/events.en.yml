@@ -17,7 +17,7 @@ en:
         destroy: Delete
       confirmations:
         # TODO customize for your use-case.
-        destroy: Are you sure you want to remove %{event_name}? This will also remove any child resources and can't be undone.
+        destroy: "Delete %{event_name}? This can't be undone."
     event:
       buttons: *buttons
     fields: &fields
@@ -60,15 +60,12 @@ en:
       contexts:
         subscriber:
           header: Events
-          description: Engagement events recorded for this subscriber (opens, clicks, custom events).
-          description_empty: No events yet for this subscriber.
+          description_empty: No events yet
       fields: *fields
       buttons: *buttons
     show:
       section: "%{event_name}"
       header: Event
-      description: Details for this event.
-      manage_description: Update or remove this event.
       fields: *fields
       buttons: *buttons
     form: &form
@@ -77,17 +74,15 @@ en:
     new:
       section: "Add an event"
       header: Add an event
-      description: Record an engagement event for this subscriber.
       form: *form
     edit:
       section: "%{event_name}"
       header: Edit event
-      description: Update this event.
       form: *form
     notifications:
-      created: Event was successfully created.
-      updated: Event was successfully updated.
-      destroyed: Event was successfully destroyed.
+      created: Event added.
+      updated: Event saved.
+      destroyed: Event deleted.
   account:
     events: *events
   activerecord:

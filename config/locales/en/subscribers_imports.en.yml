@@ -73,14 +73,11 @@ en:
       contexts:
         team:
           header: Subscriber Imports
-          description: "Past CSV imports for %{team_name}. Each row in your CSV is upserted to a Subscriber — keyed by external_id when present, otherwise by email."
-          description_empty: "No imports yet. Upload a CSV to bring in your existing list."
       fields: *fields
       buttons: *buttons
     show:
       section: "Import #%{id}"
       header: Import Details
-      description: "Status and per-row results for this CSV import."
       fields: *fields
       buttons: *buttons
     new:
@@ -89,7 +86,7 @@ en:
       description: "Subscribers you already have, matched by external_id or email, are updated. Columns we don't know are kept as custom attributes."
       buttons: *buttons
     notifications:
-      created: "Import queued — refresh this page to watch progress."
+      created: "Import started. Refresh the page to see progress."
   account:
     subscribers:
       imports: *subscribers_imports

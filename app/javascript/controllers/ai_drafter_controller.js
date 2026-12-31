@@ -15,7 +15,7 @@ import { Controller } from "@hotwired/stimulus"
 //         data-action="submit->ai-drafter#submit">
 //     <textarea data-ai-drafter-target="brief"></textarea>
 //     <button type="submit" data-ai-drafter-target="submitButton">Draft with AI</button>
-//     <span data-ai-drafter-target="spinner" hidden>Asking Claude…</span>
+//     <span data-ai-drafter-target="spinner" hidden>Drafting…</span>
 //     <p data-ai-drafter-target="errorMessage" hidden></p>
 //   </form>
 //
@@ -107,8 +107,8 @@ export default class extends Controller {
 
     // Surface a brief confirmation in the spinner slot (acts as a tiny toast).
     if (this.hasSpinnerTarget) {
-      const original = this.spinnerTarget.dataset.busyLabel || "Asking Claude…"
-      this.spinnerTarget.textContent = stub ? "Drafted (stub mode) — review and edit" : "Drafted with AI — review and edit"
+      const original = this.spinnerTarget.dataset.busyLabel || "Drafting…"
+      this.spinnerTarget.textContent = stub ? "Sample draft" : "Drafted"
       this.spinnerTarget.hidden = false
       setTimeout(() => {
         this.spinnerTarget.hidden = true
@@ -132,7 +132,7 @@ export default class extends Controller {
     }
     if (this.hasSpinnerTarget) {
       this.spinnerTarget.hidden = !busy
-      if (busy) this.spinnerTarget.textContent = this.spinnerTarget.dataset.busyLabel || "Asking Claude…"
+      if (busy) this.spinnerTarget.textContent = this.spinnerTarget.dataset.busyLabel || "Drafting…"
     }
   }
 

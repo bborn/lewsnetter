@@ -13,7 +13,6 @@
     <%= render 'account/shared/box', pagy: pagy do |box| %>
       <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
       <% box.description do %>
-        <%= t(".contexts.#{context.class.name.underscore}.description#{"_empty" unless segments.any?}") %>
         <%= render "shared/limits/index", model: segments.model %>
       <% end %>
 
@@ -33,15 +32,10 @@
               <%= render partial: 'account/segments/segment', collection: segments %>
             </tbody>
           </table>
-        <% elsif context == team && can?(:create, Segment.new(team: team)) %>
+        <% elsif context == team %>
           <div class="text-center py-12 px-6">
-            <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No segments yet</div>
-            <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Slice your audience</h3>
-            <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mb-6">
-              Save a query: write SQL against your subscribers, or ask the
-              agent to build one for you. Campaigns target one segment.
-            </p>
-            <%= link_to "Create a segment →", [:new, :account, team, :segment], class: "button" %>
+            <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No segments yet</h3>
+            <%= link_to "Create a segment →", [:new, :account, team, :segment], class: "button" if can?(:create, Segment.new(team: team)) %>
           </div>
         <% end %>
       <% end %>

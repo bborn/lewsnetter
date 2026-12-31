@@ -67,9 +67,9 @@ class SendCampaignJob < ApplicationJob
   # was too little left to send any, something else is using the account.
   NEXT_PART = 24.hours
   LOOK_AGAIN = 1.hour
-  KEEPS_STOPPING = "This send kept stopping partway without mailing anyone, so it waits for you to press Resume."
-  CUT_OFF = "The app stopped in the middle of this send, so it waits for you to press Resume."
-  CHANGED = "Its template, sender or segment changed while it was sending, so it waits for you to press Resume."
+  KEEPS_STOPPING = "This send kept stopping without mailing anyone. Press Resume to continue."
+  CUT_OFF = "The app stopped in the middle of this send. Press Resume to continue."
+  CHANGED = "Its template, sender or segment changed while it was sending. Press Resume to continue."
 
   queue_as :campaigns
 

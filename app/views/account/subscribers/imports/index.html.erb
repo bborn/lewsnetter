@@ -2,9 +2,6 @@
   <% page.title t('.section') %>
   <% page.body.render 'account/shared/box' do |box| %>
     <% box.title t('.contexts.team.header') %>
-    <% box.description do %>
-      <%= t(".contexts.team.description#{"_empty" unless @imports.any?}") %>
-    <% end %>
 
     <% box.table do %>
       <% if @imports.any? %>
@@ -38,15 +35,10 @@
             <% end %>
           </tbody>
         </table>
-      <% elsif can?(:create, Subscribers::Import.new(team: @team)) %>
+      <% else %>
         <div class="text-center py-12 px-6">
-          <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No imports yet</div>
-          <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Bulk-load your audience</h3>
-          <p class="text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mb-6">
-            Upload a CSV with one row per subscriber. We'll process in
-            the background and track creates / updates / errors here.
-          </p>
-          <%= link_to "Upload a CSV →", new_account_team_subscribers_import_path(@team), class: "button" %>
+          <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No imports yet</h3>
+          <%= link_to "Upload a CSV →", new_account_team_subscribers_import_path(@team), class: "button" if can?(:create, Subscribers::Import.new(team: @team)) %>
         </div>
       <% end %>
     <% end %>

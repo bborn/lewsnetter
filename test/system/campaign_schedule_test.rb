@@ -27,7 +27,7 @@ class CampaignScheduleSystemTest < ApplicationSystemTestCase
     pick @at.strftime("%Y-%m-%dT09:00")
     assert_text "After you save, press Schedule on the campaign's page. Times are in Tokyo, your time zone."
     click_on "Update Campaign"
-    assert_text "Nothing goes out until you press Schedule."
+    assert_text "Not scheduled yet."
     assert_equal ["draft", @at], c.reload.values_at(:status, :scheduled_for)
 
     click_on "Schedule for #{@label}"
@@ -62,7 +62,7 @@ class CampaignScheduleSystemTest < ApplicationSystemTestCase
     visit edit_account_campaign_path(c)
     pick ""
     click_on "Update Campaign"
-    assert_text "This campaign is a draft again, so it won't go out until you schedule or send it."
+    assert_text "The campaign is a draft again and isn't scheduled."
     assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
   end
 

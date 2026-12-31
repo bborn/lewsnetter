@@ -73,7 +73,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
     unconfirmed.reload
     assert_equal "draft", unconfirmed.status
     assert_nil unconfirmed.scheduled_for
-    assert_match(/without a segment/, unconfirmed.unscheduled_reason)
+    assert_match(/has no segment/, unconfirmed.unscheduled_reason)
 
     # Back in draft, so later ticks leave it alone.
     assert_no_changes -> { unconfirmed.reload.updated_at } do
@@ -117,7 +117,7 @@ class ScheduledCampaignDispatchJobTest < ActiveJob::TestCase
     ScheduledCampaignDispatchJob.perform_now
     due.reload
     assert_equal "draft", due.status
-    assert_match(/without a segment/, due.unscheduled_reason)
+    assert_match(/has no segment/, due.unscheduled_reason)
   ensure
     Rails.application.config.ses_client = original
   end

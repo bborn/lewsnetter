@@ -247,7 +247,8 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match(/1 skipped, emailed too recently/, response.body)
-    refute_match(/No deliveries recorded yet/, response.body)
+    assert_select ".campaign-show-stats__grid"
+    assert_select ".campaign-show-stats__empty", count: 0
   end
 
   test "show explains a broadcast where every recipient was suppressed" do
@@ -284,7 +285,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
     get account_campaign_url(@campaign)
 
-    assert_select ".campaign-show-stats__empty", text: /No deliveries recorded yet/
+    assert_select ".campaign-show-stats__empty", text: /No deliveries yet/
   end
 
   test "the resume callout counts skipped subscribers as handled" do
@@ -369,7 +370,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match(/<strong>Not sent./, response.body)
-    assert_match(/without a segment/, response.body)
+    assert_match(/has no segment/, response.body)
   end
 
   def fail_partway!
@@ -669,7 +670,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
       {"LOWER@acme.example" => lower, "legacy@acme.example" => legacy, "Legacy@Acme.example" => legacy}.each do |typed, expected|
         post preview_as_account_campaign_url(@campaign), params: {preview_as: typed}
         assert_redirected_to account_campaign_url(@campaign)
-        assert_match "sent to your inbox", flash[:notice], typed
+        assert_match "sent to #{@user.email}", flash[:notice], typed
         subject = client.api_requests.rfind { |r| r[:operation_name] == :send_email }.dig(:params, :content, :simple, :subject, :data)
         assert_equal "[PREVIEW AS #{expected.email}] Hi #{expected.external_id}", subject, typed
       end
@@ -720,7 +721,7 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to account_campaign_url(@campaign)
-    assert_match "sent to your inbox", flash[:notice]
+    assert_match "sent to #{@user.email}", flash[:notice]
     sends = client.api_requests.select { |request| request[:operation_name] == :send_email }
     assert_equal 1, sends.size
     params = sends.first.fetch(:params)

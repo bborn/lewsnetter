@@ -13,20 +13,18 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
 
 <%# ============================================================
     Editorial header — small mono eyebrow + the campaign subject as
-    the visual H1 for this surface. The page-title H1 is sr-only on
-    edit (see edit.html.erb). State pill keeps the user oriented when
+    the visual H1 for this surface. The page-title H1 is sr-only (see
+    new.html.erb and edit.html.erb). State pill keeps the user oriented when
     the campaign isn't a draft.
     ============================================================ %>
 <header class="campaign-edit-header">
-  <div class="campaign-edit-header__eyebrow">
-    <span>Editing</span>
-    <% if campaign.persisted? %>
+  <% if campaign.persisted? %>
+    <div class="campaign-edit-header__eyebrow">
+      <span>Editing</span>
       <span class="campaign-edit-header__id">· <%= campaign.to_param %></span>
       <%= campaign_status_pill(campaign) %>
-    <% else %>
-      <span class="campaign-edit-header__id">· New campaign</span>
-    <% end %>
-  </div>
+    </div>
+  <% end %>
   <h2 class="campaign-edit-header__title">
     <%= campaign.subject.presence || (campaign.persisted? ? "(no subject yet)" : "New campaign") %>
   </h2>
@@ -55,11 +53,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
     ============================================================ %>
 <section class="campaign-edit-section campaign-edit-section--drafter">
   <header class="campaign-edit-section__header">
-    <div class="campaign-edit-section__eyebrow">AI drafter</div>
-    <h3 class="campaign-edit-section__title">Draft this campaign with AI</h3>
-    <p class="campaign-edit-section__description">
-      Give Claude five bullets and it returns a markdown body in your team's voice. You can still refine it below.
-    </p>
+    <h3 class="campaign-edit-section__title">AI draft</h3>
   </header>
   <div class="campaign-edit-section__body campaign-edit-section__body--tight">
     <% if campaign.persisted? %>
@@ -75,13 +69,13 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                     placeholder="- The headline change&#10;- Why it matters&#10;- One feature highlight&#10;- A user quote or stat&#10;- The call to action"></textarea>
           <div class="campaign-edit-drafter__footer">
             <p class="campaign-edit-drafter__hint">
-              Uses team voice samples + segment context. Returns markdown body that overwrites the body below.
+              Replaces the subject, preheader and body.
             </p>
             <div class="campaign-edit-drafter__actions">
               <span hidden
                     data-ai-drafter-target="spinner"
-                    data-busy-label="Asking Claude…"
-                    class="campaign-edit-drafter__spinner">Asking Claude…</span>
+                    data-busy-label="Drafting…"
+                    class="campaign-edit-drafter__spinner">Drafting…</span>
               <button type="submit"
                       class="button-secondary"
                       data-ai-drafter-target="submitButton">Draft with AI →</button>
@@ -107,7 +101,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   placeholder="- The headline change&#10;- Why it matters&#10;- One feature highlight&#10;- A user quote or stat&#10;- The call to action"></textarea>
         <div class="campaign-edit-drafter__footer">
           <p class="campaign-edit-drafter__hint">
-            Save the campaign once to unlock AI drafting.
+            Save first to draft with AI.
           </p>
           <div class="campaign-edit-drafter__actions">
             <button type="button" class="button-secondary" disabled>Draft with AI →</button>
@@ -134,9 +128,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           the section header stays with the AI draft above. %>
       <section class="campaign-edit-section">
         <header class="campaign-edit-section__header">
-          <div class="campaign-edit-section__eyebrow">Section 1 · Content</div>
           <h3 class="campaign-edit-section__title">Content</h3>
-          <p class="campaign-edit-section__description">Subject line, preheader, and the markdown body the template will wrap.</p>
         </header>
         <div class="campaign-edit-section__body">
           <% if keep_unsaved_campaign?(campaign) %>
@@ -160,7 +152,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
               <div>
                 <label class="campaign-edit-field-label" for="campaign_body_markdown">Body</label>
                 <p class="campaign-edit-field-hint">
-                  Write in markdown. The template (selected below) wraps your content with header + footer chrome.
+                  Markdown, with merge tags like <span class="campaign-edit-field-hint__mono">{{first_name}}</span>.
                 </p>
               </div>
 
@@ -238,9 +230,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                               change->campaign-preview#scheduleFromInput">
           <header class="campaign-edit-section__header campaign-edit-preview__header">
             <div>
-              <div class="campaign-edit-section__eyebrow">Live preview</div>
-              <h3 class="campaign-edit-section__title">Rendered preview</h3>
-              <p class="campaign-edit-section__description">Refreshes as you type. Use the template + sender + segment selected below.</p>
+              <h3 class="campaign-edit-section__title">Preview</h3>
             </div>
             <div class="campaign-edit-preview__actions">
               <span data-campaign-preview-target="status" class="campaign-edit-preview__status"></span>
@@ -268,9 +258,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           ============================================================ %>
       <section class="campaign-edit-section">
         <header class="campaign-edit-section__header">
-          <div class="campaign-edit-section__eyebrow">Section <%= blocks ? 1 : 2 %> · Audience</div>
           <h3 class="campaign-edit-section__title">Audience</h3>
-          <p class="campaign-edit-section__description">Who receives this campaign and which sender address sends it.</p>
         </header>
         <div class="campaign-edit-section__body campaign-edit-grid">
 
@@ -289,9 +277,6 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                   @campaign.valid_segments.map { |segment| [segment.label_string, segment.id] },
                   {include_blank: t('campaigns.fields.segment_id.placeholder', default: '— Send to everyone subscribed —')},
                   class: "campaign-edit-select" %>
-            <p class="campaign-edit-field-hint">
-              Choose a saved segment or leave blank to send to all subscribed.
-            </p>
           </div>
 
           <div class="campaign-edit-field">
@@ -316,9 +301,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
           ============================================================ %>
       <section class="campaign-edit-section">
         <header class="campaign-edit-section__header">
-          <div class="campaign-edit-section__eyebrow">Section <%= blocks ? 2 : 3 %> · Settings</div>
           <h3 class="campaign-edit-section__title">Settings</h3>
-          <p class="campaign-edit-section__description"><%= blocks ? "Optional schedule." : "Optional schedule + which email template provides the layout chrome." %></p>
         </header>
         <div class="campaign-edit-section__body campaign-edit-grid">
 
@@ -338,13 +321,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                ] + @campaign.valid_email_templates.map { |template| [template.label_string, template.id.to_s] } %>
             <%= form.select :delivery_format, format_options, {}, class: "campaign-edit-select" %>
             <p class="campaign-edit-field-hint">
-              How this email is formatted. <strong>Plain text</strong> sends your body
-              <em>verbatim</em> — no template, no HTML, no open/click tracking (often lands
-              better in the inbox and reads more personally). A <strong>template</strong> wraps
-              your body with header + footer chrome (logo, footer, unsubscribe). Personalization
-              like <span class="campaign-edit-field-hint__mono">{{first_name}}</span> and
-              <span class="campaign-edit-field-hint__mono">{{unsubscribe_url}}</span> work in
-              every format.
+              Plain text has no open or click tracking.
             </p>
           </div>
           <% end %>
@@ -387,11 +364,9 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
         <div class="campaign-edit-actions__hint">
           <% if campaign.persisted? %>
             <% if blocks && campaign.content_editable? %>
-              <%= link_to "Edit the email itself", editor_account_campaign_path(campaign), class: "campaign-edit-actions__link", data: {turbo: false} %>.
+              <%= link_to "Edit the email itself", editor_account_campaign_path(campaign), class: "campaign-edit-actions__link", data: {turbo: false} %> ·
             <% end %>
-            Changes save on update. To send the campaign, go to <%= link_to "campaign overview", [:account, campaign], class: "campaign-edit-actions__link" %>.
-          <% else %>
-            Save first, then add audience + sender on the next screen.
+            <%= link_to "Campaign overview", [:account, campaign], class: "campaign-edit-actions__link" %>
           <% end %>
         </div>
         <div class="campaign-edit-actions__buttons">
