@@ -31,13 +31,16 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
     @unsub = @team.subscribers.create!(email: "unsub@example.com", external_id: "rd-unsub", subscribed: false, name: "Una Unsub")
     @plain = @team.subscribers.create!(email: "plain@example.com", external_id: "rd-plain", subscribed: true, name: "Patty Plain")
 
-    Delivery.create!(campaign: @campaign, subscriber: @opener, ses_message_id: "rd-1",
+    opened = Delivery.create!(campaign: @campaign, subscriber: @opener, ses_message_id: "rd-1",
       sent_at: 50.minutes.ago, delivered_at: 49.minutes.ago, opened_at: 40.minutes.ago,
       status: "delivered")
-    Delivery.create!(campaign: @campaign, subscriber: @clicker, ses_message_id: "rd-2",
+    opened.open_events.create!(opened_at: opened.opened_at)
+    clicked = Delivery.create!(campaign: @campaign, subscriber: @clicker, ses_message_id: "rd-2",
       sent_at: 50.minutes.ago, delivered_at: 49.minutes.ago,
       opened_at: 45.minutes.ago, clicked_at: 30.minutes.ago,
       click_count: 3, last_clicked_url: "https://example.com/cta", status: "delivered")
+    clicked.open_events.create!(opened_at: clicked.opened_at)
+    3.times { |i| clicked.click_events.create!(url: "https://example.com/#{%w[a b cta][i]}", clicked_at: clicked.clicked_at + i.minutes) }
     Delivery.create!(campaign: @campaign, subscriber: @bouncer, ses_message_id: "rd-3",
       sent_at: 50.minutes.ago, bounced_at: 48.minutes.ago,
       bounce_subtype: "MailboxFull", status: "bounced")
@@ -166,6 +169,63 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
     rows = CSV.parse(response.body)
     # Still 1 header + 5 rows — CSV is the FULL export, not the filtered view.
     assert_equal 6, rows.size
+  end
+
+  # Mail software opens and clicks too. One person follows it, one doesn't.
+  def software_visits
+    reader = @team.subscribers.create!(email: "reader@example.com", external_id: "rd-reader", subscribed: true, name: "Rita Reader")
+    nobody = @team.subscribers.create!(email: "nobody@example.com", external_id: "rd-nobody", subscribed: true, name: "Ned Nobody")
+    at = 49.minutes.ago.change(usec: 0)
+    [reader, nobody].each_with_index do |subscriber, i|
+      delivery = Delivery.create!(campaign: @campaign, subscriber: subscriber, ses_message_id: "sw-#{i}", status: "delivered",
+        sent_at: at, delivered_at: at, opened_at: at + 5.seconds, clicked_at: at + 6.seconds, click_count: 2, last_clicked_url: "https://example.com/b")
+      delivery.open_events.create!(opened_at: at + 5.seconds, automated: true, automated_reason: "apple_mpp")
+      delivery.click_events.create!(url: "https://example.com/b", clicked_at: at + 6.seconds, automated: true, automated_reason: "too_fast")
+      # The pictures are blocked, but a click says the email was opened.
+      delivery.click_events.create!(url: "https://example.com/a", clicked_at: at + 20.minutes) if subscriber == reader
+    end
+    at
+  end
+
+  def tabs = css_select(".campaign-show-recipients__tab").to_h { |tab| tab.css("span").map { |s| s.text.strip } }
+
+  test "the cards, the tabs, the lists behind them and the chart give the same numbers" do
+    software_visits
+    get account_campaign_url(@campaign)
+    cards = css_select(".campaign-show-stats__cell").to_h { |cell| [cell.at_css("dt").text, cell] }
+    chart = css_select(".campaign-show-chart__hint").text
+
+    {"Opened" => 3, "Clicked" => 2}.each do |name, people|
+      get account_campaign_deliveries_url(@campaign, status: name.downcase)
+      assert_equal people, cards[name].at_css(".campaign-show-stats__num").text.to_i
+      assert_equal people.to_s, tabs[name]
+      assert_equal people, css_select(".campaign-show-recipients__table tbody tr").size
+
+      assert_includes cards[name].text.squish, "+ 1 #{name.downcase} by software"
+      assert_equal "1", tabs["#{name} by software"]
+      get account_campaign_deliveries_url(@campaign, status: "#{name.downcase}_by_software")
+      assert_equal ["nobody@example.com"], css_select(".campaign-show-recipients__email").map(&:text)
+      assert_select ".campaign-show-recipients__table td", text: "by software", count: 2
+      assert_select ".campaign-show-recipients__table", text: /Delivered/
+    end
+    assert_match(/3 people/, chart)
+  end
+
+  test "software has no tabs when it did nothing" do
+    get account_campaign_deliveries_url(@campaign)
+    assert_equal %w[All Opened Clicked Bounced Complained Unsub'd], tabs.keys
+  end
+
+  test "the csv export says which opens and clicks are software's" do
+    at = software_visits
+    get account_campaign_deliveries_url(@campaign, format: :csv)
+    rows = CSV.parse(response.body, headers: true).index_by { it["subscriber_email"] }
+    of = ->(name) { rows["#{name}@example.com"].values_at(*%w[opened_at clicked_at click_count last_clicked_url opened_by_software_at clicked_by_software_at]) }
+    clicked = (at + 20.minutes).iso8601
+    assert_equal [clicked, clicked, "1", "https://example.com/a", nil, nil], of["reader"]
+    assert_equal [nil, nil, "0", nil, (at + 5.seconds).iso8601, (at + 6.seconds).iso8601], of["nobody"]
+    assert_equal [nil, nil, "0", nil, nil, nil], of["plain"]
+    assert_equal 3, rows.values.count { it["opened_at"] }
   end
 
   test "index is forbidden for a user who doesn't belong to the team" do

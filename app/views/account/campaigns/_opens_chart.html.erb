@@ -1,8 +1,8 @@
 <%# Opens-over-time sparkline. Locals: campaign (Campaign).
 
     Pure inline SVG, no JS, no canvas — just <rect>s in a viewBox so the
-    bars scale with the container. Hidden entirely when there are zero
-    opens (so we don't render an empty chart axis). %>
+    bars scale with the container. Hidden entirely when no person
+    has opened (so we don't render an empty chart axis). %>
 
 <% buckets = campaign.opens_over_time %>
 <% if buckets.any? && buckets.any? { |_, n| n > 0 } %>
@@ -28,7 +28,7 @@
     <header class="campaign-show-chart__header">
       <h3 class="campaign-show-chart__title">Opens over time</h3>
       <span class="campaign-show-chart__hint">
-        <%= pluralize(total_opens, "open") %> · <%= range_label %>
+        <%= pluralize(total_opens, "person", "people") %> · <%= range_label %>
       </span>
     </header>
     <div class="campaign-show-chart__body">

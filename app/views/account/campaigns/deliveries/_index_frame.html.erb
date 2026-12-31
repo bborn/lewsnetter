@@ -25,8 +25,10 @@
           ["clicked", "Clicked"],
           ["bounced", "Bounced"],
           ["complained", "Complained"],
-          ["unsubscribed", "Unsub'd"]
-        ]
+          ["unsubscribed", "Unsub'd"],
+          ["opened_by_software", "Opened by software"],
+          ["clicked_by_software", "Clicked by software"]
+        ].reject { |key, _| key.end_with?("_by_software") && key != status && status_counts[key].zero? }
       %>
       <% tabs.each do |key, label| %>
         <% active = (status == key) %>
@@ -91,16 +93,22 @@
                   <% end %>
                 </td>
                 <td class="campaign-show-recipients__time">
-                  <%= delivery.opened_at ? "#{time_ago_in_words(delivery.opened_at)} ago" : "—" %>
+                  <% if delivery.only_software_opened_at %>
+                    by software
+                  <% else %>
+                    <%= delivery.person_opened_at ? "#{time_ago_in_words(delivery.person_opened_at)} ago" : "—" %>
+                  <% end %>
                 </td>
                 <td class="campaign-show-recipients__time">
-                  <% if delivery.clicked_at %>
-                    <span><%= time_ago_in_words(delivery.clicked_at) %> ago</span>
-                    <% if delivery.click_count.to_i > 1 %>
+                  <% if delivery.person_clicked_at %>
+                    <span><%= time_ago_in_words(delivery.person_clicked_at) %> ago</span>
+                    <% if delivery.person_clicks > 1 %>
                       <span class="campaign-show-recipients__count">
-                        ×<%= delivery.click_count %>
+                        ×<%= delivery.person_clicks %>
                       </span>
                     <% end %>
+                  <% elsif delivery.only_software_clicked_at %>
+                    by software
                   <% else %>
                     —
                   <% end %>
@@ -127,9 +135,9 @@
     <% else %>
       <p class="campaign-show-recipients__empty">
         <% case status %>
-        <% when "opened" %>
+        <% when "opened", "opened_by_software" %>
           No opens yet.
-        <% when "clicked" %>
+        <% when "clicked", "clicked_by_software" %>
           No clicks yet.
         <% when "bounced" %>
           No bounces.

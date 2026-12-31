@@ -105,6 +105,9 @@ module StatusPillHelper
   #
   #   bounced > complained > unsubscribed > clicked > opened > delivered > sent > failed
   #
+  # Opened and clicked are a person's, so the row comes from
+  # `Delivery.with_engagement`.
+  #
   # The "winning" state determines both the label and the colour.
   def delivery_state_pill(delivery)
     if delivery.bounced_at.present? || delivery.status == "bounced"
@@ -113,9 +116,9 @@ module StatusPillHelper
       status_pill("failed", label: "Complained")
     elsif delivery.unsubscribed_at.present?
       status_pill("draft", label: "Unsubscribed")
-    elsif delivery.clicked_at.present?
+    elsif delivery.person_clicked_at
       status_pill("success", label: "Clicked")
-    elsif delivery.opened_at.present?
+    elsif delivery.person_opened_at
       status_pill("success", label: "Opened")
     elsif delivery.delivered_at.present? || delivery.status == "delivered"
       status_pill("info", label: "Delivered")
