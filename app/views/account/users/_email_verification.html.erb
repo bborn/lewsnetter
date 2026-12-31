@@ -4,7 +4,7 @@
 <% if @user == current_user && !@user.email_verified? %>
   <%= render 'account/shared/box', divider: true do |box| %>
     <% box.title "Verify your email address" %>
-    <% box.description "We sent a verification link to #{@user.email}. Open it to confirm the address is yours." %>
+    <% box.description "Open the link we sent to #{@user.email}." %>
     <% box.body do %>
       <%= button_to "Send a new link", resend_email_verification_path, method: :post, class: "button-secondary" %>
     <% end %>

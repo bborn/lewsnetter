@@ -13,7 +13,7 @@ class Account::AIPacksController < Account::ApplicationController
 
     pay_at = AI::Purchase.checkout(@team, email: current_user.email, back_to: account_team_ai_url(@team),
       return_to: ->(purchase) { account_team_ai_pack_url(@team, purchase.id) })
-    return back(notice: "Your last payment came through, so the AI is already here.") if pay_at.nil?
+    return back(notice: "Your last payment came through and its AI was added. You weren't charged again.") if pay_at.nil?
 
     redirect_to pay_at, allow_other_host: true
   rescue AI::Purchase::Refused => error
@@ -29,7 +29,7 @@ class Account::AIPacksController < Account::ApplicationController
     return back if purchase.nil?
 
     # Its event may have been first.
-    return back(notice: "Thank you. The AI is yours to use.") if purchase.paid_at || purchase.sync == :paid
+    return back(notice: "Payment received. The AI was added.") if purchase.paid_at || purchase.sync == :paid
 
     back notice: "Your payment is still being confirmed. The AI shows up here when it is."
   rescue ::Stripe::StripeError => error

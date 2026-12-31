@@ -19,12 +19,9 @@
           <span class="text-zinc-300 dark:text-zinc-700">·</span>
           <span><%= campaigns_using %> campaign<%= "s" unless campaigns_using == 1 %> using this</span>
         </div>
-        <h1 class="text-zinc-900 dark:text-zinc-50 font-semibold text-[32px] leading-tight tracking-tight mb-1">
+        <h1 class="text-zinc-900 dark:text-zinc-50 font-semibold text-[32px] leading-tight tracking-tight mb-7">
           <%= @email_template.name.presence || "Untitled template" %>
         </h1>
-        <p class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400 mb-7">
-          Reusable layout. Real campaigns fill <span class="text-zinc-700 dark:text-zinc-300">{{body}}</span>.
-        </p>
         <div class="flex items-center gap-2 flex-wrap">
           <% if can? :edit, @email_template %>
             <%= link_to "Edit template →", [:edit, :account, @email_template], class: "button" %>

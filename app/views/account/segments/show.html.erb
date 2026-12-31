@@ -53,7 +53,7 @@
 
         <% box.actions do %>
           <%= link_to "Edit segment", [:edit, :account, @segment], class: first_button_primary if can? :edit, @segment %>
-          <%= button_to "Remove segment", [:account, @segment],
+          <%= button_to "Delete segment", [:account, @segment],
                 method: :delete,
                 class: first_button_primary,
                 data: { turbo_confirm: t('.buttons.confirmations.destroy', model_locales(@segment)) } if can? :destroy, @segment %>

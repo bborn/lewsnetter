@@ -27,7 +27,7 @@
              class="search-palette__input"
              data-search-palette-target="input"
              data-action="input->search-palette#onInput keydown->search-palette#onKeydown"
-             placeholder="Create, navigate, or search…"
+             placeholder="Search"
              autocomplete="off"
              spellcheck="false"
              aria-label="Search query"
@@ -40,10 +40,10 @@
          class="search-palette__results"
          data-search-palette-target="results"
          role="listbox">
-      <%# Stimulus renders rows in here. Default empty-state copy below
-          stays visible until the controller first paints. %>
+      <%# Stimulus renders rows in here. The empty one
+          below holds the place until the controller first paints. %>
       <div class="search-palette__empty" data-search-palette-target="empty">
-        <span class="search-palette__empty-text">Type to search, or use <kbd>↑</kbd> <kbd>↓</kbd> to browse recent items.</span>
+        <span class="search-palette__empty-text"></span>
       </div>
     </div>
 

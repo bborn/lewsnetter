@@ -21,7 +21,7 @@ class Account::AIKeysController < Account::ApplicationController
     why = AI::Key.save_for(@team, params.permit(ai_key: :api_key).dig(:ai_key, :api_key))
     return refuse(why) if why
 
-    redirect_to [:account, @team, :ai], notice: "Key saved. Your team's AI runs on it now."
+    redirect_to [:account, @team, :ai], notice: "Key saved."
   end
 
   # DELETE /account/teams/:team_id/ai

@@ -17,7 +17,7 @@
       Verify <code class="font-mono text-base"><%= ses_domain&.domain %></code>
     </h2>
     <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-      Add these three CNAME records at your DNS provider. We'll detect verification automatically — usually within a few minutes, occasionally up to an hour.
+      Add these three CNAME records at your DNS provider. Verification usually takes a few minutes, sometimes up to an hour.
     </p>
   </div>
 
@@ -59,7 +59,7 @@
       <span class="text-zinc-400 group-open:rotate-90 transition-transform">›</span>
     </summary>
     <div class="px-6 pb-5 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
-      <p>Not required, but it materially improves inbox placement once your domain is verified. Add a TXT record:</p>
+      <p>Optional, but it helps your emails reach the inbox. Add a TXT record:</p>
       <div class="rounded-md border border-zinc-200 dark:border-zinc-800 overflow-hidden">
         <div class="grid grid-cols-[auto_1fr_2fr] gap-x-3 px-3 py-2 bg-zinc-50 dark:bg-zinc-950/60 text-[10px] uppercase font-mono tracking-widest text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800">
           <span>Type</span><span>Host</span><span>Value</span>
@@ -70,7 +70,7 @@
           <span class="truncate" title="v=DMARC1; p=none; rua=mailto:dmarc@<%= ses_domain&.domain %>">v=DMARC1; p=none; rua=mailto:dmarc@<%= ses_domain&.domain %></span>
         </div>
       </div>
-      <p class="text-xs text-zinc-500 dark:text-zinc-400"><code class="font-mono">p=none</code> just monitors — graduate to <code class="font-mono">p=quarantine</code> or <code class="font-mono">p=reject</code> once you've reviewed reports for a few weeks.</p>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400"><code class="font-mono">p=none</code> only monitors. After a few weeks of good reports, change it to <code class="font-mono">p=quarantine</code> or <code class="font-mono">p=reject</code>.</p>
     </div>
   </details>
 
@@ -79,7 +79,7 @@
     <ul class="px-6 pb-4 pl-10 list-disc space-y-1">
       <li>DNS changes typically propagate in 5–30 minutes, but some providers cache for up to 48h.</li>
       <li>Double-check the CNAMEs — your DNS provider may auto-append your domain to the host (e.g. expecting <code class="font-mono">x._domainkey</code> not the full <code class="font-mono">x._domainkey.<%= ses_domain&.domain %></code>).</li>
-      <li>Or jump straight to <%= link_to "the email sending page", [:account, team, :email_sending], class: "underline" %> to manage manually.</li>
+      <li><%= link_to "Manage it yourself under Email Sending", [:account, team, :email_sending], class: "underline" %></li>
     </ul>
   </details>
 </div>

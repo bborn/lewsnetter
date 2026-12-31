@@ -7,7 +7,6 @@
 <% content_for :title, "Sign in · #{t('application.name')}" %>
 <%= render 'account/shared/workflow/box' do |box| %>
   <% box.title "Sign in" %>
-  <% box.description "Welcome back." %>
   <% box.body do %>
     <% within_fields_namespace(:self) do %>
       <%= form_for resource, as: resource_name, url: two_factor_authentication_enabled? ? users_pre_otp_path : session_path(resource_name), html: {class: 'form'}, authenticity_token: true do |form| %>

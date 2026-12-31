@@ -16,7 +16,9 @@ class Account::EmptyListsTest < ActionDispatch::IntegrationTest
       account_team_campaigns_path(@team) => ["No campaigns yet", new_editor_account_team_campaigns_path(@team)],
       account_team_segments_path(@team) => ["No segments yet", new_account_team_segment_path(@team)],
       account_team_subscribers_path(@team) => ["No subscribers yet", new_account_team_subscriber_path(@team)],
-      account_team_subscribers_imports_path(@team) => ["No imports yet", new_account_team_subscribers_import_path(@team)]
+      account_team_subscribers_imports_path(@team) => ["No imports yet", new_account_team_subscribers_import_path(@team)],
+      account_team_email_templates_path(@team) => ["No templates yet", new_account_team_email_template_path(@team)],
+      account_team_sender_addresses_path(@team) => ["No sender addresses yet", new_account_team_sender_address_path(@team)]
     }
   end
 

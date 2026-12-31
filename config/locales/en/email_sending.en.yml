@@ -36,7 +36,6 @@ en:
         _: &unsubscribe_host Unsubscribe Host
         label: *unsubscribe_host
         heading: *unsubscribe_host
-        help: "Optional. A branded subdomain for your unsubscribe and tracking links."
       physical_postal_address:
         _: &physical_postal_address Postal Address
         label: *physical_postal_address
@@ -61,29 +60,29 @@ en:
       jobs_stopped:
         header: Background jobs are stuck or far behind
         description: "Scheduled campaigns, sequences and sends that carry on by themselves are waiting, since %{since}. If a large import is running, this passes by itself. Otherwise check that the worker (bin/jobs) is running, and restart it. The log has the details, in the line that starts with [JobWatch]."
-      unconfigured_description: No SES credentials configured yet. Paste an AWS access key + secret + region below to get started.
+      unconfigured_description: Not configured
       verified_description: Verified on %{last_verified_at}. %{quota_sent} of %{quota_max} sends used in the last 24 hours.
-      verifying_description: We're checking your credentials with AWS.
+      verifying_description: Checking with AWS…
       failed_description: "Verification failed: %{error}"
       buttons: *buttons
       fields: *fields
       sections:
         credentials:
           header: AWS Credentials
-          description: Stored encrypted at rest. Only the last four characters of the access key are shown after saving.
+          description: Stored encrypted. Only the last four characters of the access key are shown after saving.
         sns:
           header: SNS Topic ARNs (optional)
-          description: Configure SES to publish bounce and complaint notifications to these topics. The public webhook lives at %{webhook_url}.
+          description: "SES reports bounces and complaints to %{webhook_url}"
         unsubscribe:
           header: Unsubscribe Host (optional)
-          description: "Optional. CNAME this hostname to %{cname_target} for branded unsubscribe and tracking URLs that share organizational identity with your From domain — better deliverability."
+          description: "Your own host for unsubscribe and tracking links. Point it at %{cname_target} with a CNAME record."
         postal_address:
           header: Postal Address
           description: "US law (CAN-SPAM) requires your postal address in marketing emails: a street address, a registered PO box or a registered private mailbox. We add this one at the end of any marketing email that doesn't already show it. To place it yourself, use %{variable} in your template."
         identities:
           header: Verified Sending Identities
           description: Import an email address to add it as a sender.
-          empty: No verified identities yet. In your AWS console, verify a domain or email in SES, then click Verify Credentials again.
+          empty: No verified identities. Verify a domain or email address in the AWS console, then press Verify Credentials.
     dashboard_card:
       header: Email Sending
       unconfigured: Not configured. Connect AWS SES to start sending.

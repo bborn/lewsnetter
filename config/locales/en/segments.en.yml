@@ -11,7 +11,7 @@ en:
       create: Create Segment
       edit: Edit Segment
       update: Update Segment
-      destroy: Remove Segment
+      destroy: Delete Segment
       shorthand:
         edit: Edit
         destroy: Delete

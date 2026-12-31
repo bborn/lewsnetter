@@ -28,6 +28,15 @@ function isDestructive(element, submitter) {
   return DESTRUCTIVE_TEXT.test(label)
 }
 
+// The yes repeats the action that was pressed: "Close form", "Remove key". A
+// button can have another one: data-confirm-label="Turn it off".
+function yes(pressed) {
+  if (!pressed) return ""
+  if (pressed.dataset?.confirmLabel) return pressed.dataset.confirmLabel
+  if (pressed.tagName === "FORM") return ""
+  return (pressed.innerText || pressed.value || "").replace(/→/g, "").replace(/\s+/g, " ").trim()
+}
+
 Turbo.setConfirmMethod((message, element, submitter) => {
   const dialog = document.getElementById(DIALOG_ID)
   if (!dialog) {
@@ -40,8 +49,7 @@ Turbo.setConfirmMethod((message, element, submitter) => {
   dialog.querySelector("[data-eyebrow]").textContent = destructive ? "Confirm" : "Confirm"
   dialog.querySelector("[data-message]").textContent = message
   const confirmBtn = dialog.querySelector("[data-confirm]")
-  // The pressed button can say what its own yes is: data-confirm-label="Turn it off".
-  confirmBtn.textContent = (submitter || element)?.dataset?.confirmLabel || (destructive ? "Yes, delete" : "Yes, continue")
+  confirmBtn.textContent = yes(submitter || element) || (destructive ? "Delete" : "Continue")
 
   dialog.returnValue = ""
   dialog.showModal()

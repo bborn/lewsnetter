@@ -11,7 +11,7 @@ en:
       create: Create Event
       edit: Edit Event
       update: Update Event
-      destroy: Remove Event
+      destroy: Delete Event
       shorthand:
         edit: Edit
         destroy: Delete

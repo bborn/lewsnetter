@@ -11,7 +11,7 @@ en:
       create: Create Campaign
       edit: Edit Campaign
       update: Update Campaign
-      destroy: Remove Campaign
+      destroy: Delete Campaign
       shorthand:
         edit: Edit
         destroy: Delete

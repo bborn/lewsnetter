@@ -6,13 +6,13 @@
   return if ses&.last_test_sent_at.present?
 
   msg, cta = if ses.nil? || !ses.configured?
-    ["Set up email sending — #{Brand.name} can't ship campaigns until you connect Amazon SES (~5 min).", "Get started"]
+    ["Connect Amazon SES to send campaigns. Takes about 5 minutes.", "Get started"]
   elsif !ses.verified?
-    ["Your AWS credentials aren't verified yet. Finish setup to start sending.", "Continue setup"]
+    ["Your AWS credentials aren't verified.", "Continue setup"]
   elsif team.sender_addresses.where(verified: true).none?
-    ["Add a sender address — every campaign needs a verified from-address.", "Add sender"]
+    ["Campaigns need a verified sender address.", "Add sender"]
   else
-    ["Send yourself a test to confirm everything's wired up.", "Send test"]
+    ["Send yourself a test email.", "Send test"]
   end
 %>
 <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">

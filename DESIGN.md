@@ -190,6 +190,7 @@ Sizes: default (8/14 padding, 14px font), `.btn-lg` (12/20, 15px), `.btn-xl` (16
 
 - Copy never narrates the UI. Leave out text that says what a screen does, what a button is about to do, or that all is well.
 - Labels name the thing ("Phone size"). Buttons name the action ("Restore").
+- A dialog that asks first uses the name of the button that opened it: "Delete Campaign" opens a dialog whose button says "Delete Campaign".
 - Say what is wrong and with what: "Button “Shop now” has no link".
 
 ### Tables

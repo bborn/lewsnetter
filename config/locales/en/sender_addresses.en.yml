@@ -11,14 +11,14 @@ en:
       create: Create Sender Address
       edit: Edit Sender Address
       update: Update Sender Address
-      destroy: Remove Sender Address
+      destroy: Delete Sender Address
       recheck: Re-check with SES
       shorthand:
         edit: Edit
         destroy: Delete
       confirmations:
         # TODO customize for your use-case.
-        destroy: Are you sure you want to remove %{sender_address_name}? This will also remove any child resources and can't be undone.
+        destroy: "Delete %{sender_address_name}? This can't be undone."
     sender_address:
       buttons: *buttons
     fields: &fields
@@ -92,15 +92,12 @@ en:
       contexts:
         team:
           header: Sender Addresses
-          description: The from-addresses your recipients see in their inbox. Each must be verified by Amazon SES before you can send from it.
-          description_empty: "Add a sender address. This is the from-address recipients see in their inbox — it must be verified by Amazon SES before you can send from it."
+          description: Each must be verified with Amazon SES.
       fields: *fields
       buttons: *buttons
     show:
       section: "%{sender_address_name}"
       header: Sender address
-      description: From-address details and SES verification status.
-      manage_description: Update this sender address or remove it from your team.
       fields: *fields
       buttons: *buttons
       badges:
@@ -114,18 +111,17 @@ en:
     new:
       section: "Add a sender address"
       header: Add a sender address
-      description: The from-address recipients see in their inbox. Amazon SES must verify you own this address before you can send from it.
+      description: Must be verified with Amazon SES before you can send from it.
       form: *form
     edit:
       section: "%{sender_address_name}"
       header: Edit sender address
-      description: Update this sender address.
       form: *form
     notifications:
-      created: Sender Address was successfully created.
-      updated: Sender Address was successfully updated.
-      destroyed: Sender Address was successfully destroyed.
-      rechecked: Re-checked Sender Address with SES.
+      created: Sender address added.
+      updated: Sender address saved.
+      destroyed: Sender address deleted.
+      rechecked: Checked with SES.
   account:
     sender_addresses: *sender_addresses
   activerecord:

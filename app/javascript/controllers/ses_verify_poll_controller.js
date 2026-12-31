@@ -40,7 +40,7 @@ export default class extends Controller {
       if (!res.ok) return
       const data = await res.json()
       if (data.state === this.successStateValue) {
-        if (this.hasStatusTarget) this.statusTarget.textContent = "Verified — advancing to the next step…"
+        if (this.hasStatusTarget) this.statusTarget.textContent = "Verified"
         clearInterval(this._timer)
         setTimeout(() => { window.location.href = this.reloadUrlValue }, 500)
       }

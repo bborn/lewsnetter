@@ -17,16 +17,12 @@
           <span class="text-zinc-300 dark:text-zinc-700">·</span>
           <%= sender_address_status_pill(@sender_address) %>
         </div>
-        <h1 class="text-zinc-900 dark:text-zinc-50 font-semibold text-[32px] leading-tight tracking-tight mb-1 break-all">
+        <h1 class="text-zinc-900 dark:text-zinc-50 font-semibold text-[32px] leading-tight tracking-tight <%= @sender_address.name.present? ? "mb-1" : "mb-7" %> break-all">
           <%= @sender_address.email %>
         </h1>
-        <p class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400 mb-7">
-          <% if @sender_address.name.present? %>
-            <%= @sender_address.name %> · From-address for campaign sends
-          <% else %>
-            From-address for campaign sends
-          <% end %>
-        </p>
+        <% if @sender_address.name.present? %>
+          <p class="font-mono text-[13px] text-zinc-500 dark:text-zinc-400 mb-7"><%= @sender_address.name %></p>
+        <% end %>
         <div class="flex items-center gap-2 flex-wrap">
           <% if can? :edit, @sender_address %>
             <%= link_to "Edit", [:edit, :account, @sender_address], class: "button-secondary" %>
@@ -49,7 +45,7 @@
           <div>
             <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-1">Verification</div>
             <p class="text-zinc-700 dark:text-zinc-300 text-sm">
-              SES recognizes this address. Campaigns can send from it.
+              Verified by Amazon SES
             </p>
           </div>
           <% if can? :update, @sender_address %>
@@ -64,8 +60,7 @@
           <div class="font-mono text-[11px] uppercase tracking-widest text-amber-700 dark:text-amber-400 mb-2">Verification pending</div>
           <h2 class="text-zinc-900 dark:text-zinc-50 font-semibold text-lg mb-2">Verify this address with Amazon SES</h2>
           <p class="text-zinc-700 dark:text-zinc-300 text-sm mb-4 max-w-xl">
-            We'll ask SES to send a confirmation link to <span class="font-mono"><%= @sender_address.email %></span>.
-            Click it, then come back and re-check.
+            Open the link SES emails to <span class="font-mono"><%= @sender_address.email %></span>, then re-check.
           </p>
           <% if can? :update, @sender_address %>
             <div class="flex items-center gap-2 flex-wrap">

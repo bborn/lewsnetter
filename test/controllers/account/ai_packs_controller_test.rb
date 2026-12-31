@@ -43,7 +43,7 @@ class Account::AIPacksControllerTest < ActionDispatch::IntegrationTest
 
       stripe.pay("cs_1")
       get account_team_ai_pack_path(@team, purchase.id)
-      assert_match "The AI is yours", flash[:notice]
+      assert_match "The AI was added", flash[:notice]
     end
     assert_match "About 200 requests bought and not used yet", ai_page
     assert_select "[data-note=ai-bought] li", /, \$5\z/

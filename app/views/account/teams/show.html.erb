@@ -48,8 +48,6 @@
         <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2 <%= "truncate" if last_sent %>">
           <% if last_sent %>
             <%= truncate(last_sent.display_subject.presence || "—", length: 40) %>
-          <% else %>
-            send your first campaign
           <% end %>
         </div>
       </div>
@@ -66,8 +64,6 @@
         <div class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mt-2 <%= "truncate" if next_scheduled %>">
           <% if next_scheduled %>
             <%= truncate(next_scheduled.display_subject.presence || "—", length: 40) %>
-          <% else %>
-            queue a campaign to see it here
           <% end %>
         </div>
       </div>
@@ -116,11 +112,8 @@
         </table>
       <% else %>
         <div class="text-center py-12 px-6">
-          <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-2">No campaigns yet</h3>
-          <p class="text-zinc-500 dark:text-zinc-400 mb-6 max-w-md mx-auto">
-            Compose a newsletter, pick a segment, and ship.
-          </p>
-          <%= start_campaign_button "Draft your first campaign", team, class: "button" %>
+          <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No campaigns yet</h3>
+          <%= start_campaign_button "New campaign", team, class: "button" %>
         </div>
       <% end %>
     </div>

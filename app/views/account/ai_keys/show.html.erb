@@ -31,11 +31,7 @@
     <%= render 'account/shared/box', divider: true do |box| %>
       <% box.title "Your own Anthropic key" %>
       <% box.description do %>
-        <% if readable %>
-          Your team's AI runs on this key. There is no limit here, and Anthropic bills your account for what you use.
-        <% else %>
-          With a key of your own, your team's AI has no limit here. Anthropic bills your account for what you use.
-        <% end %>
+        <%= readable ? "Your team's AI runs on this key." : "Your team's AI would run on your key." %> No limit here. Anthropic bills your account for what you use.
       <% end %>
 
       <% box.body do %>
@@ -58,7 +54,7 @@
             <% end %>
             <p id="ai-key-help" class="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Make one in the <%= link_to "Claude Console", "https://platform.claude.com/settings/keys", target: "_blank", rel: "noopener", class: "underline" %>.
-              We check it with Anthropic before saving it, which costs nothing. After that nobody can read it here, you included.
+              It can't be shown again after you save it.
             </p>
           <% end %>
         <% else %>

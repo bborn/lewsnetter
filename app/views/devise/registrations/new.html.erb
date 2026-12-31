@@ -7,7 +7,6 @@
 <% content_for :title, "Sign up · #{t('application.name')}" %>
 <%= render 'account/shared/workflow/box' do |box| %>
   <% box.title "Create account" %>
-  <% box.description "It only takes a moment." %>
   <% box.body do %>
     <% within_fields_namespace(:sign_up) do %>
      <%= form_for resource, as: resource_name, url: registration_path(resource_name), html: {class: 'form'} do |f| %>
