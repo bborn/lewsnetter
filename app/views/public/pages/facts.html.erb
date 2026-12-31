@@ -25,7 +25,9 @@
 
     <h2>What it does</h2>
     <ul>
-      <li>Campaigns written in Markdown, wrapped in MJML email templates, personalised with Liquid.</li>
+      <li>A drag-and-drop email editor with <%= EmailBlocks::Library.all.size %> templates, with your own logo, colors and fonts.</li>
+      <li>Campaigns in Markdown with your own MJML templates.</li>
+      <li>Names and other subscriber details in any email, with Liquid.</li>
       <li>A visual segment builder over subscriber and company attributes, with a live match count. Segments can also be SQL conditions, which can filter on events.</li>
       <li>Signup forms, each with <%= AllowedHosts.customer_domain ? "a page of its own" : "a page on your own web address" %>, code for your own site, up to 10 questions and a confirmation email.</li>
       <li>Automated sequences of several emails, switched on per team.</li>
@@ -38,7 +40,6 @@
     <h2>What it does not do yet</h2>
     <ul>
       <li>It does not send mail for you. You need your own Amazon SES account with production access.</li>
-      <li>It has no drag-and-drop email builder. Templates are MJML code.</li>
       <li>It has no pop-up forms, and no landing pages besides the page of a signup form.</li>
       <li>There is no managed installation service.</li>
       <li>It does not import subscribers directly from other email tools. You export a CSV and upload it.</li>
