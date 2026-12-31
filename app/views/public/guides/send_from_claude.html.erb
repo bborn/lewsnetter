@@ -72,7 +72,7 @@ claude mcp list</code></pre>
     </ul>
 
     <h2>What Claude cannot do here</h2>
-    <p>It cannot connect Amazon SES, manage your suppression list, upload a CSV file or invite teammates. You do those in the web app. It also has a drag-and-drop email editor with <%= EmailBlocks::Library.all.size %> templates, and sign-up forms with a hosted page or code for your own site. Claude can make drafts for both.</p>
+    <p>It cannot connect Amazon SES, manage your suppression list, upload a CSV file or invite teammates. You do those in the web app. The web app also has a drag-and-drop email editor with <%= EmailBlocks::Library.all.size %> templates, and sign-up forms with a hosted page or code for your own site. Claude can make drafts for both.</p>
 
     <h2>How we tested this</h2>
     <p>In December 2026 we ran every prompt on this page with Claude Code (Opus 5.6), connected to a test copy of <%= name %> with sample subscribers. Sending was simulated, so no email went out. We changed the guide to match what happened. Claude may word things differently or take the steps in another order.</p>
