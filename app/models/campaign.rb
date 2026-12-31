@@ -497,21 +497,15 @@ class Campaign < ApplicationRecord
   # - `opened_raw`: the unfiltered first-pixel-fetch count.
   def delivery_stats
     rel = deliveries
-    human_click_ids = click_events.links.human.select(:delivery_id)
-    human_open_ids = open_events.human.select(:delivery_id)
-    opened_ids = rel.where(id: human_open_ids).or(rel.where(id: human_click_ids))
-
     {
       sent: rel.sent.count,
       delivered: rel.delivered.count,
-      opened: opened_ids.count,
-      opened_automated: rel.where(id: open_events.select(:delivery_id))
-        .where.not(id: opened_ids.select(:id)).count,
+      opened: rel.opened_by_person.count,
+      opened_automated: rel.opened_by_software.count,
       opened_raw: rel.opened.count,
-      clicked: rel.where(id: human_click_ids).count,
+      clicked: rel.clicked_by_person.count,
       clicks_total: click_events.links.human.count,
-      clicked_automated: rel.where(id: click_events.select(:delivery_id))
-        .where.not(id: human_click_ids).count,
+      clicked_automated: rel.clicked_by_software.count,
       clicked_raw: rel.clicked.count,
       clicks_total_raw: rel.sum(:click_count),
       bounced: rel.bounced.count,
@@ -567,31 +561,34 @@ class Campaign < ApplicationRecord
       .first(limit)
   end
 
-  # Opens-over-time bucketed for the engagement sparkline. Picks an hour
+  # When people first opened, for the engagement sparkline. Picks an hour
   # bucket when the campaign was sent recently (≤ 3 days ago) and a day
   # bucket otherwise; either way the series is capped at the first 7 days
-  # post-send so a 6-month-old campaign doesn't produce a 180-bar chart.
+  # after the send or the first open so a 6-month-old campaign doesn't produce a 180-bar chart.
   #
   # Returns an Array of [Time, Integer] tuples sorted ascending, with zero
   # entries filled in for empty buckets — so the SVG renderer can iterate
   # straight through without gap-handling. Returns [] when no opens have
   # landed yet (caller should hide the chart).
   def opens_over_time
-    rel = deliveries.where.not(opened_at: nil)
+    rel = deliveries.opened_by_person
     return [] unless rel.exists?
 
-    anchor = sent_at || rel.minimum(:opened_at) || Time.current
+    # A campaign is `sent_at` when the last email is out. With a long send, or
+    # one in parts, people have opened by then.
+    first_open = rel.with_engagement.order(Arel.sql("person_opened_at")).first.person_opened_at
+    anchor = [sent_at, first_open].compact.min
     use_hourly = (Time.current - anchor) <= 3.days
 
     parse = ->(s) { Time.zone.parse(s) }
     if use_hourly
       bucket_size = 1.hour
       bucket_count = (7 * 24)
-      sql_expr = "strftime('%Y-%m-%d %H:00:00', opened_at)"
+      sql_expr = "strftime('%Y-%m-%d %H:00:00', #{Delivery::PERSON_OPENED_AT})"
     else
       bucket_size = 1.day
       bucket_count = 7
-      sql_expr = "strftime('%Y-%m-%d 00:00:00', opened_at)"
+      sql_expr = "strftime('%Y-%m-%d 00:00:00', #{Delivery::PERSON_OPENED_AT})"
     end
 
     raw = rel.group(Arel.sql(sql_expr)).count

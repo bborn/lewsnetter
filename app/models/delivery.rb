@@ -38,6 +38,27 @@ class Delivery < ApplicationRecord
   # Longer than the AWS library waits for an answer.
   HANDING_OVER = 90.seconds
 
+  # A person's opens and clicks, as opposed to software's (see OpenEvent and
+  # ClickEvent). A person who clicked has opened the email too, whatever the
+  # pixel says.
+  PERSON_OPENS = "FROM open_events WHERE open_events.delivery_id = deliveries.id AND NOT open_events.automated"
+  PERSON_CLICKS = "FROM click_events WHERE click_events.delivery_id = deliveries.id AND NOT click_events.automated AND NOT click_events.honeypot"
+  PERSON_CLICKED_AT = "(SELECT MIN(clicked_at) #{PERSON_CLICKS})"
+  PERSON_OPENED_AT = <<~SQL.squish
+    MIN(
+      COALESCE((SELECT MIN(opened_at) #{PERSON_OPENS}), #{PERSON_CLICKED_AT}),
+      COALESCE(#{PERSON_CLICKED_AT}, (SELECT MIN(opened_at) #{PERSON_OPENS}))
+    )
+  SQL
+  private_constant :PERSON_OPENS, :PERSON_CLICKS
+
+  # Only there on rows from `with_engagement`.
+  attribute :person_opened_at, :datetime
+  attribute :person_clicked_at, :datetime
+  attribute :person_clicks, :integer
+  attribute :person_last_url, :string
+  attribute :software_opened_at, :datetime
+  attribute :software_clicked_at, :datetime
   # 🚅 add attribute accessors above.
 
   belongs_to :campaign
@@ -64,8 +85,30 @@ class Delivery < ApplicationRecord
   scope :delivered, -> { where.not(delivered_at: nil) }
   scope :opened, -> { where.not(opened_at: nil) }
   scope :clicked, -> { where.not(clicked_at: nil) }
+  # What a campaign's numbers, recipient tabs, chart and download go by.
+  # `by_software`: software did, and no person is known to have.
+  scope :opened_by_person, -> { where("EXISTS (SELECT 1 #{PERSON_OPENS}) OR EXISTS (SELECT 1 #{PERSON_CLICKS})") }
+  scope :clicked_by_person, -> { where("EXISTS (SELECT 1 #{PERSON_CLICKS})") }
+  scope :opened_by_software, -> {
+    where("EXISTS (SELECT 1 FROM open_events WHERE open_events.delivery_id = deliveries.id)")
+      .where("NOT EXISTS (SELECT 1 #{PERSON_OPENS}) AND NOT EXISTS (SELECT 1 #{PERSON_CLICKS})")
+  }
+  scope :clicked_by_software, -> {
+    where("EXISTS (SELECT 1 FROM click_events WHERE click_events.delivery_id = deliveries.id)")
+      .where("NOT EXISTS (SELECT 1 #{PERSON_CLICKS})")
+  }
+  scope :with_engagement, -> {
+    select("deliveries.*",
+      "#{PERSON_OPENED_AT} AS person_opened_at",
+      "#{PERSON_CLICKED_AT} AS person_clicked_at",
+      "(SELECT COUNT(*) #{PERSON_CLICKS}) AS person_clicks",
+      "(SELECT url #{PERSON_CLICKS} ORDER BY clicked_at DESC, id DESC LIMIT 1) AS person_last_url",
+      "(SELECT MIN(opened_at) FROM open_events WHERE open_events.delivery_id = deliveries.id AND open_events.automated) AS software_opened_at",
+      "(SELECT MIN(clicked_at) FROM click_events WHERE click_events.delivery_id = deliveries.id AND click_events.automated) AS software_clicked_at")
+  }
   scope :bounced, -> { where.not(bounced_at: nil).or(where(status: "bounced")) }
   scope :complained, -> { where.not(complained_at: nil).or(where(status: "complained")) }
+  scope :unsubscribed, -> { where.not(unsubscribed_at: nil) }
   scope :failed, -> { where(status: "failed") }
   scope :unconfirmed, -> { failed.where(failure_kind: "unknown") }
   scope :preparing, -> { where(status: "preparing") }
@@ -150,6 +193,11 @@ class Delivery < ApplicationRecord
   def clicked_by_person?
     clicked? && (click_events.empty? || click_events.any? { !it.automated? && !it.honeypot? })
   end
+
+  # When software opened or clicked and no person is known to have. For rows
+  # from `with_engagement`.
+  def only_software_opened_at = (software_opened_at unless person_opened_at)
+  def only_software_clicked_at = (software_clicked_at unless person_clicked_at)
 
   def clicked?
     clicked_at.present?

@@ -9,9 +9,18 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     through: :team,
     through_association: :campaigns
 
-  # Status tab strip values. "all" is the implicit default. The values match
-  # the Delivery scope names so the filter is a single `.public_send` call.
-  STATUS_FILTERS = %w[all opened clicked bounced complained unsubscribed].freeze
+  # The tabs. "all" is the implicit default. Opened and clicked count people,
+  # like the numbers above the list, and software has tabs of its own.
+  STATUS_FILTERS = {
+    "all" => :all,
+    "opened" => :opened_by_person,
+    "clicked" => :clicked_by_person,
+    "bounced" => :bounced,
+    "complained" => :complained,
+    "unsubscribed" => :unsubscribed,
+    "opened_by_software" => :opened_by_software,
+    "clicked_by_software" => :clicked_by_software
+  }.freeze
   DEFAULT_PER_PAGE = 50
   CSV_COLUMNS = %w[
     subscriber_email
@@ -29,6 +38,8 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     unsubscribed_at
     click_count
     last_clicked_url
+    opened_by_software_at
+    clicked_by_software_at
   ].freeze
 
   # SQLite's scalar MAX returns NULL for any NULL argument. Fall back to
@@ -37,8 +48,8 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     COALESCE(NULLIF(MAX(
       COALESCE(deliveries.sent_at, ''),
       COALESCE(deliveries.delivered_at, ''),
-      COALESCE(deliveries.opened_at, ''),
-      COALESCE(deliveries.clicked_at, ''),
+      COALESCE(#{Delivery::PERSON_OPENED_AT}, ''),
+      COALESCE(#{Delivery::PERSON_CLICKED_AT}, ''),
       COALESCE(deliveries.bounced_at, ''),
       COALESCE(deliveries.complained_at, ''),
       COALESCE(deliveries.unsubscribed_at, '')
@@ -57,15 +68,16 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
   # status filter). Uses `find_each` + row-by-row CSV writes — fine up to
   # ~100k recipients; past that, switch to an async export job.
   def index
-    @status = STATUS_FILTERS.include?(params[:status]) ? params[:status] : "all"
+    @status = STATUS_FILTERS.key?(params[:status]) ? params[:status] : "all"
 
     respond_to do |format|
       format.html do
-        scope = filtered_scope(@status)
+        scope = @campaign.deliveries.public_send(STATUS_FILTERS[@status])
+          .with_engagement
           .includes(:subscriber)
           .order(LATEST_ACTIVITY.desc, id: :desc)
 
-        @pagy, @deliveries = pagy(scope, limit: DEFAULT_PER_PAGE, page_param: :page)
+        @pagy, @deliveries = pagy(scope, count: scope.unscope(:select, :order).count, limit: DEFAULT_PER_PAGE, page_param: :page)
         @status_counts = status_counts
       end
 
@@ -88,67 +100,44 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
 
   private
 
-  # Apply the status tab filter. `all` returns the whole campaign's
-  # Deliveries; the named filters map 1:1 to Delivery scopes (plus
-  # unsubscribed, which uses a raw `where.not`).
-  def filtered_scope(status)
-    base = @campaign.deliveries
-    case status
-    when "opened" then base.opened
-    when "clicked" then base.clicked
-    when "bounced" then base.bounced
-    when "complained" then base.complained
-    when "unsubscribed" then base.where.not(unsubscribed_at: nil)
-    else base
-    end
-  end
+  # One query per tab: the tabs overlap, so a single GROUP BY can't do it.
+  def status_counts = STATUS_FILTERS.transform_values { |scope| @campaign.deliveries.public_send(scope).count }
 
-  # Count per tab so the strip can show counts. One query per scope is
-  # cheap with the campaign_id index; we keep it simple over a single
-  # GROUP-BY because the scopes overlap (a row can be both opened and
-  # clicked) and a UNION would lose those overlaps.
-  def status_counts
-    base = @campaign.deliveries
-    {
-      "all" => base.count,
-      "opened" => base.opened.count,
-      "clicked" => base.clicked.count,
-      "bounced" => base.bounced.count,
-      "complained" => base.complained.count,
-      "unsubscribed" => base.where.not(unsubscribed_at: nil).count
-    }
-  end
-
+  # Opens and clicks are people's. The last two columns are for when software
+  # did and no person is known to have.
   def build_csv
     CSV.generate do |csv|
       csv << CSV_COLUMNS
       @campaign.deliveries
+        .with_engagement
         .includes(:subscriber)
         .order(:id)
         .find_each(batch_size: 500) do |d|
           s = d.subscriber
           csv << [
-            s&.email,
+            text_cell(s&.email),
             text_cell(s&.name),
             s&.external_id,
             d.status,
             d.sent_at&.iso8601,
             d.delivered_at&.iso8601,
-            d.opened_at&.iso8601,
-            d.clicked_at&.iso8601,
+            d.person_opened_at&.iso8601,
+            d.person_clicked_at&.iso8601,
             d.bounced_at&.iso8601,
             d.bounce_type,
             d.bounce_subtype,
             d.complained_at&.iso8601,
             d.unsubscribed_at&.iso8601,
-            d.click_count,
-            d.last_clicked_url
+            d.person_clicks,
+            text_cell(d.person_last_url),
+            d.only_software_opened_at&.iso8601,
+            d.only_software_clicked_at&.iso8601
           ]
         end
     end
   end
 
-  # Strangers choose their own name on a sign-up form, and a spreadsheet runs
+  # Strangers choose their own name and address on a sign-up form, and a spreadsheet runs
   # a cell that starts like a formula. The ' makes it text.
   def text_cell(text) = text&.match?(/\A[=+\-@\t\r]/) ? "'#{text}" : text
 end

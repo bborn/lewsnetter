@@ -1018,6 +1018,7 @@ th,
   }
   .campaign-show-links__th-url {
     width: 70%;
+    min-width: 200px;
   }
   .campaign-show-links__th-num {
     white-space: nowrap;

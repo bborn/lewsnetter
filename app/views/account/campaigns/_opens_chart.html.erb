@@ -1,8 +1,8 @@
 <%# Opens-over-time sparkline. Locals: campaign (Campaign).
 
     Pure inline SVG, no JS, no canvas — just <rect>s in a viewBox so the
-    bars scale with the container. Hidden entirely when there are zero
-    opens (so we don't render an empty chart axis). %>
+    bars scale with the container. Hidden entirely when no person
+    has opened (so we don't render an empty chart axis). %>
 
 <% buckets = campaign.opens_over_time %>
 <% if buckets.any? && buckets.any? { |_, n| n > 0 } %>
@@ -22,13 +22,15 @@
     range_label = use_hourly ?
       "#{first_t.strftime("%b %-d %-l%P")} – #{last_t.strftime("%b %-d %-l%P")}" :
       "#{first_t.strftime("%b %-d")} – #{last_t.strftime("%b %-d")}"
-    total_opens = buckets.sum { |_, n| n }
+    # The chart ends after 7 days, and people go on opening.
+    shown = buckets.sum { |_, n| n }
+    everyone = campaign.deliveries.opened_by_person.count
   %>
   <section class="campaign-show-chart" aria-label="Opens over time">
     <header class="campaign-show-chart__header">
       <h3 class="campaign-show-chart__title">Opens over time</h3>
       <span class="campaign-show-chart__hint">
-        <%= pluralize(total_opens, "open") %> · <%= range_label %>
+        <%= "#{number_with_delimiter(shown)} of " if shown < everyone %><%= pluralize(number_with_delimiter(everyone), "person", "people") %> · <%= range_label %>
       </span>
     </header>
     <div class="campaign-show-chart__body">
