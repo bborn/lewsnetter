@@ -65,7 +65,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     stub_replies "Hello."
     open_editor
     assert_selector ".top button", text: "Agent"
-    [861, 960, 1010, 1011, 1024, 1100, 1180, 1181, 1200, 1240, 1280, 1440].each do |width|
+    [861, 960, 1010, 1011, 1024, 1032, 1040, 1041, 1100, 1180, 1181, 1200, 1240, 1280, 1440].each do |width|
       page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: 800, deviceScaleFactor: 1, mobile: false)
       wait_until { page.evaluate_script("innerWidth") == width }
       assert_empty js(<<~JS), "at #{width}"
