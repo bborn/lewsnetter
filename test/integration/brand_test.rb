@@ -143,7 +143,7 @@ class BrandTest < ActionDispatch::IntegrationTest
     get account_team_setup_email_sending_path(@team)
     assert_response :success
     assert_branded "email sending setup", except: AWS_NAMES
-    assert_includes response.body, "Acme Post sends through your own AWS account"
+    assert_includes response.body, "Your emails go through your own AWS account"
 
     post account_team_create_sync_app_developers_path(@team)
     follow_redirect!
@@ -157,7 +157,7 @@ class BrandTest < ActionDispatch::IntegrationTest
     sign_in @user
     get account_team_email_sending_path(@team)
     assert_branded "connected email sending", except: AWS_NAMES
-    assert_includes response.body, "Acme Post will create the SNS topics"
+    assert_includes response.body, "Bounce and complaint webhook"
 
     original = ENV["BILLING_EXEMPT_EMAILS"]
     ENV["BILLING_EXEMPT_EMAILS"] = ""

@@ -102,7 +102,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
 
   test "a draft without a date only has Send" do
     page_of campaign
-    assert_equal "Send to 3 subscribers →", buttons.first
+    assert_equal "Send to 3 subscribers", buttons.first
     assert_not_includes buttons, "Send now"
     assert_select "form[action*='/schedule']", 0
   end
@@ -110,7 +110,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
   test "a draft whose date has passed has Send, and says so" do
     c = campaign(scheduled_for: 1.day.ago)
     page_of c
-    assert_equal "Send to 3 subscribers →", buttons.first
+    assert_equal "Send to 3 subscribers", buttons.first
     assert_select "[data-note=date-passed]", /The date you set has passed.*Dec 28, 7:00 AM/m
     assert_select "form[action='#{schedule_account_campaign_path(c)}']", 0
     assert_raises(Campaign::NotScheduled) { c.schedule!(at: c.scheduled_for, all_subscribers: true) }
@@ -313,7 +313,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     save c, subject: "New subject", scheduled_for: ""
     assert_equal ["draft", nil, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
     page_of c
-    assert_equal "Send to 3 subscribers →", buttons.first
+    assert_equal "Send to 3 subscribers", buttons.first
     assert_select ".campaign-show-callout", /It was edited after it was scheduled/
   end
 
@@ -323,7 +323,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     save c, subject: "Late edit", scheduled_for: "2027-01-05T09:00"
     assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
     page_of c
-    assert_equal "Send to 3 subscribers →", buttons.first
+    assert_equal "Send to 3 subscribers", buttons.first
   end
 
   # An agent leaves fields out and ends lines with \n. A browser sends all of

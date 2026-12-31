@@ -525,7 +525,7 @@ th,
     margin: 0 0 22px;
   }
   .confirm-dialog__actions {
-    @apply flex items-center justify-end;
+    @apply flex flex-wrap items-center justify-end;
     gap: 8px;
   }
   /* Destructive confirm — red button instead of orange. */
@@ -1020,6 +1020,7 @@ th,
     width: 70%;
   }
   .campaign-show-links__th-num {
+    white-space: nowrap;
     text-align: right;
     width: 15%;
   }

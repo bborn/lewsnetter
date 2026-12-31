@@ -55,8 +55,8 @@ en:
         label: *last_verified_at
         heading: *last_verified_at
     show:
-      section: "%{teams_possessive} Email Sending"
-      header: Email Sending
+      section: Email Sending
+      header: Amazon SES
       jobs_stopped:
         header: Background jobs are stuck or far behind
         description: "Scheduled campaigns, sequences and sends that carry on by themselves are waiting, since %{since}. If a large import is running, this passes by itself. Otherwise check that the worker (bin/jobs) is running, and restart it. The log has the details, in the line that starts with [JobWatch]."
@@ -72,7 +72,7 @@ en:
           description: Stored encrypted. Only the last four characters of the access key are shown after saving.
         sns:
           header: SNS Topic ARNs (optional)
-          description: "SES reports bounces and complaints to %{webhook_url}"
+          description: "Bounce and complaint webhook: %{webhook_url}"
         unsubscribe:
           header: Unsubscribe Host (optional)
           description: "Your own host for unsubscribe and tracking links. Point it at %{cname_target} with a CNAME record."

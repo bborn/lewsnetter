@@ -17,7 +17,7 @@
       <p class="text-sm text-zinc-500">
         Changed your mind?
         <%# TODO: replace mailto with /resubscribe/:token route once resubscribe flow is built. %>
-        <%= mail_to @contact_email, "Re-subscribe →",
+        <%= mail_to @contact_email, "Re-subscribe",
               subject: "Re-subscribe me",
               body: "Please re-subscribe #{@subscriber.email} to #{@team&.name.presence || "your"} newsletter.",
               class: "font-medium text-zinc-900 hover:text-primary-600 underline-offset-2 underline" %>

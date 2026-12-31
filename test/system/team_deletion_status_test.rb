@@ -19,4 +19,17 @@ class TeamDeletionStatusTest < ApplicationSystemTestCase
     assert_text "Stripe is down."
     assert_no_text I18n.t("account.teams.deletion.in_progress")
   end
+
+  test "the dialog's button has the name of the link that opened it" do
+    user = create(:onboarded_user)
+    login_as(user, scope: :user)
+    visit edit_account_team_path(user.current_team)
+    name = I18n.t("account.teams.buttons.destroy")
+    click_link name
+    within("#turbo-confirm.is-destructive") do
+      assert_button name
+      click_on "Cancel"
+    end
+    assert Team.exists?(user.current_team.id)
+  end
 end

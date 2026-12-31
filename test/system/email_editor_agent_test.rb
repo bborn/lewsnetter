@@ -59,6 +59,26 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
   # touched. That is not an error in the page.
   def errors_in_page = page.driver.browser.logs.get(:browser).select { |e| e.level == "SEVERE" }.map(&:message).grep_v(/Failed to load resource|'beforeunload' confirmation/)
 
+  test "nothing in the top bar lies on top of anything else" do
+    @campaign.body_blocks["theme"]["fonts"] = {"heading" => "Fraunces", "body" => "Fraunces"}
+    @campaign.update!(subject: "The blue bowls are back in the shop this week", status: "scheduled", scheduled_for: 2.days.from_now)
+    stub_replies "Hello."
+    open_editor
+    assert_selector ".top button", text: "Agent"
+    [861, 960, 1010, 1011, 1024, 1100, 1180, 1181, 1200, 1240, 1280, 1440].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: 800, deviceScaleFactor: 1, mobile: false)
+      wait_until { page.evaluate_script("innerWidth") == width }
+      assert_empty js(<<~JS), "at #{width}"
+        (() => {
+          const all = [...document.querySelectorAll(".top-l > *, .top-c > *, .top-r > *")].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width > 0)
+          return all.slice(1).flatMap(([text, r], i) => all[i][1].right > r.left + 0.5 ? [`${all[i][0]} / ${text}`] : []).concat(all.at(-1)[1].right > innerWidth ? ["off the page"] : [])
+        })()
+      JS
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
   test "asking for a change shows it in the email, and one click undoes the turn" do
     was = [@heading, @text].map { |id| @campaign.body_blocks["blocks"].find { |b| b["id"] == id }["props"]["text"] }
     stub_replies aloud("I'll shorten it first.", edit("Wrote a shorter heading", write(@heading, "Blue again"), write(@text, "<p>Two sizes, made here.</p>"))), "The heading is **shorter** now \u2014 and calmer."
@@ -381,12 +401,12 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     used 1.99
     chat = @team.chats.create!(user: @user, model: @model)
     visit account_chat_path(chat)
-    box = find("textarea[placeholder^='Ask the agent']")
+    box = find("textarea[placeholder^='Message']")
     used 1
     sleep 0.5
     box.set("Hello")
     box.find(:xpath, "ancestor::form").click_button("Send")
     assert_selector "[data-ai-out]", text: "Your team has used this month's AI."
-    assert_selector "textarea[placeholder^='Ask the agent']:disabled"
+    assert_selector "textarea[placeholder^='Message']:disabled"
   end
 end

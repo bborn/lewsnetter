@@ -60,7 +60,7 @@
           <div class="font-mono text-[11px] uppercase tracking-widest text-amber-700 dark:text-amber-400 mb-2">Verification pending</div>
           <h2 class="text-zinc-900 dark:text-zinc-50 font-semibold text-lg mb-2">Verify this address with Amazon SES</h2>
           <p class="text-zinc-700 dark:text-zinc-300 text-sm mb-4 max-w-xl">
-            Open the link SES emails to <span class="font-mono"><%= @sender_address.email %></span>, then re-check.
+            Open the link in the verification email SES sends to <span class="font-mono"><%= @sender_address.email %></span>, then re-check.
           </p>
           <% if can? :update, @sender_address %>
             <div class="flex items-center gap-2 flex-wrap">

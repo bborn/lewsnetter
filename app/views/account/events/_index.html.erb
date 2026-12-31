@@ -4,6 +4,7 @@
 <% collection ||= :events %>
 <% hide_actions ||= false %>
 <% hide_back ||= false %>
+<% hide_title ||= false %>
 
 <% pagy ||= nil %>
 <% pagy, events = pagy(events, page_param: :events_page) unless pagy %>
@@ -11,7 +12,7 @@
 <%= action_model_select_controller do %>
   <% cable_ready_updates_for context, collection do %>
     <%= render 'account/shared/box', pagy: pagy do |box| %>
-      <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
+      <% box.title t(".contexts.#{context.class.name.underscore}.header") unless hide_title %>
       <% box.description do %>
         <%= t(".contexts.#{context.class.name.underscore}.description_empty") unless events.any? %>
         <%= render "shared/limits/index", model: events.model %>
@@ -49,8 +50,8 @@
           <%# 🚅 super scaffolding will insert new bulk action model buttons above this line. %>
           <%= render "shared/bulk_action_select" if events.any? %>
 
-          <% unless hide_back %>
-            <%= link_to t('global.buttons.back'), [:account, context], class: "#{first_button_primary(:event)} back" %>
+          <% unless hide_back || events.empty? %>
+            <%= link_to t('global.buttons.back'), [:account, context], class: "button-secondary back" %>
           <% end %>
         <% end %>
       <% end %>

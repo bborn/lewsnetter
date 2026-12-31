@@ -69,7 +69,7 @@ en:
         label: *updated_at
         heading: *updated_at
     index:
-      section: "%{teams_possessive} Subscriber Imports"
+      section: Subscriber Imports
       contexts:
         team:
           header: Subscriber Imports

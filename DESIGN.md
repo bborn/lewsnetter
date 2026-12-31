@@ -191,6 +191,9 @@ Sizes: default (8/14 padding, 14px font), `.btn-lg` (12/20, 15px), `.btn-xl` (16
 - Copy never narrates the UI. Leave out text that says what a screen does, what a button is about to do, or that all is well.
 - Labels name the thing ("Phone size"). Buttons name the action ("Restore").
 - A dialog that asks first uses the name of the button that opened it: "Delete Campaign" opens a dialog whose button says "Delete Campaign".
+- No arrows on buttons. "Back" is never the primary button.
+- A page has its title once: a list or form that fills the page has no title of its own in its box.
+- An empty list says so and has one button, in the middle: no second one below, no "Back".
 - Say what is wrong and with what: "Button “Shop now” has no link".
 
 ### Tables

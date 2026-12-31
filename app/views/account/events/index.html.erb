@@ -1,4 +1,4 @@
 <%= render 'account/shared/page' do |page| %>
   <% page.title t('.section') %>
-  <% page.body.render 'index', events: @events %>
+  <% page.body.render 'index', events: @events, hide_title: true %>
 <% end %>

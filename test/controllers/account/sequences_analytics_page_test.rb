@@ -85,7 +85,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     body = response.body
     assert_includes body, "Goal rate"
     assert_includes body, "No holdout group", "goal rate must be labelled as correlation"
-    assert_match(/automated opens/i, body, "opens must say machine opens are excluded")
+    assert_match(/opens and clicks by software .* are left out/i, body, "opens must say machine opens are excluded")
     assert_includes body, "bounced. A bounced person stays enrolled"
   end
 

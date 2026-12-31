@@ -1,8 +1,6 @@
 <%= render 'account/shared/page' do |page| %>
   <% page.title t('.section') %>
   <% page.body.render 'account/shared/box' do |box| %>
-    <% box.title t('.contexts.team.header') %>
-
     <% box.table do %>
       <% if @imports.any? %>
         <table class="table">
@@ -38,16 +36,18 @@
       <% else %>
         <div class="text-center py-12 px-6">
           <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No imports yet</h3>
-          <%= link_to "Upload a CSV →", new_account_team_subscribers_import_path(@team), class: "button" if can?(:create, Subscribers::Import.new(team: @team)) %>
+          <%= link_to "Upload a CSV", new_account_team_subscribers_import_path(@team), class: "button" if can?(:create, Subscribers::Import.new(team: @team)) %>
         </div>
       <% end %>
     <% end %>
 
-    <% box.actions do %>
-      <% if can? :create, Subscribers::Import.new(team: @team) %>
-        <%= link_to t('.buttons.new'), new_account_team_subscribers_import_path(@team), class: "#{first_button_primary(Subscribers::Import.new)} new" %>
+    <% if @imports.any? %>
+      <% box.actions do %>
+        <% if can? :create, Subscribers::Import.new(team: @team) %>
+          <%= link_to t('.buttons.new'), new_account_team_subscribers_import_path(@team), class: "#{first_button_primary(Subscribers::Import.new)} new" %>
+        <% end %>
+        <%= link_to t('global.buttons.back'), [:account, @team, :subscribers], class: "button-secondary" %>
       <% end %>
-      <%= link_to t('global.buttons.back'), [:account, @team, :subscribers], class: first_button_primary(Subscribers::Import.new) %>
     <% end %>
   <% end %>
 <% end %>

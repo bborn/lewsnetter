@@ -71,7 +71,7 @@ en:
       destroy: "Delete a Subscriber"
       fields: *fields
     index:
-      section: "%{teams_possessive} Subscribers"
+      section: Subscribers
       contexts:
         team:
           header: Subscribers

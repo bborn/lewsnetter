@@ -28,13 +28,20 @@ function isDestructive(element, submitter) {
   return DESTRUCTIVE_TEXT.test(label)
 }
 
+// Turbo submits a link with data-turbo-method through a hidden form that knows
+// nothing of the link, so remember which one was clicked.
+let clickedLink = null
+document.addEventListener("click", (event) => {
+  clickedLink = event.target.closest?.("a[data-turbo-confirm]") || null
+}, true)
+
 // The yes repeats the action that was pressed: "Close form", "Remove key". A
 // button can have another one: data-confirm-label="Turn it off".
 function yes(pressed) {
   if (!pressed) return ""
   if (pressed.dataset?.confirmLabel) return pressed.dataset.confirmLabel
   if (pressed.tagName === "FORM") return ""
-  return (pressed.innerText || pressed.value || "").replace(/→/g, "").replace(/\s+/g, " ").trim()
+  return (pressed.innerText || pressed.value || "").replace(/\s+/g, " ").trim()
 }
 
 Turbo.setConfirmMethod((message, element, submitter) => {
@@ -45,11 +52,13 @@ Turbo.setConfirmMethod((message, element, submitter) => {
   }
 
   const destructive = isDestructive(element, submitter)
+  const pressed = submitter || clickedLink || element
+  clickedLink = null
   dialog.classList.toggle("is-destructive", destructive)
   dialog.querySelector("[data-eyebrow]").textContent = destructive ? "Confirm" : "Confirm"
   dialog.querySelector("[data-message]").textContent = message
   const confirmBtn = dialog.querySelector("[data-confirm]")
-  confirmBtn.textContent = yes(submitter || element) || (destructive ? "Delete" : "Continue")
+  confirmBtn.textContent = yes(pressed) || (destructive ? "Delete" : "Continue")
 
   dialog.returnValue = ""
   dialog.showModal()

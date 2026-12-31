@@ -57,7 +57,7 @@ en:
       destroy: "Delete a Email Template"
       fields: *fields
     index:
-      section: "%{teams_possessive} Email Templates"
+      section: Email Templates
       contexts:
         team:
           header: Email Templates

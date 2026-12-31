@@ -78,7 +78,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
                     class="campaign-edit-drafter__spinner">Drafting…</span>
               <button type="submit"
                       class="button-secondary"
-                      data-ai-drafter-target="submitButton">Draft with AI →</button>
+                      data-ai-drafter-target="submitButton">Draft with AI</button>
             </div>
           </div>
           <p hidden
@@ -88,7 +88,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
         <div class="mt-3 pt-3 border-t border-orange-100">
           <%= open_in_agent_link(
             "Draft a campaign for the team. The campaign in progress is id #{campaign.id} with subject \"#{campaign.subject}\". Help me refine the body, pick a segment if none is set, and prepare to send.",
-            label: "→ Open in agent instead"
+            label: "Open in agent instead"
           ) %>
         </div>
       </div>
@@ -104,7 +104,7 @@ select_classes = "block w-full rounded-md shadow-sm font-light text-base md:text
             Save first to draft with AI.
           </p>
           <div class="campaign-edit-drafter__actions">
-            <button type="button" class="button-secondary" disabled>Draft with AI →</button>
+            <button type="button" class="button-secondary" disabled>Draft with AI</button>
           </div>
         </div>
       </div>

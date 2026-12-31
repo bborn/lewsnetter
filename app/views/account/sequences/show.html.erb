@@ -69,7 +69,7 @@
         <% all_plain = funnel.any? && a.untracked_steps == funnel.size %>
         <div class="mt-2 text-[28px] font-semibold tabular-nums text-zinc-900 dark:text-zinc-50"><%= all_plain ? "not tracked" : sequence_pct(a.click_rate) %></div>
         <div class="mt-1 font-mono text-[12px] <%= muted %>">
-          <% if all_plain %>every step is plain text<% elsif a.untracked_steps.positive? %>human clicks per delivered email, HTML steps only<% else %>human clicks per delivered email<% end %>
+          <% if all_plain %>every step is plain text<% elsif a.untracked_steps.positive? %>of delivered emails, without plain-text steps<% else %>of delivered emails<% end %>
         </div>
       </div>
       <div class="px-6 py-5" data-summary="time_to_goal">
@@ -102,8 +102,8 @@
 
     <% if funnel.any? %>
       <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]">
-        Reached means the email was sent or skipped by its rule. Continued is the share of people whose wait is over who got here; people who hit the goal are left out. Automated opens (Apple Mail Privacy Protection, link scanners) are excluded from opens, and a click counts as an open.
-        <% if a.untracked_steps.positive? %>Plain-text steps are sent without an open pixel or tracked links, so their opens and clicks read "not tracked".<% end %>
+        Reached means the email was sent or skipped by its rule. Continued is the share of people whose wait is over who got here; people who hit the goal are left out. Opens and clicks by software (Apple Mail, security checks) are left out, and a click counts as an open.
+        <% if a.untracked_steps.positive? %>Opens and clicks are not tracked in plain-text emails.<% end %>
       </p>
       <% if a.funnel_drift_notable? %>
         <p class="mb-5 text-[13px] <%= muted %> max-w-[760px]" data-funnel-note="inconsistent">
@@ -195,7 +195,7 @@
                 <span>sent <span class="tabular-nums"><%= sequence_count(row[:sent]) %></span></span>
                 <span>delivered <span class="tabular-nums"><%= sequence_count(row[:delivered]) %></span></span>
                 <% if row[:skipped].positive? %><span>skipped by rule <span class="tabular-nums"><%= sequence_count(row[:skipped]) %></span></span><% end %>
-                <% if row[:machine_only].positive? %><span>machine opens left out <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
+                <% if row[:machine_only].positive? %><span>opened by software only <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
               </div>
             </div>
           </li>
@@ -241,7 +241,7 @@
     <% else %>
       <div class="<%= card %> text-center py-12 px-6">
         <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No steps</div>
-        <%= link_to "Add the first email →", new_account_sequence_sequence_step_path(@sequence), class: "button" %>
+        <%= link_to "Add the first email", new_account_sequence_sequence_step_path(@sequence), class: "button" %>
       </div>
     <% end %>
   </section>

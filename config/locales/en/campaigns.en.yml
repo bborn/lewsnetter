@@ -98,7 +98,7 @@ en:
       destroy: "Delete a Campaign"
       fields: *fields
     index:
-      section: "%{teams_possessive} Campaigns"
+      section: Campaigns
       contexts:
         team:
           header: Campaigns

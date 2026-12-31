@@ -44,13 +44,14 @@ class Account::CampaignsControllerTest < ActionDispatch::IntegrationTest
 
     get account_campaign_url(@campaign)
     assert_response :ok
-    assert_select "#postmortem", {count: 0}, "there is no AI key"
+    assert_select "#postmortem, a[href='#postmortem']", {count: 0}, "there is no AI key"
 
     keyed = Llm::Configuration.new(credentials: {}, env: {"ANTHROPIC_API_KEY" => "test-key"})
     swapping(Llm::Configuration, :current, -> { keyed }) { get account_campaign_url(@campaign) }
     assert_response :ok
     assert_select "turbo-frame#postmortem:not([src]) a[href=?][data-turbo-prefetch=false]",
       postmortem_account_campaign_path(@campaign)
+    assert_select "a[href='#postmortem']", "AI analysis"
   end
 
   test "test_send dispatches one email to current_user in stub mode without changing campaign status" do

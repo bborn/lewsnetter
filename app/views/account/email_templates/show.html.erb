@@ -24,7 +24,7 @@
         </h1>
         <div class="flex items-center gap-2 flex-wrap">
           <% if can? :edit, @email_template %>
-            <%= link_to "Edit template →", [:edit, :account, @email_template], class: "button" %>
+            <%= link_to "Edit template", [:edit, :account, @email_template], class: "button" %>
           <% end %>
           <% if can? :destroy, @email_template %>
             <%= button_to "Delete", [:account, @email_template], method: :delete,

@@ -17,7 +17,7 @@
           <%= link_to t('.buttons.edit'), [:edit, :account, @event], class: first_button_primary if can? :edit, @event %>
           <%# 🚅 super scaffolding will insert new action model buttons above this line. %>
           <%= button_to t('.buttons.destroy'), [:account, @event], method: :delete, class: first_button_primary, data: { turbo_confirm: t('.buttons.confirmations.destroy', model_locales(@event)) } if can? :destroy, @event %>
-          <%= link_to t('global.buttons.back'), [:account, @subscriber, :events], class: first_button_primary %>
+          <%= link_to t('global.buttons.back'), [:account, @subscriber, :events], class: "button-secondary" %>
         <% end %>
 
         <% box.raw_footer do %>
