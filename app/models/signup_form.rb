@@ -21,8 +21,8 @@ class SignupForm < ApplicationRecord
   # forms. Above it people get the email after all.
   NEW_TEAM = 7.days
   NEW_TEAM_ADDED_PER_DAY = 30
-  NO_SENDER = "The form has no sender address. Choose who the confirmation email is from."
-  CONFIRMATION_STAYS = "Too many of this form's last #{COUNTED_IN} emails bounced or were marked as spam, so the confirmation email has to stay on for now."
+  NO_SENDER = "No sender address. Choose one under Confirmation email."
+  CONFIRMATION_STAYS = "The confirmation email can't be turned off: too many of this form's last #{COUNTED_IN} emails bounced or were marked as spam."
   MAX_QUESTIONS = 10
   MAX_TAGS = 10
 
@@ -135,9 +135,9 @@ class SignupForm < ApplicationRecord
   # What it needs before it can go on the web. `problem` is nil when it's done.
   def publish_checks
     [
-      {about: :sending, done: "Amazon SES is connected and can email anyone", problem: sending_problem},
+      {about: :sending, done: "Amazon SES connected", problem: sending_problem},
       {about: :sender, done: "#{sender&.email} is verified", problem: sender_problem},
-      ({about: :address, done: "It's on your own web address, #{host}", problem: address_problem} if needs_own_address?),
+      ({about: :address, done: "Link host: #{host}", problem: address_problem} if needs_own_address?),
       ({about: :sequence, done: "The sequence \"#{welcome.name}\" is on", problem: sequence_problem} if welcome),
       *web_address_problems.map { {about: :words, problem: it} }
     ].compact
@@ -157,7 +157,7 @@ class SignupForm < ApplicationRecord
   def address_problem
     return unless needs_own_address? && host == UnsubscribeUrlHelper.host_for(team: nil)
 
-    "The page needs a web address of your own, like email.example.com. Add it as your link host."
+    "No link host. The page needs your own web address, like email.example.com."
   end
 
   # Not once somebody has signed up: it holds what they agreed to.
@@ -180,7 +180,7 @@ class SignupForm < ApplicationRecord
       found[what] = [address].grep(%r{\A[^@]*(?://|www\.)}i)
     end
     found.reject { |_, addresses| addresses.empty? }.map do |what, addresses|
-      "#{what} has a web address in it (#{addresses.join(", ")}). The confirmation email goes to any address people type, so it can't have one."
+      "#{what} has a web address in it (#{addresses.join(", ")}). The confirmation email can't have one."
     end
   end
 
@@ -325,7 +325,7 @@ class SignupForm < ApplicationRecord
     if sender.nil?
       NO_SENDER
     elsif !sender.verified?
-      "#{sender.email} isn't verified yet, so it can't send the confirmation email."
+      "#{sender.email} isn't verified yet."
     end
   end
 
@@ -348,9 +348,9 @@ class SignupForm < ApplicationRecord
     self.button_label = button_label.presence || "Sign up"
     self.consent_line ||= "You'll get emails from #{team&.name}. You can unsubscribe from any of them."
     self.confirmation_subject = confirmation_subject.presence || "Please confirm your email"
-    self.confirmation_message ||= "Press the button and you're on the list."
+    self.confirmation_message ||= "Confirm your email address to join the list."
     self.confirmation_button = confirmation_button.presence || "Yes, add me"
-    self.thanks_heading = thanks_heading.presence || "You're in."
+    self.thanks_heading = thanks_heading.presence || "Thanks for signing up."
   end
 
   # Nobody's details are filled in on these pages or in the email, so a tag
@@ -365,7 +365,7 @@ class SignupForm < ApplicationRecord
   # one link, and it's ours.
   def email_has_no_links
     %i[public_name confirmation_subject confirmation_message confirmation_button].each do |words|
-      errors.add(words, "can't have a web address in it. This email goes to any address people type") if self[words].to_s.match?(Signup::LINK)
+      errors.add(words, "can't have a web address in it") if self[words].to_s.match?(Signup::LINK)
     end
   end
 

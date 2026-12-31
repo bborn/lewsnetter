@@ -10,12 +10,11 @@
       <div>
         <%= f.label :name, class: lbl %>
         <%= f.text_field :name, required: true, autofocus: true, maxlength: 120, class: input %>
-        <p class="<%= help %>">Only your team sees it, except that the page's address is made from it.</p>
+        <p class="<%= help %>">Also used in the page address.</p>
       </div>
       <div>
         <%= f.label :headline, class: lbl %>
         <%= f.text_field :headline, required: true, maxlength: 120, class: input %>
-        <p class="<%= help %>">The first thing people read on the page.</p>
       </div>
       <div class="flex items-center gap-3">
         <%= f.submit "Create form", class: "button cursor-pointer" %>

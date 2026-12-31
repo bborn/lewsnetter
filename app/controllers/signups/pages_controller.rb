@@ -168,7 +168,7 @@ class Signups::PagesController < Signups::BaseController
     if form_id != @form.id || made_at > TOO_FAST.ago.to_i
       "Please press the button once more."
     elsif words != words_digest
-      "This form has just changed. Have a look, then press the button again."
+      "This form has just changed. Check it, then press the button again."
     end
   end
 

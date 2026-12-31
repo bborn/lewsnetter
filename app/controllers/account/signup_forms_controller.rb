@@ -75,7 +75,7 @@ class Account::SignupFormsController < Account::ApplicationController
 
   # DELETE /account/signup_forms/:id
   def destroy
-    return back(alert: "People have signed up with this form, and it holds what they agreed to. Close it instead.") unless @signup_form.deletable?
+    return back(alert: "This form has sign-ups and holds their consent records. Close it instead.") unless @signup_form.deletable?
 
     @signup_form.destroy!
     redirect_to account_team_signup_forms_path(@team), notice: "Form deleted.", status: :see_other
@@ -97,20 +97,20 @@ class Account::SignupFormsController < Account::ApplicationController
 
   def publish
     @signup_form.publish!
-    back notice: "Your form is on the web."
+    back notice: "Form published."
   rescue ActiveRecord::RecordInvalid
     back alert: "Saved, but not published. #{@signup_form.publish_problems.join(" ")}"
   end
 
   def close
     @signup_form.close!
-    back notice: "Your form is closed."
+    back notice: "Form closed."
   end
 
   # The page asks first. No tool can do this, and no other setting changes it.
   def set_confirmation
     @signup_form.confirm!(params[:then] == "confirmation_on")
-    back notice: @signup_form.confirmation_required? ? "The confirmation email is on." : "The confirmation email is off. New people are added right away."
+    back notice: @signup_form.confirmation_required? ? "Confirmation email turned on." : "Confirmation email turned off."
   rescue ActiveRecord::RecordInvalid
     back alert: "Saved, but nothing else changed. #{@signup_form.errors.full_messages.first}"
   end
@@ -118,9 +118,9 @@ class Account::SignupFormsController < Account::ApplicationController
   def send_test
     result = Signups::ConfirmationSender.new(@signup_form).test(current_user)
     if result.outcome == :sent
-      back notice: "Saved. We sent the confirmation email to #{current_user.email}."
+      back notice: "Saved. Test sent to #{current_user.email}."
     else
-      back alert: "Saved, but the test email didn't go out. #{result.error}"
+      back alert: "Saved, but the test wasn't sent. #{result.error}"
     end
   end
 

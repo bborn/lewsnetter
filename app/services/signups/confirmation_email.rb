@@ -6,7 +6,7 @@ module Signups
   # It has the look of the team's block emails, no unsubscribe link (there is
   # nothing to leave yet), and no open or click tracking.
   class ConfirmationEmail
-    HEADING = "One click to confirm"
+    HEADING = "Confirm your sign-up"
     REFUSE = "I didn't ask for this"
     # Stands in for the link while the email is built, so it's built once for everybody.
     LINK = "https://link.invalid/confirm"

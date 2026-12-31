@@ -7,7 +7,7 @@
 
 <%= render "account/shared/box", divider: true do |box| %>
   <% box.title "Signed up with a form" %>
-  <% box.description "What they read and agreed to. It is deleted with the subscriber." %>
+  <% box.description "Deleted with the subscriber." %>
 
   <% box.body do %>
     <% signups.each_with_index do |signup, index| %>
@@ -44,7 +44,7 @@
             </div>
           <% end %>
           <div class="sm:col-span-2">
-            <dt class="<%= dt %>">What they read</dt>
+            <dt class="<%= dt %>">Wording shown</dt>
             <dd class="<%= dd %> space-y-1">
               <p class="font-medium"><%= signup.wording["headline"] %></p>
               <% if signup.wording["intro"].present? %><p class="whitespace-pre-line"><%= signup.wording["intro"] %></p><% end %>

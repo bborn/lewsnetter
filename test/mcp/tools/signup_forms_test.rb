@@ -16,9 +16,9 @@ class Mcp::Tools::SignupFormsTest < ActiveSupport::TestCase
   test "from a draft to a closed form" do
     made = run_tool(Tools::Create, name: "Guides", headline: "Free guides", tags: ["guides"])[:signup_form]
     assert_equal ["draft", true], made.values_at(:status, :confirmation_required)
-    assert_equal ["The form has no sender address. Choose who the confirmation email is from."], made[:to_fix_before_publishing]
+    assert_equal ["No sender address. Choose one under Confirmation email."], made[:to_fix_before_publishing]
     error = assert_raises(StandardError) { run_tool(Tools::Publish, id: made[:id]) }
-    assert_match(/no sender address/, error.message)
+    assert_match(/No sender address/, error.message)
 
     run_tool(Tools::Update, id: made[:id], sender_address_id: @sender.id, extra_fields: [{key: "city", label: "City"}])
     live = run_tool(Tools::Publish, id: made[:id])[:signup_form]

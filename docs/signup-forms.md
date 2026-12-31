@@ -54,7 +54,7 @@ told what to fix.
 | `GET /f/:slug/logo` | The brand kit's logo |
 | `GET /f/:slug/seen.gif` | The picture that counts views in pasted code |
 | `GET /f/:slug/sent` | "Check your email" |
-| `GET /f/:slug/welcome` | "You're in", or on to the owner's own page |
+| `GET /f/:slug/welcome` | "Thanks for signing up", or on to the owner's own page |
 | `GET /f/:slug/check` | On to `/check/:token` at the app's own address |
 | `GET /check/:token` | Checks for bots, on the app's own address only |
 | `POST /check/:token` | Adds the person, or shows a button that sends the confirmation email |
@@ -139,7 +139,7 @@ Then somebody new is added right away, once a check for bots is passed:
    asks Cloudflare whether that is true, and whether the answer was made on our
    host for this very sign-up (`Signups::BotCheck`).
 3. `SignupJob` adds them and starts the form's sequence, and the visitor is back on
-   the form's host, at "You're in" or the owner's page.
+   the form's host, at "Thanks for signing up" or the owner's page.
 
 Any doubt leads to the ordinary confirmation email, never to adding somebody:
 
@@ -155,7 +155,7 @@ Any doubt leads to the ordinary confirmation email, never to adding somebody:
 | Subscribed | Nothing. No tags, no answers, no sequence |
 | Bounced, reported as spam, or on the suppression list | Nothing |
 
-The page says the same in every case: "You're in", and a line that people who have been
+The page says the same in every case: "Thanks for signing up", and a line that people who have been
 on the list before should check their email.
 
 | Limit for adding people | |

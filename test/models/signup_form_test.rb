@@ -31,7 +31,7 @@ class SignupFormTest < ActiveSupport::TestCase
     @sender.update_columns(verified: false)
     assert_match(/isn't verified/, form.reload.publish_problems.sole)
     form.update!(sender_address: nil)
-    assert_match(/no sender/, form.publish_problems.sole)
+    assert_match(/No sender address/, form.publish_problems.sole)
     assert_raises(ActiveRecord::RecordInvalid) { @form.reload.update!(sender_address: nil) }
   end
 

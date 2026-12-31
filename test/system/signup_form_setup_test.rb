@@ -33,18 +33,18 @@ class SignupFormSetupTest < ApplicationSystemTestCase
     end
     within_frame(find("iframe[title=Preview]")) { assert_text(/Topics.*Roses.*Trees.*Which city/m) }
 
-    fill_in "Add these tags", with: "guides"
+    fill_in "Tags", with: "guides"
     find("#new_tag").send_keys(:enter)
     assert_text "guides"
     assert_equal "", find("#new_tag").value
-    fill_in "Add these tags", with: "typed-only"
+    fill_in "Tags", with: "typed-only"
 
     click_on "Confirmation email"
-    within_frame(find("iframe[title=Preview]")) { assert_text "One click to confirm" }
+    within_frame(find("iframe[title=Preview]")) { assert_text "Confirm your sign-up" }
     find("label", text: "Send to a web page").click
     fill_in "Web page address", with: "https://shop.example/thanks"
     click_on "Publish form"
-    assert_text "Your form is on the web."
+    assert_text "Form published."
 
     form = @team.signup_forms.order(:id).last
     assert form.published?
@@ -58,7 +58,7 @@ class SignupFormSetupTest < ApplicationSystemTestCase
 
     click_on "Close form"
     within("#turbo-confirm") { click_on "Yes, continue" }
-    assert_text "Your form is closed."
+    assert_text "Form closed."
     assert_equal "closed", form.reload.status
   end
 
@@ -73,10 +73,10 @@ class SignupFormSetupTest < ApplicationSystemTestCase
       assert_text "people can sign up somebody else"
       click_on "Turn it off"
     end
-    assert_text "The confirmation email is off."
+    assert_text "Confirmation email turned off."
     assert_not @form.reload.confirmation_required
     find("button[value=confirmation_on]").click
-    assert_text "The confirmation email is on."
+    assert_text "Confirmation email turned on."
     assert @form.reload.confirmation_required
   end
 end

@@ -1,8 +1,8 @@
 <%# locals: (signup_form:) -%>
 <% checks = signup_form.publish_checks %>
 <% done = checks.count { it[:problem].nil? } %>
-<% title = if signup_form.status_in_database == "published" then (done == checks.size) ? "All set" : "Needs fixing"
-   else (done == checks.size) ? "Ready to publish" : "Before you can publish"
+<% title = if signup_form.status_in_database == "published" then (done == checks.size) ? "Ready" : "Needs fixing"
+   else (done == checks.size) ? "Ready to publish" : "Fix before publishing"
    end %>
 <% links = {sending: ["Set up sending", account_team_email_sending_path(signup_form.team)], sender: ["Sender addresses", account_team_sender_addresses_path(signup_form.team)], address: ["Add a link host", account_team_email_sending_path(signup_form.team)], words: []}
    links[:sequence] = ["Open the sequence", account_sequence_path(signup_form.welcome)] if signup_form.welcome && signup_form.team.sequences_enabled? %>

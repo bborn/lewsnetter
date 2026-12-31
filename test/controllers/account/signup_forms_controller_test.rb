@@ -37,7 +37,7 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     in_production { follow_redirect! }
     assert_response :ok
     checklist = css_select("[data-signup-form-target=checklist]").first
-    assert_match(/Before you can publish\s+0 of 2/, checklist.text)
+    assert_match(/Fix before publishing\s+0 of 2/, checklist.text)
     assert_equal [account_team_email_sending_path(team), account_team_sender_addresses_path(team)], checklist.css("a").pluck("href")
     checklist.css("a").each do |link|
       get link["href"]
@@ -143,10 +143,10 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     2.times { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "added", confirmation_sent_at: Time.current, complained_at: Time.current) }
     get edit_account_signup_form_url(@form)
     assert_select "button[value=confirmation_off]", false
-    assert_includes response.body, "has to stay on for now"
+    assert_includes response.body, "be turned off: too many"
     patch account_signup_form_url(@form), params: {signup_form: {headline: "New words"}, then: "confirmation_off"}
     assert @form.reload.confirmation_required
-    assert_match "has to stay on", flash[:alert]
+    assert_match "be turned off: too many", flash[:alert]
   end
 
   test "without a bot check the warnings say so, and it can still be turned off" do
@@ -231,11 +231,11 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
   test "publishing saves first, and says what is missing" do
     draft = signup_form(name: "New", sender_address: nil)
     get edit_account_signup_form_url(draft)
-    assert_select "[data-signup-form-target=checklist]", text: /Before you can publish\s+1 of 2.*no sender/m
+    assert_select "[data-signup-form-target=checklist]", text: /Fix before publishing\s+1 of 2.*No sender address/m
 
     save draft, press: "publish", headline: "Changed"
     follow_redirect!
-    assert_includes response.body, "Saved, but not published. The form has no sender address."
+    assert_includes response.body, "Saved, but not published. No sender address."
     assert_equal ["Changed", "draft"], draft.reload.values_at(:headline, :status)
 
     save draft, press: "publish", sender_address_id: @sender.id
@@ -264,7 +264,7 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     assert_includes shown.dig("email", "html"), "Fresh words"
     assert_includes shown.dig("email", "html"), "added to the notes."
     assert_equal "Subject: Typed subject", shown.dig("email", "bar")
-    assert_includes shown["checklist"], "no sender address"
+    assert_includes shown["checklist"], "No sender address"
     assert_equal ["One good email every Sunday.", @sender], [@form.reload.headline, @form.sender_address]
 
     post preview_account_signup_form_url(@form), params: {signup_form: {headline: "", thanks_heading: "", confirmation_message: "{{ x"}}
