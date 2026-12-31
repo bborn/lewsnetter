@@ -67,7 +67,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     assert_equal ["not tracked"], card.css("[data-untracked]").map { |n| n.text.strip }.uniq
     assert_equal 2, css_select("tr[data-step-position='#{plain.position}'] td[data-untracked]").size
     assert_empty css_select("[data-path-step='1'] [data-untracked]")
-    assert_includes css_select("[data-summary='click_rate']").first.text, "HTML steps only"
+    assert_includes css_select("[data-summary='click_rate']").first.text, "without plain-text steps"
   end
 
   test "a sequence of only plain-text steps shows its click rate as not tracked" do

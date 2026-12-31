@@ -195,7 +195,7 @@
                 <span>sent <span class="tabular-nums"><%= sequence_count(row[:sent]) %></span></span>
                 <span>delivered <span class="tabular-nums"><%= sequence_count(row[:delivered]) %></span></span>
                 <% if row[:skipped].positive? %><span>skipped by rule <span class="tabular-nums"><%= sequence_count(row[:skipped]) %></span></span><% end %>
-                <% if row[:machine_only].positive? %><span>opened by software only <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
+                <% if row[:machine_only].positive? %><span title="Apple Mail and security checks open emails by themselves. An open within a minute of delivery counts as one of these. Some of these people may have read it too.">opened by software <span class="tabular-nums"><%= sequence_count(row[:machine_only]) %></span></span><% end %>
               </div>
             </div>
           </li>

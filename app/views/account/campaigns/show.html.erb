@@ -330,7 +330,7 @@
           </aside>
         <% elsif zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
-            <strong>No recipients yet.</strong> This segment has no subscribers.
+            <strong>No recipients yet.</strong> Nobody in this segment is subscribed.
           </aside>
         <% elsif recipient_count.nil? %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -406,8 +406,8 @@
                   <%= pct.call(stats[:opened], stats[:delivered]) %> of delivered
                 </p>
                 <% if stats[:opened_automated].to_i > 0 %>
-                  <p class="campaign-show-stats__sub" title="Apple Mail and security checks open emails by themselves. An open within a minute of delivery counts as one of these. With them included: <%= stats[:opened_raw] %>.">
-                    + <%= stats[:opened_automated] %> opened by software only
+                  <p class="campaign-show-stats__sub" title="Apple Mail and security checks open emails by themselves. An open within a minute of delivery counts as one of these. Some of these people may have read it too.">
+                    + <%= stats[:opened_automated] %> opened by software
                   </p>
                 <% end %>
               </div>
@@ -422,8 +422,8 @@
                   <% end %>
                 </p>
                 <% if stats[:clicked_automated].to_i > 0 %>
-                  <p class="campaign-show-stats__sub" title="Security checks follow the links in an email. A click within two minutes of delivery, or on a link people can't see, counts as one of these. With them included: <%= stats[:clicked_raw] %> people, <%= stats[:clicks_total_raw] %> clicks.">
-                    + <%= stats[:clicked_automated] %> clicked by software only
+                  <p class="campaign-show-stats__sub" title="Security checks follow the links in an email. A click within two minutes of delivery, or on a link people can't see, counts as one of these.">
+                    + <%= stats[:clicked_automated] %> clicked by software
                   </p>
                 <% end %>
               </div>
