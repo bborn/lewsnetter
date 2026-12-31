@@ -175,7 +175,8 @@ h1,h2,p,ol,ul{margin:0}
 .brand-shot{display:block;max-width:100%;border:1px solid var(--border);border-radius:8px;background:#fff}
 
 @media (max-width:1180px) and (min-width:860px){.editor{grid-template-columns:272px minmax(0,1fr)}.editor.chatting{grid-template-columns:272px minmax(0,1fr);grid-template-areas:"top top" "left stage"}.chat{grid-area:stage;justify-self:end;width:344px;z-index:15;box-shadow:-8px 0 28px rgba(9,9,11,.14)}.tabs [role=tablist]{gap:12px}.top{grid-template-columns:auto auto minmax(0,1fr)}.subject,.top-l .pill{display:none}.layout .thumb{--zoom:.395}}
-@media (max-width:1010px) and (min-width:860px){.top{gap:10px}.top .btn{padding-inline:8px}.top-c [aria-label="Fonts as in"]{display:none}}
+/* 1040, not less: before Geist arrives, or where Google Fonts is blocked, Arial is wider. */
+@media (max-width:1040px) and (min-width:860px){.top{gap:10px}.top .btn{padding-inline:8px}.top-c [aria-label="Fonts as in"]{display:none}}
 @media (max-width:859px){
 .editor{grid-template:52px minmax(0,1fr) auto/100%;grid-template-areas:"top" "stage" "dock"}
 .top{grid-template-columns:auto 1fr;padding:0 10px;gap:6px}.top .btn{padding:8px 9px}.top-r{gap:0}
