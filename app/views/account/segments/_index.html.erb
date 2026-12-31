@@ -32,10 +32,10 @@
               <%= render partial: 'account/segments/segment', collection: segments %>
             </tbody>
           </table>
-        <% elsif context == team && can?(:create, Segment.new(team: team)) %>
+        <% elsif context == team %>
           <div class="text-center py-12 px-6">
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No segments yet</h3>
-            <%= link_to "Create a segment →", [:new, :account, team, :segment], class: "button" %>
+            <%= link_to "Create a segment →", [:new, :account, team, :segment], class: "button" if can?(:create, Segment.new(team: team)) %>
           </div>
         <% end %>
       <% end %>

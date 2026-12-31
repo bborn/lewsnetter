@@ -35,10 +35,10 @@
             <% end %>
           </tbody>
         </table>
-      <% elsif can?(:create, Subscribers::Import.new(team: @team)) %>
+      <% else %>
         <div class="text-center py-12 px-6">
           <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No imports yet</h3>
-          <%= link_to "Upload a CSV →", new_account_team_subscribers_import_path(@team), class: "button" %>
+          <%= link_to "Upload a CSV →", new_account_team_subscribers_import_path(@team), class: "button" if can?(:create, Subscribers::Import.new(team: @team)) %>
         </div>
       <% end %>
     <% end %>

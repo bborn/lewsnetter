@@ -36,12 +36,14 @@
               <%= render partial: 'account/campaigns/campaign', collection: campaigns %>
             </tbody>
           </table>
-        <% elsif context == team && can?(:create, Campaign.new(team: team)) %>
+        <% elsif context == team %>
           <div class="text-center py-12 px-6">
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No campaigns yet</h3>
-            <%= start_campaign_button team.email_builder_enabled? ? "New email" : "Create a campaign →", team, class: "button" %>
-            <% if team.email_builder_enabled? %>
-              <p class="mt-4 text-[13px] text-zinc-500 dark:text-zinc-400"><%= link_to "Write in Markdown", [:new, :account, team, :campaign], class: "underline underline-offset-4 hover:text-zinc-900 dark:hover:text-zinc-100" %></p>
+            <% if can?(:create, Campaign.new(team: team)) %>
+              <%= start_campaign_button team.email_builder_enabled? ? "New email" : "Create a campaign →", team, class: "button" %>
+              <% if team.email_builder_enabled? %>
+                <p class="mt-4 text-[13px] text-zinc-500 dark:text-zinc-400"><%= link_to "Write in Markdown", [:new, :account, team, :campaign], class: "underline underline-offset-4 hover:text-zinc-900 dark:hover:text-zinc-100" %></p>
+              <% end %>
             <% end %>
           </div>
         <% end %>

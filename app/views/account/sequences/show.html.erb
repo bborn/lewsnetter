@@ -352,7 +352,7 @@
     <% ttg = a.time_to_goal %>
     <div class="<%= card %> p-5">
       <% if !a.goal_tracked? %>
-        <p class="text-[14px] <%= muted %>">No step exits on goal.</p>
+        <p class="text-[14px] <%= muted %>">No step can record the goal.</p>
       <% elsif ttg[:n].zero? %>
         <p class="text-[14px] <%= muted %>">No goal exits yet.</p>
       <% elsif ttg[:n] < Sequences::Analytics::MIN_GOAL_SAMPLE %>

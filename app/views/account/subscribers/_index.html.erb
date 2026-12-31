@@ -39,13 +39,15 @@
               <%= render partial: 'account/subscribers/subscriber', collection: subscribers %>
             </tbody>
           </table>
-        <% elsif context == team && can?(:create, Subscriber.new(team: team)) %>
+        <% elsif context == team %>
           <div class="text-center py-12 px-6">
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No subscribers yet</h3>
-            <div class="flex flex-wrap gap-3 justify-center">
-              <%= link_to "Add subscriber", [:new, :account, team, :subscriber], class: "button" %>
-              <%= link_to "Import from CSV", new_account_team_subscribers_import_path(team), class: "button-secondary" %>
-            </div>
+            <% if can?(:create, Subscriber.new(team: team)) %>
+              <div class="flex flex-wrap gap-3 justify-center">
+                <%= link_to "Add subscriber", [:new, :account, team, :subscriber], class: "button" %>
+                <%= link_to "Import from CSV", new_account_team_subscribers_import_path(team), class: "button-secondary" %>
+              </div>
+            <% end %>
           </div>
         <% end %>
       <% end %>

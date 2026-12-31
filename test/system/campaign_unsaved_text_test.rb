@@ -283,7 +283,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     @campaign.update_columns(body_blocks: {"version" => 1, "blocks" => []})
     visit account_campaign_path(@campaign)
     click_on "Audience and sender"
-    assert_text "Audience"
+    assert_current_path edit_account_campaign_path(@campaign)
     assert_no_field "campaign_subject"
     assert_no_selector "[data-controller~='unsaved-campaign']"
     assert_nothing_kept
