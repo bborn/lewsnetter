@@ -184,7 +184,7 @@ Sizes: default (8/14 padding, 14px font), `.btn-lg` (12/20, 15px), `.btn-xl` (16
 
 - A thin neutral border all round. Never a colored border on one side.
 - An icon shows how serious each one is: a filled rose circle stops a send, an amber triangle is a suggestion.
-- Each row names the problem and goes to the place that fixes it.
+- Each row names the problem. When there is a place to fix it, the row goes there.
 
 ### Words
 
