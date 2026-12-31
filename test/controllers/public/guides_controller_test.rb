@@ -51,6 +51,19 @@ class Public::GuidesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the public pages count the editor's templates and never say there is no editor or no forms" do
+    %w[/ /pricing /facts /llms.txt].concat(PATHS).each do |path|
+      get path
+      assert_response :ok, path
+      assert_no_match(/\bno (drag-and-drop|visual|sign-?up forms)/i, response.body, path)
+    end
+
+    %w[/ /facts /guides/send-newsletter-from-claude].each do |path|
+      get path
+      assert_match(/drag-and-drop (email )?editor with #{EmailBlocks::Library.all.size} templates/, response.body, path)
+    end
+  end
+
   test "the footer, sitemap and llms.txt link the pages" do
     get "/pricing"
     assert_select "footer a[href='/guides']"
