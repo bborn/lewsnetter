@@ -134,6 +134,10 @@ require_relative "support/fake_stripe"
 class ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
 
+  # A test that calls a controller directly skips the middleware that clears
+  # this, and the next test's changes would be credited to its user.
+  setup { RequestStore.clear! }
+
   # What a marketing email needs before SesSender will send it (see
   # CampaignSendCheck): for markdown or plain-text bodies, and for MJML.
   EMAIL_FOOTER = "\n\nUnsubscribe: {{unsubscribe_url}}\n123 Main St, Austin, TX 78701"
