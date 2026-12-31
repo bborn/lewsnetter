@@ -564,7 +564,7 @@ class Campaign < ApplicationRecord
   # When people first opened, for the engagement sparkline. Picks an hour
   # bucket when the campaign was sent recently (≤ 3 days ago) and a day
   # bucket otherwise; either way the series is capped at the first 7 days
-  # post-send so a 6-month-old campaign doesn't produce a 180-bar chart.
+  # after the send or the first open so a 6-month-old campaign doesn't produce a 180-bar chart.
   #
   # Returns an Array of [Time, Integer] tuples sorted ascending, with zero
   # entries filled in for empty buckets — so the SVG renderer can iterate
@@ -574,7 +574,10 @@ class Campaign < ApplicationRecord
     rel = deliveries.opened_by_person
     return [] unless rel.exists?
 
-    anchor = sent_at || rel.with_engagement.order(Arel.sql("person_opened_at")).first.person_opened_at
+    # A campaign is `sent_at` when the last email is out. With a long send, or
+    # one in parts, people have opened by then.
+    first_open = rel.with_engagement.order(Arel.sql("person_opened_at")).first.person_opened_at
+    anchor = [sent_at, first_open].compact.min
     use_hourly = (Time.current - anchor) <= 3.days
 
     parse = ->(s) { Time.zone.parse(s) }

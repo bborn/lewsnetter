@@ -48,8 +48,8 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     COALESCE(NULLIF(MAX(
       COALESCE(deliveries.sent_at, ''),
       COALESCE(deliveries.delivered_at, ''),
-      COALESCE(deliveries.opened_at, ''),
-      COALESCE(deliveries.clicked_at, ''),
+      COALESCE(#{Delivery::PERSON_OPENED_AT}, ''),
+      COALESCE(#{Delivery::PERSON_CLICKED_AT}, ''),
       COALESCE(deliveries.bounced_at, ''),
       COALESCE(deliveries.complained_at, ''),
       COALESCE(deliveries.unsubscribed_at, '')
@@ -115,7 +115,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
         .find_each(batch_size: 500) do |d|
           s = d.subscriber
           csv << [
-            s&.email,
+            text_cell(s&.email),
             text_cell(s&.name),
             s&.external_id,
             d.status,
@@ -129,7 +129,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
             d.complained_at&.iso8601,
             d.unsubscribed_at&.iso8601,
             d.person_clicks,
-            d.person_last_url,
+            text_cell(d.person_last_url),
             d.only_software_opened_at&.iso8601,
             d.only_software_clicked_at&.iso8601
           ]
@@ -137,7 +137,7 @@ class Account::Campaigns::DeliveriesController < Account::ApplicationController
     end
   end
 
-  # Strangers choose their own name on a sign-up form, and a spreadsheet runs
+  # Strangers choose their own name and address on a sign-up form, and a spreadsheet runs
   # a cell that starts like a formula. The ' makes it text.
   def text_cell(text) = text&.match?(/\A[=+\-@\t\r]/) ? "'#{text}" : text
 end

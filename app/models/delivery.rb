@@ -43,10 +43,11 @@ class Delivery < ApplicationRecord
   # pixel says.
   PERSON_OPENS = "FROM open_events WHERE open_events.delivery_id = deliveries.id AND NOT open_events.automated"
   PERSON_CLICKS = "FROM click_events WHERE click_events.delivery_id = deliveries.id AND NOT click_events.automated AND NOT click_events.honeypot"
+  PERSON_CLICKED_AT = "(SELECT MIN(clicked_at) #{PERSON_CLICKS})"
   PERSON_OPENED_AT = <<~SQL.squish
     MIN(
-      COALESCE((SELECT MIN(opened_at) #{PERSON_OPENS}), (SELECT MIN(clicked_at) #{PERSON_CLICKS})),
-      COALESCE((SELECT MIN(clicked_at) #{PERSON_CLICKS}), (SELECT MIN(opened_at) #{PERSON_OPENS}))
+      COALESCE((SELECT MIN(opened_at) #{PERSON_OPENS}), #{PERSON_CLICKED_AT}),
+      COALESCE(#{PERSON_CLICKED_AT}, (SELECT MIN(opened_at) #{PERSON_OPENS}))
     )
   SQL
   private_constant :PERSON_OPENS, :PERSON_CLICKS
@@ -99,7 +100,7 @@ class Delivery < ApplicationRecord
   scope :with_engagement, -> {
     select("deliveries.*",
       "#{PERSON_OPENED_AT} AS person_opened_at",
-      "(SELECT MIN(clicked_at) #{PERSON_CLICKS}) AS person_clicked_at",
+      "#{PERSON_CLICKED_AT} AS person_clicked_at",
       "(SELECT COUNT(*) #{PERSON_CLICKS}) AS person_clicks",
       "(SELECT url #{PERSON_CLICKS} ORDER BY clicked_at DESC, id DESC LIMIT 1) AS person_last_url",
       "(SELECT MIN(opened_at) FROM open_events WHERE open_events.delivery_id = deliveries.id AND open_events.automated) AS software_opened_at",

@@ -135,10 +135,14 @@
     <% else %>
       <p class="campaign-show-recipients__empty">
         <% case status %>
-        <% when "opened", "opened_by_software" %>
-          No opens yet.
-        <% when "clicked", "clicked_by_software" %>
-          No clicks yet.
+        <% when "opened" %>
+          No opens by people yet.
+        <% when "opened_by_software" %>
+          No opens by software alone.
+        <% when "clicked" %>
+          No clicks by people yet.
+        <% when "clicked_by_software" %>
+          No clicks by software alone.
         <% when "bounced" %>
           No bounces.
         <% when "complained" %>

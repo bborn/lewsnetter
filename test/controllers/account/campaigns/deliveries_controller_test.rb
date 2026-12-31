@@ -129,10 +129,12 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
 
   test "a name that starts like a formula is text in the csv export" do
     subscriber = @campaign.deliveries.first.subscriber
+    subscriber.update_columns(email: "=1+1@example.com")
     ["=HYPERLINK(1)", "+1", "-1", "@x"].each do |name|
       subscriber.update_columns(name: name)
       get account_campaign_deliveries_url(@campaign, format: :csv)
       assert_includes CSV.parse(response.body).map { it[1] }, "'#{name}"
+      assert_includes response.body, "'=1+1@example.com"
     end
   end
 
@@ -208,7 +210,39 @@ class Account::Campaigns::DeliveriesControllerTest < ActionDispatch::Integration
       assert_select ".campaign-show-recipients__table td", text: "by software", count: 2
       assert_select ".campaign-show-recipients__table", text: /Delivered/
     end
-    assert_match(/3 people/, chart)
+    assert_match(/\A3 people ·/, chart.squish)
+  end
+
+  test "the chart has people who opened before the send ended, and says how many came after it" do
+    @campaign.update_columns(sent_at: 9.days.ago)
+    at = 10.days.ago.change(min: 0)
+    [at, at, 1.hour.ago].each_with_index do |time, i|
+      subscriber = @team.subscribers.create!(email: "c#{i}@example.com", external_id: "c#{i}", subscribed: true)
+      delivery = Delivery.create!(campaign: @campaign, subscriber: subscriber, ses_message_id: "c#{i}", status: "delivered", sent_at: at, delivered_at: at, opened_at: 5.days.ago)
+      delivery.open_events.create!(opened_at: 5.days.ago, automated: true, automated_reason: "apple_mpp")
+      delivery.click_events.create!(url: "https://example.com/a", clicked_at: time)
+    end
+    assert_equal [2, 0, 0, 0, 0, 0, 0], @campaign.opens_over_time.map(&:last)
+
+    get account_campaign_url(@campaign)
+    assert_match(/\A2 of 5 people ·/, css_select(".campaign-show-chart__hint").text.squish)
+  end
+
+  test "the list goes by when the person came, and so does the time it shows" do
+    software_visits
+    reader = @campaign.deliveries.find_by!(ses_message_id: "sw-0")
+    reader.click_events.where(automated: false).update_all(clicked_at: 5.minutes.ago)
+    get account_campaign_deliveries_url(@campaign)
+    assert_equal "reader@example.com", css_select(".campaign-show-recipients__email").first.text
+    assert_equal ["5 minutes ago"] * 2, css_select("tbody tr").first.css("td")[2..3].map { it.text.squish }
+  end
+
+  test "an empty tab doesn't say that nobody opened when software did" do
+    software_visits
+    OpenEvent.where(automated: false).delete_all
+    ClickEvent.where(automated: false).delete_all
+    get account_campaign_deliveries_url(@campaign, status: "opened")
+    assert_select ".campaign-show-recipients__empty", "No opens by people yet."
   end
 
   test "software has no tabs when it did nothing" do
