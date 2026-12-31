@@ -32,7 +32,6 @@ function logoPicture(b, c) {
 export const BLOCKS = {
   logo: {
     label: "Logo",
-    hint: "Your logo, or your name",
     content: {
       show: {type: "seg", label: "Show", options: [["picture", "Logo"], ["name", "Name"]], when: (b, brand) => !!brand.logo},
       href: {type: "url", label: "Links to"}
@@ -177,7 +176,6 @@ export const BLOCKS = {
 
   coupon: {
     label: "Coupon",
-    hint: "A code to copy, in a dashed frame",
     text: "plain",
     content: {text: {type: "text", label: "Code", required: true, max: 30}},
     style: {
@@ -220,7 +218,6 @@ export const BLOCKS = {
   // finished email. Nothing an author writes can carry a class.
   footer: {
     label: "Footer",
-    hint: "Address and unsubscribe link, required by law",
     content: {reason: {type: "text", label: "Why they get this", max: 200}},
     style: {align: {...ALIGN, label: "Align", mobile: true}, size: n("Text size", 11, 18)},
     defaults: {props: {reason: "You signed up for our emails."}, style: {align: "center", size: 13, ...pad(12, 36)}},

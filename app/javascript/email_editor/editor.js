@@ -260,6 +260,7 @@ export class Editor {
   }
   goTo(issue) {
     this.update({review: false})
+    if (issue.title === "No unsubscribe link") return this.openPanel("add")
     if (!issue.id) { if (issue.title === "No subject") setTimeout(() => document.querySelector(".env input")?.focus()); return }
     this.select(issue.id); this.reveal(issue.id)
     this.openPanel("block")

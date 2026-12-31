@@ -383,6 +383,22 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_equal "Hello", @campaign.reload.subject
   end
 
+  test "a missing footer leads to the blocks, and a problem with no place of its own is not a button" do
+    blocks = @campaign.body_blocks["blocks"].reject { |b| b["type"] == "footer" }
+    text = blocks.find { |b| b["type"] == "text" }
+    blocks += Array.new(8) { |i| text.deep_dup.tap { |b| b.merge!("id" => "long#{i}")["props"]["text"] = "<p>#{"word " * 3_000}</p>" } }
+    @campaign.update_columns(body_blocks: @campaign.body_blocks.merge("blocks" => blocks))
+    open_editor
+    click_on "Review"
+    within("dialog") do
+      assert_text "Too long for Gmail"
+      assert_no_button "Too long for Gmail"
+      click_on "No unsubscribe link"
+    end
+    assert_no_selector "dialog"
+    assert_selector "[role=tab][aria-selected=true]", text: "Add"
+  end
+
   test "review says once what the team has to set up, and offers a test only when it can go out" do
     open_editor
     count = find(".top .count").text.to_i

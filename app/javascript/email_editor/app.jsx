@@ -56,7 +56,7 @@ function SaveProblem() {
   const editor = useEditor(), {save} = editor.state
   if (save.status === "offline") return <Banner>Not saved. Can’t reach the server. Keep this tab open.</Banner>
   if (save.status === "signed-out") return <Banner>Not saved. You’re signed out. <a href={editor.urls.campaigns} target="_blank" rel="noreferrer">Sign in</a></Banner>
-  if (save.status === "locked") return <Banner>Not saved. This campaign is sending. <a href={editor.urls.campaign}>Open campaign</a></Banner>
+  if (save.status === "locked") return <Banner>Not saved. This campaign is sending or sent. <a href={editor.urls.campaign}>Open campaign</a></Banner>
   if (save.status !== "refused") return null
   // "text ab12: the message" points at a block.
   const [, id, message] = save.errors[0].match(/^\w+ (\w+)(?: [\w.]+)?: ([\s\S]*)/) || [], block = id && find(editor.doc, id)?.block
@@ -183,7 +183,7 @@ function Conflict() {
   const editor = useEditor(), {by} = editor.state.conflict
   return <Dialog label="This email was changed somewhere else">
     <h2>{by === "you" ? "You changed this email in another tab" : `${by || "Someone else"} changed this email`}</h2>
-    <p>Your latest changes aren’t saved. Keeping them replaces the newer version.</p>
+    <p>Your latest changes aren’t saved. Keeping yours replaces the newer version. Loading it can be undone.</p>
     <div className="row end"><button type="button" className="btn" onClick={() => editor.keepMine()}>Keep mine</button><button type="button" className="btn primary" onClick={() => editor.takeTheirs()}>Load the newer version</button></div>
   </Dialog>
 }

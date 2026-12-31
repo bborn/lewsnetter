@@ -105,11 +105,14 @@ export function Issues({issues, steps = []}) {
   return <ul className="checks">
     {issues.map((i, n) => <li key={i.title + i.id + n}>{i.title === "No postal address"
       ? <a className="check" href={editor.urls.address} target="_blank" rel="noreferrer"><Issue {...i} go /></a>
-      : <button type="button" className="check" onClick={() => editor.goTo(i)}><Issue {...i} go /></button>}</li>)}
+      : i.id || LEADS.includes(i.title) ? <button type="button" className="check" onClick={() => editor.goTo(i)}><Issue {...i} go /></button>
+      : <div className="check"><Issue {...i} /></div>}</li>)}
     {steps.map(({key, text, url}) => <li key={key}>{url
       ? <a className="check" href={url} target="_blank" rel="noreferrer"><Issue level="stop" title={capital(text)} go /></a>
       : <div className="check"><Issue level="stop" title={capital(text)} /></div>}</li>)}</ul>
 }
+// Problems of the whole email that still have a place to fix them.
+const LEADS = ["No subject", "No unsubscribe link"]
 const capital = (s) => s[0].toUpperCase() + s.slice(1)
 
 const LEVELS = [["stop", "Fix before sending"], ["fix", "Suggestions"]]
