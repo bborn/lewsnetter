@@ -26,7 +26,7 @@ class EmailBlocksLibraryTest < ActiveSupport::TestCase
         reply = LIBRARY.in_brand(template, @team)
         email = EmailBlocks.compile_doc(reply.fetch("doc"), team: @team, subject: template.subject)
         # Links, the sender's address and the coupon's code are for the person to fill in.
-        left = email.checks.reject { |c| c["legal"] || c["title"].match?(/goes nowhere|sample code/) }
+        left = email.checks.reject { |c| c["legal"] || c["title"].match?(/has no (link|address)|sample code/) }
         assert_empty left, "#{template.id} in #{name}"
         assert_operator email.html.bytesize, :<, EmailBlocks::GMAIL_CUTS_AT * 0.7, template.id
         reply["drawings"].each { |drawing, svg| refute_match(/\$[a-z]/, svg, drawing) }

@@ -28,7 +28,7 @@ module Mcp
           blocks["theme"] = {"colors" => {"muted" => "#767676", "canvas" => "#ffffff"}, "dark" => {"muted" => "#666670"}}
           campaign.update!(body_blocks: blocks)
 
-          assert_match(/footer is hard to read in dark mode/, call(Read, id: campaign.id).values_at(:before_sending, :worth_fixing).flatten.join(" "))
+          assert_match(/Footer is hard to read in dark mode/, call(Read, id: campaign.id).values_at(:before_sending, :worth_fixing).flatten.join(" "))
         end
 
         test "only the team's own emails, and only ones made of blocks" do

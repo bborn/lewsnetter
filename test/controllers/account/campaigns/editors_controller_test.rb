@@ -115,7 +115,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
     assert_equal ["Sale", "Sale, in words", "Last day"], css_select("iframe").pluck("title")
     get new_editor_account_team_campaigns_url(@team, purpose: "welcome", for: "tourism")
     assert_select "iframe", 0
-    assert_select "a", text: "Show them all"
+    assert_select "a", text: "Show all"
 
     assert_difference({"@team.campaigns.count" => 1, "@team.email_images.count" => 1}) { post editor_account_team_campaigns_url(@team, template: "festival") }
     assert_equal "festival.png", @team.email_images.last.original_filename
@@ -159,7 +159,7 @@ class Account::Campaigns::EditorsControllerTest < ActionDispatch::IntegrationTes
 
     refute_includes response.body, "<script>alert(1)"
     people = page_data["people"]
-    assert_equal ["Ada </script><script>alert(1)</script>", "Someone with no details on file"], people.pluck("label")
+    assert_equal ["Ada </script><script>alert(1)</script>", "No details"], people.pluck("label")
     refute_includes response.body, "Duluth"
     assert_equal ["first_name"], people.flat_map { |person| person["values"].keys }.uniq
     assert_equal ["first_name"], page_data["tags"]

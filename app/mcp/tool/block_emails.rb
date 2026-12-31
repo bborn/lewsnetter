@@ -82,7 +82,7 @@ module Mcp
         fixes = EmailBlocks.compile(campaign).checks.select { |check| check["level"] == "fix" }
         {
           before_sending: with_fixes(CampaignSendCheck.new(campaign).email_problems),
-          worth_fixing: fixes.map { |check| "#{check["title"]}#{" (block #{check["id"]})" if check["id"]}. #{check["detail"]}" }
+          worth_fixing: fixes.map { |check| "#{check["title"]}#{" (block #{check["id"]})" if check["id"]}. #{check["detail"]}".strip }
         }
       rescue EmailBlocks::Error => e
         {before_sending: ["This email couldn't be checked: #{e.message}"], worth_fixing: []}

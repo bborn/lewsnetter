@@ -243,8 +243,8 @@ test("phone settings stay inside the phone rule, and problems are reported", () 
 test("links with no address stop a send", () => {
   const stops = (...blocks) => check({v: 1, blocks, meta: {subject: "x"}}, {...PLAIN, address: "1 Main St"}).filter((c) => c.level === "stop").map((c) => c.title)
   const footer = make("footer")
-  assert.deepEqual(stops(make("button", {text: "Go", href: "https://"}), footer), ["“Go” goes nowhere"])
-  assert.deepEqual(stops(make("social", {links: [["Shop", "https://"], ["Blog", "https://blog.example"]]}), footer), ["“Shop” goes nowhere"])
+  assert.deepEqual(stops(make("button", {text: "Go", href: "https://"}), footer), ["Button “Go” has no link"])
+  assert.deepEqual(stops(make("social", {links: [["Shop", "https://"], ["Blog", "https://blog.example"]]}), footer), ["Link “Shop” has no address"])
   assert.deepEqual(stops(make("button", {text: "Write", href: "mailto:a@b.example"}), footer), [])
 })
 
@@ -300,11 +300,11 @@ test("a logo for dark backgrounds takes over in dark mode, and on a dark block",
 
 test("a logo that would vanish is pointed out", () => {
   const only = {...logo, dark: undefined}
-  assert.deepEqual(said(branded({logo: only}), "logo").filter((t) => /logo/.test(t)), ["Your logo is hard to see in dark mode"])
-  assert.deepEqual(said(branded({logo: only}), "logo", {}, {bg: "primary"}).filter((t) => /logo/.test(t)), ["Your logo is hard to see"])
-  assert.deepEqual(said(branded({logo: {...only, tone: "light"}}), "logo").filter((t) => /logo/.test(t)), ["Your logo is hard to see"])
-  for (const fine of [logo, {...only, tone: "mixed"}]) assert.deepEqual(said(branded({logo: fine}), "logo").filter((t) => /logo/.test(t)), [])
-  assert.ok(said(branded({name: " "}), "logo").includes("Your logo block is empty"))
+  assert.deepEqual(said(branded({logo: only}), "logo").filter((t) => /logo/i.test(t)), ["Logo is hard to see in dark mode"])
+  assert.deepEqual(said(branded({logo: only}), "logo", {}, {bg: "primary"}).filter((t) => /logo/i.test(t)), ["Logo is hard to see"])
+  assert.deepEqual(said(branded({logo: {...only, tone: "light"}}), "logo").filter((t) => /logo/i.test(t)), ["Logo is hard to see"])
+  for (const fine of [logo, {...only, tone: "mixed"}]) assert.deepEqual(said(branded({logo: fine}), "logo").filter((t) => /logo/i.test(t)), [])
+  assert.ok(said(branded({name: " "}), "logo").includes("Logo is missing"))
 })
 
 const two = (style, left = [make("text")], right = [make("text")]) => ({v: 1, blocks: [make("columns", {columns: [left, right]}, style)]})
@@ -316,7 +316,7 @@ test("a coupon is its code in a frame, with nothing to click, readable in the da
   assert.ok(html.split("prefers-color-scheme:dark")[1].includes(`.btn.k-ink p{color:${roleHex(PLAIN, "ink", {dark: true})}!important}`))
   assert.match(wrong(block("coupon", {text: "x".repeat(31)})), /text/)
   const titles = (text) => check({meta: {subject: "Hi"}, ...block("coupon", {text})}, kit, "").map((c) => c.title)
-  assert.ok(titles("").includes("The coupon has no code")); for (const same of ["YOURCODE", " yourcode "]) assert.ok(titles(same).includes("The coupon still has the sample code")); assert.ok(!titles("BOWLS20").some((t) => /coupon|Empty/.test(t)))
+  assert.ok(titles("").includes("Coupon has no code")); for (const same of ["YOURCODE", " yourcode "]) assert.ok(titles(same).includes("Coupon has the sample code")); assert.ok(!titles("BOWLS20").some((t) => /coupon|empty/i.test(t)))
 })
 
 test("a label shows in capitals and keeps the words as written", async () => {
@@ -349,7 +349,7 @@ test("contrast is checked against the column's own background", () => {
 })
 
 test("a huge heading asks for a phone size", () => {
-  const big = (mobile) => check({meta: {subject: "Hi"}, ...block("heading", {text: "Sale", level: 1}, {size: 120}, mobile)}, kit, "").some((c) => c.title === "This heading is too big for a phone")
+  const big = (mobile) => check({meta: {subject: "Hi"}, ...block("heading", {text: "Sale", level: 1}, {size: 120}, mobile)}, kit, "").some((c) => c.title === "Heading is too big on phones")
   assert.ok(big()); assert.ok(big({size: 60})); assert.ok(!big({size: 44})); assert.ok(!big({hidden: true}))
   assert.match(wrong(block("heading", {text: "Sale", level: 1}, {size: 121})), /size/)
 })
@@ -357,7 +357,7 @@ test("a huge heading asks for a phone size", () => {
 test("a heading as big as the brand's stops at 48 on phones, without a word", async () => {
   const large = {...kit, sizes: {...kit.sizes, h1: 72}}, h = (style, mobile, brand = large) => {
     const doc = {meta: {subject: "Hi"}, ...block("heading", {text: "Sale", level: 1}, style, mobile)}
-    return [compile(doc, brand).match(/h3,[^{]*a,[^{]*\{font-size:(\d+)px/)?.[1], check(doc, brand, "").some((c) => c.title === "This heading is too big for a phone")]
+    return [compile(doc, brand).match(/h3,[^{]*a,[^{]*\{font-size:(\d+)px/)?.[1], check(doc, brand, "").some((c) => c.title === "Heading is too big on phones")]
   }
   assert.deepEqual(h(), ["48", false])
   assert.deepEqual(h({}, {align: "center"}), ["48", false])

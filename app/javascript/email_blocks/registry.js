@@ -99,7 +99,7 @@ export const BLOCKS = {
     label: "Image",
     content: {
       src: {type: "image", label: "Image", required: true},
-      alt: {type: "text", label: "Alt text", help: "Read aloud, and shown when images are blocked."},
+      alt: {type: "text", label: "Alt text", help: "Describe the image."},
       href: {type: "url", label: "Links to"}
     },
     style: {

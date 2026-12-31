@@ -156,7 +156,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
     @campaign.update!(body_blocks: with_blocks(*Array.new(8) { |i| text_block("<p>#{"word " * 3_000}</p>", id: "long#{i}") }))
     problems = CampaignSendCheck.new(@campaign).problems
     assert_equal 1, problems.size
-    assert_match(/\AGmail will cut this email short\. It is \d+ KB/, problems.first)
+    assert_match(/\AToo long for Gmail\. \d+ KB/, problems.first)
   end
 
   test "one person's long details stop their email, not everyone's" do
@@ -232,9 +232,9 @@ class EmailBlocksTest < ActiveSupport::TestCase
 
   test "an unfinished email is held back from subscribers, but can be sent as a test" do
     {
-      {"id" => "pic", "type" => "image", "props" => {"src" => ""}, "style" => {}} => "Image block is empty (block pic). Pick an image or delete the block.",
-      {"id" => "go", "type" => "button", "props" => {"text" => "Go", "href" => ""}, "style" => {}} => "“Go” goes nowhere (block go). Add a link to the button.",
-      text_block("<p><a>here</a></p>") => "A link in the text goes nowhere (block extra). Add an address to it."
+      {"id" => "pic", "type" => "image", "props" => {"src" => ""}, "style" => {}} => "Image is missing (block pic). Add one or delete the block.",
+      {"id" => "go", "type" => "button", "props" => {"text" => "Go", "href" => ""}, "style" => {}} => "Button “Go” has no link (block go).",
+      text_block("<p><a>here</a></p>") => "A link in the text has no address (block extra)."
     }.each do |block, problem|
       @campaign.update!(body_blocks: with_blocks(block))
       assert_equal [problem], CampaignSendCheck.new(@campaign).problems
@@ -349,7 +349,7 @@ class EmailBlocksTest < ActiveSupport::TestCase
   test "a footer nobody can read stops the send, in light or dark" do
     [{"colors" => {"muted" => "#ffffff", "ink" => "#ffffff"}}, {"dark" => {"muted" => "#18181b"}}].each do |theme|
       @campaign.update!(body_blocks: @blocks.merge("theme" => theme))
-      assert_match(/The footer is hard to read/, CampaignSendCheck.new(@campaign).problem, theme.to_s)
+      assert_match(/Footer is hard to read/, CampaignSendCheck.new(@campaign).problem, theme.to_s)
     end
   end
 

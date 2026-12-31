@@ -80,9 +80,9 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_equal ["Blue again", "<p>Two sizes, made here.</p>"], [saved(@heading), saved(@text)]
     assert_no_selector "dialog[open]"
 
-    click_on "Undo these changes"
+    click_on "Undo changes"
     assert_equal was, [saved(@heading), saved(@text)]
-    assert_no_button "Undo these changes"
+    assert_no_button "Undo changes"
 
     # The conversation is still there after a reload.
     page.refresh
@@ -108,7 +108,6 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
 
   test "a click on words keeps the caret there, and the box under them asks in the same conversation" do
     open_editor
-    assert_selector ".chat .hello", text: "What should this email do?"
     assert_selector ".chat .ideas button", count: 3
     click_in(@heading, "h1")
     assert_selector ".ask-box"
@@ -170,7 +169,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     assert_equal ["subject", []], sent.values_at("selected_line", "selected_blocks")
     refute sent.key?("undone_by_the_person")
 
-    click_on "Undo these changes"
+    click_on "Undo changes"
     wait_until { js("E.doc.meta.subject") == "The blue bowls are back" }
     stub_replies "Sure."
     fill_in "Message to the agent", with: "And now?"
@@ -267,7 +266,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
       ruth_writes(@text, "<p>From Ruth</p>")
     end
 
-    assert_text "Ruth Okafor changed this email somewhere else. The changes are in."
+    assert_text "Updated by Ruth Okafor"
     wait_until { shown(@text) == "<p>From Ruth</p>" }
     assert_equal ["Mine", "<p>From Ruth</p>"], [saved(@heading), saved(@text)]
     assert_no_selector "dialog[open]"
@@ -280,7 +279,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
     click_on "Send"
     assert_text "Change the brand's colors (primary to #112233)?"
     assert_nil BrandKit.find_by(team: @team)
-    click_on "Yes, do it"
+    click_on "Yes"
     assert_text "Your brand is blue."
     assert_no_text "Change the brand's colors (primary to #112233)?"
     wait_until { js("E.look.colors.primary") == "#112233" }
@@ -363,7 +362,7 @@ class EmailEditorAgentTest < ApplicationSystemTestCase
 
     used 0.5
     find("#agent-message").set("Make it calmer\n")
-    assert_selector ".compose [role=status]", text: "You can keep editing by hand."
+    assert_selector ".compose [role=status]", text: "used this month"
     assert_no_selector ".compose .problem"
     assert_equal "Make it calmer", find("#agent-message:disabled").value
     js("(E.select(arguments[0]), 1)", @heading)

@@ -10,7 +10,7 @@ import {HERE} from "./fonts.jsx"
 import {mountText, toEditor} from "./richtext.js"
 
 const picture = (label) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640"><rect width="100%" height="100%" fill="#e4e4e7"/><text x="600" y="330" text-anchor="middle" font-family="Helvetica,Arial" font-size="38" fill="#52525b">${label}</text></svg>`)}`
-const EMPTY = picture("Choose a picture")
+const EMPTY = picture("No image")
 export const asset = (src) => src || EMPTY
 
 // Styles only the editor adds to the email while you work on it.

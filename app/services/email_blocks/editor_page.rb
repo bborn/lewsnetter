@@ -5,12 +5,11 @@ module EmailBlocks
   class EditorPage
     IMAGES = 24
 
-    def initialize(campaign, routes:, brand_editable: false, user: nil, setup: nil)
+    def initialize(campaign, routes:, brand_editable: false, setup: nil)
       @campaign = campaign
       @team = campaign.team
       @routes = routes
       @brand_editable = brand_editable
-      @user = user
       @setup = setup
     end
 
@@ -26,7 +25,6 @@ module EmailBlocks
         tags: tags,
         images: images,
         setup: (self.class.setup(@setup) if @setup),
-        you: @user&.first_name.presence,
         agent: {ready: access.usable?, allowance: access.notice}.compact,
         maxImageBytes: Campaign::ASSET_MAX_BYTES,
         urls: {
@@ -52,7 +50,7 @@ module EmailBlocks
       subscribers = @team.subscribers.subscribed.includes(:company).order(:id).limit(3).to_a
       subscribers = [@campaign.placeholder_preview_subscriber] if subscribers.empty?
       nobody = Subscriber.new(team: @team, email: "someone@example.com", custom_attributes: {})
-      subscribers.map { |s| person(s, s.name.presence || s.email) } + [person(nobody, "Someone with no details on file")]
+      subscribers.map { |s| person(s, s.name.presence || s.email) } + [person(nobody, "No details")]
     end
 
     # The part that is saved, with the version it is.
