@@ -27,7 +27,7 @@
     "codemirror": "^6.0.2",
     "easymde": "^2.18.0",
     "esbuild": "^0.28.1",
-    "glob": "^14.0.7",
+    "glob": "^15.0.14",
     "jstz": "^2.1.1",
     "mjml": "^5.0.0",
     "mjml-browser": "5.2.1",
