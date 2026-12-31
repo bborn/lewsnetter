@@ -1,9 +1,8 @@
-<% content_for :title, "One more click" %>
+<% content_for :title, "Confirm your sign-up" %>
 <main class="note">
-  <h1>One more click</h1>
+  <h1>Confirm your sign-up</h1>
   <p>Add <b><%= @signup.email %></b> to <%= @form.public_name || "the list of #{@form.brand_name}" %>?</p>
   <form action="/confirm/<%= params[:token] %>" method="post">
     <button type="submit"><%= @form.confirmation_button %></button>
   </form>
-  <p class="small">If you close this page, you won't be added.</p>
 </main>

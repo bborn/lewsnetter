@@ -2179,9 +2179,7 @@ th,
     min-width: 0;
   }
   .search-palette__row.is-active {
-    @apply bg-orange-50 dark:bg-orange-950/40;
-    /* Accent border on the inside-left edge, matching active-nav treatment. */
-    box-shadow: inset 2px 0 0 #EA580C;
+    @apply bg-orange-100 dark:bg-orange-950;
   }
   .search-palette__title {
     @apply text-zinc-900 dark:text-zinc-100;
@@ -2194,6 +2192,9 @@ th,
   }
   .search-palette__row.is-active .search-palette__title {
     @apply text-orange-900 dark:text-orange-100;
+  }
+  .search-palette__row.is-active .search-palette__subtitle {
+    @apply text-zinc-600 dark:text-zinc-300;
   }
   .search-palette__subtitle {
     @apply text-zinc-500 dark:text-zinc-400;

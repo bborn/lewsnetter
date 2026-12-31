@@ -41,7 +41,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     sign_up "new@list.example", first_name: "Sam"
     assert_match %r{\A/f/#{@form.slug}/welcome\?go=}, response.location
     follow_redirect!
-    assert_select "h1", "You're in."
+    assert_select "h1", "Thanks for signing up."
     assert_select ".small", /been on this list before/
     assert_empty @calls
     assert last_signup.added?
@@ -381,7 +381,7 @@ class SignupWithoutConfirmationTest < ActionDispatch::IntegrationTest
     assert_equal Delivery.where(subscriber: subscriber).order(:id).first.ses_message_id, signup.ses_message_id
 
     get URI(link).path
-    assert_select "button", "I didn't ask for this"
+    assert_select "button", "Stop their emails"
     post URI(link).path
     assert_not subscriber.reload.subscribed
     assert_equal "not_requested", @team.suppressions.find_by(email: "new@list.example").reason

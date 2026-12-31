@@ -1,7 +1,7 @@
 <% content_for :title, "This link has expired" %>
 <main class="note">
   <h1>This link has expired</h1>
-  <p>It worked for 7 days, and you haven't been added.</p>
+  <p>You haven't been added.</p>
   <% if @form.open? %>
     <p><a href="/f/<%= @form.slug %>">Sign up again</a></p>
   <% end %>

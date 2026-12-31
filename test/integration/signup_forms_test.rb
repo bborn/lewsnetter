@@ -96,7 +96,7 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     confirm signup
     assert_match %r{/f/#{@form.slug}/welcome\?go=}, response.location
     follow_redirect!
-    assert_includes response.body, "You&#39;re in."
+    assert_includes response.body, "Thanks for signing up."
     subscriber = @team.subscribers.with_email("new@list.example").sole
     assert_equal ["Maya", true, ["from-form"]], [subscriber.name, subscriber.subscribed, subscriber.tags]
     signup.reload
@@ -385,7 +385,7 @@ class SignupFormsTest < ActionDispatch::IntegrationTest
     assert_not subscriber.reload.subscribed
     assert_equal ["blocked", "not_requested"], signup.reload.values_at(:state, :block_reason)
     get URI(stop).path
-    assert_includes response.body, "You won't hear from them"
+    assert_includes response.body, "Emails stopped"
 
     confirm signup
     assert_response :gone

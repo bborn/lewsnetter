@@ -53,7 +53,7 @@ class SignupFormSystemTest < ApplicationSystemTestCase
     set("BASE_URL" => "http://localhost:#{@server.port}")
     visit check
     assert_button "Send me the email"
-    assert_no_text "We're finishing"
+    assert_no_text "One moment"
 
     # What Cloudflare's script does when it's sure.
     execute_script(<<~JS)

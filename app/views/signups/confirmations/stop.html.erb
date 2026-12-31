@@ -1,9 +1,8 @@
 <% content_for :title, "Didn't ask for this?" %>
 <main class="note">
   <h1>Didn't ask for this?</h1>
-  <p>Somebody typed <b><%= @signup.email %></b> into a form of <%= @form.brand_name %>. Press the button and they can't email you again.</p>
+  <p>Somebody typed <b><%= @signup.email %></b> into a form of <%= @form.brand_name %>. You can stop them from emailing you.</p>
   <form action="/confirm/<%= params[:token] %>/stop" method="post">
-    <button type="submit">I didn't ask for this</button>
+    <button type="submit">Stop their emails</button>
   </form>
-  <p class="small">If you just ignore the email, nothing changes.</p>
 </main>

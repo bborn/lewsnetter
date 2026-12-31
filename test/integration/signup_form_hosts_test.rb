@@ -93,7 +93,7 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
 
     draft = signup_form(name: "New")
-    assert_equal ["The page needs a web address of your own, like email.example.com. Add it as your link host."], draft.publish_problems
+    assert_equal ["No link host. The page needs your own web address, like email.example.com."], draft.publish_problems
     assert_raises(ActiveRecord::RecordInvalid) { draft.publish! }
 
     code = -> { Mcp::Tools::SignupForms::Get.new.call(arguments: {"id" => draft.id}, context: Mcp::Tool::Context.new(user: @user, team: @team.reload)).dig(:signup_form, :embed_code) }
@@ -102,7 +102,7 @@ class SignupFormHostsTest < ActionDispatch::IntegrationTest
     @team.ses_configuration.update!(unsubscribe_host: "news.harbor.example")
     draft = SignupForm.find(draft.id)
     code.call.each_value { assert_includes it, %(action="https://news.harbor.example/f/) }
-    assert_includes draft.publish_checks.pluck(:done), "It's on your own web address, news.harbor.example"
+    assert_includes draft.publish_checks.pluck(:done), "Link host: news.harbor.example"
     draft.publish!
     ask :get, path(draft), "news.harbor.example"
     assert_response :ok
