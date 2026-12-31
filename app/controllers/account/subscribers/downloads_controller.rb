@@ -23,6 +23,6 @@ class Account::Subscribers::DownloadsController < Account::ApplicationController
   rescue Segment::InvalidPredicate, ActiveRecord::StatementInvalid => e
     raise unless segment
     logger.warn("[subscribers download] segment=#{segment.id} #{e.class}")
-    redirect_to [:account, segment], alert: "Couldn't find the people in this segment. Edit the segment to fix it."
+    redirect_to [:account, segment], alert: "This segment's rules can't be run. Edit the segment to fix them."
   end
 end

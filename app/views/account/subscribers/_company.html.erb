@@ -9,11 +9,6 @@
 
 <%= render 'account/shared/box', divider: true do |box| %>
   <% box.title "Company" %>
-  <% box.description do %>
-    Subscribers inherit their company's attributes for segmentation —
-    a segment filtering on <code class="font-mono text-[12px] text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 rounded">companies.custom_attributes</code>
-    matches this subscriber based on the values below.
-  <% end %>
 
   <% box.body do %>
     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 text-sm">

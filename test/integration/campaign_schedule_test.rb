@@ -51,7 +51,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     page_of c
     assert_equal ["Schedule for Jan 5, 9:00 AM", "Send now"], buttons.first(2)
     assert_select "[data-note=time-zone]", NEW_YORK
-    assert_select "[data-note=not-scheduled]", /Nothing goes out until you press Schedule/
+    assert_select "[data-note=not-scheduled]", /Not scheduled yet/
     assert_equal "This campaign goes out on Jan 5, 9:00 AM, #{NEW_YORK}, to 3 subscribers as of now. Schedule it?", confirmation("Schedule for Jan 5, 9:00 AM")
     assert_match(/to 3 subscribers right away and ignores the date, Jan 5, 9:00 AM\./, confirmation("Send now"))
 
@@ -197,7 +197,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     c = campaign(status: "scheduled", scheduled_for: @at)
     save c, scheduled_for: ""
     assert_equal ["draft", nil], c.reload.values_at(:status, :scheduled_for)
-    assert_includes flash[:notice], "This campaign is a draft again"
+    assert_includes flash[:notice], "The campaign is a draft again"
   end
 
   test "clearing the date of one that is due makes it a draft, and changes nothing once it has started" do
@@ -288,7 +288,7 @@ class CampaignScheduleTest < ActionDispatch::IntegrationTest
     get edit_account_campaign_url(c)
     assert_select "#campaign_scheduled_for ~ p", /Clearing the date or changing anything else makes it a draft again\./
     save c, subject: "New subject", scheduled_for: "2027-01-06T09:00"
-    assert_match(/This campaign is a draft again/, flash[:notice])
+    assert_match(/The campaign is a draft again/, flash[:notice])
     assert_equal ["draft", @at + 1.day, "New subject"], c.reload.values_at(:status, :scheduled_for, :subject)
     page_of c
     assert_equal "Schedule for Jan 6, 9:00 AM", buttons.first

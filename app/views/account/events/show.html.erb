@@ -4,10 +4,6 @@
     <%= cable_ready_updates_for @event do %>
       <%= render 'account/shared/box', divider: true do |box| %>
         <% box.title t('.header') %>
-        <% box.description do %>
-          <%= t('.description') %>
-          <%= t('.manage_description') if can? :manage, @event %>
-        <% end %>
 
         <% box.body do %>
           <% with_attribute_settings object: @event, strategy: :label do %>

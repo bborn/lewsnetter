@@ -13,7 +13,7 @@ class Account::SuppressionsControllerTest < ActionDispatch::IntegrationTest
     get account_team_suppressions_url(@team)
     assert_response :success
     assert_match(/Suppression list/, response.body)
-    assert_match(/Clean slate/, response.body)
+    assert_match(/No suppressed addresses/, response.body)
   end
 
   test "index lists suppressions ordered by suppressed_at desc" do

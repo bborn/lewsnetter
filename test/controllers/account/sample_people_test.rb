@@ -13,7 +13,7 @@ class Account::SamplePeopleTest < ActionDispatch::IntegrationTest
   end
 
   test "the list and the campaign say who the samples are, once" do
-    everyone = "Alice Demo, Bob Demo, Carol Demo, Dave Demo, and Eve Demo are samples to try things with. We never email them or count them as subscribers."
+    everyone = "Alice Demo, Bob Demo, Carol Demo, Dave Demo, and Eve Demo are samples. We never email samples or count them as subscribers."
     [account_team_subscribers_path(@team), account_campaign_path(@campaign)].each do |page|
       get page
       assert_select "[data-note=samples]", count: 1, text: everyone
@@ -25,7 +25,7 @@ class Account::SamplePeopleTest < ActionDispatch::IntegrationTest
     @campaign.update!(segment: @team.segments.create!(name: "Bobs", predicate: "subscribers.name = 'Bob Demo'"))
     [account_campaign_path(@campaign), account_segment_path(@campaign.segment)].each do |page|
       get page
-      assert_select "[data-note=samples]", count: 1, text: "Bob Demo is a sample to try things with. We never email this person or count them as a subscriber."
+      assert_select "[data-note=samples]", count: 1, text: "Bob Demo is a sample. We never email samples or count them as subscribers."
     end
     assert_select ".segment-show-audience-count", /\A\s*0\s+subscribers match/
   end

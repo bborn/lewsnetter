@@ -37,7 +37,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     2.times { scheduler }
     assert_equal "scheduled", c.reload.status
     get account_campaign_url(c)
-    assert_select "[data-note=waiting-for-room]", /starts by itself/
+    assert_select "[data-note=waiting-for-room]", /Starts when one of the campaigns going out now has finished/
     assert_select ".campaign-show-hero .badge", "Waiting"
     assert_select "form[action='#{send_now_account_campaign_path(c)}']", 0
 
@@ -154,7 +154,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     c.update_columns(status: "sending")
     post unschedule_account_campaign_url(c)
     assert_equal "sending", c.reload.status
-    assert_includes flash[:alert], "nothing to cancel"
+    assert_includes flash[:alert], "isn't scheduled"
   end
 
   test "back to draft right after Send means nobody is mailed" do
@@ -191,7 +191,7 @@ class CampaignRoomTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs(only: SendCampaignJob)
     scheduler
     assert_equal ["draft", []], [c.reload.status, @calls]
-    assert_match(/without a segment/, c.unscheduled_reason)
+    assert_match(/has no segment/, c.unscheduled_reason)
   end
 
   test "a campaign that is no longer valid can't be sent, and can go back to draft" do

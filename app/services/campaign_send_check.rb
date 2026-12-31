@@ -14,27 +14,26 @@
 # A sequence marked transactional is exempt from the unsubscribe and address
 # rules.
 class CampaignSendCheck
-  NO_SES = "Email sending isn't set up for this team, so nothing can be sent. " \
-    "Connect Amazon SES under Email Sending, then send again."
+  NO_SES = "Email sending isn't set up. Connect Amazon SES under Email Sending."
   NOT_PAID = "Sending needs a paid subscription, and this team doesn't have one right now. " \
     "Check Billing, then send again."
   NO_UNSUBSCRIBE_LINK = "This email has no unsubscribe link. Add a link to {{unsubscribe_url}} in the template's " \
     "footer, or put {{unsubscribe_url}} in the body of a plain-text email."
   NO_POSTAL_ADDRESS = "This email has no postal address, which US law requires. Save yours under " \
     "Email Sending and it will be added to every marketing email."
-  NO_SENDER = "This campaign has no sender address. Edit the campaign and choose who it's from, then send again."
-  NO_SEQUENCE_SENDER = "This sequence has no sender address. Edit the sequence and choose who it's from."
-  NO_TEST_SENDER = "Add a sender address and confirm it, then send the test again."
+  NO_SENDER = "This campaign has no sender address. Edit the campaign to choose one."
+  NO_SEQUENCE_SENDER = "This sequence has no sender address. Edit the sequence to choose one."
+  NO_TEST_SENDER = "Add a sender address and confirm it first."
   NO_FOOTER = "This email has no Footer block, which holds the unsubscribe link and your postal address. " \
-    "Add one, then send again."
+    "Add one."
   FOOTER_LOST = "The footer's unsubscribe link and postal address don't show in the finished email. " \
-    "Check the merge tags around the Footer block, then send again."
+    "Check the merge tags around the Footer block."
   NOT_RENDERED = "This email couldn't be put together for a test recipient, so it wasn't sent. " \
-    "Simplify the formatting or merge tags you changed last, then send again."
-  NO_TEMPLATE = "This campaign has no email template, so it can't be built. Choose one, or make it a plain-text email, then send again."
-  TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them, then send again."
-  TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting, then send again."
-  TOO_LONG = "#{CampaignRenderer::TOO_LONG} Make it shorter, then send again."
+    "Simplify the formatting or merge tags you changed last."
+  NO_TEMPLATE = "This campaign has no email template. Choose one, or make it a plain-text email."
+  TOO_MUCH_WORK = "#{LimitedLiquid::MESSAGE} Simplify them."
+  TOO_DEEP = "#{CampaignRenderer::TOO_DEEP} Simplify the formatting."
+  TOO_LONG = "#{CampaignRenderer::TOO_LONG} Make it shorter."
   # An email made of blocks that failed in some other way.
   class NotRendered < StandardError
     def initialize(message = NOT_RENDERED) = super

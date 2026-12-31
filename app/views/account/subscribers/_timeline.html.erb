@@ -27,11 +27,7 @@
 
 <%= render 'account/shared/box', divider: true do |box| %>
   <% box.title "Timeline" %>
-  <% box.description do %>
-    Every meaningful event for this subscriber — campaign sends, engagement
-    signals (opens, clicks, bounces), unsubscribes, and custom events from
-    your app. Newest first, capped at <%= entries.size %> rows.
-  <% end %>
+  <% box.description "Latest #{entries.size}" if entries.size >= Account::SubscriberTimeline::DEFAULT_LIMIT %>
 
   <% box.body do %>
     <% if entries.any? %>
@@ -99,11 +95,7 @@
       </ol>
     <% else %>
       <div class="text-center px-6 py-10">
-        <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No activity yet</div>
-        <p class="text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
-          When this subscriber receives campaigns, engages with them, or
-          triggers behavioral events from your app, they'll appear here.
-        </p>
+        <p class="text-zinc-600 dark:text-zinc-400">No activity yet</p>
       </div>
     <% end %>
   <% end %>

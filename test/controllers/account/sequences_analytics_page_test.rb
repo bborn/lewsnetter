@@ -84,7 +84,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     get account_sequence_url(@fx.sequence)
     body = response.body
     assert_includes body, "Goal rate"
-    assert_includes body, "no holdout", "goal rate must be labelled as correlation"
+    assert_includes body, "No holdout group", "goal rate must be labelled as correlation"
     assert_match(/automated opens/i, body, "opens must say machine opens are excluded")
     assert_includes body, "bounced. A bounced person stays enrolled"
   end
@@ -93,7 +93,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     @fx.steps.each { |s| s.update_columns(action_exit: false) }
     get account_sequence_url(@fx.sequence)
     assert_includes response.body, "Completion rate"
-    assert_includes response.body, "Add a step action that exits on goal"
+    assert_includes response.body, "No step can record the goal"
   end
 
   test "a reconciling funnel shows no caveat, a drifted one says so" do
@@ -141,7 +141,7 @@ class Account::SequencesAnalyticsPageTest < ActionDispatch::IntegrationTest
     SequenceStep.create!(sequence: seq, delay_minutes: 60, subject: "B", body_markdown: "Hi", action_trigger: "goal", action_exit: true)
     get account_sequence_url(seq)
     assert_includes response.body, "Completion rate"
-    assert_includes response.body, "none on this sequence can fire"
+    assert_includes response.body, "No step can record the goal"
   end
 
   test "an empty sequence renders without dividing by zero" do

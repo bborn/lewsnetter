@@ -17,7 +17,7 @@ en:
         destroy: Delete
       confirmations:
         # TODO customize for your use-case.
-        destroy: Are you sure you want to remove %{campaign_name}? This will also remove any child resources and can't be undone.
+        destroy: "Delete %{campaign_name}? This can't be undone."
     campaign:
       buttons: *buttons
     fields: &fields
@@ -102,34 +102,27 @@ en:
       contexts:
         team:
           header: Campaigns
-          description: Newsletters you've drafted, scheduled, or sent. Pick one to edit, send a test, or ship it.
-          description_empty: "Send your first newsletter. Subject, body, audience, ship it — it'll show up here once you compose one."
       fields: *fields
       buttons: *buttons
     show:
       section: "%{campaign_name}"
       header: Campaign
-      description: Details for this campaign.
-      manage_description: Update content, audience, or scheduling — or remove the campaign.
       fields: *fields
       buttons: *buttons
     form: &form
       buttons: *buttons
       fields: *fields
     new:
-      section: "Compose a campaign"
-      header: Compose a campaign
-      description: Draft a newsletter — subject, body, audience, schedule. You'll be able to preview and send a test before shipping it.
+      section: "New campaign"
       form: *form
     edit:
       section: "%{campaign_name}"
       header: Edit campaign
-      description: Update content, audience, or scheduling for this campaign.
       form: *form
     notifications:
-      created: Campaign was successfully created.
-      updated: Campaign was successfully updated.
-      destroyed: Campaign was successfully destroyed.
+      created: Campaign created.
+      updated: Campaign saved.
+      destroyed: Campaign deleted.
   account:
     campaigns: *campaigns
   activerecord:

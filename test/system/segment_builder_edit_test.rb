@@ -28,7 +28,7 @@ class SegmentBuilderEditTest < ApplicationSystemTestCase
     visit edit_account_segment_path(segment)
     find("[data-segments-builder-target='tree'] input[data-action*='changeValue']").fill_in(with: "acct_42")
     click_on "Update Segment"
-    assert_text "Segment was successfully updated"
+    assert_text "Segment saved"
 
     segment.reload
     assert_equal "(subscribers.external_id = 'acct_42')", segment.predicate
@@ -50,7 +50,7 @@ class SegmentBuilderEditTest < ApplicationSystemTestCase
 
     days.fill_in(with: "10")
     click_on "Update Segment"
-    assert_text "Segment was successfully updated"
+    assert_text "Segment saved"
     assert_equal "(subscribers.created_at >= datetime('now', '-10 days'))", segment.reload.predicate
   end
 

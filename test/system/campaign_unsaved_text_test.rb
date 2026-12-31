@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # The campaign editor keeps unsaved text in the browser tab and gives it back.
 class CampaignUnsavedTextTest < ApplicationSystemTestCase
-  KEPT = "We kept your unsaved changes."
+  KEPT = "Unsaved changes restored."
   SAVED_ELSEWHERE = "This campaign was saved somewhere else while you were editing."
 
   setup do
@@ -47,7 +47,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
   test "following a link away and coming back keeps the text" do
     open_editor
     type_body "Typed text. "
-    click_on "campaign overview"
+    click_on "Campaign overview"
     click_on "Edit campaign"
     assert_text KEPT
     assert_body "Typed text. Saved text"
@@ -95,7 +95,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     assert_text "Subject can't be blank."
     assert_no_text KEPT
     assert_body "Typed text. Saved text"
-    click_on "campaign overview"
+    click_on "Campaign overview"
     click_on "Edit campaign"
     assert_text KEPT
     assert_field "campaign_subject", with: ""
@@ -184,7 +184,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     open_editor
     assert_field "campaign_scheduled_for", with: "2031-03-01T09:00"
     set_date "2031-03-04T09:30"
-    click_on "campaign overview"
+    click_on "Campaign overview"
     # It schedules what was saved. The unsaved text can still be saved later.
     confirm { click_on "Schedule for Mar 1, 2031, 9:00 AM" }
     assert_text "Scheduled for Mar 1, 2031, 9:00 AM, Tokyo."
@@ -221,7 +221,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     sendable
     open_editor
     fill_in "campaign_subject", with: "Typed subject"
-    click_on "campaign overview"
+    click_on "Campaign overview"
     assert_button "Send to 1 subscriber"
     # Without a callback, or the page would take the button away.
     @campaign.update_columns(sender_address_id: nil)
@@ -234,7 +234,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     sendable
     open_editor
     fill_in "campaign_subject", with: "Typed subject"
-    click_on "campaign overview"
+    click_on "Campaign overview"
     # In line, as when no worker has got to it yet.
     adapter = SendCampaignJob.queue_adapter
     SendCampaignJob.queue_adapter = ActiveJob::QueueAdapters::TestAdapter.new
@@ -242,14 +242,14 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     assert_text "Campaign queued for sending."
     assert_kept "Typed subject"
     click_on "Back to draft"
-    assert_text "This campaign is a draft again."
+    assert_text "The campaign is a draft again"
     click_on "Edit campaign"
     assert_text KEPT
     assert_field "campaign_subject", with: "Typed subject"
 
     # Now the job runs, with a stand-in for Amazon.
     SendCampaignJob.queue_adapter = adapter
-    click_on "campaign overview"
+    click_on "Campaign overview"
     confirm { click_on "Send to 1 subscriber" }
     assert_text "Campaign queued for sending."
     assert_equal "sent", @campaign.reload.status
@@ -261,7 +261,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
   test "deleting the campaign drops the text" do
     open_editor
     fill_in "campaign_subject", with: "Typed subject"
-    click_on "campaign overview"
+    click_on "Campaign overview"
     assert_link "Edit campaign"
     assert_kept "Typed subject"
     confirm { find(".campaign-show-footer__danger").click }
@@ -283,7 +283,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     @campaign.update_columns(body_blocks: {"version" => 1, "blocks" => []})
     visit account_campaign_path(@campaign)
     click_on "Audience and sender"
-    assert_text "Who receives this campaign"
+    assert_text "Audience"
     assert_no_field "campaign_subject"
     assert_no_selector "[data-controller~='unsaved-campaign']"
     assert_nothing_kept
@@ -313,7 +313,7 @@ class CampaignUnsavedTextTest < ApplicationSystemTestCase
     page.execute_script("Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }")
     fill_in "campaign_subject", with: "Typed subject"
     assert_nothing_kept
-    click_on "campaign overview"
+    click_on "Campaign overview"
     click_on "Edit campaign"
     assert_untouched "Winter reading list"
   end

@@ -56,7 +56,7 @@ class Account::SegmentsControllerTest < ActionDispatch::IntegrationTest
 
     get account_segment_url(segment)
     assert_response :success
-    assert_match(/No predicate set yet/, response.body)
+    assert_match(/No rules yet/, response.body)
   end
 
   test "preview counts subscribers without a company for a company not_equals rule" do

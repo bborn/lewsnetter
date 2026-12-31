@@ -111,7 +111,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     assert_equal ["failed", 90, true], [c.status, @calls.size, c.between_parts?]
     assert_in_delta 24.hours.from_now, c.resume_at, 5
     get account_campaign_url(c)
-    assert_select "[data-note=between-parts]", /90 of 230 subscribers have been through the send\. The next part goes out by itself in (1 day|about 24 hours),/m
+    assert_select "[data-note=between-parts]", /90 of 230 subscribers processed\. The next part goes out in (1 day|about 24 hours),/m
     assert_select ".campaign-show-hero .badge", "In parts"
     assert_select "form[action='#{resume_send_account_campaign_path(c)}']", 0
     assert_select "form[action='#{cancel_resume_account_campaign_path(c)}'] button", "Pause"
@@ -164,7 +164,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     c = press(:send_now, campaign, spread_over_days: true)
     assert_equal ["failed", false, 1], [c.status, c.between_parts?, c.stats["automatic_resumes"]]
     get account_campaign_url(c)
-    assert_select "[data-note=automatic-resume]", /by itself in 5 minutes/
+    assert_select "[data-note=automatic-resume]", /resumes automatically in 5 minutes/
     amazon
     travel 6.minutes
     scheduler
@@ -373,7 +373,7 @@ class DailyLimitTest < ActionDispatch::IntegrationTest
     assert_equal "This campaign starts on Jan 5, 9:00 AM, Eastern Time (US & Canada), and goes to 1,200 subscribers as of now, over about 3 days. Each part goes out by itself. Schedule it?", confirmation(buttons.first)
     assert_match(/\AThis sends to 1,200 subscribers over about 3 days,.* and ignores the date, Jan 5, 9:00 AM\. The first part goes out now\./, confirmation(buttons.second))
     assert_select ".campaign-show-callout", {text: /limit|schedule/i, count: 1}
-    assert_select "[data-note=not-scheduled]", /Not scheduled yet\..*It would go to 1,200 subscribers: Everyone subscribed\. Your AWS account's daily limit spreads that over about 3 days\./m
+    assert_select "[data-note=not-scheduled]", /Not scheduled yet\..*1,200 subscribers: Everyone subscribed\. Your AWS account's daily limit spreads that over about 3 days\./m
 
     press_schedule c
     assert_equal ["scheduled", @at, true, true], c.reload.values_at(:status, :scheduled_for, :spread_over_days, :all_subscribers_confirmed)

@@ -67,7 +67,7 @@ class Account::CampaignsController < Account::ApplicationController
     respond_to do |format|
       if saved
         notice = if was_scheduled && @campaign.draft?
-          "Saved. This campaign is a draft again, so it won't go out until you schedule or send it."
+          "Saved. The campaign is a draft again and isn't scheduled."
         else
           I18n.t("campaigns.notifications.updated")
         end
@@ -156,7 +156,7 @@ class Account::CampaignsController < Account::ApplicationController
       confirm_audience!
       @campaign.update_column(:spread_over_days, spread)
       SendCampaignJob.perform_later(@campaign.id, resume: true)
-      redirect_to [:account, @campaign], notice: "Resuming the send. Only subscribers who haven't received this campaign will get it."
+      redirect_to [:account, @campaign], notice: "Resuming the send."
     else
       redirect_to [:account, @campaign], alert: "Only a failed send, or one that has stopped making progress, can be resumed."
     end
@@ -167,9 +167,9 @@ class Account::CampaignsController < Account::ApplicationController
   # Keeps a stopped send from carrying on by itself at resume_at.
   def cancel_resume
     if @campaign.cancel_resume!
-      redirect_to [:account, @campaign], notice: "This send won't carry on by itself. Press Resume when you want it to."
+      redirect_to [:account, @campaign], notice: "Paused until you press Resume."
     else
-      redirect_to [:account, @campaign], alert: "This send isn't waiting to carry on, so there was nothing to cancel."
+      redirect_to [:account, @campaign], alert: "This send isn't set to resume."
     end
   end
 
@@ -195,9 +195,9 @@ class Account::CampaignsController < Account::ApplicationController
   # Back to draft, for a campaign that hasn't started yet.
   def unschedule
     if @campaign.unschedule!
-      redirect_to [:account, @campaign], notice: "This campaign is a draft again. It won't go out until you send or schedule it."
+      redirect_to [:account, @campaign], notice: "Unscheduled. The campaign is a draft again."
     else
-      redirect_to [:account, @campaign], alert: "This campaign isn't waiting to go out, so there was nothing to cancel."
+      redirect_to [:account, @campaign], alert: "This campaign isn't scheduled."
     end
   end
 
@@ -318,7 +318,7 @@ class Account::CampaignsController < Account::ApplicationController
 
       if result.failed.empty? && result.message_ids.any?
         redirect_to [:account, @campaign],
-          notice: "Preview rendered as #{target.email}, sent to your inbox (#{current_user.email})."
+          notice: "Preview as #{target.email} sent to #{current_user.email}."
       else
         redirect_to [:account, @campaign], alert: "Preview send failed: #{send_failure_reason(result)}"
       end
@@ -504,8 +504,8 @@ class Account::CampaignsController < Account::ApplicationController
           </style>
         </head>
         <body>
-          <h1>Preview could not be rendered.</h1>
-          <p>Check that the campaign has a body (markdown or MJML) and a valid email template. Save your changes and click Refresh preview to retry.</p>
+          <h1>No preview</h1>
+          <p>Check the body and the template.</p>
         </body>
       </html>
     HTML

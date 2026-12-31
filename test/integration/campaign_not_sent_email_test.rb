@@ -40,7 +40,7 @@ class CampaignNotSentEmailTest < ActionDispatch::IntegrationTest
 
   test "for every reason it can come back to draft" do
     broken(sender_address: @sender, all_subscribers_confirmed: false)
-    assert_includes scheduler.sole.text_part.decoded, "without a segment"
+    assert_includes scheduler.sole.text_part.decoded, "has no segment"
 
     ActionMailer::Base.deliveries.clear
     Aws.config[:sesv2][:stub_responses][:get_account] = {production_access_enabled: true, send_quota: {max_24_hour_send: 2.0, max_send_rate: 14.0, sent_last_24_hours: 0.0}}

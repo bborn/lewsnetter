@@ -82,7 +82,7 @@ en:
           description: "US law (CAN-SPAM) requires your postal address in marketing emails: a street address, a registered PO box or a registered private mailbox. We add this one at the end of any marketing email that doesn't already show it. To place it yourself, use %{variable} in your template."
         identities:
           header: Verified Sending Identities
-          description: Tick an identity to add it as a Sender Address for this team.
+          description: Import an email address to add it as a sender.
           empty: No verified identities yet. In your AWS console, verify a domain or email in SES, then click Verify Credentials again.
     dashboard_card:
       header: Email Sending

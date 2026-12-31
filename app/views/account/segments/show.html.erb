@@ -39,10 +39,6 @@
       <%# Header card: name + description %>
       <%= render 'account/shared/box', divider: true do |box| %>
         <% box.title @segment.name %>
-        <% box.description do %>
-          Saved audience query. The predicate below is what we run against your
-          subscribers when a campaign sends.
-        <% end %>
 
         <% box.body do %>
           <dl class="space-y-3">
@@ -68,22 +64,13 @@
       <%# Predicate card %>
       <%= render 'account/shared/box', divider: true do |box| %>
         <% box.title "Predicate" %>
-        <% box.description do %>
-          Compiled SQL filter applied to your subscribers when this segment is
-          used. Scoped to subscribers columns + custom_attributes only.
-        <% end %>
 
         <% box.body do %>
           <% if predicate.present? %>
             <pre class="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md p-4 overflow-x-auto whitespace-pre-wrap break-words"><code class="font-mono text-[12px] text-zinc-700 dark:text-zinc-300"><%= predicate %></code></pre>
           <% else %>
             <div class="text-center px-6 py-10">
-              <div class="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">No predicate</div>
-              <p class="text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-5">
-                No predicate set yet. Write SQL against the subscribers table,
-                or ask the agent who this segment should target (for example,
-                "brand-tenant managers active in the last 30 days").
-              </p>
+              <p class="text-zinc-600 dark:text-zinc-400 mb-5">No rules yet</p>
               <% if can? :edit, @segment %>
                 <%= link_to "Edit segment →", [:edit, :account, @segment], class: "button" %>
               <% end %>
@@ -103,8 +90,7 @@
             <div class="rounded-md border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3">
               <div class="font-mono text-[11px] uppercase tracking-widest text-rose-700 dark:text-rose-400 mb-1">Predicate error</div>
               <p class="text-sm text-rose-700 dark:text-rose-300">
-                Couldn't run this segment's predicate — it may reference invalid
-                columns. Edit the segment to fix it.
+                These rules can't be run. Edit the segment to fix them.
               </p>
             </div>
           <% end %>
@@ -157,9 +143,6 @@
       <% if related_campaigns.any? %>
         <%= render 'account/shared/box', divider: true do |box| %>
           <% box.title "Used in" %>
-          <% box.description do %>
-            Campaigns that target this segment when they send.
-          <% end %>
 
           <% box.body do %>
             <ul class="text-sm space-y-1">

@@ -98,7 +98,7 @@ module Mcp
 
           assert_equal 0, @campaign.deliveries.count
           assert_equal "draft", @campaign.reload.status
-          assert_match(/without a segment/, @campaign.unscheduled_reason)
+          assert_match(/has no segment/, @campaign.unscheduled_reason)
         end
 
         test "an all_subscribers send is recorded, so the queued job sends to everyone" do

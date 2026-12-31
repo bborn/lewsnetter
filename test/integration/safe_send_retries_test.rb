@@ -101,7 +101,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
 
     get account_campaign_url(c)
     assert_includes CGI.unescapeHTML(response.body), "Amazon SES said we're sending too fast for this account."
-    assert_select "[data-note=automatic-resume]", /by itself in 5 minutes/
+    assert_select "[data-note=automatic-resume]", /resumes automatically in 5 minutes/
 
     # Too early: nothing. Still turned away: a longer wait.
     ScheduledCampaignDispatchJob.perform_now
@@ -525,7 +525,7 @@ class SafeSendRetriesTest < ActionDispatch::IntegrationTest
 
     c.update_columns(status: "sending", resume_at: 1.minute.from_now)
     post cancel_resume_account_campaign_url(c)
-    assert_match(/nothing to cancel/, flash[:alert])
+    assert_match(/isn't set to resume/, flash[:alert])
 
     other = create(:onboarded_user)
     c.update_columns(status: "failed")
