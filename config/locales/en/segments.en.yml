@@ -11,7 +11,7 @@ en:
       create: Create Segment
       edit: Edit Segment
       update: Update Segment
-      destroy: Remove Segment
+      destroy: Delete Segment
       shorthand:
         edit: Edit
         destroy: Delete
@@ -56,7 +56,7 @@ en:
       destroy: "Delete a Segment"
       fields: *fields
     index:
-      section: "%{teams_possessive} Segments"
+      section: Segments
       contexts:
         team:
           header: Segments

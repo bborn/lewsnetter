@@ -45,7 +45,7 @@ class Account::EmailSendingSetupController < Account::ApplicationController
       @verifier_result = Ses::Verifier.new(team: @team).call
       write_verifier_result(@verifier_result)
       if @verifier_result.status == "verified"
-        redirect_to account_team_setup_email_sending_path(@team), notice: "Credentials verified — let's set up your sending domain."
+        redirect_to account_team_setup_email_sending_path(@team), notice: "Credentials verified."
       else
         flash.now[:alert] = "SES rejected those credentials: #{@verifier_result.error}"
         @step = :credentials
@@ -83,8 +83,7 @@ class Account::EmailSendingSetupController < Account::ApplicationController
     if @ses_domain.save
       result = Ses::DomainIdentityCreator.new(ses_domain: @ses_domain).call
       if result.ok?
-        redirect_to account_team_setup_email_sending_path(@team),
-          notice: "Add the three CNAMEs below — we'll detect DKIM verification automatically."
+        redirect_to account_team_setup_email_sending_path(@team)
       else
         flash.now[:alert] = result.message
         @step = :domain
@@ -128,7 +127,7 @@ class Account::EmailSendingSetupController < Account::ApplicationController
     result = Ses::TestSender.new(team: @team, sender_address: sender, to_email: current_user.email).call
     if result.ok?
       redirect_to account_team_setup_email_sending_path(@team),
-        notice: "Test sent to #{current_user.email}. Check your inbox — that's your last setup step."
+        notice: "Test sent to #{current_user.email}."
     else
       flash.now[:alert] = result.error_message
       @step = :test

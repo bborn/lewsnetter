@@ -11,13 +11,13 @@ en:
       create: Create Email Template
       edit: Edit Email Template
       update: Update Email Template
-      destroy: Remove Email Template
+      destroy: Delete Email Template
       shorthand:
         edit: Edit
         destroy: Delete
       confirmations:
         # TODO customize for your use-case.
-        destroy: Are you sure you want to remove %{email_template_name}? This will also remove any child resources and can't be undone.
+        destroy: "Delete %{email_template_name}? This can't be undone."
     email_template:
       buttons: *buttons
     fields: &fields
@@ -37,7 +37,7 @@ en:
         heading: *mjml_body
         api_title: *mjml_body
         api_description: *mjml_body
-        help: "The reusable email layout (header, footer, brand colors). Use <code>{{body}}</code> as a placeholder for each campaign's content. <code>{{first_name}}</code>, <code>{{name}}</code>, <code>{{email}}</code>, and <code>{{unsubscribe_url}}</code> are also available."
+        help: "Put <code>{{body}}</code> where the campaign goes."
       # 🚅 super scaffolding will insert new fields above this line.
       created_at:
         _: &created_at Added
@@ -57,19 +57,15 @@ en:
       destroy: "Delete a Email Template"
       fields: *fields
     index:
-      section: "%{teams_possessive} Email Templates"
+      section: Email Templates
       contexts:
         team:
           header: Email Templates
-          description: Reusable layouts (logo, footer, brand colors) for your sends. Build a template once and use it across many campaigns.
-          description_empty: "Templates are the reusable layout for your sends — logo, footer, brand colors. Build one and reuse it across every campaign."
       fields: *fields
       buttons: *buttons
     show:
       section: "%{email_template_name}"
       header: Email template
-      description: Reusable layout for your campaigns.
-      manage_description: Update the MJML or remove this template.
       fields: *fields
       buttons: *buttons
     form: &form
@@ -78,17 +74,15 @@ en:
     new:
       section: "Create a template"
       header: Create a template
-      description: Define the reusable layout for your sends (logo, footer, brand colors). Use <code>{{body}}</code> where each campaign's content should appear.
       form: *form
     edit:
       section: "%{email_template_name}"
       header: Edit template
-      description: Update the MJML source for this template.
       form: *form
     notifications:
-      created: Email Template was successfully created.
-      updated: Email Template was successfully updated.
-      destroyed: Email Template was successfully destroyed.
+      created: Template created.
+      updated: Template saved.
+      destroyed: Template deleted.
   account:
     email_templates: *email_templates
   activerecord:

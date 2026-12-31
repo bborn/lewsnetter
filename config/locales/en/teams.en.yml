@@ -6,13 +6,13 @@ en:
         # that disappears on focus.
       name:
         label: Team Name
-        placeholder: What's your company or project called?
+        placeholder: Company or project
       marketing_send_gap_hours:
         _: &marketing_send_gap_hours Hours between marketing emails
         label: *marketing_send_gap_hours
         heading: *marketing_send_gap_hours
         placeholder: No minimum
-        help: "The fewest hours between two marketing emails to one subscriber, counting campaigns and sequences together. Anyone emailed more recently is left out of a campaign, and their next sequence email is sent once the time has passed. Transactional sequences are always sent right away. Leave blank for no minimum."
+        help: "The fewest hours between two emails to one person, campaigns and sequences together. Campaigns skip people emailed within that time; sequence emails wait. Transactional sequences don't wait. Blank for no minimum."
       send_window_enabled:
         _: &send_window_enabled Send window
         label: *send_window_enabled
@@ -52,7 +52,7 @@ en:
         no_team_header: Create or join a team
         no_team: "Your account %{user_email} isn't in a team right now."
         logout_header: Log out
-        log_out: Do this if you have another account that is in a team.
+        log_out: To use another account.
         delete_account_header: Delete your account
         delete_account: "Your name, email address and sign-in are deleted. This can't be undone."
         delete_account_button: Delete my account
@@ -63,7 +63,7 @@ en:
         deleting: Deleting
         in_progress: "We're cancelling this team's subscription, then we'll delete the team. This can take a few minutes."
         not_deleted: Not deleted
-        failed: "Something went wrong, so this team wasn't deleted. Please try again in a few minutes."
+        failed: "This team wasn't deleted. Try again in a few minutes."
   activerecord:
     errors:
       models:

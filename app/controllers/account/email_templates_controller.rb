@@ -132,7 +132,7 @@ class Account::EmailTemplatesController < Account::ApplicationController
   # while nobody has edited it.
   def replace_sample
     if Teams::SampleTemplate.replace_old!(@email_template)
-      redirect_to [:account, @email_template], notice: "The sample text is gone. Your campaign's text now fills this template."
+      redirect_to [:account, @email_template], notice: "Sample text removed."
     else
       redirect_to [:account, @email_template], alert: "This template has been edited, so it wasn't changed."
     end

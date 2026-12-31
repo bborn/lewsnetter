@@ -11,7 +11,8 @@
 <%= action_model_select_controller do %>
   <% cable_ready_updates_for context, collection do %>
     <%= render 'account/shared/box', pagy: pagy do |box| %>
-      <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
+      <%# On its own page the list has the page's title. %>
+      <% box.title t(".contexts.#{context.class.name.underscore}.header") unless context == team %>
       <% box.description do %>
         <%= render "shared/limits/index", model: segments.model %>
       <% end %>
@@ -35,13 +36,14 @@
         <% elsif context == team %>
           <div class="text-center py-12 px-6">
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No segments yet</h3>
-            <%= link_to "Create a segment →", [:new, :account, team, :segment], class: "button" if can?(:create, Segment.new(team: team)) %>
+            <%= link_to "Create a segment", [:new, :account, team, :segment], class: "button" if can?(:create, Segment.new(team: team)) %>
           </div>
         <% end %>
       <% end %>
 
       <% box.actions do %>
-        <% unless hide_actions %>
+        <%# An empty list has its button in the middle. %>
+        <% unless hide_actions || segments.empty? %>
           <% if context == team %>
             <% if can? :create, Segment.new(team: team) %>
               <%= link_to t('.buttons.new'), [:new, :account, team, :segment], class: "#{first_button_primary(:segment)} new" %>
@@ -53,7 +55,7 @@
           <%= render "shared/bulk_action_select" if segments.any? %>
 
           <% unless hide_back %>
-            <%= link_to t('global.buttons.back'), [:account, context], class: "#{first_button_primary(:segment)} back" %>
+            <%= link_to t('global.buttons.back'), [:account, context], class: "button-secondary back" %>
           <% end %>
         <% end %>
       <% end %>

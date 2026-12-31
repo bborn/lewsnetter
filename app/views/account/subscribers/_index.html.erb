@@ -12,7 +12,8 @@
 <%= action_model_select_controller do %>
   <% cable_ready_updates_for context, collection do %>
     <%= render 'account/shared/box', pagy: pagy do |box| %>
-      <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
+      <%# On its own page the list has the page's title. %>
+      <% box.title t(".contexts.#{context.class.name.underscore}.header") unless context == team %>
       <% box.description do %>
         <% if subscribers.any? && samples %>
           <span data-note="samples"><%= samples %></span>
@@ -53,11 +54,9 @@
       <% end %>
 
       <% box.actions do %>
-        <% unless hide_actions %>
-          <%# B11: when the empty-state card is showing its own "Add
-              subscriber" + "Import from CSV" buttons, suppress this second
-              copy so they don't render twice on the same screen. %>
-          <% if context == team && subscribers.any? %>
+        <%# An empty list has its button in the middle. %>
+        <% unless hide_actions || subscribers.empty? %>
+          <% if context == team %>
             <% if can? :create, Subscriber.new(team: team) %>
               <%= link_to t('.buttons.new'), [:new, :account, team, :subscriber], class: "#{first_button_primary(:subscriber)} new" %>
             <% end %>
@@ -70,7 +69,7 @@
           <%= render "shared/bulk_action_select" if subscribers.any? %>
 
           <% unless hide_back %>
-            <%= link_to t('global.buttons.back'), [:account, context], class: "#{first_button_primary(:subscriber)} back" %>
+            <%= link_to t('global.buttons.back'), [:account, context], class: "button-secondary back" %>
           <% end %>
         <% end %>
       <% end %>

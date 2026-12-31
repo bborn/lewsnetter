@@ -173,9 +173,9 @@ module AI
       # it IS configured, this fallback means the AI call failed for some other
       # reason — don't send the author chasing an API key that's already set.
       note = if access.usable?
-        "*Automated summary — the AI postmortem couldn't be generated this time, so here are the numbers directly.*"
+        "*The AI analysis failed. This is a summary of the numbers.*"
       else
-        "*Stub-mode analysis — set `ANTHROPIC_API_KEY` for a real LLM postmortem.*"
+        "*Sample analysis. Set `ANTHROPIC_API_KEY` for a real one.*"
       end
 
       if @campaign&.plain_text_only?

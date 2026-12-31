@@ -157,7 +157,7 @@ export default class extends Controller {
 
     if (!groups.length) {
       const q = this.inputTarget.value.trim()
-      this._showEmpty(q.length ? `No results for "${q}".` : "Nothing here yet.")
+      this._showEmpty(q.length ? `No results for "${q}".` : "No recent items")
       return
     }
 

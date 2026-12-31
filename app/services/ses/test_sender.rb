@@ -60,9 +60,6 @@ module Ses
             <code style="background: #f4f4f5; padding: 1px 6px; border-radius: 4px;">#{@sender_address.email}</code>.
             Bounce + complaint tracking, per-recipient sends, and the unsubscribe footer all work the same way for real campaigns.
           </p>
-          <p style="font-size: 13px; line-height: 1.5; color: #71717a; margin-top: 24px;">
-            You can compose your first campaign whenever you're ready.
-          </p>
         </body></html>
       HTML
     end
@@ -74,8 +71,6 @@ module Ses
         This message came through your own SES account from #{@sender_address.email}.
         Bounce + complaint tracking, per-recipient sends, and the unsubscribe footer
         all work the same way for real campaigns.
-
-        You can compose your first campaign whenever you're ready.
       TEXT
     end
   end

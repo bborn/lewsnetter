@@ -167,7 +167,7 @@ class Account::SenderAddressesControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     # Unconfigured surfaces an alert flash, not a notice. Apostrophe is
     # HTML-encoded when the flash is rendered.
-    assert_match(/SES credentials aren(&#39;|')t configured/i, response.body)
+    assert_match(/Amazon SES isn(&#39;|')t connected/i, response.body)
   end
 
   test "edit form omits :verified and :ses_status inputs" do

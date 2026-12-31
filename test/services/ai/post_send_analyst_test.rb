@@ -49,7 +49,7 @@ module AI
       assert_match(/50\.0%/, md)
       # 1 clicked / 4 sent = 25.0%
       assert_match(/25\.0%/, md)
-      assert_match(/postmortem/i, md)
+      assert_match(/sample analysis/i, md)
     end
 
     test "stub mode handles a campaign with empty stats without raising" do

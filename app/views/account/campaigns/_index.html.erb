@@ -11,7 +11,8 @@
 <%= action_model_select_controller do %>
   <% cable_ready_updates_for context, collection do %>
     <%= render 'account/shared/box', pagy: pagy do |box| %>
-      <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
+      <%# On its own page the list has the page's title. %>
+      <% box.title t(".contexts.#{context.class.name.underscore}.header") unless context == team %>
       <% box.description do %>
         <%= render "shared/limits/index", model: campaigns.model %>
       <% end %>
@@ -40,7 +41,7 @@
           <div class="text-center py-12 px-6">
             <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No campaigns yet</h3>
             <% if can?(:create, Campaign.new(team: team)) %>
-              <%= start_campaign_button team.email_builder_enabled? ? "New email" : "Create a campaign →", team, class: "button" %>
+              <%= start_campaign_button team.email_builder_enabled? ? "New email" : "Create a campaign", team, class: "button" %>
               <% if team.email_builder_enabled? %>
                 <p class="mt-4 text-[13px] text-zinc-500 dark:text-zinc-400"><%= link_to "Write in Markdown", [:new, :account, team, :campaign], class: "underline underline-offset-4 hover:text-zinc-900 dark:hover:text-zinc-100" %></p>
               <% end %>
@@ -50,10 +51,10 @@
       <% end %>
 
       <% box.actions do %>
-        <% unless hide_actions %>
+        <%# An empty list has its button in the middle. %>
+        <% unless hide_actions || campaigns.empty? %>
           <% if context == team %>
-            <%# An empty list has its own buttons, in the middle. %>
-            <% if can?(:create, Campaign.new(team: team)) && (campaigns.any? || !team.email_builder_enabled?) %>
+            <% if can?(:create, Campaign.new(team: team)) %>
               <%= start_campaign_button team.email_builder_enabled? ? "New email" : t('.buttons.new'), team, class: "#{first_button_primary(:campaign)} new" %>
               <% if team.email_builder_enabled? %>
                 <%= link_to "Write in Markdown", [:new, :account, team, :campaign], class: first_button_primary(:campaign) %>
@@ -66,7 +67,7 @@
           <%= render "shared/bulk_action_select" if campaigns.any? %>
 
           <% unless hide_back %>
-            <%= link_to t('global.buttons.back'), [:account, context], class: "#{(context == team && team.email_builder_enabled?) ? "button-secondary" : first_button_primary(:campaign)} back" %>
+            <%= link_to t('global.buttons.back'), [:account, context], class: "button-secondary back" %>
           <% end %>
         <% end %>
       <% end %>

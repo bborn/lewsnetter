@@ -29,7 +29,7 @@ module Ses
       Result.new(
         ok: true,
         status: "sent",
-        message: "We asked Amazon SES to send a verification email to #{@sender_address.email}. Click the link in your inbox, then come back here and click Re-check with SES."
+        message: "Verification email sent to #{@sender_address.email}. Open the link in it, then press Re-check with SES."
       )
     rescue Aws::SESV2::Errors::AlreadyExistsException
       # SES already knows about this address (maybe a previous attempt, or
@@ -45,7 +45,7 @@ module Ses
       Result.new(
         ok: false,
         status: "unconfigured",
-        message: "Your team's SES credentials aren't configured yet. Set them up at Sending → Email Sending first."
+        message: "Amazon SES isn't connected. Connect it under Email Sending first."
       )
     rescue Aws::SESV2::Errors::LimitExceededException => e
       Rails.logger.warn("[Ses::IdentityCreator] limit exceeded: #{e.message}")

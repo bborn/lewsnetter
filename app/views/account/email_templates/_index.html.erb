@@ -11,11 +11,9 @@
 <%= action_model_select_controller do %>
   <% cable_ready_updates_for context, collection do %>
     <%= render 'account/shared/box', pagy: pagy do |box| %>
-      <% box.title t(".contexts.#{context.class.name.underscore}.header") %>
+      <%# On its own page the list has the page's title. %>
+      <% box.title t(".contexts.#{context.class.name.underscore}.header") unless context == team %>
       <% box.description do %>
-        <% if email_templates.any? %>
-          <%= t(".contexts.#{context.class.name.underscore}.description") %>
-        <% end %>
         <%= render "shared/limits/index", model: email_templates.model %>
       <% end %>
 
@@ -35,24 +33,18 @@
               <%= render partial: 'account/email_templates/email_template', collection: email_templates %>
             </tbody>
           </table>
-        <% elsif context == team && can?(:create, EmailTemplate.new(team: team)) %>
+        <% elsif context == team %>
           <div class="text-center py-12 px-6">
-            <h2 class="text-xl font-semibold text-base-800 dark:text-base-200 mb-2">
-              Create your first template
-            </h2>
-            <p class="text-base-600 dark:text-base-400 max-w-md mx-auto mb-6">
-              Templates are the reusable layout for your sends &mdash; logo, footer, brand colors. Build one and reuse it across every campaign.
-            </p>
-            <%= link_to "Create a template →", [:new, :account, team, :email_template], class: "button" %>
+            <h3 class="text-[18px] font-semibold text-zinc-900 dark:text-zinc-100 mb-6">No templates yet</h3>
+            <%= link_to "Create a template", [:new, :account, team, :email_template], class: "button" if can?(:create, EmailTemplate.new(team: team)) %>
           </div>
         <% end %>
       <% end %>
 
       <% box.actions do %>
-        <% unless hide_actions %>
-          <%# B11: when the empty-state card is showing its own "Create a
-              template" button, suppress this second copy. %>
-          <% if context == team && email_templates.any? %>
+        <%# An empty list has its button in the middle. %>
+        <% unless hide_actions || email_templates.empty? %>
+          <% if context == team %>
             <% if can? :create, EmailTemplate.new(team: team) %>
               <%= link_to t('.buttons.new'), [:new, :account, team, :email_template], class: "#{first_button_primary(:email_template)} new" %>
             <% end %>
@@ -63,7 +55,7 @@
           <%= render "shared/bulk_action_select" if email_templates.any? %>
 
           <% unless hide_back %>
-            <%= link_to t('global.buttons.back'), [:account, context], class: "#{first_button_primary(:email_template)} back" %>
+            <%= link_to t('global.buttons.back'), [:account, context], class: "button-secondary back" %>
           <% end %>
         <% end %>
       <% end %>

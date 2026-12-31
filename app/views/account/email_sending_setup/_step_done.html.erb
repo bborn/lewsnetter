@@ -9,14 +9,12 @@
   <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 mb-4">
     <span class="text-xl">✓</span>
   </div>
-  <h2 class="text-lg font-semibold text-zinc-900 dark:text-zinc-50 mb-2"><%= needs_address ? "One thing left: your postal address" : "You're set up to send." %></h2>
-  <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 max-w-md mx-auto">
-    <% if needs_address %>
-      Credentials verified, domain verified, test sent. US law requires a postal address in marketing emails, so add yours before your first campaign goes out.
-    <% else %>
-      Credentials verified, domain verified, test sent. You can compose your first campaign whenever you're ready.
-    <% end %>
-  </p>
+  <h2 class="text-lg font-semibold text-zinc-900 dark:text-zinc-50 mb-6"><%= needs_address ? "Postal address missing" : "Ready to send" %></h2>
+  <% if needs_address %>
+    <p class="-mt-4 text-sm text-zinc-500 dark:text-zinc-400 mb-6 max-w-md mx-auto">
+      US law requires one in marketing emails. Campaigns can't go out without it.
+    </p>
+  <% end %>
   <div class="flex items-center justify-center gap-3 flex-wrap">
     <% if needs_address %>
       <%= link_to "Add your postal address", account_team_email_sending_path(team, anchor: "team_ses_configuration_physical_postal_address"), class: primary %>

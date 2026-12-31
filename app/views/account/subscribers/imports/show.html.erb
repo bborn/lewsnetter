@@ -123,7 +123,7 @@
         <% unless @import.completed? || @import.failed? %>
           <%= link_to "Refresh", account_subscribers_import_path(@import), class: first_button_primary(@import) %>
         <% end %>
-        <%= link_to t('global.buttons.back'), account_team_subscribers_imports_path(@team), class: first_button_primary(@import) %>
+        <%= link_to t('global.buttons.back'), account_team_subscribers_imports_path(@team), class: "button-secondary" %>
       <% end %>
     <% end %>
   <% end %>

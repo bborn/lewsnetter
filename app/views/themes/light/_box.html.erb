@@ -10,7 +10,8 @@
 <% overflow_hidden ||= local_assigns.fetch(:overflow_hidden, true) %>
 
 <div class="<%= "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg" unless no_background %> <%= "overflow-hidden" if overflow_hidden %> <%= border_top ? "border-t dark:border-zinc-700" : "" %>">
-  <% if partial.title? || partial.description? %>
+  <% header = partial.title? || partial.description? %>
+  <% if header %>
     <div class="px-6 py-5 <%= title_padding %> space-y-1.5 <%= 'border-b border-zinc-200 dark:border-zinc-800' if divider %>">
       <% if partial.title? %>
         <h2 class="text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 <%= title_size %>">
@@ -26,7 +27,7 @@
     </div>
   <% end %>
 
-  <div class="space-y-4">
+  <div class="space-y-4 <%= "pt-4" if !header && (divider || partial.table?) %>">
     <% if partial.table? %>
       <div class="box-table <%= divider ? 'mt-4' : '-mt-1' %> pb-0.5 overflow-y-auto">
         <%= partial.table %>

@@ -69,7 +69,7 @@ class PhoneLayoutTest < ApplicationSystemTestCase
       click_on @campaign.subject
     end
     assert_link "Edit campaign"
-    assert_button "Remove Campaign"
+    assert_button "Delete Campaign"
   end
 
   test "a phone shows only the current page's name in the breadcrumb, and Search stays on the screen" do

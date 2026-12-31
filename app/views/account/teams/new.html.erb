@@ -43,7 +43,7 @@ no_team = current_user.teams.none?
 
         <div class="buttons">
           <% if current_user.teams.any? %>
-            <%= link_to t('global.buttons.back'), main_app.account_teams_path, class: first_button_primary %>
+            <%= link_to t('global.buttons.back'), main_app.account_teams_path, class: "button-secondary" %>
           <% else %>
             <%= link_to t('menus.main.labels.logout'), main_app.destroy_user_session_path, class: first_button_primary, data: {turbo_method: 'delete'} %>
           <% end %>

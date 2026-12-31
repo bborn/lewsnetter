@@ -57,7 +57,7 @@ class SignupFormSetupTest < ApplicationSystemTestCase
     assert form.reload.published?
 
     click_on "Close form"
-    within("#turbo-confirm") { click_on "Yes, continue" }
+    within("#turbo-confirm") { click_on "Close form" }
     assert_text "Form closed."
     assert_equal "closed", form.reload.status
   end

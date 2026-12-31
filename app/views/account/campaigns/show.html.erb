@@ -7,6 +7,7 @@
   preview_subscriber = @campaign.team.subscribers.subscribed.order(:id).first
   if @campaign.sent?
     stats = @campaign.delivery_stats
+    analysis = AI::Access.new(@campaign.team).usable?
     sent_count = @campaign.stats["sent"] if @campaign.stats.is_a?(Hash)
     # A resume can leave the job count behind, and so does an email SES only
     # confirms later. Deleting a subscriber can remove a delivery. So neither
@@ -128,7 +129,7 @@
                 <% else %>
                   <% confirm_count = recipient_count || "all subscribed team" %>
                   <% if too_big %>
-                    <%= button_to "Send over #{spread_days} days →".html_safe,
+                    <%= button_to "Send over #{spread_days} days".html_safe,
                           send_now_account_campaign_path(@campaign),
                           method: :post,
                           params: { spread_over_days: true },
@@ -137,7 +138,7 @@
                           data: { turbo_confirm: "About to send to #{confirm_count} subscribers over about #{spread_days} days, as fast as your AWS account's daily limit lets it. The first part goes out #{first_part}. Continue?" } %>
                   <% end %>
                   <% if fits_in_a_day %>
-                    <%= button_to "#{send_label} →".html_safe,
+                    <%= button_to "#{send_label}".html_safe,
                           send_now_account_campaign_path(@campaign),
                           method: :post,
                           class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
@@ -150,7 +151,7 @@
 
             <% if resumable && !between_parts && can?(:update, @campaign) %>
               <% if too_big %>
-                <%= button_to "Send the rest over #{spread_days} days →".html_safe,
+                <%= button_to "Send the rest over #{spread_days} days".html_safe,
                       resume_send_account_campaign_path(@campaign),
                       method: :post,
                       params: { spread_over_days: true },
@@ -159,7 +160,7 @@
                       data: { turbo_confirm: "Send to the #{remaining_count} subscribers who haven't received this campaign, over about #{spread_days} days? Anyone already sent to is skipped." } %>
               <% end %>
               <% if fits_in_a_day %>
-                <%= button_to "#{resume_label} →".html_safe,
+                <%= button_to "#{resume_label}".html_safe,
                       resume_send_account_campaign_path(@campaign),
                       method: :post,
                       class: "btn-editorial btn-editorial--#{too_big ? "secondary" : "primary"}",
@@ -217,8 +218,8 @@
           </div>
         <% else %>
           <div class="campaign-show-hero__actions">
-            <%= link_to "View postmortem", "#postmortem", class: "btn-editorial btn-editorial--secondary" %>
-            <%= link_to "View rendered email", "#campaign-preview", class: "btn-editorial btn-editorial--ghost" %>
+            <%= link_to "AI analysis", "#postmortem", class: "btn-editorial btn-editorial--secondary" if analysis %>
+            <%= link_to "View email", "#campaign-preview", class: "btn-editorial btn-editorial--ghost" %>
           </div>
         <% end %>
       </section>
@@ -329,7 +330,7 @@
           </aside>
         <% elsif zero_recipients %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
-            <strong>No recipients yet.</strong> Its segment has no subscribed people.
+            <strong>No recipients yet.</strong> Nobody in this segment is subscribed.
           </aside>
         <% elsif recipient_count.nil? %>
           <aside class="campaign-show-callout campaign-show-callout--warn">
@@ -402,11 +403,11 @@
                 <dt>Opened</dt>
                 <dd class="campaign-show-stats__num"><%= stats[:opened] %></dd>
                 <p class="campaign-show-stats__sub">
-                  <%= pct.call(stats[:opened], stats[:delivered]) %> · unique opens
+                  <%= pct.call(stats[:opened], stats[:delivered]) %> of delivered
                 </p>
                 <% if stats[:opened_automated].to_i > 0 %>
-                  <p class="campaign-show-stats__sub" title="Pixel fetches by Apple Mail Privacy Protection, security scanners, or within a minute of delivery. Unfiltered first-open count: <%= stats[:opened_raw] %>.">
-                    + <%= stats[:opened_automated] %> machine opens
+                  <p class="campaign-show-stats__sub" title="Apple Mail and security checks open emails by themselves. An open within a minute of delivery counts as one of these. Some of these people may have read it too.">
+                    + <%= stats[:opened_automated] %> opened by software
                   </p>
                 <% end %>
               </div>
@@ -415,14 +416,14 @@
                 <dt>Clicked</dt>
                 <dd class="campaign-show-stats__num"><%= stats[:clicked] %></dd>
                 <p class="campaign-show-stats__sub">
-                  <%= pct.call(stats[:clicked], stats[:delivered]) %>
+                  <%= pct.call(stats[:clicked], stats[:delivered]) %> of delivered
                   <% if stats[:clicks_total].to_i > stats[:clicked] %>
-                    · <%= stats[:clicks_total] %> total
+                    · <%= stats[:clicks_total] %> clicks
                   <% end %>
                 </p>
                 <% if stats[:clicked_automated].to_i > 0 %>
-                  <p class="campaign-show-stats__sub" title="Recipients whose only clicks came from link scanners (Safe Links, Proofpoint, Mimecast…), the hidden honeypot link, or clicks within two minutes of delivery. Unfiltered: <%= stats[:clicked_raw] %> recipients, <%= stats[:clicks_total_raw] %> clicks.">
-                    + <%= stats[:clicked_automated] %> scanner-only
+                  <p class="campaign-show-stats__sub" title="Security checks follow the links in an email. A click within two minutes of delivery, or on a link people can't see, counts as one of these.">
+                    + <%= stats[:clicked_automated] %> clicked by software
                   </p>
                 <% end %>
               </div>
@@ -573,12 +574,12 @@
         </div>
       </section>
 
-      <% if @campaign.sent? && AI::Access.new(@campaign.team).usable? %>
+      <% if analysis %>
         <%# The analysis sends the campaign to the AI provider, so it runs when
             asked, never on page view. No prefetch: hovering would run it. %>
         <%= turbo_frame_tag "postmortem" do %>
           <aside class="campaign-show-callout campaign-show-callout--neutral">
-            <%= link_to "Run AI post-send analysis", postmortem_account_campaign_path(@campaign),
+            <%= link_to "Analyze with AI", postmortem_account_campaign_path(@campaign),
                   class: "btn-editorial btn-editorial--secondary",
                   data: {turbo_prefetch: false} %>
           </aside>

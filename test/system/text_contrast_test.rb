@@ -137,7 +137,7 @@ class TextContrastTest < ApplicationSystemTestCase
           draft = find("button", text: "Draft with AI", visible: true)
           assert_includes draft[:class].split, "button-secondary"
           assert_selector "input.button[type=submit], button.button[type=submit]", count: 1
-          assert_readable ".campaign-edit-section--drafter button", includes: ["Draft with AI →"]
+          assert_readable ".campaign-edit-section--drafter button", includes: ["Draft with AI"]
         end
       end
     end
