@@ -18,31 +18,28 @@
         </div>
       </div>
 
-      <% unless @branded %>
-        <p class="mt-3 text-[13px] text-zinc-600 dark:text-zinc-400">
-          Shown in their own colors, because you haven't picked yours.
-          <% if can?(:update, BrandKit.for(@team)) %><%= link_to "Set up your brand", account_team_brand_path(@team), class: "underline underline-offset-4" %><% end %>
-        </p>
+      <% if !@branded && can?(:update, BrandKit.for(@team)) %>
+        <p class="mt-3 text-[13px] text-zinc-600 dark:text-zinc-400"><%= link_to "Set up your brand", account_team_brand_path(@team), class: "underline underline-offset-4" %></p>
       <% end %>
 
       <% if @templates.empty? %>
-        <p class="py-12 text-center text-[15px] text-zinc-600 dark:text-zinc-400">No template is both. <%= link_to "Show them all", all, class: "underline underline-offset-4" %></p>
+        <p class="py-12 text-center text-[15px] text-zinc-600 dark:text-zinc-400">No templates found. <%= link_to "Show all", all, class: "underline underline-offset-4" %></p>
       <% end %>
       <ul class="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         <% @templates.each do |template| %>
           <li>
             <div data-controller="email-frame" class="relative h-[440px] overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800">
               <iframe src="<%= editor_template_email_account_team_campaigns_path(@team, template.id) %>" title="<%= template.title %>" loading="lazy" sandbox="allow-same-origin" tabindex="-1" scrolling="no" class="pointer-events-none absolute left-0 top-0 origin-top-left border-0"></iframe>
-              <%= link_to editor_template_account_team_campaigns_path(@team, template.id), class: "absolute inset-0" do %><span class="sr-only">See all of <%= template.title %></span><% end %>
+              <%= link_to editor_template_account_team_campaigns_path(@team, template.id), class: "absolute inset-0" do %><span class="sr-only">Preview <%= template.title %></span><% end %>
             </div>
             <div class="mt-3 flex items-center justify-between gap-3">
               <h2 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= template.title %></h2>
-              <div class="shrink-0"><%= start.call("Use this", "Use the template #{template.title}", template: template.id) %></div>
+              <div class="shrink-0"><%= start.call("Use template", "Use the template #{template.title}", template: template.id) %></div>
             </div>
           </li>
         <% end %>
       </ul>
-      <p class="mt-12 text-[13px] text-zinc-600 dark:text-zinc-400"><%= link_to "Write in Markdown instead", [:new, :account, @team, :campaign], class: "underline underline-offset-4" %></p>
+      <p class="mt-12 text-[13px] text-zinc-600 dark:text-zinc-400"><%= link_to "Write in Markdown", [:new, :account, @team, :campaign], class: "underline underline-offset-4" %></p>
     </div>
   <% end %>
 <% end %>

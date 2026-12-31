@@ -24,7 +24,7 @@ export function AskLine({label = "Ask the agent about this"}) {
   const editor = useEditor(), {status} = editor.state.agent, [text, setText] = useState(""), working = status === "working"
   const send = (e) => { e.preventDefault(); if (!text.trim() || working) return; editor.ask(text); setText("") }
   return <form className="ask-line" onSubmit={send}>
-    <textarea id="ask-here" rows="1" maxLength="8000" aria-label={label} placeholder={working ? "The agent is working" : "What should change here?"} value={text} onChange={(e) => setText(e.target.value)}
+    <textarea id="ask-here" rows="1" maxLength="8000" aria-label={label} placeholder={working ? "Working" : "Ask for a change"} value={text} onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e); if (e.key === "Escape") { e.stopPropagation(); editor.canvas.frame.contentWindow.focus() } }} />
     <button className="send" aria-label="Send" title="Send (Enter)" disabled={!text.trim() || working}><Send /></button>
   </form>

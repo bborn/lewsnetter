@@ -4,7 +4,7 @@
     <div>
       <div class="sticky top-0 z-10 -mx-2 flex items-center justify-between gap-4 bg-zinc-50 px-2 py-3 dark:bg-zinc-950">
         <%= link_to "All templates", new_editor_account_team_campaigns_path(@team), class: "text-[14px] text-zinc-600 underline underline-offset-4 dark:text-zinc-400" %>
-        <%= button_to "Use this", editor_account_team_campaigns_path(@team), params: {template: @template.id}, class: "button", form: {data: {turbo: false}} %>
+        <%= button_to "Use template", editor_account_team_campaigns_path(@team), params: {template: @template.id}, class: "button", form: {data: {turbo: false}} %>
       </div>
       <div class="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_375px]">
         <% [["On a computer", 640, "order-2 lg:order-1"], ["On a phone", 375, "order-1 lg:order-2 w-full max-w-[375px] mx-auto"]].each do |label, width, place| %>

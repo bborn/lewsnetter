@@ -102,7 +102,7 @@ class CampaignSendCheck
 
       EmailBlocks.compile(campaign).checks.filter_map do |check|
         next if check["level"] != "stop" || check["legal"]
-        "#{check["title"]}#{" (block #{check["id"]})" if check["id"]}. #{check["detail"]}"
+        "#{check["title"]}#{" (block #{check["id"]})" if check["id"]}. #{check["detail"]}".strip
       end
     end
 
@@ -213,7 +213,7 @@ class CampaignSendCheck
   def what_to_fix(error)
     # The blocks alone may be too long already, which is one of their own checks.
     problems = error.is_a?(CampaignRenderer::TooLong) ? self.class.unfinished_blocks(@campaign) : []
-    problems << self.class.what_to_fix(error) if problems.none? { |problem| problem.start_with?("Gmail will cut") }
+    problems << self.class.what_to_fix(error) if problems.none? { |problem| problem.start_with?("Too long for Gmail", "Gmail will cut") }
     problems
   end
 

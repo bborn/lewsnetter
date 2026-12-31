@@ -88,7 +88,7 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     open_brand
     select "Gloock", from: "Heading font"
     wait_until { shot("h1", "fontFamily").start_with?("Gloock") }
-    assert_text "Apple Mail shows Gloock. Gmail and Outlook show Georgia."
+    assert_text "Gmail and Outlook show Georgia."
     within("[aria-label='Fonts as in']") { click_on "Gmail" }
     wait_until { shot("h1", "fontFamily").start_with?("Georgia") }
     assert_equal({"heading" => "Gloock"}, save.look["fonts"])
@@ -98,9 +98,9 @@ class BrandKitSystemTest < ApplicationSystemTestCase
   test "an SVG logo is cut to size, turned into a PNG, and gets a white twin for dark mode" do
     open_brand
     upload "logo", WORDMARK, type: "image/svg+xml"
-    assert_text "Your logo is dark"
-    click_on "Make a white one"
-    assert_no_text "Your logo is dark"
+    assert_text "Hard to see in dark mode"
+    click_on "Make it white"
+    assert_no_text "Hard to see in dark mode"
     kit = save
 
     assert_equal ["dark", 160], [kit.logo_tone, kit.logo_width]
@@ -117,7 +117,7 @@ class BrandKitSystemTest < ApplicationSystemTestCase
   test "a file that isn't a picture is refused in words, and nothing changes" do
     open_brand
     upload "logo", "hello", type: "image/png"
-    assert_text "This browser can’t read that picture."
+    assert_text "Can’t read this image."
     assert_button "Save", disabled: true
   end
 
@@ -127,7 +127,7 @@ class BrandKitSystemTest < ApplicationSystemTestCase
     @team.create_brand_kit!(name: "Theirs")
 
     click_on "Save"
-    assert_text "Someone saved your brand since you opened it"
+    assert_text "Someone else changed your brand"
     click_on "Load theirs"
     assert_field "Name", with: "Theirs"
 
@@ -165,15 +165,15 @@ class BrandKitSystemTest < ApplicationSystemTestCase
              "radius" => 8, "logos" => ["data:image/png;base64,bm8=", "data:image/svg+xml;base64,#{Base64.strict_encode64(WORDMARK)}"]}
     swapping(ReadBrandJob, :perform_later, ->(reading) { reading.update!(status: "done", result: found) }) do
       open_brand
-      fill_in "Start from your website", with: "northlight.example"
-      click_on "Read it"
-      assert_text "Your site uses Playfair Display."
-      assert_no_text "Your site uses Playfair Display and"
+      fill_in "Import from your website", with: "northlight.example"
+      click_on "Import"
+      assert_text "Closest fonts to Playfair Display."
+      assert_no_text "Closest fonts to Playfair Display and"
     end
     assert_field "Name", with: "Northlight Pottery"
     assert_field "Primary, as a hex value", with: "#1d4ed8"
     # The first picture can't be opened, so the second is the logo.
-    assert_button "Make a white one"
+    assert_button "Make it white"
     wait_until { shot("h1", "fontFamily").include?("Georgia") }
     assert_nil @team.reload.brand_kit
 
@@ -185,8 +185,8 @@ class BrandKitSystemTest < ApplicationSystemTestCase
   test "a website that can't be read says so, and the page stays as it was" do
     swapping(ReadBrandJob, :perform_later, ->(reading) { reading.update!(status: "failed") }) do
       open_brand
-      fill_in "Start from your website", with: "northlight.example"
-      click_on "Read it"
+      fill_in "Import from your website", with: "northlight.example"
+      click_on "Import"
       assert_text "We couldn’t read that website."
       assert_button "Save", disabled: true
     end

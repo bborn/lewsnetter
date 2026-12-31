@@ -73,20 +73,20 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_no_selector "[aria-label='Fonts as in']"
     js("(E.setTheme({fonts: {heading: 'Fraunces'}}), E.openPanel('look'), 1)")
     wait_until { fonts_loaded == ["Fraunces"] }
-    assert_text "Apple Mail shows Fraunces. Gmail and Outlook show Georgia."
+    assert_text "Gmail and Outlook show Georgia."
 
     heading = "F.defaultView.getComputedStyle(F.querySelector('h1')).fontFamily"
     assert_equal "Fraunces, Georgia, \"Times New Roman\", serif", js(heading)
     within("[aria-label='Fonts as in']") { click_on "Gmail" }
     wait_until { js(heading) == "Georgia, \"Times New Roman\", serif" }
-    click_on "Show your fonts"
+    click_on "Preview Apple Mail"
     wait_until { js(heading).start_with?("Fraunces") }
 
     # What is sent has the real one, from the host of its links.
     assert_equal({"heading" => "Fraunces"}, saved.body_blocks["theme"]["fonts"])
     assert js("E.state.html").include?("@font-face"), "the size counts them"
-    click_on "Make this your brand"
-    assert_text "Your brand has this look now."
+    click_on "Save to brand"
+    assert_text "Brand saved"
     wait_until { @team.reload.brand_kit&.look == {"fonts" => {"heading" => "Fraunces"}} && js("!E.doc.theme || !Object.keys(E.doc.theme).length") }
     wait_until { js("E.state.html").include?("@font-face") }
     saved
@@ -252,7 +252,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     2.times do |i|
       fill_in "Subject", with: "Changed #{i}"
       assert_equal ["Changed #{i}", "draft"], [saved.subject, @campaign.status]
-      assert_text "You changed it, so it’s a draft again and won’t go out by itself."
+      assert_text "Unscheduled by your edit."
     end
     assert_empty errors_in_page
   end
@@ -260,13 +260,13 @@ class EmailEditorTest < ApplicationSystemTestCase
   test "changing a scheduled email says that it is a draft again" do
     @campaign.update!(status: "scheduled", scheduled_for: 2.days.from_now)
     open_editor
-    assert_selector ".pill", text: /goes out/i
-    assert_no_text "a draft again"
+    assert_selector ".pill", text: /scheduled/i
+    assert_no_text "Unscheduled"
     fill_in "Subject", with: "Changed"
-    assert_text "You changed it, so it’s a draft again and won’t go out by itself."
+    assert_text "Unscheduled by your edit."
     assert_selector ".pill", text: /draft/i
     assert_equal ["Changed", "draft"], [saved.subject, @campaign.status]
-    click_on "Schedule it again"
+    click_on "Schedule again"
     assert_current_path edit_account_campaign_path(@campaign)
     assert_empty errors_in_page
   end
@@ -308,7 +308,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     assert_selector ".banner", text: "Not saved. Heading:"
     press(:escape)
     js("E.select(null)")
-    click_on "Show me"
+    click_on "Go to block"
     wait_until { js("E.state.selected") == id }
     js("E.step('undo')")
     saved
@@ -328,7 +328,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     find("[role=tab]", text: "Outline").send_keys(:arrow_right)
     assert_selector "[role=tab][aria-selected=true]", text: "Look"
     find("[role=tab]", text: "Look").send_keys(:arrow_left)
-    click_on "Write in this heading"
+    click_on "Edit text"
     press("Now: ")
     wait_until { doc.to_s.include?("Now: ") }
     assert_equal ["textbox", "Heading text"], js("[F.activeElement.getAttribute('role'), F.activeElement.getAttribute('aria-label')]")
@@ -370,27 +370,45 @@ class EmailEditorTest < ApplicationSystemTestCase
     press(:backspace)
     click_on "Review"
     within("dialog") do
-      assert_text "to fix first"
+      assert_text "Fix before sending"
       click_on "No subject"
     end
     wait_until { js("document.activeElement.getAttribute('aria-label')") == "Subject" }
     press("Hello")
     saved
     click_on "Review"
-    click_on "Choose who gets it"
+    click_on "Choose recipients"
     assert_current_path edit_account_campaign_path(@campaign)
     assert_text "Who receives this campaign"
     assert_equal "Hello", @campaign.reload.subject
   end
 
-  test "review says once what the team has to set up, and offers a test only when it can go out" do
+  test "a missing footer leads to the blocks, and a problem with no place of its own is not a button" do
+    blocks = @campaign.body_blocks["blocks"].reject { |b| b["type"] == "footer" }
+    text = blocks.find { |b| b["type"] == "text" }
+    blocks += Array.new(8) { |i| text.deep_dup.tap { |b| b.merge!("id" => "long#{i}")["props"]["text"] = "<p>#{"word " * 3_000}</p>" } }
+    @campaign.update_columns(body_blocks: @campaign.body_blocks.merge("blocks" => blocks))
     open_editor
     click_on "Review"
     within("dialog") do
-      assert_text "Before you can send, also verify a sender address."
-      assert_link "verify a sender address", href: account_team_sender_addresses_path(@team)
+      assert_text "Too long for Gmail"
+      assert_no_button "Too long for Gmail"
+      click_on "No unsubscribe link"
+    end
+    assert_no_selector "dialog"
+    assert_selector "[role=tab][aria-selected=true]", text: "Add"
+  end
+
+  test "review says once what the team has to set up, and offers a test only when it can go out" do
+    open_editor
+    count = find(".top .count").text.to_i
+    click_on "Review"
+    within("dialog") do
+      assert_text "Fix before sending"
+      assert_selector ".check", count: count
+      assert_link "Verify a sender address", href: account_team_sender_addresses_path(@team)
       assert_no_button "Send me a test"
-      click_on "Keep editing"
+      click_on "Close"
     end
 
     # Done in another tab.
@@ -398,7 +416,7 @@ class EmailEditorTest < ApplicationSystemTestCase
     click_on "Review"
     within("dialog") do
       assert_button "Send me a test"
-      assert_no_text "Before you can send"
+      assert_no_text "Verify a sender address"
     end
     assert_selector ".env", text: "ruth@example.com"
   end
@@ -416,6 +434,12 @@ class EmailEditorTest < ApplicationSystemTestCase
     fill_in "Who said it", with: "Dana"
     wait_until { saved.body_blocks.to_s.include?("Dana") }
     assert_empty errors_in_page
+  end
+
+  test "nothing in the rows above the email is cut off on a phone" do
+    open_editor(width: 390, height: 844)
+    cut = js("[...document.querySelectorAll('.top button, .top a, .meta-row button, .meta-row .weight')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.textContent)")
+    assert_empty cut
   end
 
   [[500, 700], [870, 768], [1024, 768], [1440, 900]].each do |width, height|
@@ -495,14 +519,14 @@ class EmailEditorTest < ApplicationSystemTestCase
     open_editor
     click_on "Look"
     page.execute_script("document.getElementById('email-editor').editor.setColor('primary', '#1d4ed8', 'Primary')")
-    click_on "Make this your brand"
-    assert_text "Your brand has this look now. Emails with a look of their own keep it."
+    click_on "Save to brand"
+    assert_text "Brand saved"
 
     look = @team.reload.brand_kit.look
     assert_equal ["#1d4ed8", 0], [look.dig("colors", "primary"), look.dig("button", "radius")]
     assert_equal "#1d4ed8", js("E.look.colors.primary")
     assert_empty saved.body_blocks["theme"]
-    assert_no_button "Make this your brand"
+    assert_no_button "Save to brand"
   end
 
   test "whole logo block shows only the settings that count" do

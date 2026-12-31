@@ -29,7 +29,7 @@ export function pictureFrom(address) {
 async function read(website, {urls, headers}) {
   const ask = async (url, options) => {
     const reply = await fetch(url, {credentials: "same-origin", ...options, headers}).catch(() => null), answer = await reply?.json().catch(() => null)
-    if (!reply?.ok || !answer || answer.error) throw new Error(answer?.error || "That didn’t work. Check your connection and try again.")
+    if (!reply?.ok || !answer || answer.error) throw new Error(answer?.error || "Something went wrong. Check your connection and try again.")
     return answer
   }
   const {url} = await ask(urls.read, {method: "POST", body: JSON.stringify({website})})
@@ -38,7 +38,7 @@ async function read(website, {urls, headers}) {
     const {status, result} = await ask(url)
     if (status === "done") return result
   }
-  throw new Error("That website is taking too long. Try again, or set your brand by hand.")
+  throw new Error("The website took too long. Try again.")
 }
 
 export function Website({urls, headers, onFound}) {
@@ -51,11 +51,11 @@ export function Website({urls, headers, onFound}) {
   }
   const {found} = state, own = [...new Set(Object.values(found?.site_fonts || {}))].filter((font) => !isWebFont(font))
   return <form className="website" onSubmit={go}>
-    <label htmlFor={id}>Start from your website</label>
+    <label htmlFor={id}>Import from your website</label>
     <div className="row"><input id={id} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="example.com" value={website} onChange={(e) => setWebsite(e.target.value)} aria-describedby={`${id}-note`} />
-      <button className="btn primary" disabled={!website.trim() || state.busy}>{state.busy ? "Reading" : "Read it"}</button></div>
-    <p id={`${id}-note`} className={state.problem ? "problem" : "note"} role="status">{state.problem || (state.busy ? "Looking at your colors, fonts and logo. This can take 20 seconds."
-      : found ? `Here is what we found. Change anything, then save.${own.length ? ` Your site uses ${own.join(" and ")}. These are the closest fonts for emails.` : ""}`
-        : "We look at your home page for a logo, colors and fonts. You choose what to keep.")}</p>
+      <button className="btn primary" disabled={!website.trim() || state.busy}>{state.busy ? "Importing" : "Import"}</button></div>
+    <p id={`${id}-note`} className={state.problem ? "problem" : "note"} role="status">{state.problem || (state.busy ? "This can take 20 seconds."
+      : found ? `Imported. Not saved yet.${own.length ? ` Closest fonts to ${own.join(" and ")}.` : ""}`
+        : "")}</p>
   </form>
 }

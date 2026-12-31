@@ -344,5 +344,5 @@ export class History {
     if (changes) this.commit([{op: "replace", doc: now}], {label: "Undid the agent’s work, kept yours"})
     return {kept: [...new Set(kept)]}
   }
-  restore(i) { const e = this.entries[i]; return this.commit([{op: "replace", doc: e.doc}], {label: `Went back to “${e.label}”`}) }
+  restore(i) { const e = this.entries[i]; return this.commit([{op: "replace", doc: e.doc}], {label: `Restored “${e.label}”`}) }
 }

@@ -120,14 +120,14 @@ export class Agent {
     if (!words || this.out || this.state.status === "working") return
     this.set({status: "working", draft: text === this.state.draft ? "" : this.state.draft, asked: words, problem: null})
     // The agent works on the email as it is saved.
-    if (!await editor.autosave.flush()) return this.fail(words, "Your latest changes aren’t saved, so the agent can’t see them yet. Fix that first, then send this again.")
+    if (!await editor.autosave.flush()) return this.fail(words, "Your changes aren’t saved yet. Send again once they are.")
     try {
       if (!this.id) this.listen((await this.request("POST")).id)
       await this.connected
       if (!this.talk.perform("send_message", {content: words, selected: editor.about, line: editor.state.line, undone: this.undone})) throw new Error("closed")
       this.undone = []
       this.watch()
-    } catch { this.fail(words, "The agent can’t be reached. Check your connection and try again.") }
+    } catch { this.fail(words, "Can’t reach the agent. Check your connection and try again.") }
   }
   fail(draft, problem) { this.set({status: "idle", asked: null, draft, problem}) }
 

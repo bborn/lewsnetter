@@ -180,6 +180,18 @@ Sizes: default (8/14 padding, 14px font), `.btn-lg` (12/20, 15px), `.btn-xl` (16
 - Header / body / footer split: hairline 1px divider between header and body, body and footer.
 - Footer takes Zinc 50 / 950 background to demote it visually.
 
+### Lists of problems
+
+- A thin neutral border all round. Never a colored border on one side.
+- An icon shows how serious each one is: a filled rose circle stops a send, an amber triangle is a suggestion.
+- Each row names the problem. When there is a place to fix it, the row goes there.
+
+### Words
+
+- Copy never narrates the UI. Leave out text that says what a screen does, what a button is about to do, or that all is well.
+- Labels name the thing ("Phone size"). Buttons name the action ("Restore").
+- Say what is wrong and with what: "Button “Shop now” has no link".
+
 ### Tables
 
 - Hairline 1px borders between rows only. No vertical borders.
@@ -344,3 +356,4 @@ Write views with the zinc, orange and state classes in this document, as before.
 | 2026-12-29 | System email buttons and links use `#C2410C` | The framework's blue was never ours. White on orange-700 is 5.18:1 |
 | 2026-12-29 | Orange buttons use `#C2410C`, hover `#9A3412` | White on the old `#F97316` was 2.80:1, now 5.18:1. Other accents keep their colour. Approved by Bruno |
 | 2026-12-29 | Faint text is `#71717A` in light mode and `#A1A1AA` in dark mode | It was 2.56:1 and 3.67:1 on a card, now 4.83:1 and 6.91:1. Approved by Bruno |
+| 2026-12-31 | No colored side borders, and copy never narrates the UI | Bruno, after using the email editor on a phone |

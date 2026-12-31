@@ -4,17 +4,17 @@
 const WIDEST = 1200, HEAVY = 1_000_000
 
 const load = async (file) => {
-  try { return await createImageBitmap(file) } catch { throw new Error("This browser can’t read that picture. Try a JPG or PNG.") }
+  try { return await createImageBitmap(file) } catch { throw new Error("Can’t read this image. Try a JPG or PNG.") }
 }
 const encode = (canvas, type) => new Promise((done) => canvas.toBlob(done, type, 0.87))
 
 export async function prepare(file, maxBytes) {
   const limit = `${Math.round(maxBytes / 1048576)} MB`
-  if (!file.type.startsWith("image/")) throw new Error("That isn’t a picture.")
-  if (file.type === "image/svg+xml") throw new Error("Most inboxes don’t show SVG pictures. Use a PNG or JPG.")
+  if (!file.type.startsWith("image/")) throw new Error("Not an image.")
+  if (file.type === "image/svg+xml") throw new Error("SVG doesn’t show in most inboxes. Use a PNG or JPG.")
   // Drawing a GIF would keep only its first frame.
   if (file.type === "image/gif") {
-    if (file.size > maxBytes) throw new Error(`That GIF is over ${limit}.`)
+    if (file.size > maxBytes) throw new Error(`This GIF is over ${limit}.`)
     return file
   }
   const picture = await load(file), scale = Math.min(1, WIDEST / picture.width)
@@ -27,8 +27,8 @@ export async function prepare(file, maxBytes) {
   const crisp = file.type === "image/png" && scale === 1 && file.size < HEAVY
   const png = crisp || (file.type !== "image/jpeg" && seeThrough(ink, canvas)), type = png ? "image/png" : "image/jpeg"
   const blob = await encode(canvas, type)
-  if (!blob) throw new Error("That picture is too large for this browser to resize.")
-  if (blob.size > maxBytes) throw new Error(`That picture is over ${limit}, even after making it smaller.`)
+  if (!blob) throw new Error("This image is too large.")
+  if (blob.size > maxBytes) throw new Error(`This image is over ${limit}.`)
   return new File([blob], file.name.replace(/\.[^.]*$/, "") + (png ? ".png" : ".jpg"), {type})
 }
 

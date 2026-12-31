@@ -18,7 +18,7 @@ module Mcp
           campaign = @team.campaigns.find(result[:email][:id])
           assert_equal ["draft", "Open day", "Saturday"], [campaign.status, campaign.subject, campaign.preheader]
           assert_equal %w[heading button footer], campaign.body_blocks["blocks"].pluck("type")
-          assert_match(/“See the times” goes nowhere/, result[:before_sending].join)
+          assert_match(/Button “See the times” has no link/, result[:before_sending].join)
           assert_equal revision(campaign), result[:email][:revision]
         end
 
