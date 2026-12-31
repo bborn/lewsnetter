@@ -114,7 +114,7 @@
                       data: {confirm_label: "Turn it off", turbo_confirm: "Turn off the confirmation email? #{"#{no_bot_check} " if no_bot_check}Mistyped and fake addresses will get on your list, and people can sign up somebody else. If too many of your emails bounce or are marked as spam, Amazon can stop all of your email."} %>
               <% end %>
             <% else %>
-              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">Only sent to people who unsubscribed before and to sign-ups we can't verify.</p>
+              <p class="min-w-0 basis-64 grow text-[14px] text-zinc-600 dark:text-zinc-400">New people are added right away. This email only goes to people who unsubscribed before, and to sign-ups we can't verify or that are over a limit.</p>
               <%= button_tag "Turn on", form: "signup_form", name: "then", value: "confirmation_on", class: "button-secondary button-smaller shrink-0", aria: {label: "Turn on the confirmation email"} %>
             <% end %>
           </div>
@@ -127,7 +127,7 @@
           <div>
             <%= label_tag "signup_form_public_name", class: lbl do %>List name <span class="text-zinc-500 dark:text-zinc-400 font-normal text-[11px]">(optional)</span><% end %>
             <%= f.text_field :public_name, maxlength: 60, placeholder: "the Sunday notes", class: input %>
-            <p class="<%= help %>">Appears as "Add sam@example.com to <%= form.public_name || "the Sunday notes" %>?" Default: "the list of <%= @team.name %>".</p>
+            <p class="<%= help %>">Appears as "Add sam@example.com to <%= form.public_name || "the Sunday notes" %>?" Default: "the list of <%= form.brand_name %>".</p>
           </div>
           <div><%= f.label :confirmation_subject, "Subject", class: lbl %><%= f.text_field :confirmation_subject, maxlength: 120, class: input %></div>
           <div><%= f.label :confirmation_message, "Message", class: lbl %><%= f.text_area :confirmation_message, rows: 2, maxlength: 500, class: input %></div>
@@ -177,7 +177,7 @@
               <% if sequences.empty? %>
                 <p class="<%= help %>">No sequences for forms. <%= link_to "Create one", new_account_team_sequence_path(form.team, trigger: "form"), class: "text-orange-700 dark:text-orange-400 underline" %></p>
               <% elsif form.team.send_window_enabled? %>
-                <p class="<%= help %>">Emails wait for your send window.</p>
+                <p class="<%= help %>">Sequence emails wait for your send window.</p>
               <% end %>
             </div>
           <% end %>
@@ -223,7 +223,7 @@
                 <pre data-clipboard-target="source" tabindex="0" role="region" aria-label="Code for your site" class="max-h-48 overflow-auto px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all text-zinc-700 dark:text-zinc-300"><%= Signups::Embed.new(form, style).html %></pre>
               </div>
             <% end %>
-            <p class="<%= help %>">Card uses your brand. Plain uses your site's fonts. Paste the code again after changing the form or your brand. It stops working if you change your link host. Includes a 1-pixel image that counts views.</p>
+            <p class="<%= help %>">Card uses your brand. Plain uses your site's fonts. After changing the form or your brand, save and paste the code again. Old code works until you change your link host. Includes a 1-pixel image that counts views.</p>
             <details class="<%= help %>">
               <summary class="cursor-pointer text-orange-700 dark:text-orange-400">Where to paste it</summary>
               <ul class="mt-2 space-y-1 list-disc pl-5">

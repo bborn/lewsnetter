@@ -143,10 +143,10 @@ class Account::SignupFormsControllerTest < ActionDispatch::IntegrationTest
     2.times { @form.signups.create!(team: @team, email: "p#{it}@list.example", state: "added", confirmation_sent_at: Time.current, complained_at: Time.current) }
     get edit_account_signup_form_url(@form)
     assert_select "button[value=confirmation_off]", false
-    assert_includes response.body, "be turned off: too many"
+    assert_includes response.body, "be turned off for now: too many"
     patch account_signup_form_url(@form), params: {signup_form: {headline: "New words"}, then: "confirmation_off"}
     assert @form.reload.confirmation_required
-    assert_match "be turned off: too many", flash[:alert]
+    assert_match "be turned off for now: too many", flash[:alert]
   end
 
   test "without a bot check the warnings say so, and it can still be turned off" do

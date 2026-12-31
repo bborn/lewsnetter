@@ -110,7 +110,7 @@ class Account::SignupFormsController < Account::ApplicationController
   # The page asks first. No tool can do this, and no other setting changes it.
   def set_confirmation
     @signup_form.confirm!(params[:then] == "confirmation_on")
-    back notice: @signup_form.confirmation_required? ? "Confirmation email turned on." : "Confirmation email turned off."
+    back notice: @signup_form.confirmation_required? ? "Confirmation email turned on." : "Confirmation email turned off. New people are added right away."
   rescue ActiveRecord::RecordInvalid
     back alert: "Saved, but nothing else changed. #{@signup_form.errors.full_messages.first}"
   end

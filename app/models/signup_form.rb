@@ -22,7 +22,7 @@ class SignupForm < ApplicationRecord
   NEW_TEAM = 7.days
   NEW_TEAM_ADDED_PER_DAY = 30
   NO_SENDER = "No sender address. Choose one under Confirmation email."
-  CONFIRMATION_STAYS = "The confirmation email can't be turned off: too many of this form's last #{COUNTED_IN} emails bounced or were marked as spam."
+  CONFIRMATION_STAYS = "The confirmation email can't be turned off for now: too many of this form's last #{COUNTED_IN} emails bounced or were marked as spam."
   MAX_QUESTIONS = 10
   MAX_TAGS = 10
 
