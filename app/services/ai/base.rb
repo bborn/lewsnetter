@@ -68,29 +68,9 @@ module AI
       nil
     end
 
-    # Sample the observed custom_attributes keys + value types for a team's
-    # subscribers. Limited to a handful so prompts stay short.
-    # Delegates to Team::CustomAttributeSchema so the MCP tool can reuse the
-    # same logic without calling a private method.
-    def custom_attribute_schema(team, limit: 50)
-      Team::CustomAttributeSchema.new(team: team, limit: limit).call[:sample]
-    end
-
     def observed_event_names(team, limit: 25)
       return [] unless team
       team.events.distinct.limit(limit).pluck(:name)
-    end
-
-    def infer_type(value)
-      case value
-      when TrueClass, FalseClass then "boolean"
-      when Integer then "integer"
-      when Float then "number"
-      when Array then "array"
-      when Hash then "object"
-      when nil then "null"
-      else "string"
-      end
     end
   end
 end

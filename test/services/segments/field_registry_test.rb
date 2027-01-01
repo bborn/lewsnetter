@@ -41,7 +41,7 @@ module Segments
     end
 
     # More people than the builder samples, all with a name, like after an import.
-    def import(attributes = {"first_name" => "Ava"}, count: FieldRegistry::SAMPLE + 1)
+    def import(attributes = {"first_name" => "Ava"}, count: CustomAttributeValues::SAMPLE + 1)
       now = Time.current
       Subscriber.insert_all!(Array.new(count) { {team_id: @team.id, email: "#{SecureRandom.hex(6)}@example.com", custom_attributes: attributes, created_at: now, updated_at: now} })
     end
@@ -65,7 +65,7 @@ module Segments
 
     test "a company attribute only companies after the sample have is listed" do
       now = Time.current
-      Company.insert_all!(Array.new(FieldRegistry::SAMPLE + 1) { |i| {team_id: @team.id, name: "C#{i}", custom_attributes: {"plan" => "free"}, created_at: now, updated_at: now} })
+      Company.insert_all!(Array.new(CustomAttributeValues::SAMPLE + 1) { |i| {team_id: @team.id, name: "C#{i}", custom_attributes: {"plan" => "free"}, created_at: now, updated_at: now} })
       @team.companies.create!(name: "Late", custom_attributes: {"seats" => 12})
 
       assert_equal :number, field("company_attributes.seats")[:type]
@@ -99,12 +99,12 @@ module Segments
       end
 
       registry.call
-      assert_equal FieldRegistry::SAMPLE, values.size
+      assert_equal CustomAttributeValues::SAMPLE, values.size
     end
 
     test "attributes with any name are found, however far down the list" do
       import
-      import({"meal" => "Dinner", "R&D \"lab\"" => "yes", "a.b" => 1}, count: 2 * FieldRegistry::SAMPLE)
+      import({"meal" => "Dinner", "R&D \"lab\"" => "yes", "a.b" => 1}, count: 2 * CustomAttributeValues::SAMPLE)
       @team.subscribers.create!(email: "last@example.com", custom_attributes: {"meal" => "Dessert", "R&D \"lab\"" => "no", "path\\x" => "z", "" => "blank"})
 
       fields = FieldRegistry.new(team: @team).call["Subscriber custom attributes"]
@@ -113,7 +113,7 @@ module Segments
 
     test "it goes through the list once" do
       import
-      import({"meal" => "Dinner"}, count: 2 * FieldRegistry::SAMPLE)
+      import({"meal" => "Dinner"}, count: 2 * CustomAttributeValues::SAMPLE)
 
       # The first look, one step that fills meal, and one that finds nothing else.
       assert_queries_match(/SELECT.*custom_attributes.*FROM "subscribers"/m, count: 3) { FieldRegistry.new(team: @team).call }
@@ -126,7 +126,7 @@ module Segments
       @team.signup_forms.create!(name: "Blog", headline: "News", extra_fields: [{"key" => "meal", "label" => "Favorite meal?"}])
 
       names = FieldRegistry.new(team: @team).call["Subscriber custom attributes"].pluck(:label)
-      assert_equal FieldRegistry::ENOUGH + 1, names.size
+      assert_equal CustomAttributeValues::ENOUGH + 1, names.size
       assert_includes names, "meal"
       assert_includes names, "first_name"
     end

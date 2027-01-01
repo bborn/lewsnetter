@@ -82,5 +82,28 @@ class Team
       assert_equal({}, result[:sample])
       assert_equal 0, result[:sample_size]
     end
+
+    test "knows attributes that only people outside the sample have" do
+      3.times { |i| @team.subscribers.create!(email: "s#{i}@ex.com", custom_attributes: {"first_name" => "Ava"}) }
+      @team.subscribers.create!(email: "late@ex.com", custom_attributes: {"meals" => ["Dinner"]})
+      @team.subscribers.create!(email: "later@ex.com", custom_attributes: {"meals" => "Dessert"})
+
+      result = Team::CustomAttributeSchema.new(team: @team, limit: 2).call
+      assert_equal({"first_name" => "string", "meals" => "array|string"}, result[:sample])
+      assert_equal 2, result[:sample_size]
+    end
+
+    test "starts with the questions of sign-up forms, answered or not" do
+      @team.signup_forms.create!(name: "Blog", headline: "News", extra_fields: [
+        {"key" => "topics", "label" => "What do you like?", "kind" => "choose_several", "choices" => %w[Baking Dinner]},
+        {"key" => "vegan", "label" => "Vegan?", "kind" => "checkbox"},
+        {"key" => "city", "label" => "Where do you live?"},
+        {"key" => "guests", "label" => "How many of you?"}
+      ])
+      @team.subscribers.create!(email: "a@ex.com", custom_attributes: {"first_name" => "Ava", "guests" => 2})
+
+      assert_equal [["topics", "array"], ["vegan", "boolean"], ["city", "string"], ["guests", "integer"], ["first_name", "string"]],
+        Team::CustomAttributeSchema.new(team: @team).call[:sample].to_a
+    end
   end
 end

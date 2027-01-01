@@ -19,14 +19,6 @@ module Segments
   #     "Company custom attributes" => [...]
   #   }
   class FieldRegistry
-    # How many rows we look at first, and how many values of an attribute that
-    # none of those rows have.
-    SAMPLE = 200
-    # With this many attributes, we stop looking for more.
-    ENOUGH = 500
-    # What the answers to a question are, when nobody has answered yet.
-    QUESTION_TYPES = Hash.new(:string).merge("choose_several" => :array, "checkbox" => :boolean).freeze
-
     # `rules` is the segment's saved rules tree. Attributes it references that
     # no sampled row carries yet (an attribute the app hasn't sent) are still
     # listed, typed from the rule, so the builder doesn't swap them for the
@@ -73,20 +65,9 @@ module Segments
 
     # Every JSON key in the named table. For each key, infer the best value
     # type from observed values (array, number, boolean, or string) so the UI
-    # can show the right operator catalog. The values come from a sample of the
-    # rows, and for a key that none of those have, from the rows that do: after
-    # an import, the newest attributes are all outside the sample.
+    # can show the right operator catalog.
     def custom_attribute_fields(table, key_prefix)
-      rows = @team.send(table)
-      sample = rows.where.not(custom_attributes: {}).limit(SAMPLE).pluck(:custom_attributes)
-
-      # Bucket observed values by key → list of values seen.
-      observed = Hash.new { |h, k| h[k] = [] }
-      sample.each do |row|
-        next unless row.is_a?(Hash)
-        row.each { |k, v| observed[k] << v }
-      end
-      add_other_values(rows, observed)
+      observed = CustomAttributeValues.new(@team.send(table)).call
 
       observed.keys.sort.map do |attr|
         type = infer_type(observed[attr], attr)
@@ -99,36 +80,13 @@ module Segments
       end
     end
 
-    # Adds up to SAMPLE values of each key that `observed` doesn't have yet,
-    # until there are ENOUGH keys. SQLite goes through the rows once and only
-    # hands over those with a key we're not done with.
-    def add_other_values(rows, observed)
-      done = observed.keys.to_set
-      column = "#{rows.klass.quoted_table_name}.custom_attributes"
-      objects = rows.where("json_type(#{column}) = 'object'").order(:id).limit(SAMPLE)
-      last_id = 0
-      while last_id && observed.size < ENOUGH
-        found = objects.where(id: (last_id + 1)..)
-          .where("EXISTS (SELECT 1 FROM json_each(#{column}) AS pair WHERE pair.key NOT IN (SELECT value FROM json_each(?)))", done.to_a.to_json)
-          .pluck(:id, :custom_attributes)
-        found.each do |_, attrs|
-          attrs.each do |k, v|
-            next if done.include?(k) || (observed.size >= ENOUGH && !observed.key?(k))
-            observed[k] << v
-            done << k if observed[k].size >= SAMPLE
-          end
-        end
-        last_id = (found.last.first if found.size == SAMPLE)
-      end
-    end
-
     # A question is offered before anybody answers it, and so is a choice
     # nobody has picked. What people answered decides the type.
     def with_question_fields(fields)
       fields = fields.index_by { |f| f[:label] }
-      @team.signup_forms.order(:id).flat_map(&:questions).each do |question|
+      @team.signup_forms.questions.each do |question|
         field = fields[question.key] ||= {
-          key: "custom_attributes.#{question.key}", label: question.key, type: QUESTION_TYPES[question.kind], samples: []
+          key: "custom_attributes.#{question.key}", label: question.key, type: question.answer_type.to_sym, samples: []
         }
         field[:samples] = question.choices | field[:samples] if %i[string array].include?(field[:type])
       end

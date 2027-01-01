@@ -26,18 +26,24 @@ SQLite uses `datetime('now', '-N days')` for relative time. Last 7, 30, 90 days 
 
 ## Has a specific custom attribute
 
-<% schema = Team::CustomAttributeSchema.new(team: context.team).call %>
-<% if schema[:sample].any? %>
-This team's observed `custom_attributes` keys:
+<% attributes = Team::CustomAttributeSchema.new(team: context.team).call[:sample].to_a %>
+<% if attributes.any? %>
+This team's `custom_attributes` keys, what its sign-up forms ask first:
 
-<% schema[:sample].each do |key, type| %>
+<% attributes.first(50).each do |key, type| %>
 - `<%= key %>` (<%= type %>)
 <% end %>
+<% if attributes.size > 50 %>
+And <%= attributes.size - 50 %> more. `team_custom_attribute_schema` lists them.
+<% end %>
 
+<% key, = attributes.find { |_, type| type == "string" } || attributes.first %>
 Example with one of those keys:
 ```sql
-subscribers.subscribed = 1 AND json_extract(subscribers.custom_attributes, '$.<%= schema[:sample].keys.first %>') = 'some_value'
+subscribers.subscribed = 1 AND json_extract(subscribers.custom_attributes, <%= Segment.connection.quote(CustomAttributeValues.path(key)) %>) = 'some_value'
 ```
+
+Keep the double quotes around the key. Without them, a key with a space or a dot finds nobody.
 
 <% else %>
 This team's subscribers don't have any `custom_attributes` populated yet. Add some via `subscribers_update` or via CSV import to enable attribute-based predicates.
