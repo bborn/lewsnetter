@@ -192,7 +192,8 @@ any of this.
 ## Questions
 
 Up to 10, in the owner's order, in `signup_forms.extra_fields`. The rules are in
-`SignupForm::Question`. An answer becomes the custom attribute `key`.
+`SignupForm::Question`. An answer becomes the custom attribute `key`. The segment
+builder offers the question and its choices before anybody has answered.
 
 | Kind | Saved as | Rules |
 |---|---|---|

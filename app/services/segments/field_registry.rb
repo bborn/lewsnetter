@@ -2,8 +2,8 @@
 
 module Segments
   # Builds the UI-side list of fields a user can pick from in the segment
-  # builder: built-in subscriber/company columns + the team's observed
-  # custom_attribute keys (sampled live from the data).
+  # builder: built-in subscriber/company columns + every custom_attribute key
+  # the team's data has + the questions of its sign-up forms.
   #
   # Returns a hash:
   #   {
@@ -19,6 +19,14 @@ module Segments
   #     "Company custom attributes" => [...]
   #   }
   class FieldRegistry
+    # How many rows we look at first, and how many values of an attribute that
+    # none of those rows have.
+    SAMPLE = 200
+    # SQLite functions take 1,000 arguments at most.
+    REMOVED_AT_ONCE = 500
+    # What the answers to a question are, when nobody has answered yet.
+    QUESTION_TYPES = Hash.new(:string).merge("choose_several" => :array, "checkbox" => :boolean).freeze
+
     # `rules` is the segment's saved rules tree. Attributes it references that
     # no sampled row carries yet (an attribute the app hasn't sent) are still
     # listed, typed from the rule, so the builder doesn't swap them for the
@@ -31,9 +39,9 @@ module Segments
     def call
       {
         "Subscriber" => builtin_subscriber_fields,
-        "Subscriber custom attributes" => with_rule_fields(sample_custom_attribute_fields(:subscribers, "custom_attributes."), "custom_attributes."),
+        "Subscriber custom attributes" => with_rule_fields(with_question_fields(custom_attribute_fields(:subscribers, "custom_attributes.")), "custom_attributes."),
         "Company" => builtin_company_fields,
-        "Company custom attributes" => with_rule_fields(sample_custom_attribute_fields(:companies, "company_attributes."), "company_attributes.")
+        "Company custom attributes" => with_rule_fields(custom_attribute_fields(:companies, "company_attributes."), "company_attributes.")
       }.reject { |_, fields| fields.blank? }
     end
 
@@ -63,13 +71,14 @@ module Segments
       end
     end
 
-    # Sample up to 200 rows from the named table and surface every JSON key
-    # that's appeared at least once. For each key, infer the best value type
-    # from observed values (array, number, boolean, or string) so the UI can
-    # show the right operator catalog. Sample size is bounded so this stays
-    # cheap for large teams.
-    def sample_custom_attribute_fields(table, key_prefix)
-      sample = @team.send(table).where.not(custom_attributes: {}).limit(200).pluck(:custom_attributes)
+    # Every JSON key in the named table. For each key, infer the best value
+    # type from observed values (array, number, boolean, or string) so the UI
+    # can show the right operator catalog. The values come from a sample of the
+    # rows, and for a key that none of those have, from the rows that do: after
+    # an import, the newest attributes are all outside the sample.
+    def custom_attribute_fields(table, key_prefix)
+      rows = @team.send(table)
+      sample = rows.where.not(custom_attributes: {}).limit(SAMPLE).pluck(:custom_attributes)
 
       # Bucket observed values by key → list of values seen.
       observed = Hash.new { |h, k| h[k] = [] }
@@ -77,6 +86,7 @@ module Segments
         next unless row.is_a?(Hash)
         row.each { |k, v| observed[k] << v }
       end
+      add_other_values(rows, observed)
 
       observed.keys.sort.map do |attr|
         type = infer_type(observed[attr], attr)
@@ -87,6 +97,44 @@ module Segments
           samples: sample_values(observed[attr], type)
         }
       end
+    end
+
+    # Adds up to SAMPLE values of each key that `observed` doesn't have yet.
+    # SQLite goes through the rows once, leaves out the keys we're done with and
+    # only hands over rows that have something else.
+    def add_other_values(rows, observed)
+      done = observed.keys
+      column = "#{rows.klass.quoted_table_name}.custom_attributes"
+      objects = rows.where("json_type(#{column}) = 'object'").order(:id).limit(SAMPLE)
+      last_id = 0
+      while last_id
+        rest = without(column, done)
+        found = objects.where(id: (last_id + 1)..).where("#{rest} <> '{}'").pluck(:id, Arel.sql(rest))
+        found.each do |_, attrs|
+          JSON.parse(attrs).each { |k, v| observed[k] << v if observed[k].size < SAMPLE }
+        end
+        done = observed.keys.select { |k| done.include?(k) || observed[k].size >= SAMPLE }
+        last_id = (found.last.first if found.size == SAMPLE)
+      end
+    end
+
+    def without(column, keys)
+      keys.each_slice(REMOVED_AT_ONCE).reduce(column) do |json, slice|
+        "json_remove(#{json}, #{slice.map { |k| Subscriber.connection.quote("$.#{JSON.generate(k)}") }.join(", ")})"
+      end
+    end
+
+    # A question is offered before anybody answers it, and so is a choice
+    # nobody has picked. What people answered decides the type.
+    def with_question_fields(fields)
+      fields = fields.index_by { |f| f[:label] }
+      @team.signup_forms.order(:id).flat_map(&:questions).each do |question|
+        field = fields[question.key] ||= {
+          key: "custom_attributes.#{question.key}", label: question.key, type: QUESTION_TYPES[question.kind], samples: []
+        }
+        field[:samples] = question.choices | field[:samples] if %i[string array].include?(field[:type])
+      end
+      fields.values
     end
 
     def with_rule_fields(fields, key_prefix)
