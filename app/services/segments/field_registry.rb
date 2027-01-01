@@ -22,8 +22,8 @@ module Segments
     # How many rows we look at first, and how many values of an attribute that
     # none of those rows have.
     SAMPLE = 200
-    # SQLite functions take 1,000 arguments at most.
-    REMOVED_AT_ONCE = 500
+    # With this many attributes, we stop looking for more.
+    ENOUGH = 500
     # What the answers to a question are, when nobody has answered yet.
     QUESTION_TYPES = Hash.new(:string).merge("choose_several" => :array, "checkbox" => :boolean).freeze
 
@@ -99,28 +99,26 @@ module Segments
       end
     end
 
-    # Adds up to SAMPLE values of each key that `observed` doesn't have yet.
-    # SQLite goes through the rows once, leaves out the keys we're done with and
-    # only hands over rows that have something else.
+    # Adds up to SAMPLE values of each key that `observed` doesn't have yet,
+    # until there are ENOUGH keys. SQLite goes through the rows once and only
+    # hands over those with a key we're not done with.
     def add_other_values(rows, observed)
-      done = observed.keys
+      done = observed.keys.to_set
       column = "#{rows.klass.quoted_table_name}.custom_attributes"
       objects = rows.where("json_type(#{column}) = 'object'").order(:id).limit(SAMPLE)
       last_id = 0
-      while last_id
-        rest = without(column, done)
-        found = objects.where(id: (last_id + 1)..).where("#{rest} <> '{}'").pluck(:id, Arel.sql(rest))
+      while last_id && observed.size < ENOUGH
+        found = objects.where(id: (last_id + 1)..)
+          .where("EXISTS (SELECT 1 FROM json_each(#{column}) AS pair WHERE pair.key NOT IN (SELECT value FROM json_each(?)))", done.to_a.to_json)
+          .pluck(:id, :custom_attributes)
         found.each do |_, attrs|
-          JSON.parse(attrs).each { |k, v| observed[k] << v if observed[k].size < SAMPLE }
+          attrs.each do |k, v|
+            next if done.include?(k) || (observed.size >= ENOUGH && !observed.key?(k))
+            observed[k] << v
+            done << k if observed[k].size >= SAMPLE
+          end
         end
-        done = observed.keys.select { |k| done.include?(k) || observed[k].size >= SAMPLE }
         last_id = (found.last.first if found.size == SAMPLE)
-      end
-    end
-
-    def without(column, keys)
-      keys.each_slice(REMOVED_AT_ONCE).reduce(column) do |json, slice|
-        "json_remove(#{json}, #{slice.map { |k| Subscriber.connection.quote("$.#{JSON.generate(k)}") }.join(", ")})"
       end
     end
 

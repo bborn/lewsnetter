@@ -119,6 +119,28 @@ module Segments
       assert_queries_match(/SELECT.*custom_attributes.*FROM "subscribers"/m, count: 3) { FieldRegistry.new(team: @team).call }
     end
 
+    test "with thousands of names it stops at 500, and still lists the questions of sign-up forms" do
+      import
+      import((1..3000).to_h { ["detail_#{it}", it] }, count: 1)
+      import({"meal" => "Dinner"})
+      @team.signup_forms.create!(name: "Blog", headline: "News", extra_fields: [{"key" => "meal", "label" => "Favorite meal?"}])
+
+      names = FieldRegistry.new(team: @team).call["Subscriber custom attributes"].pluck(:label)
+      assert_equal FieldRegistry::ENOUGH + 1, names.size
+      assert_includes names, "meal"
+      assert_includes names, "first_name"
+    end
+
+    test "thousands of names in the first rows are all listed, and nothing more is read" do
+      @team.subscribers.create!(email: "many@example.com", custom_attributes: (1..3000).to_h { ["detail_#{it}", it] })
+      import
+
+      fields = nil
+      assert_queries_match(/SELECT.*custom_attributes.*FROM "subscribers"/m, count: 1) { fields = FieldRegistry.new(team: @team).call }
+      # And the three that the setup and import gave people.
+      assert_equal 3003, fields["Subscriber custom attributes"].size
+    end
+
     test "the questions of a sign-up form are listed before anybody answers" do
       import
       @team.signup_forms.create!(name: "Blog", headline: "News", extra_fields: [
