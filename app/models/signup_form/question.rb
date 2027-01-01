@@ -46,6 +46,9 @@ class SignupForm::Question
 
   def choices? = kind.in?(%w[choose_one choose_several])
 
+  # What an answer is saved as.
+  def answer_type = {"choose_several" => "array", "checkbox" => "boolean"}.fetch(kind, "string")
+
   # Many choices are a menu, a few are all in sight.
   def menu? = kind == "choose_one" && choices.size > 5
 
