@@ -123,6 +123,9 @@ class SignupForm < ApplicationRecord
     team.customer_host || UnsubscribeUrlHelper.host_for(team: nil)
   end
 
+  # What all these forms ask.
+  def self.questions = order(:id).flat_map(&:questions)
+
   # What it asks besides the email address and the first name.
   def questions = (Question.tidy(extra_fields) || []).map { Question.new(it) }
 

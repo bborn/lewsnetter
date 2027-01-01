@@ -7,12 +7,12 @@ module Mcp
         tool_name "team_custom_attribute_schema"
         read_only
         requires_ability :read, ::Team
-        description "Returns the observed schema of custom_attributes across the team's subscribers. Useful for understanding what fields are available for segmentation and personalization."
+        description "Lists the custom_attributes of the team's subscribers with their types. The questions of its sign-up forms come first, also when nobody has answered yet. Useful for understanding what fields are available for segmentation and personalization."
         arguments_schema(
           type: "object",
           additionalProperties: false,
           properties: {
-            limit: {type: "integer", minimum: 1, maximum: 500, default: 50}
+            limit: {type: "integer", minimum: 1, maximum: 500, default: 50, description: "How many people to look at for the types. It doesn't shorten the list."}
           }
         )
 
